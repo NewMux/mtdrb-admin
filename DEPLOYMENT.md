@@ -858,10 +858,13 @@ the sandbox, run the smoke test, then repeat steps 3-6 for live.
      STAFF_ALLOWED_ORIGINS=https://your-app.example STAFF_APP_URL=https://your-app.example
    supabase functions deploy paddle-webhook paddle-manage-locations \
      paddle-cancel-subscription paddle-change-plan paddle-billing-info \
-     delete-account platform-invite-gym invite-staff attendance-ingest
+     delete-account platform-invite-gym invite-staff attendance-ingest \
+     apple-subscription-sync
    ```
 
-   Nine functions in all. `invite-staff` (Team & roles) needs the `STAFF_*` pair;
+   Ten functions in all. `apple-subscription-sync` (MTDRB Go's App Store billing)
+   needs `REVENUECAT_SECRET_API_KEY` and `REVENUECAT_WEBHOOK_AUTH`; see "MTDRB Go:
+   trainers, customer app and marketplace". `invite-staff` (Team & roles) needs the `STAFF_*` pair;
    `platform-invite-gym` (owner console) needs `PLATFORM_APP_URL`;
    `attendance-ingest` needs nothing extra (Supabase provides its keys).
 
@@ -1160,6 +1163,111 @@ country names in the Overview table link to it. That needs
 `20261024210000_gyms_list_country_filter.sql`, which replaces
 `platform_list_tenants` with a version that has one extra optional argument —
 apply it before the frontend.
+
+## MTDRB Go: trainers, customer app and marketplace
+
+MTDRB Go (the iOS app, repository `mtdrb-go`) runs on this same Supabase project.
+Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
+`apple-subscription-sync` are what it needs here; the app's own steps are in
+`mtdrb-go/release-checklist.md`.
+
+**What the migration adds**
+
+- **Personal-trainer workspaces.** `tenants.kind` is `gym` (every existing row) or
+  `trainer`. `create_trainer_workspace()` makes a trainer's tenant with them as its
+  admin. Nothing else is new: clients are `members`, packages are `plans`, sessions
+  are `classes` (capacity 1 for one-to-one) with `class_bookings`, payments are
+  `invoices`, plus `expenses` and `tasks`, under the same RLS, `has_permission()`
+  and `is_tenant_entitled()` rules as a gym. A trainer can also sign in to this web
+  dashboard and sees the same data.
+- **Customer accounts.** A customer is an auth user with no staff membership. They
+  are linked to a gym's or trainer's `members` row through `members.user_id`, which
+  only two things can set: `portal_claim_invite()` (a one-time code staff create in
+  the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days)
+  and `join_request_accept()`. Customers never read tables directly; the
+  `portal_*` functions return only their own memberships, bookings, invoices and
+  requests, and let them book or cancel classes, ask to renew / freeze / cancel,
+  and unlink.
+- **Marketplace.** `marketplace_profiles` is opt-in: a business appears only after
+  its admin publishes a listing (**Settings → Marketplace**, or the app's More →
+  Marketplace listing), and only while it is entitled and not suspended. `marketplace_search()` and
+  `marketplace_profile()` are open to `anon` and return listing fields, plan names
+  and prices, and the first names and specialties of its trainers; never member data. "Request to join" creates a
+  `join_requests` row.
+- **Requests inbox.** **Members → Requests** lists join requests and members'
+  renew / freeze / cancel requests; staff accept (picking or creating the member
+  row) or decline with a note. These, and creating app codes, need
+  `members.manage`; they are covered in `custom_roles.test.sql`.
+- Limits: 200 app codes per business per hour, 10 code attempts per customer per
+  hour, 10 join requests per customer per day, 60 bookings per hour, 20 change
+  requests per day (`check_rate_limit`).
+- The owner console refuses a manual grant over a **live App Store subscription**,
+  as it already did for Paddle (only the subscriber can cancel an App Store
+  subscription, so Apple would keep charging them). Deleting such a trainer from the
+  console does not stop Apple billing; the console says so.
+
+**Trainer billing (App Store, through RevenueCat)**
+
+MTDRB Go sells **MTDRB Go Pro** as an auto-renewing App Store subscription; Apple
+requires in-app purchase for this. RevenueCat validates the purchase; the app logs
+RevenueCat in with the Supabase user id. `apple-subscription-sync` then writes the
+trainer's `platform_subscriptions` row with `payment_provider = 'apple'`,
+`plan_tier = 'pro'`, the status (`trialing`, `active`, `past_due` while Apple
+retries a failed payment, `cancelled`, `expired`), period end, grace end and a
+scheduled `cancel_at`. `amount` holds the **monthly equivalent** in the store
+currency (an annual price divided by 12); `metadata` records the product, list
+price and billing period. Settings → Billing shows such a workspace as "App Store"
+with no price, card or invoices, and points to Apple for changes.
+
+It is called two ways, and in both it re-reads the subscriber from RevenueCat's
+REST API (`GET /v1/subscribers/{app_user_id}`) instead of trusting the request:
+
+- by the app right after a purchase or restore, with the user's own JWT (it can
+  only sync itself; 30 calls an hour);
+- by RevenueCat's webhook on every renewal, cancellation, billing issue, expiry,
+  refund and transfer, authenticated by the Authorization value you configure in
+  RevenueCat. A RevenueCat outage returns 502 so RevenueCat retries.
+
+It only writes to a tenant whose oldest membership for that user is `admin` of a
+`trainer` tenant, and never overwrites a live Paddle or manual row: a trainer who
+pays on the web or was granted access keeps that. A Paddle subscription or a
+manual grant unlocks a trainer workspace exactly as it unlocks a gym.
+
+The RevenueCat request and response shapes were written from RevenueCat's
+long-stable v1 API without access to its documentation (`handler.ts` reads every
+field defensively). **Confirm with a sandbox purchase before launch.**
+
+**Setup**
+
+1. Apply the migration with the rest (`supabase db push`).
+2. Secrets and deploy (`verify_jwt = false` is already in `supabase/config.toml`;
+   the function checks the JWT or the webhook value itself):
+
+   ```
+   supabase secrets set \
+     REVENUECAT_SECRET_API_KEY=sk_... \
+     REVENUECAT_WEBHOOK_AUTH="$(openssl rand -hex 32)"
+   # optional: REVENUECAT_ENTITLEMENT=pro (the default)
+   # optional: REVENUECAT_ACCEPT_SANDBOX=false - leave it on (the default) until
+   #   after App Review, which buys in the sandbox; while on, TestFlight testers'
+   #   free sandbox purchases also unlock workspaces.
+   supabase functions deploy apple-subscription-sync
+   ```
+
+   Keep the webhook value: RevenueCat needs the same string.
+3. RevenueCat: add the App Store app (bundle id `com.app.trainercoachios`), import
+   the monthly and annual products, attach both to an entitlement named `pro`, put
+   them in the current offering, and add a webhook to
+   `https://<project-ref>.supabase.co/functions/v1/apple-subscription-sync` with the
+   Authorization header set to `REVENUECAT_WEBHOOK_AUTH`.
+4. Supabase Auth:
+   - **Apple** provider on, with the app's bundle id under Client IDs (the app signs
+     in natively with `signInWithIdToken`, so no Services ID secret is needed for it).
+   - **Redirect URLs**: add `mtdrbgo://**` so confirmation and password-reset
+     emails sent from the app open the app.
+5. Check with a sandbox purchase in TestFlight: within seconds the trainer's row in
+   `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
+   the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
 ## Financial document migration
 

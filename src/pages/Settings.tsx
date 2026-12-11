@@ -13,6 +13,7 @@ import {
   FiBriefcase,
   FiUsers,
   FiLock,
+  FiGlobe,
 } from "react-icons/fi";
 import { SmartButton } from "../components/ui/DesignSystem";
 import TabsNav from "../components/ui/TabsNav";
@@ -33,6 +34,7 @@ import BillingTab, { type SubscriptionInfo } from "../components/settings/Billin
 import BusinessSettingsTab from "../components/settings/BusinessSettingsTab";
 import DataPrivacyTab from "../components/settings/DataPrivacyTab";
 import TeamSettingsTab from "../components/settings/TeamSettingsTab";
+import MarketplaceTab from "../components/settings/MarketplaceTab";
 import { resumeSubscription } from "../api/billing";
 import { validatePassword } from "../utils/passwordPolicy";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -77,7 +79,7 @@ const Settings: React.FC = () => {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    requestedTab && ["general", "business", "team", "profile", "security", "billing", "privacy"].includes(requestedTab)
+    requestedTab && ["general", "business", "team", "marketplace", "profile", "security", "billing", "privacy"].includes(requestedTab)
       ? requestedTab
       : "general",
   );
@@ -326,6 +328,7 @@ const Settings: React.FC = () => {
     { id: "general", name: t("settings.general"), icon: FiSettings },
     { id: "business", name: t("gymConfig.title"), icon: FiBriefcase },
     ...(userMetadata?.role === "admin" ? [{ id: "team", name: t("team.title"), icon: FiUsers }] : []),
+    ...(userMetadata?.role === "admin" ? [{ id: "marketplace", name: t("customers.marketplace.tab"), icon: FiGlobe }] : []),
     { id: "profile", name: t("settings.profile"), icon: FiUser },
     { id: "security", name: t("settings.security"), icon: FiShield },
     { id: "billing", name: t("settings.billing"), icon: FiCreditCard },
@@ -525,6 +528,8 @@ const Settings: React.FC = () => {
           {activeTab === "business" && <BusinessSettingsTab />}
 
           {activeTab === "team" && userMetadata?.role === "admin" && <TeamSettingsTab />}
+
+          {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
 
           {activeTab === "privacy" && <DataPrivacyTab />}
 

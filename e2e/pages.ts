@@ -15,6 +15,7 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard/settings", name: "Settings" },
   { path: "/dashboard/settings?tab=business", name: "Settings: business" },
   { path: "/dashboard/settings?tab=team", name: "Settings: team" },
+  { path: "/dashboard/settings?tab=marketplace", name: "Settings: marketplace" },
   { path: "/superadmin", name: "Owner console" },
   { path: "/superadmin/tenants", name: "Owner console: gyms" },
 ];

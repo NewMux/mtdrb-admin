@@ -9,6 +9,7 @@ import {
   FiUserPlus,
   FiActivity,
   FiBarChart2,
+  FiInbox,
   FiUpload,
   FiStar,
   FiClock,
@@ -45,6 +46,7 @@ import { useSmartMemberModal } from "../hooks/useSmartMemberModal";
 import TabFallback from "../components/ui/TabFallback";
 // The charts (and the charting library) are fetched when the analytics tab is first opened.
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
+const RequestsTab = React.lazy(() => import("../components/members/tabs/RequestsTab"));
 import { usePermissions } from "../hooks/usePermissions";
 import { type Member } from "../types/member";
 import type { Database, Json } from "../types/supabase";
@@ -499,6 +501,7 @@ const Members: React.FC = () => {
     { id: "dashboard", name: t("members.dashboard"), icon: FiUsers },
     { id: "list", name: t("members.memberList"), icon: FiUserPlus },
     { id: "analytics", name: t("members.analytics"), icon: FiBarChart2 },
+    { id: "requests", name: t("customers.requests.tab"), icon: FiInbox },
   ];
   const tabs = allTabs.filter((tab) => tab.id !== "analytics" || canUseAnalytics);
 
@@ -820,6 +823,12 @@ const Members: React.FC = () => {
 
   const renderActiveTab = () => {
     switch (activeTab) {
+      case "requests":
+        return (
+          <React.Suspense fallback={<TabFallback />}>
+            <RequestsTab onMembersChanged={() => setRefreshKey((prev) => prev + 1)} />
+          </React.Suspense>
+        );
       case "dashboard":
         return (
           <div className="space-y-6">

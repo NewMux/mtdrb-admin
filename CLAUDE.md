@@ -127,3 +127,23 @@ locations or cancelling), the card is changed on Paddle's hosted page via the li
 `/dashboard/billing` (that screen is the gym's member invoices and has nothing to do with
 this subscription). Card and invoice data is admin-only and read-only; never add a
 write path for it, and keep `paddle-billing-info` returning only what the screen shows.
+
+## Trainers, customer portal and marketplace (MTDRB Go)
+
+MTDRB Go (the iOS app in `mtdrb-go`) shares this backend (`DEPLOYMENT.md`, "MTDRB Go:
+trainers, customer app and marketplace"). When touching it:
+
+- A personal trainer's business is an ordinary tenant with `tenants.kind = 'trainer'`;
+  don't fork tables or RLS for it. The browser can never change `kind`
+  (`tenants_kind_guard`).
+- Customers are auth users with **no** staff membership. They reach data only through the
+  `portal_*` / `marketplace_*` SECURITY DEFINER functions, never by a policy on a tenant
+  table. `members.user_id` is set only by `portal_claim_invite()` and
+  `join_request_accept()` (the `members_user_link_guard` trigger enforces it); never let
+  the browser write it.
+- `marketplace_search()` / `marketplace_profile()` are callable by `anon`: anything added
+  to their output is public. Never return member, invoice or contact data from them.
+- App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
+  through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
+  row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
+  or cancel it.

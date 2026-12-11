@@ -5,7 +5,9 @@ import {
   computeGrantUntil,
   describeAuditEntry,
   formatRelativeDays,
+  describeSource,
   hasPaddleHistory,
+  isAppStoreManaged,
   isPaddleManaged,
   isPlatformAdminPath,
   isProTier,
@@ -152,6 +154,16 @@ describe("Paddle helpers", () => {
     expect(isPaddleManaged(paddle, "inactive")).toBe(false);
     expect(isPaddleManaged(manual, "complimentary")).toBe(false);
     expect(isPaddleManaged(null, "awaiting_activation")).toBe(false);
+  });
+
+  it("treats a live App Store subscription as managed by Apple, and names the source", () => {
+    const apple = { ...paddle, payment_provider: "apple" };
+    expect(isAppStoreManaged(apple, "paid")).toBe(true);
+    expect(isAppStoreManaged(apple, "past_due")).toBe(true);
+    expect(isAppStoreManaged(apple, "inactive")).toBe(false);
+    expect(isAppStoreManaged(paddle, "paid")).toBe(false);
+    expect(isPaddleManaged(apple, "paid")).toBe(false);
+    expect(describeSource("apple")).toBe("App Store");
   });
 
   it("flags any Paddle history for the late-event warning", () => {

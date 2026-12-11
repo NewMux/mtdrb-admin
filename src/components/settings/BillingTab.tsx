@@ -18,7 +18,10 @@ export interface SubscriptionInfo {
   currentPeriodEnd?: string;
   /** When a cancellation already scheduled in billing takes effect; access continues until then. */
   cancelAt?: string;
-  /** "paddle" for a self-service subscription; "manual" for access granted by the platform owner. */
+  /**
+   * "paddle" for a self-service subscription; "manual" for access granted by the platform owner;
+   * "apple" for a trainer who subscribed in the MTDRB Go iOS app (App Store, via apple-subscription-sync).
+   */
   paymentProvider?: string;
   /** Recurring price (base + extra locations) and its currency, as billing last reported. */
   amount?: number;
@@ -81,6 +84,8 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
   const date = (iso: string) => new Date(iso).toLocaleDateString(locale);
 
   const selfService = info.paymentProvider === "paddle";
+  // Billed and managed by Apple: nothing on this screen can change it.
+  const appStore = info.paymentProvider === "apple";
   const [load, setLoad] = React.useState<Load>({ state: "loading" });
   const [downloading, setDownloading] = React.useState<string | null>(null);
 
@@ -117,12 +122,16 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
         ? { text: t("billingTab.statusEnding", { date: date(info.cancelAt) }), warn: true }
         : selfService
           ? { text: t("billingTab.statusActive"), warn: false }
-          : { text: t("billingTab.statusManaged"), warn: false };
+          : appStore
+            ? { text: t("billingTab.statusAppStore"), warn: false }
+            : { text: t("billingTab.statusManaged"), warn: false };
 
   const canUpgrade = info.isPaid && selfService && info.tier === "starter";
   const canAddLocations = info.isPaid && selfService && (info.tier === "starter" || info.tier === "pro");
+  // An App Store amount is stored as a monthly equivalent (an annual plan is divided by 12),
+  // so it is not shown as a monthly price here; the App Store shows the real one.
   const price =
-    info.amount !== undefined && info.amount > 0 && info.currency
+    !appStore && info.amount !== undefined && info.amount > 0 && info.currency
       ? t("billingTab.perMonth", { amount: formatMoney(info.amount, info.currency, locale) })
       : null;
   const updateUrl = load.state === "ready" ? load.data.updatePaymentMethodUrl : null;
@@ -207,7 +216,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
                 </dl>
               </div>
 
-              {!selfService && <p className="text-sm text-gray-600 dark:text-gray-300">{t("billingTab.managedNote")}</p>}
+              {!selfService && (
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  {appStore ? t("billingTab.appStoreNote") : t("billingTab.managedNote")}
+                </p>
+              )}
 
               {/* Cancel / keep: only for a self-service subscription. Access granted by the
                   platform owner is changed from the owner console. */}

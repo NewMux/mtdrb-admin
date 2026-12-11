@@ -16,6 +16,7 @@ import { SmartModal } from "../../ui/SmartModal";
 import { Member } from "../../../types/member";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
+import MemberAppAccess from "../MemberAppAccess";
 
 interface ViewMemberProfileModalProps {
   isOpen: boolean;
@@ -96,7 +97,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
           <div className="space-y-8 text-start" dir={isRTL ? "rtl" : "ltr"}>
             {/* Header with Avatar and Basic Info */}
             <div className="flex items-start gap-5 pb-6 border-b border-gray-100 dark:border-gray-700">
-              <div className="w-20 h-20 rounded-2xl bg-gray-400 flex items-center justify-center shadow-lg ring-4 ring-sky-100 flex-shrink-0">
+              <div className="w-20 h-20 rounded-2xl bg-gray-600 flex items-center justify-center shadow-lg ring-4 ring-sky-100 flex-shrink-0">
                 <span className="text-white font-semibold text-xl">
                   {avatarInitials}
                 </span>
@@ -305,7 +306,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
 
                 <div className="bg-gray-50 rounded-lg p-4">
                   <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 rounded-full bg-gray-400 flex items-center justify-center">
+                    <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center">
                       <span className="text-white font-medium text-sm">PT</span>
                     </div>
                     <div>
@@ -320,6 +321,9 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* MTDRB Go customer app */}
+            {member.id && <MemberAppAccess memberId={member.id} memberName={memberName} />}
 
             {/* Notes */}
             {member.notes && (

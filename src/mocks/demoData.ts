@@ -1186,7 +1186,60 @@ export const DEMO_SUBSCRIPTIONS = [
 ];
 
 /** All demo tables keyed by Supabase table name */
+// Requests sent from the MTDRB Go customer app (join from the marketplace;
+// renew / freeze / cancel from members who connected the app).
+export const DEMO_JOIN_REQUESTS = [
+  {
+    id: "a1000000-0000-0000-0000-000000000001",
+    tenant_id: DEMO_TENANT_ID,
+    user_id: "demo-customer-1",
+    first_name: "Layla",
+    last_name: "Haddad",
+    email: "layla@email.demo",
+    phone: "+966 55 300 3001",
+    plan_id: "90000000-0000-0000-0000-000000000001",
+    message: "I work near the gym and would like to start next week, mostly evening classes.",
+    status: "pending",
+    member_id: null,
+    response_note: null,
+    created_at: d(-1, 18, 20),
+  },
+  {
+    id: "a1000000-0000-0000-0000-000000000002",
+    tenant_id: DEMO_TENANT_ID,
+    user_id: "demo-customer-2",
+    first_name: "Yousef",
+    last_name: "Nasser",
+    email: "yousef@email.demo",
+    phone: null,
+    plan_id: null,
+    message: null,
+    status: "declined",
+    member_id: null,
+    response_note: "We are full for personal training this month.",
+    created_at: d(-9, 10, 5),
+  },
+];
+
+export const DEMO_MEMBERSHIP_REQUESTS = [
+  {
+    id: "a2000000-0000-0000-0000-000000000001",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: "30000000-0000-0000-0000-000000000002",
+    user_id: "demo-customer-3",
+    kind: "freeze",
+    plan_id: null,
+    note: "Travelling for two weeks in the spring.",
+    status: "pending",
+    response_note: null,
+    created_at: d(-2, 9, 40),
+  },
+];
+
 export const DEMO_TABLES: Record<string, unknown[]> = {
+  join_requests: DEMO_JOIN_REQUESTS,
+  membership_requests: DEMO_MEMBERSHIP_REQUESTS,
+  marketplace_profiles: [],
   tenants: [{ id: DEMO_TENANT_ID, name: "MTDRB Fitness", created_at: d(-365) }],
   memberships: DEMO_MEMBERSHIPS,
   branches: DEMO_BRANCHES,

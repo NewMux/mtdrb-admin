@@ -66,3 +66,10 @@ verify_jwt = false
 # They authenticate with their own device key (hashed in the database); the function
 # never trusts a gym id from the request.
 verify_jwt = false
+
+[functions.apple-subscription-sync]
+# Called by RevenueCat's webhook (no Supabase session; it sends the Authorization
+# value configured in RevenueCat, checked against REVENUECAT_WEBHOOK_AUTH) and by
+# the MTDRB Go app after a purchase (the function verifies that JWT itself).
+# Subscription state is always re-read from RevenueCat's API, never the body.
+verify_jwt = false
