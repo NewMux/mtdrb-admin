@@ -141,8 +141,12 @@ trainers, customer app and marketplace"). When touching it:
   table. `members.user_id` is set only by `portal_claim_invite()` and
   `join_request_accept()` (the `members_user_link_guard` trigger enforces it); never let
   the browser write it.
-- `marketplace_search()` / `marketplace_profile()` are callable by `anon`: anything added
-  to their output is public. Never return member, invoice or contact data from them.
+- `marketplace_search()` / `marketplace_profile()` / `marketplace_cities()` are callable by
+  `anon`: anything added to their output is public. Never return member, invoice or contact
+  data from them. Ratings are stars only (no review text) and their average is published
+  from three ratings up (`marketplace_rating_stats`); keep both rules.
+- Listing photos live in the public `marketplace-media` bucket under `listings/<tenant id>/`,
+  and `marketplace_profiles_touch` refuses a `cover_path`/`logo_path` outside that folder.
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change

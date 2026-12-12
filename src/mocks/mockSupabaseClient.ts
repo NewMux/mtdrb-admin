@@ -689,10 +689,21 @@ export function createMockSupabaseClient() {
       },
     },
     storage: {
-      from: () => ({
-        upload: async () => ({ data: { path: "mock/path.jpg" }, error: null }),
+      // Uploaded files stay in this tab as object URLs, so a photo picked in the
+      // demo shows up where the app would show the stored one.
+      from: (bucket: string) => ({
+        upload: async (path: string, file?: Blob) => {
+          if (file && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+            demoFiles().set(`${bucket}/${path}`, URL.createObjectURL(file));
+          }
+          return { data: { path }, error: null };
+        },
+        remove: async (paths: string[]) => {
+          for (const path of paths) demoFiles().delete(`${bucket}/${path}`);
+          return { data: [], error: null };
+        },
         getPublicUrl: (path: string) => ({
-          data: { publicUrl: `https://placeholder.demo/${path}` },
+          data: { publicUrl: demoFiles().get(`${bucket}/${path}`) ?? DEMO_MISSING_FILE },
         }),
       }),
     },
@@ -700,3 +711,14 @@ export function createMockSupabaseClient() {
 }
 
 export type MockSupabaseClient = ReturnType<typeof createMockSupabaseClient>;
+
+// A file uploaded before the last reload is gone from the demo: show a plain
+// grey tile rather than fetching anything.
+const DEMO_MISSING_FILE =
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="#cbd5e1"/></svg>');
+
+let demoFileUrls: Map<string, string> | null = null;
+function demoFiles(): Map<string, string> {
+  demoFileUrls ??= new Map();
+  return demoFileUrls;
+}

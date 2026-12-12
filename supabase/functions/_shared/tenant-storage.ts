@@ -13,6 +13,7 @@ export const TENANT_STORAGE_FOLDERS: ReadonlyArray<{ bucket: string; folder: str
   { bucket: "gym-logos", folder: "logos" },
   { bucket: "profile-pictures", folder: "profile-pictures" },
   { bucket: "trainer-documents", folder: "documents" },
+  { bucket: "marketplace-media", folder: "listings" },
 ];
 
 export interface StorageEntry {

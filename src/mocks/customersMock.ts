@@ -31,6 +31,10 @@ const note = (value: unknown): string | null => (typeof value === "string" && va
 
 export function mockCustomersRpc(name: string, args: Record<string, unknown> = {}, tables: MockTables): MockResult | undefined {
   switch (name) {
+    // A sample summary: the demo gym's clients have rated it in the app.
+    case "marketplace_my_ratings":
+      return ok({ rating_avg: 4.6, rating_count: 23, by_stars: [16, 5, 1, 1, 0] });
+
     case "customer_request_counts":
       return ok({
         join: tables.rows("join_requests").filter((r) => r.status === "pending").length,

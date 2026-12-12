@@ -1194,6 +1194,26 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   `marketplace_profile()` are open to `anon` and return listing fields, plan names
   and prices, and the first names and specialties of its trainers; never member data. "Request to join" creates a
   `join_requests` row.
+- **Storefront (migration `20261212090000_marketplace_storefront.sql`).** The app's
+  Discover tab is laid out like a delivery app: a city picker, search, category
+  tiles, offer banners, rails (top rated, online coaching, new) and cards with a
+  cover photo, logo, rating and offer. Listings carry `cover_path`, `logo_path`
+  (files in the public **`marketplace-media`** bucket under
+  `listings/<tenant id>/`; only that business's admin can write there, and the
+  database refuses a path in another folder) and a 60-character `offer`.
+  Without a cover photo the app draws artwork from the specialties. Gym deletion
+  removes the folder with the gym's other files.
+- **Ratings.** Customers rate a business 1-5 stars through `portal_rate()`, only
+  while their account is linked to one of its member rows and never as its
+  staff. There is no written review, so there is no user-generated text to
+  moderate. `marketplace_ratings` has no browser privileges; the average is
+  published only from three ratings, so a single customer's rating can't be read
+  off a listing. The admin sees the split by stars in **Settings → Marketplace**
+  (`marketplace_my_ratings()`). Ratings come from linked members, whom the gym
+  itself creates, so treat them as member feedback rather than audited reviews.
+- **Look around first.** The app's sign-in screen links to `/explore`, the same
+  Discover screens without an account; asking to join sends the person to sign
+  in.
 - **Requests inbox.** **Members → Requests** lists join requests and members'
   renew / freeze / cancel requests; staff accept (picking or creating the member
   row) or decline with a note. These, and creating app codes, need

@@ -40,6 +40,31 @@ test.describe("customer app: marketplace listing", () => {
     await expect(page.getByRole("checkbox", { name: /show in the marketplace/i })).toBeChecked();
   });
 
+  test("photos, an offer and the members' ratings", async ({ page }) => {
+    await openPage(page, "/dashboard/settings?tab=marketplace");
+    const preview = page.getByTestId("marketplace-preview");
+    await expect(preview).toContainText(/no cover photo/i);
+
+    await page.getByRole("textbox", { name: /^offer$/i }).fill("First week free");
+    await expect(preview).toContainText("First week free");
+
+    // A wrong file type is refused before upload; a PNG is shown in the preview.
+    await page.getByLabel(/upload cover photo/i).setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+    await expect(page.getByRole("alert")).toContainText(/jpeg, png or webp/i);
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await page.getByLabel(/upload cover photo/i).setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png });
+    await expect(preview.getByRole("img", { name: /cover photo/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /remove cover photo/i })).toBeVisible();
+
+    await expect(page.getByRole("heading", { name: /ratings from your members/i })).toBeVisible();
+    await expect(page.getByText(/4\.6 out of 5/)).toBeVisible();
+
+    await page.getByRole("button", { name: /save listing/i }).click();
+    await expect(page.getByText(/marketplace listing saved/i)).toBeVisible();
+    await openPage(page, "/dashboard/settings?tab=marketplace");
+    await expect(page.getByRole("textbox", { name: /^offer$/i })).toHaveValue("First week free");
+  });
+
   test("a format must be chosen", async ({ page }) => {
     await openPage(page, "/dashboard/settings?tab=marketplace");
     await page.getByRole("checkbox", { name: /^in person$/i }).uncheck();

@@ -6,6 +6,10 @@ import {
   parseMarketplaceProfile,
   parseMembershipRequest,
   splitList,
+  marketplacePhotoPath,
+  marketplacePhotoProblem,
+  parseMarketplaceProfile,
+  parseMarketplaceRatings,
   toMarketplaceRow,
   validateMarketplaceProfile,
 } from "./customers";
@@ -49,6 +53,33 @@ describe("marketplace profile", () => {
     expect(validateMarketplaceProfile({ ...EMPTY_MARKETPLACE_PROFILE, priceFrom: Number.NaN })).toContain("priceInvalid");
     expect(validateMarketplaceProfile({ ...EMPTY_MARKETPLACE_PROFILE, offersInPerson: false })).toContain("noFormat");
     expect(validateMarketplaceProfile({ ...EMPTY_MARKETPLACE_PROFILE, headline: "x".repeat(121) })).toContain("headlineTooLong");
+    expect(validateMarketplaceProfile({ ...EMPTY_MARKETPLACE_PROFILE, offer: "x".repeat(61) })).toContain("offerTooLong");
+    expect(validateMarketplaceProfile({ ...EMPTY_MARKETPLACE_PROFILE, offer: "First week free" })).toEqual([]);
+  });
+
+  it("keeps photos and the offer", () => {
+    const parsed = parseMarketplaceProfile({ cover_path: "listings/t1/cover-a.jpg", logo_path: null, offer: "First week free" });
+    expect(parsed).toMatchObject({ coverPath: "listings/t1/cover-a.jpg", logoPath: null, offer: "First week free" });
+    const row = toMarketplaceRow("t1", { ...EMPTY_MARKETPLACE_PROFILE, coverPath: "listings/t1/c.jpg", offer: "  " });
+    expect(row).toMatchObject({ cover_path: "listings/t1/c.jpg", logo_path: null, offer: null });
+  });
+
+  it("accepts only photos the bucket accepts, under the gym's own folder", () => {
+    expect(marketplacePhotoProblem({ type: "image/jpeg", size: 1000 })).toBeNull();
+    expect(marketplacePhotoProblem({ type: "image/gif", size: 1000 })).toBe("photoWrongType");
+    expect(marketplacePhotoProblem({ type: "image/png", size: 6 * 1024 * 1024 })).toBe("photoTooBig");
+    expect(marketplacePhotoPath("t1", "cover", "image/png", "ab-12/../x")).toBe("listings/t1/cover-ab12x.png");
+    expect(marketplacePhotoPath("t1", "logo", "image/jpeg", "z")).toMatch(/^listings\/t1\/logo-z\.jpg$/);
+    // The same rule the database applies to cover_path / logo_path.
+    expect(marketplacePhotoPath("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "cover", "image/webp", "f3c1e2d4-0000-4000-8000-000000000000")).toMatch(
+      /^listings\/[0-9a-fA-F-]{36}\/[A-Za-z0-9._-]{1,120}$/,
+    );
+  });
+
+  it("reads the ratings summary", () => {
+    expect(parseMarketplaceRatings({ rating_avg: "4.6", rating_count: 23, by_stars: [16, 5, 1, 1, 0] })).toEqual({ average: 4.6, count: 23, byStars: [16, 5, 1, 1, 0] });
+    expect(parseMarketplaceRatings({ rating_avg: null, rating_count: 2, by_stars: null })).toEqual({ average: null, count: 2, byStars: null });
+    expect(parseMarketplaceRatings(null)).toEqual({ average: null, count: 0, byStars: null });
   });
 
   it("writes blanks as nulls and codes in upper case", () => {

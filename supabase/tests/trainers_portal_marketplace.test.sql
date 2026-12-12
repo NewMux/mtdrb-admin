@@ -460,7 +460,7 @@ SELECT test.ok(NOT has_table_privilege('authenticated', 'public.marketplace_prof
 
 SELECT test.ok(has_function_privilege('anon', p, 'EXECUTE') AND has_function_privilege('authenticated', p, 'EXECUTE'), p || ': public')
 FROM unnest(ARRAY[
-  'public.marketplace_search(text, text, text, text, text, boolean, integer, integer)',
+  'public.marketplace_search(text, text, text, text, text, boolean, integer, integer, text, boolean)',
   'public.marketplace_profile(uuid)'
 ]) AS p;
 SELECT test.ok(NOT has_function_privilege('anon', p, 'EXECUTE') AND has_function_privilege('authenticated', p, 'EXECUTE'), p || ': signed-in only')

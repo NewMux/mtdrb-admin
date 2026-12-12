@@ -27,8 +27,16 @@ type Query = PromiseLike<{ data: unknown; error: DbError }> & {
   limit: (n: number) => Query;
   maybeSingle: () => Query;
 };
+type StorageResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as {
   rpc: (fn: string, args?: Record<string, unknown>) => RpcResult;
+  storage: {
+    from: (bucket: string) => {
+      upload: (path: string, file: Blob, options?: { contentType?: string; upsert?: boolean }) => StorageResult;
+      remove: (paths: string[]) => StorageResult;
+      getPublicUrl: (path: string) => { data: { publicUrl: string } };
+    };
+  };
   from: (table: string) => {
     select: (columns: string) => Query;
     upsert: (row: Record<string, unknown>, options?: { onConflict?: string }) => Query;
@@ -71,6 +79,11 @@ export interface MarketplaceProfile {
   offersOnline: boolean;
   showPlans: boolean;
   acceptingClients: boolean;
+  /** Files in the public marketplace-media bucket, under listings/<tenant id>/ */
+  coverPath: string | null;
+  logoPath: string | null;
+  /** A short line such as "First week free", shown as a tag in the app */
+  offer: string;
 }
 
 export const EMPTY_MARKETPLACE_PROFILE: MarketplaceProfile = {
@@ -87,6 +100,9 @@ export const EMPTY_MARKETPLACE_PROFILE: MarketplaceProfile = {
   offersOnline: false,
   showPlans: true,
   acceptingClients: true,
+  coverPath: null,
+  logoPath: null,
+  offer: "",
 };
 
 export function parseMarketplaceProfile(row: unknown): MarketplaceProfile | null {
@@ -105,6 +121,9 @@ export function parseMarketplaceProfile(row: unknown): MarketplaceProfile | null
     offersOnline: row.offers_online === true,
     showPlans: row.show_plans !== false,
     acceptingClients: row.accepting_clients !== false,
+    coverPath: str(row.cover_path),
+    logoPath: str(row.logo_path),
+    offer: str(row.offer) ?? "",
   };
 }
 
@@ -134,6 +153,7 @@ export function validateMarketplaceProfile(p: MarketplaceProfile): string[] {
   if (p.currency && !/^[A-Z]{3}$/.test(p.currency)) errors.push("currencyInvalid");
   if (p.priceFrom !== null && (!Number.isFinite(p.priceFrom) || p.priceFrom < 0)) errors.push("priceInvalid");
   if (!p.offersInPerson && !p.offersOnline) errors.push("noFormat");
+  if (p.offer.trim().length > 60) errors.push("offerTooLong");
   return errors;
 }
 
@@ -154,6 +174,9 @@ export function toMarketplaceRow(tenantId: string, p: MarketplaceProfile): Recor
     offers_online: p.offersOnline,
     show_plans: p.showPlans,
     accepting_clients: p.acceptingClients,
+    cover_path: p.coverPath,
+    logo_path: p.logoPath,
+    offer: blank(p.offer),
   };
 }
 
@@ -166,6 +189,69 @@ export async function fetchMarketplaceProfile(tenantId: string): Promise<Marketp
 export async function saveMarketplaceProfile(tenantId: string, profile: MarketplaceProfile): Promise<void> {
   const { error } = await client.from("marketplace_profiles").upsert(toMarketplaceRow(tenantId, profile), { onConflict: "tenant_id" });
   if (error) fail(error);
+}
+
+// --- Listing photos --------------------------------------------------------------
+
+export const MARKETPLACE_MEDIA_BUCKET = "marketplace-media";
+export const MARKETPLACE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MARKETPLACE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export type MarketplacePhotoKind = "cover" | "logo";
+
+/** Why a file can't be used, as an i18n key under customers.marketplace, or null. */
+export function marketplacePhotoProblem(file: { type: string; size: number }): "photoWrongType" | "photoTooBig" | null {
+  if (!(MARKETPLACE_PHOTO_TYPES as readonly string[]).includes(file.type)) return "photoWrongType";
+  if (file.size > MARKETPLACE_PHOTO_MAX_BYTES) return "photoTooBig";
+  return null;
+}
+
+/** listings/<tenant id>/<kind>-<random>.<ext>: the only paths the database accepts for a listing. */
+export function marketplacePhotoPath(tenantId: string, kind: MarketplacePhotoKind, type: string, random: string): string {
+  const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+  return `listings/${tenantId}/${kind}-${random.replace(/[^A-Za-z0-9]/g, "").slice(0, 24)}.${ext}`;
+}
+
+export async function uploadMarketplacePhoto(tenantId: string, kind: MarketplacePhotoKind, file: File): Promise<string> {
+  const path = marketplacePhotoPath(tenantId, kind, file.type, crypto.randomUUID());
+  const { error } = await client.storage.from(MARKETPLACE_MEDIA_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) fail(error);
+  return path;
+}
+
+/** Best effort: a replaced or removed photo. */
+export async function removeMarketplacePhoto(path: string | null): Promise<void> {
+  if (!path) return;
+  try {
+    await client.storage.from(MARKETPLACE_MEDIA_BUCKET).remove([path]);
+  } catch {
+    // an orphaned photo is harmless
+  }
+}
+
+export function marketplacePhotoUrl(path: string | null): string | null {
+  return path ? client.storage.from(MARKETPLACE_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl : null;
+}
+
+// --- Ratings from the gym's own clients ------------------------------------------
+
+export interface MarketplaceRatings {
+  /** Published only from three ratings up */
+  average: number | null;
+  count: number;
+  /** Count of 5, 4, 3, 2 and 1 star ratings (null under three ratings) */
+  byStars: number[] | null;
+}
+
+export function parseMarketplaceRatings(raw: unknown): MarketplaceRatings {
+  const row = isRecord(raw) ? raw : {};
+  const stars = Array.isArray(row.by_stars) ? row.by_stars.map((n) => num(n) ?? 0) : null;
+  return { average: num(row.rating_avg), count: num(row.rating_count) ?? 0, byStars: stars && stars.length === 5 ? stars : null };
+}
+
+export async function fetchMarketplaceRatings(): Promise<MarketplaceRatings> {
+  const { data, error } = await client.rpc("marketplace_my_ratings");
+  if (error) fail(error);
+  return parseMarketplaceRatings(data);
 }
 
 // --- Requests from customers ---------------------------------------------------

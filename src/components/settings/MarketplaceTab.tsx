@@ -7,10 +7,17 @@ import { useRemoteData } from "../../hooks/useRemoteData";
 import {
   EMPTY_MARKETPLACE_PROFILE,
   fetchMarketplaceProfile,
+  fetchMarketplaceRatings,
+  marketplacePhotoProblem,
+  marketplacePhotoUrl,
+  removeMarketplacePhoto,
   saveMarketplaceProfile,
   splitList,
+  uploadMarketplacePhoto,
   validateMarketplaceProfile,
+  type MarketplacePhotoKind,
   type MarketplaceProfile,
+  type MarketplaceRatings,
 } from "../../api/customers";
 
 // Settings > Marketplace: how the gym appears in the MTDRB Go app's directory,
@@ -40,6 +47,11 @@ export default function MarketplaceTab() {
   const [priceText, setPriceText] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [errors, setErrors] = React.useState<string[]>([]);
+  const [uploading, setUploading] = React.useState<MarketplacePhotoKind | null>(null);
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
+  // The photos as stored, so the ones replaced or removed can be deleted after a save.
+  const stored = React.useRef<{ cover: string | null; logo: string | null }>({ cover: null, logo: null });
+  const ratings = useRemoteData(async () => (isAdmin ? fetchMarketplaceRatings() : null), [isAdmin, tenantId]);
 
   // Start from the stored listing, or an empty one in the gym's own country and currency.
   React.useEffect(() => {
@@ -49,6 +61,7 @@ export default function MarketplaceTab() {
       countryCode: (config.country || "").toUpperCase(),
       currency: (config.currency || "").toUpperCase(),
     };
+    stored.current = { cover: base.coverPath, logo: base.logoPath };
     setForm(base);
     setSpecialtiesText(base.specialties.join(", "));
     setLanguagesText(base.languages.join(", "));
@@ -90,6 +103,8 @@ export default function MarketplaceTab() {
     setSaving(true);
     try {
       await saveMarketplaceProfile(tenantId, next);
+      if (stored.current.cover !== next.coverPath) void removeMarketplacePhoto(stored.current.cover);
+      if (stored.current.logo !== next.logoPath) void removeMarketplacePhoto(stored.current.logo);
       toast.success(t("toasts.marketplaceSaved"));
       refresh();
     } catch (e) {
@@ -100,6 +115,58 @@ export default function MarketplaceTab() {
   };
 
   const disabled = !isAdmin || saving;
+
+  const onPhoto = (kind: MarketplacePhotoKind) => async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !tenantId) return;
+    const problem = marketplacePhotoProblem(file);
+    setPhotoError(problem);
+    if (problem) return;
+    setUploading(kind);
+    try {
+      const path = await uploadMarketplacePhoto(tenantId, kind, file);
+      set(kind === "cover" ? "coverPath" : "logoPath", path);
+    } catch {
+      toast.error(t("toasts.marketplacePhotoFailed"));
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const coverUrl = marketplacePhotoUrl(form.coverPath);
+  const logoUrl = marketplacePhotoUrl(form.logoPath);
+  const previewName = config.business?.legalName?.trim() || t("customers.marketplace.previewName");
+  const photoButton = (kind: MarketplacePhotoKind, hasPhoto: boolean) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-xl focus-within:ring-2 focus-within:ring-sky-500">
+        <label
+          htmlFor={`mp-${kind}`}
+          className={`inline-block rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 dark:border-gray-600 dark:text-gray-100 ${disabled || uploading ? "opacity-60" : "cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"}`}
+        >
+          {uploading === kind ? t("customers.marketplace.uploading") : t(kind === "cover" ? "customers.marketplace.uploadCover" : "customers.marketplace.uploadLogo")}
+        </label>
+        <input
+          id={`mp-${kind}`}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={disabled || uploading !== null}
+          onChange={onPhoto(kind)}
+        />
+      </div>
+      {hasPhoto && (
+        <button
+          type="button"
+          disabled={disabled}
+          className="rounded-xl px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950"
+          onClick={() => set(kind === "cover" ? "coverPath" : "logoPath", null)}
+        >
+          {t(kind === "cover" ? "customers.marketplace.removeCover" : "customers.marketplace.removeLogo")}
+        </button>
+      )}
+    </div>
+  );
 
   const checkbox = (key: "published" | "offersInPerson" | "offersOnline" | "showPlans" | "acceptingClients", label: string, hint?: string) => (
     <label className="flex items-start gap-3">
@@ -126,6 +193,61 @@ export default function MarketplaceTab() {
       </div>
 
       {checkbox("published", t("customers.marketplace.published"), t("customers.marketplace.publishedHint"))}
+
+      <section aria-labelledby="mp-looks" className="grid gap-6 md:grid-cols-2">
+        <div>
+          <h4 id="mp-looks" className="text-sm font-semibold text-gray-900 dark:text-white">{t("customers.marketplace.looks")}</h4>
+          <p className={hintClass}>{t("customers.marketplace.looksHint")}</p>
+          <div className="mt-3 max-w-sm overflow-hidden rounded-2xl bg-white shadow-md ring-1 ring-gray-200" data-testid="marketplace-preview">
+            <div className="relative h-40 bg-slate-800">
+              {coverUrl ? (
+                <img src={coverUrl} alt={t("customers.marketplace.coverPhoto")} className="h-full w-full object-cover" />
+              ) : (
+                <p className="flex h-full items-center justify-center px-6 text-center text-xs text-slate-200">{t("customers.marketplace.noCover")}</p>
+              )}
+              {form.offer.trim() && (
+                <span className="absolute start-3 top-3 max-w-[85%] truncate rounded-lg bg-orange-700 px-2 py-1 text-xs font-bold text-white">{form.offer.trim()}</span>
+              )}
+              <div className="absolute -bottom-6 start-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 shadow">
+                {logoUrl ? (
+                  <img src={logoUrl} alt={t("customers.marketplace.logo")} className="h-full w-full rounded-lg object-cover" />
+                ) : (
+                  <span className="text-sm font-bold text-sky-700">{previewName.slice(0, 2).toUpperCase()}</span>
+                )}
+              </div>
+            </div>
+            <div className="px-4 pb-4 pt-8">
+              <p className="truncate font-semibold text-gray-900">{previewName}</p>
+              {form.headline.trim() && <p className="truncate text-sm text-gray-600">{form.headline.trim()}</p>}
+              <p className="mt-1 text-xs font-medium text-gray-600">{[t("customers.marketplace.previewKind"), form.city.trim()].filter(Boolean).join(" · ")}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <p className={labelClass}>{t("customers.marketplace.coverPhoto")}</p>
+            <p className={`${hintClass} mb-2`}>{t("customers.marketplace.coverHint")}</p>
+            {photoButton("cover", Boolean(form.coverPath))}
+          </div>
+          <div>
+            <p className={labelClass}>{t("customers.marketplace.logo")}</p>
+            <p className={`${hintClass} mb-2`}>{t("customers.marketplace.logoHint")}</p>
+            {photoButton("logo", Boolean(form.logoPath))}
+          </div>
+          {photoError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{t(`customers.marketplace.${photoError}`)}</p>}
+          <p className={hintClass}>{t("customers.marketplace.photosSaveNote")}</p>
+          <div>
+            <label htmlFor="mp-offer" className={labelClass}>{t("customers.marketplace.offer")}</label>
+            <input id="mp-offer" className={`mt-1 ${inputClass}`} maxLength={60} disabled={disabled} aria-describedby="mp-offer-hint"
+              placeholder={t("customers.marketplace.offerPlaceholder")}
+              value={form.offer} onChange={(e) => set("offer", e.target.value)} />
+            <p id="mp-offer-hint" className={hintClass}>{t("customers.marketplace.offerHint")}</p>
+          </div>
+        </div>
+      </section>
+
+      {isAdmin && <RatingsSummary ratings={ratings.data} failed={Boolean(ratings.error)} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
@@ -197,5 +319,45 @@ export default function MarketplaceTab() {
         </button>
       )}
     </form>
+  );
+}
+
+function RatingsSummary({ ratings, failed }: { ratings: MarketplaceRatings | null | undefined; failed: boolean }) {
+  const { t } = useTranslation();
+  if (failed) return <p className="text-sm text-gray-600 dark:text-gray-400">{t("customers.marketplace.ratingsFailed")}</p>;
+  if (!ratings) return null;
+  const top = Math.max(1, ...(ratings.byStars ?? [0]));
+  return (
+    <section aria-labelledby="mp-ratings" className="rounded-2xl border border-gray-200 p-4 dark:border-gray-700">
+      <h4 id="mp-ratings" className="text-sm font-semibold text-gray-900 dark:text-white">{t("customers.marketplace.ratingsTitle")}</h4>
+      {ratings.average !== null ? (
+        <div className="mt-3 grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+          <div>
+            <p className="text-3xl font-bold text-gray-900 dark:text-white">
+              <span aria-hidden="true" className="text-amber-500">★ </span>
+              {t("customers.marketplace.ratingsAverage", { average: ratings.average.toFixed(1) })}
+            </p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("customers.marketplace.ratingsFrom", { count: ratings.count })}</p>
+          </div>
+          {ratings.byStars && (
+            <ul className="space-y-1">
+              {ratings.byStars.map((n, i) => (
+                <li key={i} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+                  <span className="w-16 shrink-0">{t("customers.marketplace.ratingsStars", { stars: 5 - i })}</span>
+                  <span className="h-2 flex-1 rounded-full bg-gray-200 dark:bg-gray-700">
+                    <span className="block h-2 rounded-full bg-amber-500" style={{ width: `${Math.round((n / top) * 100)}%` }} />
+                  </span>
+                  <span className="w-8 shrink-0 text-end">{n}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          {ratings.count > 0 ? t("customers.marketplace.ratingsNotEnough", { count: ratings.count }) : t("customers.marketplace.ratingsNone")}
+        </p>
+      )}
+    </section>
   );
 }
