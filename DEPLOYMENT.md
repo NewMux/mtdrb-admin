@@ -1278,6 +1278,14 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   only when their `trainers` row has `metadata.user_id` set to their login, and
   this dashboard has no field for that yet, so coaches currently see the whole
   day.
+- **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
+  the six Gulf countries: a new trainer business, a listing and Discover offer only
+  Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows
+  the country (BHD, KWD, OMR, QAR, SAR, AED). Nothing changed in the database for
+  it; this dashboard still allows any country and currency, and a business made
+  with another currency keeps it in the app. The app translates labels only:
+  values it writes stay in English, notably expense categories ("Equipment",
+  "Rent", ...), which this dashboard reads from the same `expenses` rows.
 - Limits: 200 app codes per business per hour, 10 code attempts per customer per
   hour, 10 join requests per customer per day, 60 bookings per hour, 20 change
   requests per day (`check_rate_limit`).

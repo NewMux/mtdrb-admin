@@ -162,6 +162,11 @@ trainers, customer app and marketplace"). When touching it:
   hiding something is not the protection - RLS and `has_permission()` are. Never sell
   or link to a gym's MTDRB plan from the app (App Store guideline 3.1.3(c)): an
   unentitled gym sees only the neutral `/setup/inactive` screen.
+- The app is in English and Arabic (right to left) for the six Gulf countries. Every
+  sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
+  its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
+  that is not wrapped or has no Arabic. Values the app stores stay in English (expense
+  categories are shared with this dashboard); translate only their labels.
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
