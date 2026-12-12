@@ -1,4 +1,5 @@
--- Tests for 20261213090000_fitness_tracking.sql: rep and calorie tracking.
+-- Tests for 20261213090000_fitness_tracking.sql (rep and calorie tracking) and
+-- 20261213100000_food_barcodes.sql (barcodes on food entries).
 -- Same setup as the other files here (shim + schema + ALL migrations), then
 --   psql -X -v ON_ERROR_STOP=1 -f supabase/tests/fitness_tracking.test.sql
 -- Everything runs in one transaction that is rolled back.
@@ -146,6 +147,25 @@ SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 SELECT public.portal_food_delete(test.id('chicken'));
 SELECT test.ok((SELECT jsonb_array_length(public.portal_fitness_day(current_date) -> 'food')) = 1, 'the owner deletes an entry');
 SELECT public.portal_food_add(current_date, 'lunch', 'Chicken rice', 650, 45, 80, 12);
+
+-- ==========================================================================
+-- 1b. Barcodes: the person's own memory of a scanned product
+-- ==========================================================================
+SELECT test.become('00000000-0000-0000-0000-0000000000c3');
+SELECT test.ok(public.portal_food_barcode('6281007012345') IS NULL, 'an unknown barcode returns nothing');
+SELECT public.portal_food_add(current_date - 2, 'breakfast', 'Laban up', 120, 6, 9, 6, '6281007012345');
+SELECT public.portal_food_add(current_date - 1, 'snack', 'Greek yoghurt', 150, 15, 8, 6, ' 6281007012345 ');
+SELECT public.portal_food_add(current_date, 'snack', 'Apple', 80);
+SELECT test.ok((SELECT public.portal_food_barcode('6281007012345') ->> 'name') = 'Greek yoghurt', 'a barcode returns what was logged last time');
+SELECT test.ok((SELECT (public.portal_food_barcode('6281007012345') ->> 'calories')::integer) = 150
+           AND (SELECT (public.portal_food_barcode('6281007012345') ->> 'last_eaten')::date) = current_date - 1, 'with its numbers and date');
+SELECT test.expect_err($q$SELECT public.portal_food_add(current_date, 'snack', 'Bar', 200, NULL, NULL, NULL, '12AB')$q$, '22023', '8 to 14 digits', 'a barcode is digits only');
+SELECT test.expect_err($q$SELECT public.portal_food_barcode('123')$q$, '22023', '8 to 14 digits', 'and the lookup checks it too');
+SELECT test.become('00000000-0000-0000-0000-0000000000c2');
+SELECT test.ok(public.portal_food_barcode('6281007012345') IS NULL, 'another person''s scans are not shared');
+SELECT test.become_anon();
+SELECT test.expect_err($q$SELECT public.portal_food_barcode('6281007012345')$q$, '42501', NULL, 'signed-out people cannot look one up');
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 
 -- ==========================================================================
 -- 2. Own workouts and sets
@@ -298,8 +318,10 @@ SELECT test.ok((SELECT jsonb_array_length(public.member_fitness('22222222-0000-0
 -- Deleting an account removes its log.
 RESET ROLE;
 DELETE FROM auth.users WHERE id = '00000000-0000-0000-0000-0000000000c1';
-SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.fitness_food) AND NOT EXISTS (SELECT 1 FROM public.fitness_goals)
+SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.fitness_food WHERE user_id = '00000000-0000-0000-0000-0000000000c1')
+           AND NOT EXISTS (SELECT 1 FROM public.fitness_goals)
            AND NOT EXISTS (SELECT 1 FROM public.fitness_workouts WHERE user_id IS NOT NULL), 'deleting the account deletes the food, target and own workouts');
+SELECT test.ok((SELECT count(*) FROM public.fitness_food WHERE user_id = '00000000-0000-0000-0000-0000000000c3') = 3, 'and leaves other people''s log alone');
 
 -- ==========================================================================
 -- 6. Privileges

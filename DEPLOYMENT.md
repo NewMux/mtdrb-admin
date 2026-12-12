@@ -1237,8 +1237,23 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     record until the business deletes it. Deleting a business deletes its sessions.
   - Limits: 600 writes an hour per person or business, 100 food entries and 20
     workouts per day, 100 sets per workout, dates from 2000 up to tomorrow, and
-    ranges of at most 93 days. Weights are in kilograms; there is no food database
-    and no Apple Health link.
+    ranges of at most 93 days. Weights are in kilograms, and there is no Apple
+    Health link.
+  - **Barcode scanning (migration `20261213100000_food_barcodes.sql`).** In Add
+    food, the customer scans a pack (or types its number). The phone looks the
+    barcode up in [Open Food Facts](https://world.openfoodfacts.org), a free,
+    crowd-sourced database, by calling its public API directly. Only the barcode
+    is sent, never the user's identity, and no key is needed. A product found
+    there comes with its figures per 100 g. The customer then picks a portion
+    (one serving, 100 g or their own amount), and the app shows the required
+    attribution (the data is under the Open Database Licence). Whatever is
+    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits).
+    `portal_food_barcode()` returns the caller's **own** latest entry for a
+    barcode, so a product missing from Open Food Facts only has to be typed in
+    once. That memory is personal: it is never shared between customers, and is
+    not part of what a shared log shows. If Open Food Facts lacks too many
+    regional products, a paid database (Nutritionix, FatSecret, Edamam) can be
+    put behind an Edge Function later; keep its key in Edge Function secrets.
   - There is no web view of a member's training log in this dashboard yet; it
     lives in the app.
 - **Look around first.** The app's sign-in screen links to `/explore`, the same
@@ -1290,7 +1305,7 @@ field defensively). **Confirm with a sandbox purchase before launch.**
 **Setup**
 
 1. Apply the migrations with the rest (`supabase db push`): `20261211090000`,
-   `20261212090000` and `20261213090000`.
+   `20261212090000`, `20261213090000` and `20261213100000`.
 2. Secrets and deploy (`verify_jwt = false` is already in `supabase/config.toml`;
    the function checks the JWT or the webhook value itself):
 

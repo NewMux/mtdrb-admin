@@ -153,6 +153,9 @@ trainers, customer app and marketplace"). When touching it:
   customer's own log stays private unless they share it with a membership
   (`fitness_shares`), and a share must follow the app link (`members_fitness_share_cleanup`);
   never let staff read it without one, and never return it from a `marketplace_*` function.
+  The barcode memory (`portal_food_barcode`) answers from the caller's own entries only;
+  don't make it a shared product catalogue (one person's typed-in figures are not checked),
+  and the app sends only the barcode to Open Food Facts, never who is asking.
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
