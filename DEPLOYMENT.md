@@ -194,7 +194,8 @@ The database rules are tested in SQL (`supabase/tests/*.test.sql`): row level
 security and cross-tenant isolation (`tenant_isolation`), the platform console,
 subscription and billing guards (`cancel_subscription`, `past_due_grace`,
 `extra_locations`, `self_serve_entitlement`, `account_deletion`,
-`multiple_taxes`) and POS money (`pos_currency_decimals`). CI runs them on every
+`multiple_taxes`), POS money (`pos_currency_decimals`) and the MTDRB Go side
+(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`). CI runs them on every
 pull request in a throwaway Postgres 16; locally:
 
 ```
@@ -1211,6 +1212,35 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   off a listing. The admin sees the split by stars in **Settings → Marketplace**
   (`marketplace_my_ratings()`). Ratings come from linked members, whom the gym
   itself creates, so treat them as member feedback rather than audited reviews.
+- **Rep and calorie tracking (migration `20261213090000_fitness_tracking.sql`).**
+  The app's **Track** tab lets a customer log food by meal (name, calories, and
+  optional protein / carbs / fat) against a daily calorie target, and workouts as
+  sets of reps × kg, with an exercise's history and best set. A trainer logs the
+  sets of a session from the client's profile (**Training log**); the customer
+  sees those read-only, labelled with the business's name.
+  - The five tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
+    `fitness_goals`, `fitness_shares`) have **no browser privileges at all**.
+    Customers reach their own log only through the `portal_fitness_*`,
+    `portal_food_*`, `portal_workout_*` and `portal_exercise_history` functions
+    (which read `auth.uid()`), and staff through `member_fitness`,
+    `member_workout_save` and `member_workout_delete`, which need the trainer tier
+    and `members.manage` (a custom role without it is refused; covered in
+    `custom_roles.test.sql`), and an active subscription to write.
+  - A customer's own log is **private by default**. They can share it with one of
+    their memberships (`portal_fitness_share`; the app offers it for trainer
+    memberships); staff of that business then see the food, own workouts and
+    target, read-only. Sessions a business logs are always visible to it and to the
+    linked customer. A share belongs to the app link: unlinking, or the member row
+    being linked to someone else, removes it (`members_fitness_share_cleanup`).
+  - Deleting a customer's account deletes their own log (foreign keys to
+    `auth.users`); sessions a business logged stay with that business's member
+    record until the business deletes it. Deleting a business deletes its sessions.
+  - Limits: 600 writes an hour per person or business, 100 food entries and 20
+    workouts per day, 100 sets per workout, dates from 2000 up to tomorrow, and
+    ranges of at most 93 days. Weights are in kilograms; there is no food database
+    and no Apple Health link.
+  - There is no web view of a member's training log in this dashboard yet; it
+    lives in the app.
 - **Look around first.** The app's sign-in screen links to `/explore`, the same
   Discover screens without an account; asking to join sends the person to sign
   in.
@@ -1259,7 +1289,8 @@ field defensively). **Confirm with a sandbox purchase before launch.**
 
 **Setup**
 
-1. Apply the migration with the rest (`supabase db push`).
+1. Apply the migrations with the rest (`supabase db push`): `20261211090000`,
+   `20261212090000` and `20261213090000`.
 2. Secrets and deploy (`verify_jwt = false` is already in `supabase/config.toml`;
    the function checks the JWT or the webhook value itself):
 

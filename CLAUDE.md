@@ -147,6 +147,12 @@ trainers, customer app and marketplace"). When touching it:
   from three ratings up (`marketplace_rating_stats`); keep both rules.
 - Listing photos live in the public `marketplace-media` bucket under `listings/<tenant id>/`,
   and `marketplace_profiles_touch` refuses a `cover_path`/`logo_path` outside that folder.
+- Rep and calorie tracking (`fitness_*` tables) is closed to the browser: customers use the
+  `portal_fitness_*` / `portal_food_*` / `portal_workout_*` functions on their own `auth.uid()`
+  rows, staff use `member_fitness` / `member_workout_*` (trainer tier + `members.manage`). A
+  customer's own log stays private unless they share it with a membership
+  (`fitness_shares`), and a share must follow the app link (`members_fitness_share_cleanup`);
+  never let staff read it without one, and never return it from a `marketplace_*` function.
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
