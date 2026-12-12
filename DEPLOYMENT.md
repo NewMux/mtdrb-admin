@@ -1263,6 +1263,21 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   renew / freeze / cancel requests; staff accept (picking or creating the member
   row) or decline with a note. These, and creating app codes, need
   `members.manage`; they are covered in `custom_roles.test.sql`.
+- **Gym staff in the app.** A gym's staff can sign in to MTDRB Go with the login
+  this dashboard gave them and run the gym from the app's business side: members
+  (add, edit, assign a plan, app codes), classes and who teaches them, manual
+  front-desk check-in (an `attendance_events` row with `method = 'staff'`),
+  payments and expenses, join and membership requests, trainers, plans, the
+  marketplace listing and the gym's name. It needs no migration: the app calls
+  `my_staff_access()` and hides what this dashboard's route guards and `can()`
+  would hide (a trainer-tier coach gets no Members or Money tab, a custom role
+  without `billing.view` no Money tab, and so on). As on the web, that is only
+  presentation; RLS and `has_permission()` are the guarantee. Staff and roles,
+  branches, the shop and POS, door-access devices and QR scanning, reports and
+  analytics stay on the web. The app narrows a coach's Today to their own classes
+  only when their `trainers` row has `metadata.user_id` set to their login, and
+  this dashboard has no field for that yet, so coaches currently see the whole
+  day.
 - Limits: 200 app codes per business per hour, 10 code attempts per customer per
   hour, 10 join requests per customer per day, 60 bookings per hour, 20 change
   requests per day (`check_rate_limit`).
@@ -1297,6 +1312,14 @@ It only writes to a tenant whose oldest membership for that user is `admin` of a
 `trainer` tenant, and never overwrites a live Paddle or manual row: a trainer who
 pays on the web or was granted access keeps that. A Paddle subscription or a
 manual grant unlocks a trainer workspace exactly as it unlocks a gym.
+
+**Gym plans are not sold in the app.** A gym keeps paying for MTDRB through Paddle
+on the web. The app shows gym staff no price, purchase button or link for it; when
+a gym is not entitled they get a neutral "Gym paused" screen (check again, use the
+client side, sign out). This relies on App Store Review Guideline 3.1.3(c)
+(Enterprise Services: an app sold to organisations for their staff may unlock a
+plan bought outside the app); a single person's purchase, like a personal
+trainer's, must use in-app purchase. Re-read 3.1.3 before each submission.
 
 The RevenueCat request and response shapes were written from RevenueCat's
 long-stable v1 API without access to its documentation (`handler.ts` reads every

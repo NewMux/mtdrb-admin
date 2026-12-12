@@ -156,6 +156,12 @@ trainers, customer app and marketplace"). When touching it:
   The barcode memory (`portal_food_barcode`) answers from the caller's own entries only;
   don't make it a shared product catalogue (one person's typed-in figures are not checked),
   and the app sends only the barcode to Open Food Facts, never who is asking.
+- Gym staff can run their gym from the app's business side. The app mirrors this
+  dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
+  keep the two in step when a guard or permission changes here, and remember the app
+  hiding something is not the protection - RLS and `has_permission()` are. Never sell
+  or link to a gym's MTDRB plan from the app (App Store guideline 3.1.3(c)): an
+  unentitled gym sees only the neutral `/setup/inactive` screen.
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
