@@ -343,7 +343,7 @@ function RatingsSummary({ ratings, failed }: { ratings: MarketplaceRatings | nul
             <ul className="space-y-1">
               {ratings.byStars.map((n, i) => (
                 <li key={i} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-                  <span className="w-16 shrink-0">{t("customers.marketplace.ratingsStars", { stars: 5 - i })}</span>
+                  <span className="w-16 shrink-0">{t("customers.marketplace.ratingsStars", { count: 5 - i })}</span>
                   <span className="h-2 flex-1 rounded-full bg-gray-200 dark:bg-gray-700">
                     <span className="block h-2 rounded-full bg-amber-500" style={{ width: `${Math.round((n / top) * 100)}%` }} />
                   </span>
