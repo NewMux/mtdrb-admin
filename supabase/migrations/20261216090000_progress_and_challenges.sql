@@ -27,6 +27,11 @@
 --   * Badges are kept in fitness_badges once earned, and weeks the goal was met
 --     in fitness_goal_weeks (with the goal at the time). portal_progress() awards
 --     both and says what is new, so the app can celebrate once.
+--   * Seasons are calendar quarters. Levels (Bronze to Elite, set in the app) run
+--     on the XP earned in the current season, so everyone starts again from Bronze
+--     every three months; portal_progress() also returns the last eight seasons'
+--     XP, worked out from the log like the rest. Lifetime XP, badges and records
+--     never reset.
 --   * Challenges belong to a community: its admins set a target of workouts or
 --     active days between two dates. Joining one is opt-in and shares only your
 --     count for it, with the community, on its leaderboard; your first name
@@ -325,6 +330,7 @@ DECLARE
   v_rows integer;
   v_xp jsonb;
   v_food_days integer;
+  v_season_start date;
   v_new text[];
 BEGIN
   IF v_today IS NULL OR v_today < current_date - 1 OR v_today > current_date + 1 THEN
@@ -332,6 +338,7 @@ BEGIN
   END IF;
   v_week_start := date_trunc('week', v_today)::date;
   v_last_start := v_week_start - 7;
+  v_season_start := date_trunc('quarter', v_today)::date;
   SELECT g.weekly_workouts INTO v_goal FROM public.fitness_goals AS g WHERE g.user_id = v_user;
   v_streak := public.fitness_streak(v_user, v_today);
   v_week_workouts := public.fitness_workout_count(v_user, v_week_start, v_today);
@@ -387,6 +394,23 @@ BEGIN
     'xp', (v_xp ->> 'total')::integer,
     'xp_parts', v_xp - 'total',
     'xp_week', (public.fitness_xp(v_user, v_week_start, DATE '2999-12-31') ->> 'total')::integer,
+    'season', jsonb_build_object(
+      'from', v_season_start,
+      'to', (v_season_start + interval '3 months' - interval '1 day')::date,
+      'xp', (public.fitness_xp(v_user, v_season_start, (v_season_start + interval '3 months' - interval '1 day')::date) ->> 'total')::integer
+    ),
+    'past_seasons', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('from', q.from_day, 'to', q.to_day, 'xp', q.xp) ORDER BY q.from_day DESC)
+      FROM (
+        SELECT b.from_day, b.to_day, (public.fitness_xp(v_user, b.from_day, b.to_day) ->> 'total')::integer AS xp
+        FROM (
+          SELECT (v_season_start - make_interval(months => 3 * n))::date AS from_day,
+                 (v_season_start - make_interval(months => 3 * (n - 1)) - interval '1 day')::date AS to_day
+          FROM generate_series(1, 8) AS n
+        ) AS b
+      ) AS q
+      WHERE q.xp > 0
+    ), '[]'::jsonb),
     'recent_prs', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('exercise', p.exercise, 'day', p.day, 'weight_kg', p.weight_kg, 'reps', p.reps)
                        ORDER BY p.day DESC, p.exercise)

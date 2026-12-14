@@ -114,6 +114,7 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000d2', 'd2@mail.dev', '{}'),
   ('00000000-0000-0000-0000-0000000000d3', 'd3@mail.dev', '{}'),
   ('00000000-0000-0000-0000-0000000000e9', 'x9@mail.dev', '{"first_name":"Xavier"}'),
+  ('00000000-0000-0000-0000-0000000000e1', 'e1@mail.dev', '{}'),
   ('00000000-0000-0000-0000-0000000000f1', 'coach@delta.dev', '{}');
 
 INSERT INTO public.tenants (id, name, kind) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Delta PT', 'trainer');
@@ -358,7 +359,27 @@ SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.community_challenge_entries
                'leaving or removal clears your challenge entries');
 
 -- ==========================================================================
--- 6. Closed to the browser
+-- 6. Seasons: calendar quarters, with the past ones that had any XP
+-- ==========================================================================
+-- e1: one workout today, two on one day of last season, one two seasons back.
+SELECT test.workout('00000000-0000-0000-0000-0000000000e1', current_date);
+SELECT test.workout('00000000-0000-0000-0000-0000000000e1', date_trunc('quarter', current_date)::date - 10) FROM generate_series(1, 2);
+SELECT test.workout('00000000-0000-0000-0000-0000000000e1', date_trunc('quarter', current_date)::date - 100);
+SELECT test.become('00000000-0000-0000-0000-0000000000e1');
+INSERT INTO test.vals VALUES ('s0', public.portal_progress(current_date));
+SELECT test.ok((test.v('s0') -> 'season' ->> 'from')::date = date_trunc('quarter', current_date)::date
+           AND (test.v('s0') -> 'season' ->> 'to')::date = (date_trunc('quarter', current_date) + interval '3 months' - interval '1 day')::date,
+               'this season is this quarter');
+SELECT test.ok((test.v('s0') -> 'season' ->> 'xp')::integer = 30, 'its XP counts only this quarter');
+SELECT test.ok((test.v('s0') ->> 'xp')::integer = 30 + 50 + 30, 'lifetime XP counts everything');
+SELECT test.ok(jsonb_array_length(test.v('s0') -> 'past_seasons') = 2, 'past seasons with no XP are left out');
+SELECT test.ok((test.v('s0') -> 'past_seasons' -> 0 ->> 'from')::date = (date_trunc('quarter', current_date) - interval '3 months')::date
+           AND (test.v('s0') -> 'past_seasons' -> 0 ->> 'to')::date = date_trunc('quarter', current_date)::date - 1
+           AND (test.v('s0') -> 'past_seasons' -> 0 ->> 'xp')::integer = 50, 'last season comes first, with its own XP');
+SELECT test.ok((test.v('s0') -> 'past_seasons' -> 1 ->> 'xp')::integer = 30, 'then the one before');
+
+-- ==========================================================================
+-- 7. Closed to the browser
 -- ==========================================================================
 SELECT test.become_anon();
 SELECT test.expect_err($$SELECT public.portal_progress(current_date)$$, '42501', NULL, 'anon cannot read progress');

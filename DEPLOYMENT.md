@@ -1304,8 +1304,11 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   goal was met (`fitness_goal_weeks`), 40 per community event attended (1 a day) and 100
   per finished challenge (1 a week). Only logs entered within 7 days of their date count,
   so history cannot be typed in afterwards. Nothing counts calories, XP is never lost
-  for resting, and it cannot be bought or spent. Levels run Bronze (0), Silver (250),
-  Gold (1,000), Platinum (2,500), Diamond (5,000) and Elite (10,000), set in the app.
+  for resting, and it cannot be bought or spent. **Seasons** are calendar quarters:
+  levels run on the XP earned in the current season (Bronze 0, Silver 300, Gold 800,
+  Platinum 1,600, Diamond 2,600, Elite 4,000, set in the app), so everyone starts again
+  from Bronze every three months, and `portal_progress` returns the last eight seasons'
+  XP for the app's past-seasons shelf. Lifetime XP, badges and records never reset.
   Community owners and admins set **challenges** (`community_challenge_save`: workouts or active days between two dates,
   up to 3 months); members opt in with `community_challenge_join`, which shares only
   their count on the leaderboard, with their first name only if they turn it on (admins

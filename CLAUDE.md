@@ -174,7 +174,8 @@ trainers, customer app and marketplace"). When touching it:
   records, goals, events and challenges. Never reward eating less or a calorie figure,
   never take XP away for missing a day, and never let XP, badges or streaks be bought,
   spent or exchanged (App Store guideline 3.1.1). Keep XP worked out from the log, with
-  its daily caps and the 7-day entry window, rather than stored as a balance. A
+  its daily caps and the 7-day entry window, rather than stored as a balance (levels
+  reset each season; lifetime XP, badges and records never do). A
   challenge leaderboard shows only the opted-in count, and a name only when
   `show_name` is on, for admins too; never return the log behind it.
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
