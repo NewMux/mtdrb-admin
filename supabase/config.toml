@@ -73,3 +73,12 @@ verify_jwt = false
 # the MTDRB Go app after a purchase (the function verifies that JWT itself).
 # Subscription state is always re-read from RevenueCat's API, never the body.
 verify_jwt = false
+
+[functions.mtdrb-mcp]
+# MTDRB Go's connector for ChatGPT, Claude and other MCP clients. An AI app's
+# first call has no token and must get the function's own 401, whose
+# WWW-Authenticate header says where to sign in (Supabase Auth's OAuth 2.1
+# server); the platform's 401 would not. The function verifies every OAuth
+# access token itself with auth.getUser(token) and runs only portal_* functions
+# as that person; staff and platform-owner logins are refused.
+verify_jwt = false

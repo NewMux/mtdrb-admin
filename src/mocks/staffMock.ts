@@ -8,6 +8,8 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { isDemoCustomer } from "./oauthMock";
+
 type MockResult = { data: unknown; error: { message: string; code?: string } | null };
 
 interface MockRole {
@@ -67,7 +69,7 @@ export function mockStaffRpc(name: string, args: Record<string, unknown> = {}): 
   const { roles, people } = getState();
   switch (name) {
     case "my_staff_access":
-      return ok({ role: "admin", custom_role_id: null, custom_role_name: null, permissions: null });
+      return isDemoCustomer() ? ok(null) : ok({ role: "admin", custom_role_id: null, custom_role_name: null, permissions: null });
 
     case "tenant_staff":
       return ok(

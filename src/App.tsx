@@ -24,6 +24,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Subscribe = lazy(() => import("./pages/Subscribe"));
 const SubscribeCallback = lazy(() => import("./pages/SubscribeCallback"));
@@ -155,6 +156,7 @@ const App = () => {
                       <Route path="/terms" element={<Legal initialTab="terms" />} />
                       <Route path="/privacy" element={<Legal initialTab="privacy" />} />
                       <Route path="/refund" element={<Legal initialTab="refund" />} />
+                      <Route path="/oauth/consent" element={<OAuthConsent />} />
 
                       {/* Protected routes with AuthSetup wrapper */}
                       <Route

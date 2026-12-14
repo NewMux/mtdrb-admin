@@ -1416,6 +1416,72 @@ field defensively). **Confirm with a sandbox purchase before launch.**
    `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
    the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
+
+### AI connector: ChatGPT, Claude and other AI apps
+
+People can add MTDRB Go as a connector in their own ChatGPT, Claude or any other
+MCP app, then tell it what they trained or ate and have it saved to their log, or
+ask it about their week. Three pieces:
+
+- **`supabase/functions/mtdrb-mcp`**: the connector (Model Context Protocol over
+  streamable HTTP, answered as plain JSON). Its address is
+  `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`,
+  `log_food` (ingredients with grams and per-100 g figures go to `portal_food_save`,
+  so the database works the totals out; calories-only items go to `portal_food_add`),
+  `get_day`, `get_progress`, `get_exercise_history`, `get_recent`, `get_schedule` and
+  `delete_entry`. Each runs the same `portal_*` function the app uses, as the
+  signed-in person. `handler.ts` holds all of it and is tested by `npm test`;
+  `index.ts` only wires it to Supabase.
+- **`/oauth/consent` on mtdrb.net** (`src/pages/OAuthConsent.tsx`): where the AI
+  app sends people to sign in and allow or cancel. It shows the app's name, what
+  it can and cannot do, and the host it will send them back to (a dynamically
+  registered app can call itself anything, so the host is what to check).
+  This dashboard's supabase-js has no `auth.oauth` methods and newer versions do
+  not fit its hand-written database types, so `src/api/oauthConsent.ts` makes the
+  same three Auth requests itself.
+- **MTDRB Go → Account → AI apps**: the address to copy, steps for Claude and
+  ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+
+**Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
+the token the AI app receives is a whole session for that person, not one limited
+to the connector's tools. For a customer that is only their own log, bookings and
+memberships (their `portal_*` functions), so customers can connect. For gym staff,
+personal trainers with a business and platform owners it would also be the
+business's member data, so they are refused twice: the approval page offers them
+only Cancel, and the connector answers 403 for any token whose owner has
+`my_staff_access()` or a platform role. If OAuth clients ever need to be narrower
+than the person's own session, the token's `client_id` claim is there for RLS or
+function checks (`auth.jwt() ->> 'client_id'`).
+
+**Setup**
+
+1. Apply `20261216090000_progress_and_challenges.sql` and
+   `20261217090000_food_ingredients.sql` (`get_progress` and ingredient logging
+   need them). Nothing else in the database is new.
+2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
+   authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
+   that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
+   registration** (Claude and ChatGPT register themselves). The feature is in beta.
+3. Authentication → URL Configuration → Redirect URLs: add
+   `https://mtdrb.net/oauth/consent` (the page's "Email me a sign-in link" returns
+   there, for people who signed up with Apple and have no password).
+4. `supabase functions deploy mtdrb-mcp` (`verify_jwt = false` is already in
+   `supabase/config.toml`: the AI app's first call has no token and must get the
+   function's own 401, which says where to sign in). It needs no secrets.
+5. Deploy this dashboard so `/oauth/consent` exists.
+6. Try it: in Claude, Settings → Connectors → Add custom connector with the
+   address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →
+   Advanced → Developer mode, then Create with the address and OAuth. Sign in as
+   a customer account, allow, and say "log pull day: lat pulldown 3x10 at 50 kg".
+   A staff login should get "Use a personal account".
+
+To run the connector against a local database without deploying, serve
+`handler.ts` from Node with a `verify` that checks a locally signed token and an
+`rpc` that runs `SELECT public.<function>(...)` after
+`set_config('request.jwt.claims', ...)` and `SET LOCAL ROLE authenticated` (the
+same thing PostgREST does), then connect with `@modelcontextprotocol/sdk`'s
+`StreamableHTTPClientTransport`.
+
 ## Financial document migration
 
 New receipt and invoice records store an object path rather than a public URL. The UI requests a five-minute signed URL only when a user opens a document. Existing values that use the old Supabase public URL format are converted to their object path by `src/utils/storage.ts`; arbitrary external URLs are rejected. After confirming signed access works, remove any old public bucket access and invalidate old public URLs where your storage policy permits.

@@ -92,6 +92,10 @@ ${missingVars.map((v) => `║    • ${v.padEnd(55)} ║`).join("\n")}
 // Validate environment variables before initializing client
 validateEnvironmentVariables();
 
+/** For the few Supabase Auth endpoints this supabase-js version has no method for (src/api/oauthConsent.ts). */
+export const SUPABASE_URL = supabaseUrl ?? "";
+export const SUPABASE_ANON_KEY = supabaseAnonKey ?? "";
+
 // In mock mode, use hardcoded demo data instead of the real backend. This
 // must stay lazy: constructing the real client eagerly (even when it's
 // about to be discarded in favor of the mock one) throws on missing env

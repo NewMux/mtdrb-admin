@@ -9,6 +9,7 @@ import { isValidRole } from "../types/roles";
 import { withTimeout } from "../utils/withTimeout";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
+import { isOAuthConsentPath } from "../utils/oauthConsent";
 import { hasSignupGymName, needsGymSetupRedirect } from "../utils/ensureGym";
 import {
   AuthContext,
@@ -197,7 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let loggedIn = typeof window !== "undefined" ? sessionStorage.getItem("mock_logged_in") : null;
         
         if (loggedIn === null && typeof window !== "undefined") {
-          const publicRoutes = ["/", "/login", "/signup", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund"];
+          const publicRoutes = ["/", "/login", "/signup", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/oauth/consent"];
           if (publicRoutes.includes(location.pathname)) {
             loggedIn = "false";
           } else {
@@ -233,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "/terms",
           "/privacy",
           "/refund",
+          "/oauth/consent",
         ];
         if (publicRoutes.includes(location.pathname)) {
           setIsLoading(false);
@@ -285,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/terms",
         "/privacy",
         "/refund",
+        "/oauth/consent",
       ];
       if (publicRoutes.includes(location.pathname)) {
         setIsLoading(false);
@@ -320,6 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/terms",
         "/privacy",
         "/refund",
+        "/oauth/consent",
       ];
       if (!publicRoutes.includes(location.pathname)) {
         navigate("/login", {
@@ -361,6 +365,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // unpaid one back to /subscribe, every time they switched tabs.
           if (signedInUserId.current === sessionUser.id) break;
           signedInUserId.current = sessionUser.id;
+
+          // The AI-app approval page signs people in itself and stays put.
+          if (isOAuthConsentPath(window.location.pathname)) break;
 
           if (
             location.pathname === "/signup" ||
@@ -405,6 +412,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         case "SIGNED_OUT":
           signedInUserId.current = null;
+          // "Not you?" on the AI-app approval page signs out and stays there.
+          if (isOAuthConsentPath(window.location.pathname)) break;
           navigate("/");
           break;
 

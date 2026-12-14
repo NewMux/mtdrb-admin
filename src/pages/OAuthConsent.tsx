@@ -1,0 +1,436 @@
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useSearchParams } from "react-router-dom";
+import { FiCheck, FiLock, FiMail, FiShield, FiSlash } from "react-icons/fi";
+import LanguageSwitcher from "../components/LanguageSwitcher";
+import { supabase } from "../supabaseClient";
+import { useRTL } from "../hooks/useRTL";
+import {
+  isPersonalAccount,
+  returnHost,
+  safeRedirect,
+} from "../utils/oauthConsent";
+import { oauthConsentApi } from "../api/oauthConsent";
+
+// ===== AI APP APPROVAL (/oauth/consent) =====
+// Supabase Auth's OAuth 2.1 server sends people here when they add MTDRB Go as a
+// connector in ChatGPT, Claude or another AI app. They sign in (if needed), see
+// which app is asking and what it can do, and allow or cancel. The connector
+// itself (supabase/functions/mtdrb-mcp) only runs their own portal_* functions,
+// and staff logins are refused both here and there.
+
+type Client = { name: string; uri: string; logo_uri: string };
+type State =
+  | { kind: "loading" }
+  | { kind: "missing" }
+  | { kind: "signin" }
+  | { kind: "linkSent"; email: string }
+  | { kind: "staff"; email: string; client: Client | null }
+  | { kind: "consent"; email: string; client: Client; redirectUri: string }
+  | { kind: "invalid" }
+  | { kind: "leaving" }
+  | { kind: "error" };
+
+const inputClass =
+  "block w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-gray-900 placeholder-gray-500 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-400";
+const primaryButton =
+  "flex w-full items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-base font-medium text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+const secondaryButton =
+  "flex w-full items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-800 transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700";
+
+export default function OAuthConsent() {
+  const { t } = useTranslation();
+  const { isRTL } = useRTL();
+  const [params] = useSearchParams();
+  const authorizationId = params.get("authorization_id");
+  const [state, setState] = React.useState<State>({ kind: "loading" });
+  const [busy, setBusy] = React.useState(false);
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [formError, setFormError] = React.useState("");
+
+  const load = React.useCallback(async () => {
+    if (!authorizationId) {
+      setState({ kind: "missing" });
+      return;
+    }
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) {
+      setState({ kind: "signin" });
+      return;
+    }
+    const { data, error } =
+      await oauthConsentApi().getAuthorizationDetails(authorizationId);
+    if (error || !data) {
+      setState({ kind: "invalid" });
+      return;
+    }
+    // Already allowed before: Supabase hands back where to continue.
+    if (!("authorization_id" in data)) {
+      const next = safeRedirect(data.redirect_url);
+      if (next) {
+        setState({ kind: "leaving" });
+        window.location.assign(next);
+      } else setState({ kind: "error" });
+      return;
+    }
+    const [access, platform] = await Promise.all([
+      supabase.rpc("my_staff_access"),
+      supabase.rpc("platform_admin_status"),
+    ]);
+    if (access.error || platform.error) {
+      setState({ kind: "error" });
+      return;
+    }
+    const who = data.user?.email ?? session.session.user.email ?? "";
+    if (!isPersonalAccount(access.data, platform.data)) {
+      setState({ kind: "staff", email: who, client: data.client });
+      return;
+    }
+    setState({
+      kind: "consent",
+      email: who,
+      client: data.client,
+      redirectUri: data.redirect_uri,
+    });
+  }, [authorizationId]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const clientName = (client: Client | null | undefined) =>
+    client?.name?.trim() || t("oauthConsent.clientFallback");
+
+  const signIn = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setFormError("");
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setBusy(false);
+    if (error) {
+      setFormError(t("oauthConsent.signInFailed"));
+      return;
+    }
+    setPassword("");
+    setState({ kind: "loading" });
+    void load();
+  };
+
+  // For people who sign in to MTDRB Go with Apple and have no password: an email
+  // link back to this page. shouldCreateUser stays false - no accounts are made here.
+  const emailLink = async () => {
+    const address = email.trim();
+    if (!address) {
+      setFormError(t("oauthConsent.emailFirst"));
+      return;
+    }
+    setBusy(true);
+    setFormError("");
+    const { error } = await supabase.auth.signInWithOtp({
+      email: address,
+      options: {
+        shouldCreateUser: false,
+        emailRedirectTo: window.location.href,
+      },
+    });
+    setBusy(false);
+    if (error) {
+      setFormError(t("oauthConsent.linkFailed"));
+      return;
+    }
+    setState({ kind: "linkSent", email: address });
+  };
+
+  const signOut = async () => {
+    setBusy(true);
+    await supabase.auth.signOut();
+    setBusy(false);
+    setState({ kind: "signin" });
+  };
+
+  const decide = async (allow: boolean) => {
+    if (!authorizationId) return;
+    setBusy(true);
+    const { data, error } = allow
+      ? await oauthConsentApi().approveAuthorization(authorizationId, {
+          skipBrowserRedirect: true,
+        })
+      : await oauthConsentApi().denyAuthorization(authorizationId, {
+          skipBrowserRedirect: true,
+        });
+    const next = safeRedirect(data?.redirect_url);
+    if (error || !next) {
+      setBusy(false);
+      setState({ kind: "error" });
+      return;
+    }
+    setState({ kind: "leaving" });
+    window.location.assign(next);
+  };
+
+  const signedInLine = (who: string) => (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-gray-50 px-4 py-3 text-sm dark:bg-gray-800">
+      <span className="text-gray-700 dark:text-gray-300">
+        {t("oauthConsent.signedInAs", { email: who })}
+      </span>
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={busy}
+        className="min-h-[24px] font-medium text-blue-700 hover:underline dark:text-blue-400"
+      >
+        {t("oauthConsent.notYou")}
+      </button>
+    </div>
+  );
+
+  return (
+    <main
+      className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-12 dark:bg-gray-950"
+      dir={isRTL ? "rtl" : "ltr"}
+    >
+      <div className="w-full max-w-md">
+        <div className="mb-3 flex justify-end">
+          <LanguageSwitcher />
+        </div>
+        <div className="rounded-2xl bg-white p-8 shadow-lg dark:bg-gray-900">
+          <div className="mb-6 flex justify-center">
+            <img
+              src="/mtdrb-logo.svg"
+              alt="MTDRB"
+              className="h-10 w-auto dark:invert"
+            />
+          </div>
+
+          {(state.kind === "loading" || state.kind === "leaving") && (
+            <div className="py-10 text-center" role="status">
+              <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-b-2 border-blue-600" />
+              <p className="text-gray-600 dark:text-gray-400">
+                {state.kind === "leaving"
+                  ? t("oauthConsent.leaving")
+                  : t("common.loading")}
+              </p>
+            </div>
+          )}
+
+          {(state.kind === "missing" ||
+            state.kind === "invalid" ||
+            state.kind === "error") && (
+            <div className="text-center">
+              <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">
+                {state.kind === "error"
+                  ? t("oauthConsent.errorTitle")
+                  : t("oauthConsent.invalidTitle")}
+              </h1>
+              <p className="text-gray-600 dark:text-gray-400">
+                {state.kind === "error"
+                  ? t("oauthConsent.errorBody")
+                  : t("oauthConsent.invalidBody")}
+              </p>
+            </div>
+          )}
+
+          {state.kind === "signin" && (
+            <>
+              <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
+                {t("oauthConsent.signInTitle")}
+              </h1>
+              <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
+                {t("oauthConsent.signInSubtitle")}
+              </p>
+              <form className="space-y-4" onSubmit={signIn}>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="consent-email"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {t("auth.email")}
+                  </label>
+                  <input
+                    id="consent-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    className={inputClass}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={busy}
+                    dir="ltr"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="consent-password"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {t("auth.password")}
+                  </label>
+                  <input
+                    id="consent-password"
+                    type="password"
+                    autoComplete="current-password"
+                    className={inputClass}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={busy}
+                    dir="ltr"
+                  />
+                </div>
+                {formError && (
+                  <p
+                    className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                    role="alert"
+                  >
+                    {formError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className={primaryButton}
+                  disabled={busy || !password}
+                >
+                  <FiLock
+                    className={`h-4 w-4 ${isRTL ? "ml-2" : "mr-2"}`}
+                    aria-hidden
+                  />
+                  {t("oauthConsent.signIn")}
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={emailLink}
+                  disabled={busy}
+                >
+                  <FiMail
+                    className={`h-4 w-4 ${isRTL ? "ml-2" : "mr-2"}`}
+                    aria-hidden
+                  />
+                  {t("oauthConsent.emailLink")}
+                </button>
+                <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+                  {t("oauthConsent.emailLinkHint")}
+                </p>
+                <p className="text-center text-sm">
+                  <Link
+                    to="/forgot-password"
+                    className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                  >
+                    {t("auth.forgotPassword")}
+                  </Link>
+                </p>
+              </form>
+            </>
+          )}
+
+          {state.kind === "linkSent" && (
+            <div className="text-center">
+              <h1 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">
+                {t("oauthConsent.linkSentTitle")}
+              </h1>
+              <p className="text-gray-600 dark:text-gray-400">
+                {t("oauthConsent.linkSentBody", { email: state.email })}
+              </p>
+            </div>
+          )}
+
+          {state.kind === "staff" && (
+            <>
+              <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
+                {t("oauthConsent.staffTitle")}
+              </h1>
+              <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
+                {t("oauthConsent.staffBody", {
+                  client: clientName(state.client),
+                })}
+              </p>
+              {signedInLine(state.email)}
+              <button
+                type="button"
+                className={secondaryButton}
+                onClick={() => decide(false)}
+                disabled={busy}
+              >
+                {t("oauthConsent.cancel")}
+              </button>
+            </>
+          )}
+
+          {state.kind === "consent" && (
+            <>
+              <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
+                {t("oauthConsent.title", { client: clientName(state.client) })}
+              </h1>
+              <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
+                {t("oauthConsent.asking", { client: clientName(state.client) })}
+              </p>
+              {signedInLine(state.email)}
+              <ul className="mb-4 space-y-3">
+                {(["canLog", "canRead", "canDelete"] as const).map((key) => (
+                  <li
+                    key={key}
+                    className="flex items-start gap-3 text-gray-800 dark:text-gray-200"
+                  >
+                    <FiCheck
+                      className="mt-1 h-4 w-4 flex-none text-emerald-600 dark:text-emerald-400"
+                      aria-hidden
+                    />
+                    <span>{t(`oauthConsent.${key}`)}</span>
+                  </li>
+                ))}
+                <li className="flex items-start gap-3 text-gray-800 dark:text-gray-200">
+                  <FiSlash
+                    className="mt-1 h-4 w-4 flex-none text-gray-500 dark:text-gray-400"
+                    aria-hidden
+                  />
+                  <span>{t("oauthConsent.cannot")}</span>
+                </li>
+              </ul>
+              <div className="mb-6 flex items-start gap-3 rounded-xl bg-blue-50 p-4 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                <FiShield
+                  className="mt-0.5 h-4 w-4 flex-none text-blue-700 dark:text-blue-400"
+                  aria-hidden
+                />
+                <div className="space-y-2">
+                  <p>
+                    {t("oauthConsent.privacy", {
+                      client: clientName(state.client),
+                    })}
+                  </p>
+                  {returnHost(state.redirectUri) && (
+                    <p>
+                      {t("oauthConsent.returnsTo", {
+                        host: returnHost(state.redirectUri),
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  className={primaryButton}
+                  onClick={() => decide(true)}
+                  disabled={busy}
+                >
+                  {t("oauthConsent.allow")}
+                </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  onClick={() => decide(false)}
+                  disabled={busy}
+                >
+                  {t("oauthConsent.cancel")}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

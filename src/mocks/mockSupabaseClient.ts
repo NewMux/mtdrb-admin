@@ -3,6 +3,7 @@
  * Remove when connecting to the real backend.
  */
 
+import { mockOAuth } from "./oauthMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
@@ -613,6 +614,8 @@ export function createMockSupabaseClient() {
         };
       },
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      signInWithOtp: async () => ({ data: {}, error: null }),
+      oauth: mockOAuth,
       updateUser: async (attributes?: UserAttributes) => {
         if (attributes?.data) {
           currentMockUser = {

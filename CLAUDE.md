@@ -189,6 +189,13 @@ trainers, customer app and marketplace"). When touching it:
   its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
   that is not wrapped or has no Arabic. Values the app stores stay in English (expense
   categories are shared with this dashboard); translate only their labels.
+- The AI connector (`supabase/functions/mtdrb-mcp`, `/oauth/consent`; `DEPLOYMENT.md`
+  "AI connector") gives a person's own ChatGPT or Claude an OAuth token that is a whole
+  session for them. Keep its tools to `portal_*` functions on the caller's own data,
+  keep refusing staff and platform-owner logins in both the function and the page, and
+  keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
+  tool returns goes to the AI app's maker: never return other members' or customers'
+  names or contact details (their own gym's and coach's names, as the app shows them, are fine).
 - App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
   through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
   row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
