@@ -1294,6 +1294,22 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   24 hours, so read them in the Supabase table editor (open ones have no
   `resolved_at`) until the owner console has a page for them. To take a community
   down, delete its row as the service role.
+- **Progress, Aura and challenges** (migration `20261216090000_progress_and_challenges.sql`).
+  `portal_progress(today)` works out a customer's streak (days with anything logged;
+  one rest day per Monday-to-Sunday week), this week against their weekly workout goal
+  (`portal_weekly_goal_set`, 1 to 14), personal records (a day's heaviest set of an
+  exercise beating every earlier day's), last week's recap, badges (kept in
+  `fitness_badges` once earned) and **Aura**, a score worked out from the log each time:
+  10 per active day, 20 per workout (2 a day), 30 per record (3 a day), 50 per week the
+  goal was met (`fitness_goal_weeks`), 40 per community event attended (1 a day) and 100
+  per finished challenge (1 a week). Only logs entered within 7 days of their date count,
+  so history cannot be typed in afterwards. Nothing counts calories, Aura is never lost
+  for resting, and it cannot be bought or spent. Community owners and admins set
+  **challenges** (`community_challenge_save`: workouts or active days between two dates,
+  up to 3 months); members opt in with `community_challenge_join`, which shares only
+  their count on the leaderboard, with their first name only if they turn it on (admins
+  see "Member" otherwise too). Leaving or being removed from a community clears its
+  challenge entries. Tables are closed; the functions are signed-in only.
 - **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
   the six Gulf countries: a new trainer business, a listing and Discover offer only
   Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows

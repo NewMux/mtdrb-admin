@@ -169,6 +169,14 @@ trainers, customer app and marketplace"). When touching it:
   `community_members_list` / `community_event_people`. Keep every table closed and
   every `community_*` function off anon, and keep the report, remove-and-ban and leave
   paths working (App Store guideline 1.2 requires them for user-generated content).
+- Progress (`portal_progress`, `fitness_badges`, `fitness_goal_weeks`) and community
+  challenges (`community_challenge_*`) reward showing up: logging days, workouts,
+  records, goals, events and challenges. Never reward eating less or a calorie figure,
+  never take Aura away for missing a day, and never let Aura, badges or streaks be bought,
+  spent or exchanged (App Store guideline 3.1.1). Keep Aura worked out from the log, with
+  its daily caps and the 7-day entry window, rather than stored as a balance. A
+  challenge leaderboard shows only the opted-in count, and a name only when
+  `show_name` is on, for admins too; never return the log behind it.
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
   sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
   its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
