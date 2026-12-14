@@ -1278,6 +1278,22 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   only when their `trainers` row has `metadata.user_id` set to their login, and
   this dashboard has no field for that yet, so coaches currently see the whole
   day.
+- **Communities** (migration `20261215090000_communities.sql`). Anyone signed in to
+  MTDRB Go can create a community (a running club, a training group) and becomes
+  its owner; people join with its invite code, or from the list when the owner
+  makes it public. It is not a chat: only the owner and the admins they name post
+  updates and events (date, place, optional number of places). Members react with
+  one of five emoji and join events; a full event has a waiting list, and the first
+  person waiting moves in when someone drops out or the places go up. Members see
+  counts only; the owner and admins see names. Removing a member also bars them
+  from rejoining. Communities are not tenant data: they belong to app accounts, and
+  deleting an account deletes the communities it owns. Every table is closed and
+  the app uses the `community_*` functions (signed-in only, none for anon).
+  **Reports** from the app's Report buttons land in `community_reports` (reason,
+  optional note, the post if any); App Review expects someone to act on them within
+  24 hours, so read them in the Supabase table editor (open ones have no
+  `resolved_at`) until the owner console has a page for them. To take a community
+  down, delete its row as the service role.
 - **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
   the six Gulf countries: a new trainer business, a listing and Discover offer only
   Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows

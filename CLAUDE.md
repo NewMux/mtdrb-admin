@@ -162,6 +162,13 @@ trainers, customer app and marketplace"). When touching it:
   hiding something is not the protection - RLS and `has_permission()` are. Never sell
   or link to a gym's MTDRB plan from the app (App Store guideline 3.1.3(c)): an
   unentitled gym sees only the neutral `/setup/inactive` screen.
+- Communities (`communities`, `community_*` tables) belong to app accounts, not tenants:
+  never key them to a tenant or reach them through tenant RLS or `marketplace_*`. They
+  are not a chat; keep members to reactions and joining events (only owners and admins
+  post). Members never see each other's names, only counts; admins see names through
+  `community_members_list` / `community_event_people`. Keep every table closed and
+  every `community_*` function off anon, and keep the report, remove-and-ban and leave
+  paths working (App Store guideline 1.2 requires them for user-generated content).
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
   sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
   its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
