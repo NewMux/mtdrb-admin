@@ -1314,6 +1314,20 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   their count on the leaderboard, with their first name only if they turn it on (admins
   see "Member" otherwise too). Leaving or being removed from a community clears its
   challenge entries. Tables are closed; the functions are signed-in only.
+- **Food from ingredients and saved meals** (migration `20261217090000_food_ingredients.sql`).
+  A food entry can carry its ingredients (`fitness_food.ingredients`: name, amount in g or
+  ml, and kcal / protein / carbs / fat per 100 g); `portal_food_save` works the entry's
+  totals out from them, so they always match, and changes an entry later. Saved meals
+  (`fitness_meals`, "My meals") are recipes with a number of servings; `portal_meal_log`
+  scales the ingredients to the servings eaten. `portal_ingredient_recents` offers the
+  person's own past ingredients only. The app also ships a short list of common foods with
+  typical values (`mtdrb-go/lib/food-staples.ts`), which the person can change; nothing
+  they type goes into a shared list. The table is closed; the functions are signed-in only.
+- **First launch.** The app shows its welcome slides once per phone before the first
+  sign-in, and a customer's first-run setup (name if missing, weekly workout goal, food
+  targets, connect a gym or coach) once per account. Finishing it sets `onboarded_at` in
+  the account's user metadata (`supabase.auth.updateUser`), so nothing new is stored in a
+  table and a second phone skips it.
 - **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
   the six Gulf countries: a new trainer business, a listing and Discover offer only
   Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows

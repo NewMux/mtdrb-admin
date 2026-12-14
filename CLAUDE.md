@@ -178,6 +178,12 @@ trainers, customer app and marketplace"). When touching it:
   reset each season; lifetime XP, badges and records never do). A
   challenge leaderboard shows only the opted-in count, and a name only when
   `show_name` is on, for admins too; never return the log behind it.
+- Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
+  `portal_meal_*`): the database works an entry's totals out from its ingredients, so
+  never accept totals from the app for an ingredient entry. The ingredient memory
+  (`portal_ingredient_recents`) answers from the caller's own entries and meals only, like
+  the barcode memory; the common-foods list is fixed reference data in the app, never
+  filled from what people type.
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
   sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
   its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
