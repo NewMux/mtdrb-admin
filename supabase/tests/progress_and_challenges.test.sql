@@ -1,5 +1,5 @@
 -- Tests for 20261216090000_progress_and_challenges.sql (MTDRB Go streaks,
--- weekly goal, records, Aura, badges and community challenges).
+-- weekly goal, records, XP, badges and community challenges).
 -- Same setup as the other files here (shim + schema + ALL migrations), then
 --   psql -X -v ON_ERROR_STOP=1 -f supabase/tests/progress_and_challenges.test.sql
 -- Everything runs in one transaction that is rolled back.
@@ -149,7 +149,7 @@ SELECT test.food('00000000-0000-0000-0000-0000000000d2', test.m() + 7, 7);
 SELECT test.ok(public.fitness_streak('00000000-0000-0000-0000-0000000000d2', test.m() + 10) = 9, 'a day logged within 7 days does');
 
 -- ==========================================================================
--- 2. Personal records and Aura (d3)
+-- 2. Personal records and XP (d3)
 -- ==========================================================================
 SELECT test.lift(test.workout('00000000-0000-0000-0000-0000000000d3', test.m()), 1, 'Bench', 5, 60);
 SELECT test.lift(test.workout('00000000-0000-0000-0000-0000000000d3', test.m() + 2), 1, 'bench ', 3, 70);
@@ -170,20 +170,20 @@ SELECT test.ok(EXISTS (SELECT 1 FROM public.fitness_prs('00000000-0000-0000-0000
 SELECT test.ok(EXISTS (SELECT 1 FROM public.fitness_prs('00000000-0000-0000-0000-0000000000d3') AS p
                        WHERE p.day = test.m() + 9 AND p.weight_kg = 80 AND p.reps = 5 AND p.exercise = 'Bench'), 'a record keeps its best set at that weight');
 
-INSERT INTO test.vals VALUES ('d3aura', public.fitness_aura('00000000-0000-0000-0000-0000000000d3', test.m(), test.m() + 20));
-SELECT test.ok((test.v('d3aura') ->> 'days')::integer = 8, 'Aura counts days logged in time');
-SELECT test.ok((test.v('d3aura') ->> 'workouts')::integer = 9, 'and workouts, two a day at most');
-SELECT test.ok((test.v('d3aura') ->> 'prs')::integer = 2, 'and records');
-SELECT test.ok((test.v('d3aura') ->> 'total')::integer = 8 * 10 + 9 * 20 + 2 * 30, 'Aura adds up');
-SELECT test.ok((public.fitness_aura('00000000-0000-0000-0000-0000000000d3', test.m(), test.m() + 6) ->> 'total')::integer = 3 * 10 + 3 * 20 + 1 * 30,
-               'Aura can be counted for a week');
+INSERT INTO test.vals VALUES ('d3xp', public.fitness_xp('00000000-0000-0000-0000-0000000000d3', test.m(), test.m() + 20));
+SELECT test.ok((test.v('d3xp') ->> 'days')::integer = 8, 'XP counts days logged in time');
+SELECT test.ok((test.v('d3xp') ->> 'workouts')::integer = 9, 'and workouts, two a day at most');
+SELECT test.ok((test.v('d3xp') ->> 'prs')::integer = 2, 'and records');
+SELECT test.ok((test.v('d3xp') ->> 'total')::integer = 8 * 10 + 9 * 20 + 2 * 30, 'XP adds up');
+SELECT test.ok((public.fitness_xp('00000000-0000-0000-0000-0000000000d3', test.m(), test.m() + 6) ->> 'total')::integer = 3 * 10 + 3 * 20 + 1 * 30,
+               'XP can be counted for a week');
 
 -- ==========================================================================
 -- 3. The weekly goal and portal_progress (c1)
 -- ==========================================================================
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 INSERT INTO test.vals VALUES ('p0', public.portal_progress(current_date));
-SELECT test.ok((test.v('p0') ->> 'streak')::integer = 0 AND (test.v('p0') ->> 'aura')::integer = 0
+SELECT test.ok((test.v('p0') ->> 'streak')::integer = 0 AND (test.v('p0') ->> 'xp')::integer = 0
                AND jsonb_array_length(test.v('p0') -> 'badges') = 0 AND jsonb_array_length(test.v('p0') -> 'new_badges') = 0,
                'a new customer starts at zero');
 SELECT test.ok(test.v('p0') ->> 'weekly_goal' IS NULL, 'with no weekly goal');
@@ -205,8 +205,8 @@ INSERT INTO test.vals VALUES ('p1', public.portal_progress(current_date));
 SELECT test.ok((test.v('p1') ->> 'week_workouts')::integer = 2, 'a workout the coach logged with you counts too');
 SELECT test.ok((test.v('p1') ->> 'goal_met_now')::boolean, 'meeting the weekly goal is reported once');
 SELECT test.ok(test.v('p1') -> 'new_badges' = '["first_workout", "weekly_goal"]'::jsonb, 'and the badges it earned');
-SELECT test.ok((test.v('p1') ->> 'aura')::integer = 10 + 2 * 20 + 50, 'Aura: the day, two workouts and the goal');
-SELECT test.ok((test.v('p1') ->> 'aura_week')::integer = 100, 'all of it this week');
+SELECT test.ok((test.v('p1') ->> 'xp')::integer = 10 + 2 * 20 + 50, 'XP: the day, two workouts and the goal');
+SELECT test.ok((test.v('p1') ->> 'xp_week')::integer = 100, 'all of it this week');
 SELECT test.ok((test.v('p1') ->> 'streak')::integer >= 1 AND (test.v('p1') ->> 'total_workouts')::integer = 2, 'today starts a streak');
 INSERT INTO test.vals VALUES ('p2', public.portal_progress(current_date));
 SELECT test.ok(NOT (test.v('p2') ->> 'goal_met_now')::boolean AND jsonb_array_length(test.v('p2') -> 'new_badges') = 0,
@@ -214,14 +214,14 @@ SELECT test.ok(NOT (test.v('p2') ->> 'goal_met_now')::boolean AND jsonb_array_le
 SELECT test.ok(jsonb_array_length(test.v('p2') -> 'badges') = 2, 'earned badges are listed');
 
 SELECT test.become('00000000-0000-0000-0000-0000000000c2');
-SELECT test.ok((public.portal_progress(current_date) ->> 'aura')::integer = 0
+SELECT test.ok((public.portal_progress(current_date) ->> 'xp')::integer = 0
            AND (public.portal_progress(current_date) ->> 'week_workouts')::integer = 0, 'another customer sees none of it');
 
--- Deleting a log takes its Aura away; a week's goal, once met, stays met.
+-- Deleting a log takes its XP away; a week's goal, once met, stays met.
 RESET ROLE;
 DELETE FROM public.fitness_workouts WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
-SELECT test.ok((public.portal_progress(current_date) ->> 'aura')::integer = 10 + 20 + 50, 'a deleted workout takes its Aura with it');
+SELECT test.ok((public.portal_progress(current_date) ->> 'xp')::integer = 10 + 20 + 50, 'a deleted workout takes its XP with it');
 
 -- Last week: two workouts on its Wednesday meet the goal of 2.
 RESET ROLE;
@@ -231,8 +231,8 @@ INSERT INTO test.vals VALUES ('p3', public.portal_progress(current_date));
 SELECT test.ok((test.v('p3') -> 'last_week' ->> 'workouts')::integer = 2 AND (test.v('p3') -> 'last_week' ->> 'active_days')::integer = 1,
                'last week''s recap counts its workouts and days');
 SELECT test.ok((test.v('p3') -> 'last_week' ->> 'goal_met')::boolean, 'and records its goal as met');
-SELECT test.ok((test.v('p3') -> 'last_week' ->> 'aura')::integer = 10 + 40 + 50, 'with its Aura');
-SELECT test.ok((test.v('p3') ->> 'aura')::integer = 80 + 100, 'which adds to the total');
+SELECT test.ok((test.v('p3') -> 'last_week' ->> 'xp')::integer = 10 + 40 + 50, 'with its XP');
+SELECT test.ok((test.v('p3') ->> 'xp')::integer = 80 + 100, 'which adds to the total');
 SELECT test.ok((test.v('p3') -> 'last_week' ->> 'from')::date = date_trunc('week', current_date)::date - 7, 'last week is Monday to Sunday');
 
 -- ==========================================================================
@@ -248,13 +248,13 @@ SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 SELECT public.community_join_with_code(test.v('code') #>> '{}');
 SELECT public.community_rsvp(test.id('run1'), true);
 SELECT public.community_rsvp(test.id('run2'), true);
-SELECT test.ok((public.portal_progress(current_date) ->> 'aura')::integer = 180, 'an event counts only once it has happened');
+SELECT test.ok((public.portal_progress(current_date) ->> 'xp')::integer = 180, 'an event counts only once it has happened');
 RESET ROLE;
 UPDATE public.community_posts SET starts_at = now() - interval '90 minutes' WHERE id IN (test.id('run1'), test.id('run2'));
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 INSERT INTO test.vals VALUES ('p4', public.portal_progress(current_date));
 SELECT test.ok(test.v('p4') -> 'new_badges' = '["first_event"]'::jsonb, 'going to an event earns a badge');
-SELECT test.ok((test.v('p4') ->> 'aura')::integer = 180 + 40, 'two events on one day count once');
+SELECT test.ok((test.v('p4') ->> 'xp')::integer = 180 + 40, 'two events on one day count once');
 
 -- ==========================================================================
 -- 5. Challenges
@@ -308,7 +308,7 @@ SELECT public.community_challenge_join(test.id('dec'), true);
 SELECT test.ok(test.challenge(test.id('club'), 'December workouts') -> 'leaderboard' -> 0 ->> 'name' = 'Sara N.', 'a name can be shown later');
 INSERT INTO test.vals VALUES ('p5', public.portal_progress(current_date));
 SELECT test.ok(test.v('p5') -> 'new_badges' ? 'first_challenge', 'finishing a challenge earns a badge');
-SELECT test.ok((test.v('p5') ->> 'aura')::integer = 10 + 40 + 100, 'and 100 Aura');
+SELECT test.ok((test.v('p5') ->> 'xp')::integer = 10 + 40 + 100, 'and 100 XP');
 
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 SELECT public.community_challenge_leave(test.id('dec'));
@@ -316,13 +316,13 @@ SELECT test.ok((test.challenge(test.id('club'), 'December workouts') ->> 'partic
            AND NOT (test.challenge(test.id('club'), 'December workouts') ->> 'joined')::boolean, 'leaving a challenge takes you off it');
 SELECT public.community_challenge_join(test.id('dec'), true);
 
--- A second finished challenge in the same week adds no more Aura.
+-- A second finished challenge in the same week adds no more XP.
 SELECT test.become('00000000-0000-0000-0000-0000000000a1');
 INSERT INTO test.ids VALUES ('quick', public.community_challenge_save(NULL, test.id('club'), 'Quick one', 'active_days', 1, current_date - 1, current_date + 10));
 SELECT test.become('00000000-0000-0000-0000-0000000000c2');
 SELECT public.community_challenge_join(test.id('quick'));
 RESET ROLE;
-SELECT test.ok((public.fitness_aura('00000000-0000-0000-0000-0000000000c2', DATE '2000-01-01', DATE '2999-12-31') ->> 'challenges')::integer = 1,
+SELECT test.ok((public.fitness_xp('00000000-0000-0000-0000-0000000000c2', DATE '2000-01-01', DATE '2999-12-31') ->> 'challenges')::integer = 1,
                'challenges ending the same week count once');
 
 -- Ended challenges cannot be joined; they stay listed for 30 days.
@@ -369,14 +369,14 @@ SELECT test.ok(NOT EXISTS (
   WHERE p.pronamespace = 'public'::regnamespace
     AND p.proname IN ('portal_progress', 'portal_weekly_goal_set', 'community_challenge_save', 'community_challenge_delete',
                       'community_challenge_join', 'community_challenge_leave', 'community_challenge_list',
-                      'fitness_active_days', 'fitness_workout_count', 'fitness_streak', 'fitness_prs', 'fitness_aura',
+                      'fitness_active_days', 'fitness_workout_count', 'fitness_streak', 'fitness_prs', 'fitness_xp',
                       'community_challenge_progress', 'community_members_challenge_cleanup')
     AND has_function_privilege('anon', p.oid, 'EXECUTE')
 ), 'anon can run none of the new functions');
 SELECT test.ok(NOT EXISTS (
   SELECT 1 FROM pg_proc AS p
   WHERE p.pronamespace = 'public'::regnamespace
-    AND p.proname IN ('fitness_active_days', 'fitness_workout_count', 'fitness_streak', 'fitness_prs', 'fitness_aura',
+    AND p.proname IN ('fitness_active_days', 'fitness_workout_count', 'fitness_streak', 'fitness_prs', 'fitness_xp',
                       'community_challenge_progress', 'community_members_challenge_cleanup')
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
 ), 'the helpers are internal');

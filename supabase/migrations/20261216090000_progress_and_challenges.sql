@@ -1,5 +1,5 @@
 -- Progress for MTDRB Go customers: streaks, a weekly workout goal, personal
--- records, badges, Aura and last week's recap; and challenges in communities.
+-- records, badges, XP and last week's recap; and challenges in communities.
 --
 -- Everything is worked out from what people already log in Track (food and
 -- workouts, their own and the ones a trainer logs with them) and from the
@@ -14,15 +14,15 @@
 --   * A personal record is a day whose heaviest set of an exercise beats every
 --     earlier day's for that exercise (the first time an exercise is logged is
 --     not a record).
---   * Aura is a score, worked out from the log every time it is asked for, so
---     deleting a log takes its Aura away again:
+--   * XP is a score, worked out from the log every time it is asked for, so
+--     deleting a log takes its XP away again:
 --       10 for each day with something logged
 --       20 for each workout (2 a day at most)
 --       30 for each personal record (3 a day at most)
 --       50 for each week the weekly goal was met
 --       40 for each community event you went to (1 a day at most)
 --      100 for each challenge you finished (1 a week at most)
---     Aura is never lost for missing a day, cannot be bought or spent, and is
+--     XP is never lost for missing a day, cannot be bought or spent, and is
 --     shown to no one else: the app only lets people share it themselves.
 --   * Badges are kept in fitness_badges once earned, and weeks the goal was met
 --     in fitness_goal_weeks (with the goal at the time). portal_progress() awards
@@ -215,8 +215,8 @@ AS $$
   END;
 $$;
 
--- Aura earned for things dated from p_from to p_to, with what it is made of.
-CREATE OR REPLACE FUNCTION public.fitness_aura(p_user uuid, p_from date, p_to date)
+-- XP earned for things dated from p_from to p_to, with what it is made of.
+CREATE OR REPLACE FUNCTION public.fitness_xp(p_user uuid, p_from date, p_to date)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -301,7 +301,7 @@ BEGIN
 END;
 $$;
 
--- Streak, this week against the goal, Aura, recent records, last week's recap
+-- Streak, this week against the goal, XP, recent records, last week's recap
 -- and badges. Records a met weekly goal and awards any badge newly earned, and
 -- says which are new. p_today is the phone's date (a day either side of the
 -- server's).
@@ -323,7 +323,7 @@ DECLARE
   v_total integer;
   v_goal_now boolean := false;
   v_rows integer;
-  v_aura jsonb;
+  v_xp jsonb;
   v_food_days integer;
   v_new text[];
 BEGIN
@@ -349,7 +349,7 @@ BEGIN
     v_goal_now := v_rows > 0;
   END IF;
 
-  v_aura := public.fitness_aura(v_user, DATE '2000-01-01', DATE '2999-12-31');
+  v_xp := public.fitness_xp(v_user, DATE '2000-01-01', DATE '2999-12-31');
   SELECT count(DISTINCT f.eaten_on)::integer INTO v_food_days
   FROM public.fitness_food AS f WHERE f.user_id = v_user AND f.created_at::date <= f.eaten_on + 7;
 
@@ -359,13 +359,13 @@ BEGIN
       ('workouts_10', v_total >= 10),
       ('workouts_50', v_total >= 50),
       ('workouts_100', v_total >= 100),
-      ('first_pr', (v_aura ->> 'prs')::integer > 0),
+      ('first_pr', (v_xp ->> 'prs')::integer > 0),
       ('streak_7', v_streak >= 7),
       ('streak_30', v_streak >= 30),
-      ('weekly_goal', (v_aura ->> 'goals')::integer > 0),
-      ('first_event', (v_aura ->> 'events')::integer > 0),
+      ('weekly_goal', (v_xp ->> 'goals')::integer > 0),
+      ('first_event', (v_xp ->> 'events')::integer > 0),
       ('food_week', v_food_days >= 7),
-      ('first_challenge', (v_aura ->> 'challenges')::integer > 0)
+      ('first_challenge', (v_xp ->> 'challenges')::integer > 0)
     ) AS x(badge, ok)
     WHERE x.ok
   ), inserted AS (
@@ -384,9 +384,9 @@ BEGIN
     'week_active_days', (SELECT count(*) FROM public.fitness_active_days(v_user, v_week_start, v_today)),
     'goal_met_now', v_goal_now,
     'total_workouts', v_total,
-    'aura', (v_aura ->> 'total')::integer,
-    'aura_parts', v_aura - 'total',
-    'aura_week', (public.fitness_aura(v_user, v_week_start, DATE '2999-12-31') ->> 'total')::integer,
+    'xp', (v_xp ->> 'total')::integer,
+    'xp_parts', v_xp - 'total',
+    'xp_week', (public.fitness_xp(v_user, v_week_start, DATE '2999-12-31') ->> 'total')::integer,
     'recent_prs', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('exercise', p.exercise, 'day', p.day, 'weight_kg', p.weight_kg, 'reps', p.reps)
                        ORDER BY p.day DESC, p.exercise)
@@ -403,7 +403,7 @@ BEGIN
                  WHERE r.user_id = v_user AND r.status = 'going' AND p.kind = 'event' AND p.cancelled_at IS NULL
                    AND p.starts_at <= now() AND p.starts_at::date BETWEEN v_last_start AND v_week_start - 1),
       'goal_met', EXISTS (SELECT 1 FROM public.fitness_goal_weeks AS g WHERE g.user_id = v_user AND g.week_start = v_last_start),
-      'aura', (public.fitness_aura(v_user, v_last_start, v_week_start - 1) ->> 'total')::integer
+      'xp', (public.fitness_xp(v_user, v_last_start, v_week_start - 1) ->> 'total')::integer
     ),
     'badges', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('badge', b.badge, 'earned_at', b.earned_at) ORDER BY b.earned_at, b.badge)
@@ -609,7 +609,7 @@ REVOKE ALL ON FUNCTION public.fitness_active_days(uuid, date, date) FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.fitness_workout_count(uuid, date, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fitness_streak(uuid, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.fitness_prs(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.fitness_aura(uuid, date, date) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.fitness_xp(uuid, date, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.community_challenge_progress(text, date, date, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.community_members_challenge_cleanup() FROM PUBLIC, anon, authenticated;
 
