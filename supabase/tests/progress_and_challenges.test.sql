@@ -117,6 +117,10 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000e1', 'e1@mail.dev', '{}'),
   ('00000000-0000-0000-0000-0000000000f1', 'coach@delta.dev', '{}');
 
+-- Everyone here has bought the tracking unlock (20261218090000; tested in tracking_unlock.test.sql).
+INSERT INTO public.app_entitlements (user_id, entitlement, status, product_id)
+SELECT id, 'tracking', 'active', 'test' FROM auth.users;
+
 INSERT INTO public.tenants (id, name, kind) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'Delta PT', 'trainer');
 INSERT INTO public.memberships (user_id, tenant_id, role) VALUES
   ('00000000-0000-0000-0000-0000000000f1', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'admin');

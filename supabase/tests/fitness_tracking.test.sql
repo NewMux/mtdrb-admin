@@ -85,6 +85,10 @@ INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-0000000000c2', 'c2@mail.dev'),
   ('00000000-0000-0000-0000-0000000000c3', 'c3@mail.dev');
 
+-- Everyone here has bought the tracking unlock (20261218090000; tested in tracking_unlock.test.sql).
+INSERT INTO public.app_entitlements (user_id, entitlement, status, product_id)
+SELECT id, 'tracking', 'active', 'test' FROM auth.users;
+
 INSERT INTO public.tenants (id, name, kind) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Alpha Gym', 'gym'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Bravo Gym', 'gym'),

@@ -2,14 +2,17 @@
 // imports so every branch can be unit-tested (see handler.test.ts). index.ts
 // wires the real clients into `SyncDeps`.
 //
-// MTDRB Go (the iOS app for personal trainers) sells its subscription through
-// Apple in-app purchase, via RevenueCat. This function copies what RevenueCat
-// says about a trainer's "pro" entitlement into platform_subscriptions, so
-// is_tenant_entitled() - and with it every RLS write rule - unlocks the
-// trainer's workspace exactly like a Paddle subscription unlocks a gym.
+// MTDRB Go sells everything through Apple in-app purchase, via RevenueCat, and
+// this function copies what RevenueCat says into the database:
+//   * a personal trainer's "pro" subscription, and a gym's "gym" subscription
+//     (Starter or Pro, for 1, 2, 3, 5 or 10 locations, read from the product
+//     id), into platform_subscriptions, so is_tenant_entitled() - and with it
+//     every RLS write rule - unlocks the workspace and the web dashboard;
+//   * a customer's one-time "tracking" unlock into app_entitlements, which the
+//     fitness_tracking_gate trigger reads.
 //
 // Two callers:
-//   * the app, right after a purchase or restore, with the trainer's own
+//   * the app, right after a purchase or restore, with the person's own
 //     Supabase JWT (Authorization: Bearer <jwt>). It can only sync itself.
 //   * RevenueCat's webhook, with the Authorization value configured in the
 //     RevenueCat dashboard (REVENUECAT_WEBHOOK_AUTH), on every renewal,
@@ -42,10 +45,12 @@ export interface StoredRow {
   grace_until: string | null;
 }
 
-/** The columns this function writes (never extra_locations or paddle_event_at). */
+/** The columns this function writes (never paddle_event_at). */
 export interface DesiredRow {
   status: "active" | "trialing" | "past_due" | "cancelled" | "expired";
-  plan_tier: "pro";
+  plan_tier: "starter" | "pro";
+  /** Locations beyond the one a plan includes: from the gym product, 0 for a trainer. */
+  extra_locations: number;
   payment_provider: "apple";
   payment_reference: string;
   amount: number;
@@ -59,19 +64,35 @@ export interface DesiredRow {
 
 export type FetchSubscriber = { ok: true; subscriber: unknown } | { ok: false; status: number };
 
+export type WorkspaceKind = "trainer" | "gym";
+
+/** A row of app_entitlements (the one-time tracking unlock). */
+export interface TrackingRow {
+  status: "active" | "revoked";
+  product_id: string;
+  store: string;
+  sandbox: boolean;
+  purchased_at: string | null;
+}
+
 export interface SyncDeps {
   /** The Authorization value RevenueCat sends; null when the webhook is not set up. */
   webhookAuth: string | null;
+  /** RevenueCat entitlements: a trainer's subscription, a gym's, and the customer unlock. */
   entitlementId: string;
+  gymEntitlementId: string;
+  trackingEntitlementId: string;
   /** Whether sandbox (TestFlight, App Review) purchases unlock a workspace. */
   acceptSandbox: boolean;
   getUserId(token: string): Promise<string | null>;
   rateLimit(key: string): Promise<boolean>;
   fetchSubscriber(appUserId: string): Promise<FetchSubscriber>;
-  /** The trainer workspace this login administers, or null (gyms bill through Paddle). */
-  findTrainerTenant(userId: string): Promise<string | null>;
+  /** The workspace (a trainer's business or a gym) this login administers, or null. */
+  findWorkspace(userId: string): Promise<{ tenantId: string; kind: WorkspaceKind } | null>;
   loadRow(tenantId: string): Promise<StoredRow | null>;
   writeRow(tenantId: string, row: DesiredRow): Promise<void>;
+  loadTracking(userId: string): Promise<TrackingRow | null>;
+  writeTracking(userId: string, row: TrackingRow): Promise<void>;
   log(message: string, detail?: unknown): void;
   now(): Date;
 }
@@ -98,6 +119,18 @@ export function sameSecret(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < length; i += 1) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return diff === 0;
+}
+
+/**
+ * A gym product's plan and locations, from its id: mtdrb_gym_<starter|pro>_<locations>,
+ * e.g. mtdrb_gym_pro_5. Anything unreadable is a one-location plan (Pro only if it says so).
+ */
+export function gymPlanFromProduct(productId: string): { tier: "starter" | "pro"; locations: number } {
+  const id = productId.toLowerCase();
+  const tier = /starter/.test(id) ? "starter" : /pro/.test(id) ? "pro" : "starter";
+  const match = /(?:starter|pro)[^0-9]*(\d{1,2})(?!\d)/.exec(id);
+  const n = match ? Number(match[1]) : 1;
+  return { tier, locations: Number.isInteger(n) && n >= 1 && n <= 51 ? n : 1 };
 }
 
 /** An annual product is stored as its monthly equivalent, because platform totals read `amount` as monthly. */
@@ -127,6 +160,7 @@ export function desiredSubscription(
   entitlementId: string,
   appUserId: string,
   now: Date,
+  kind: WorkspaceKind = "trainer",
 ): DesiredRow | null {
   const subscriber = record(record(subscriberRaw)?.subscriber ?? subscriberRaw);
   const entitlement = record(record(subscriber?.entitlements)?.[entitlementId]);
@@ -152,8 +186,10 @@ export function desiredSubscription(
   const annual = isAnnualProduct(productId);
   const amount = Math.round((annual ? listPrice / 12 : listPrice) * 1000) / 1000;
 
+  const gym = kind === "gym" ? gymPlanFromProduct(productId) : null;
   const base = {
-    plan_tier: "pro" as const,
+    plan_tier: gym ? gym.tier : ("pro" as const),
+    extra_locations: gym ? gym.locations - 1 : 0,
     payment_provider: "apple" as const,
     payment_reference: `revenuecat:${appUserId}`,
     amount,
@@ -165,6 +201,7 @@ export function desiredSubscription(
       sandbox,
       list_price: listPrice,
       billing_period: annual ? "year" : "month",
+      ...(gym ? { locations: gym.locations } : {}),
     },
   };
 
@@ -192,6 +229,31 @@ export function desiredSubscription(
     current_period_end: iso(expires),
     grace_until: null,
     cancel_at: null,
+  };
+}
+
+/**
+ * The customer's one-time tracking unlock as RevenueCat has it, or null when
+ * this account never held it. A refunded (or transferred) purchase loses the
+ * entitlement or gets an expiry in the past: that reads as "revoked".
+ */
+export function desiredTracking(subscriberRaw: unknown, entitlementId: string, now: Date): TrackingRow | null {
+  const subscriber = record(record(subscriberRaw)?.subscriber ?? subscriberRaw);
+  const entitlement = record(record(subscriber?.entitlements)?.[entitlementId]);
+  if (!entitlement) return null;
+  const productId = text(entitlement.product_identifier) ?? "unknown";
+  const purchases = record(subscriber?.non_subscriptions)?.[productId];
+  const items = Array.isArray(purchases) ? purchases.map(record).filter((x): x is Record<string, unknown> => x !== null) : [];
+  const latest = items[items.length - 1] ?? {};
+  const refunded = items.length > 0 && items.every((x) => time(x.refunded_at) !== null);
+  const expires = time(entitlement.expires_date);
+  const held = !refunded && (entitlement.expires_date === null || entitlement.expires_date === undefined || (expires !== null && expires > now.getTime()));
+  return {
+    status: held ? "active" : "revoked",
+    product_id: productId.slice(0, 120),
+    store: (text(latest.store) ?? "app_store").slice(0, 40),
+    sandbox: latest.is_sandbox === true,
+    purchased_at: iso(time(entitlement.purchase_date) ?? time(latest.purchase_date)),
   };
 }
 
@@ -224,26 +286,49 @@ export function eventUserIds(body: unknown): string[] {
   return [...ids].slice(0, 10);
 }
 
-export async function syncUser(userId: string, deps: SyncDeps): Promise<{ state: SyncState; entitled: boolean }> {
-  const tenantId = await deps.findTrainerTenant(userId);
-  if (!tenantId) return { state: "no_workspace", entitled: false };
+/** Records the tracking unlock; returns whether the account has it now. */
+async function syncTracking(userId: string, subscriber: unknown, deps: SyncDeps, now: Date): Promise<boolean> {
+  let desired = desiredTracking(subscriber, deps.trackingEntitlementId, now);
+  if (desired && desired.sandbox && !deps.acceptSandbox) desired = null;
+  const existing = await deps.loadTracking(userId);
+  if (desired) {
+    if (!existing || existing.status !== desired.status || existing.product_id !== desired.product_id) {
+      await deps.writeTracking(userId, desired);
+    }
+    return desired.status === "active";
+  }
+  // RevenueCat no longer has it for this account (refunded, or moved to another account).
+  if (existing?.status === "active") await deps.writeTracking(userId, { ...existing, status: "revoked" });
+  return false;
+}
 
+export async function syncUser(
+  userId: string,
+  deps: SyncDeps,
+): Promise<{ state: SyncState; entitled: boolean; tracking: boolean }> {
   const fetched = await deps.fetchSubscriber(userId);
   if (!fetched.ok) throw new Error(`RevenueCat answered ${fetched.status}`);
-
   const now = deps.now();
-  let desired = desiredSubscription(fetched.subscriber, deps.entitlementId, userId, now);
+
+  const tracking = await syncTracking(userId, fetched.subscriber, deps, now);
+
+  const workspace = await deps.findWorkspace(userId);
+  if (!workspace) return { state: "no_workspace", entitled: false, tracking };
+
+  const entitlement = workspace.kind === "gym" ? deps.gymEntitlementId : deps.entitlementId;
+  let desired = desiredSubscription(fetched.subscriber, entitlement, userId, now, workspace.kind);
   if (desired && desired.metadata.sandbox === true && !deps.acceptSandbox) desired = null;
 
-  const existing = await deps.loadRow(tenantId);
+  const existing = await deps.loadRow(workspace.tenantId);
   const decision = decideWrite(existing, desired, now);
   if (decision === "write" && desired) {
-    await deps.writeRow(tenantId, desired);
-    return { state: "written", entitled: rowIsLive(desired, now) };
+    await deps.writeRow(workspace.tenantId, desired);
+    return { state: "written", entitled: rowIsLive(desired, now), tracking };
   }
   return {
     state: decision === "other_provider" ? "other_provider" : "unchanged",
     entitled: existing ? rowIsLive(existing, now) : false,
+    tracking,
   };
 }
 
@@ -277,7 +362,7 @@ export async function handleSync(req: SyncRequest, deps: SyncDeps): Promise<Http
     return reply(200, {}, { ok: true, synced });
   }
 
-  // The app, as the signed-in trainer.
+  // The app, as the signed-in person.
   const token = bearerToken(authorization);
   if (!token) return reply(401, {}, { error: "Sign in again." });
   let userId: string | null;

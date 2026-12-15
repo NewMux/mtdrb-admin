@@ -89,6 +89,10 @@ INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-0000-0000-0000000000c1', 'c1@mail.dev'),
   ('00000000-0000-0000-0000-0000000000c2', 'c2@mail.dev');
 
+-- Everyone here has bought the tracking unlock (20261218090000; tested in tracking_unlock.test.sql).
+INSERT INTO public.app_entitlements (user_id, entitlement, status, product_id)
+SELECT id, 'tracking', 'active', 'test' FROM auth.users;
+
 -- ==========================================================================
 -- 1. An entry made of ingredients
 -- ==========================================================================
