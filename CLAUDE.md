@@ -2,11 +2,20 @@
 
 Project-specific conventions for Claude Code sessions working on this repo.
 
-## Paddle integration
+## Billing: the App Store (Paddle is retired)
 
-Platform subscription billing goes through Paddle Billing (see
-`DEPLOYMENT.md`'s "Payment gateway (Paddle)" section for the full setup).
-When writing or modifying Paddle-related code:
+Everything is sold through Apple in-app purchase in MTDRB Go (`DEPLOYMENT.md`, "Pricing
+and billing"): a trainer's MTDRB Go Pro, a gym's plan (bought by the gym's admin in the
+app; it also opens this dashboard) and a customer's one-time tracker unlock. The web has
+no checkout: never add one, and never link from the app to a purchase outside the App
+Store. `apple-subscription-sync` is the only writer of what Apple sold.
+
+## Paddle integration (retired)
+
+New gyms no longer subscribe through Paddle. Its code (`paddle-*` Edge Functions, the
+Paddle parts of the Billing tab, Starter → Pro, extra locations, cancellation) is only
+for subscriptions it billed before, and every one of those paths is limited to
+`payment_provider = 'paddle'`; build nothing new on it. When touching it:
 
 - Check current Paddle documentation via the `paddle-docs` MCP server
   before suggesting code, if it's connected in this session — the Paddle
@@ -112,7 +121,9 @@ The Starter plan has no analytics; Pro and above do (`src/utils/planFeatures.ts`
   ordinary RLS and `has_permission()` rules.
 - In the demo backend, `sessionStorage["mtdrb.demoPlan"]` picks the plan (default
   enterprise); `useDemoPlan()` in `e2e/helpers.ts` sets it for tests.
-- A Starter gym moves to Pro through the `paddle-change-plan` Edge Function (Settings →
+- A Starter gym moves to Pro in MTDRB Go (Account → Your gym's plan): Pro for the same
+  locations is an upgrade within the App Store subscription group. For a legacy Paddle
+  subscription only, it goes through the `paddle-change-plan` Edge Function (Settings →
   Billing; `DEPLOYMENT.md` "Upgrading from Starter to Pro"). It builds the whole item
   list from Paddle's copy of the subscription, so a new add-on item has to be handled
   in `buildProItems` or it will be dropped from the customer's bill. The demo backend
@@ -120,9 +131,12 @@ The Starter plan has no analytics; Pro and above do (`src/utils/planFeatures.ts`
 
 ## Billing tab
 
-Settings → Billing is `components/settings/BillingTab.tsx`. Every button on it has to do
-something real: there is no "Manage plan" (the plan is changed by upgrading, adding
-locations or cancelling), the card is changed on Paddle's hosted page via the link
+Settings → Billing is `components/settings/BillingTab.tsx`. For an App Store plan (`apple`)
+it shows the plan, locations and renewal date and says where to change it (MTDRB Go →
+Account, or Apple ID settings): nothing on the web can change an Apple subscription. For a
+legacy Paddle plan every button has to do something real: there is no "Manage plan" (the
+plan is changed by upgrading, adding locations or cancelling), the card is changed on
+Paddle's hosted page via the link
 `paddle-billing-info` returns, and invoices come from Paddle, not from the gym's own
 `/dashboard/billing` (that screen is the gym's member invoices and has nothing to do with
 this subscription). Card and invoice data is admin-only and read-only; never add a
@@ -159,9 +173,10 @@ trainers, customer app and marketplace"). When touching it:
 - Gym staff can run their gym from the app's business side. The app mirrors this
   dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
   keep the two in step when a guard or permission changes here, and remember the app
-  hiding something is not the protection - RLS and `has_permission()` are. Never sell
-  or link to a gym's MTDRB plan from the app (App Store guideline 3.1.3(c)): an
-  unentitled gym sees only the neutral `/setup/inactive` screen.
+  hiding something is not the protection - RLS and `has_permission()` are. A gym's plan
+  is sold in the app to the gym's admin only (`/setup/subscribe`, Starter or Pro for 1, 2,
+  3, 5 or 10 locations, one product each); other staff of a gym without a plan see
+  `/setup/inactive`, which sells nothing.
 - Communities (`communities`, `community_*` tables) belong to app accounts, not tenants:
   never key them to a tenant or reach them through tenant RLS or `marketplace_*`. They
   are not a chat; keep members to reactions and joining events (only owners and admins
@@ -192,11 +207,22 @@ trainers, customer app and marketplace"). When touching it:
 - The AI connector (`supabase/functions/mtdrb-mcp`, `/oauth/consent`; `DEPLOYMENT.md`
   "AI connector") gives a person's own ChatGPT or Claude an OAuth token that is a whole
   session for them. Keep its tools to `portal_*` functions on the caller's own data,
-  keep refusing staff and platform-owner logins in both the function and the page, and
+  keep refusing staff and platform-owner logins, and customers without the tracker unlock,
+  in both the function and the page, and
   keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
   tool returns goes to the AI app's maker: never return other members' or customers'
   names or contact details (their own gym's and coach's names, as the app shows them, are fine).
-- App Store billing writes `platform_subscriptions` rows with `payment_provider = 'apple'`
-  through `apple-subscription-sync` only. Treat a live `apple` row like a live `paddle`
-  row: no manual grant over it (`platform_grant_access`), and nothing on the web can change
-  or cancel it.
+- App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
+  rows with `payment_provider = 'apple'` for trainers and gyms (a gym's `plan_tier` and
+  `extra_locations` come from the product id, `mtdrb_gym_<starter|pro>_<locations>`), and
+  `app_entitlements` rows for the customer's tracker unlock. Treat a live `apple` row like
+  a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
+  web can change or cancel it. The browser never writes `app_entitlements`.
+- Personal tracking is the customer's one-time tracker unlock (staff of a business with an
+  active plan have it with the plan). The lock is the `fitness_tracking_gate` trigger on new
+  personal entries, so the app, Log by chat and the AI connector meet it alike; keep it in
+  the database. Reading, correcting and deleting one's own entries, a trainer's sessions for
+  a client, the marketplace, communities, a customer's gym or coach membership and the daily
+  check-in (`portal_checkin`) stay free. A check-in or a gym visit counts as one workout on a
+  day with nothing logged (`fitness_workout_days`), so free members can take part in
+  challenges; the unlock buys the editors, never XP (XP still comes from the log).

@@ -26,6 +26,7 @@ type State =
   | { kind: "signin" }
   | { kind: "linkSent"; email: string }
   | { kind: "staff"; email: string; client: Client | null }
+  | { kind: "locked"; email: string; client: Client | null }
   | { kind: "consent"; email: string; client: Client; redirectUri: string }
   | { kind: "invalid" }
   | { kind: "leaving" }
@@ -85,6 +86,20 @@ export default function OAuthConsent() {
     const who = data.user?.email ?? session.session.user.email ?? "";
     if (!isPersonalAccount(access.data, platform.data)) {
       setState({ kind: "staff", email: who, client: data.client });
+      return;
+    }
+    // AI apps log into the personal tracker, which is MTDRB Go's one-time unlock.
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const tracking = await supabase.rpc("portal_tracking_status", {
+      p_today: today,
+    });
+    if (tracking.error) {
+      setState({ kind: "error" });
+      return;
+    }
+    if ((tracking.data as { unlocked?: boolean } | null)?.unlocked !== true) {
+      setState({ kind: "locked", email: who, client: data.client });
       return;
     }
     setState({
@@ -337,15 +352,22 @@ export default function OAuthConsent() {
             </div>
           )}
 
-          {state.kind === "staff" && (
+          {(state.kind === "staff" || state.kind === "locked") && (
             <>
               <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
-                {t("oauthConsent.staffTitle")}
+                {state.kind === "staff"
+                  ? t("oauthConsent.staffTitle")
+                  : t("oauthConsent.lockedTitle")}
               </h1>
               <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
-                {t("oauthConsent.staffBody", {
-                  client: clientName(state.client),
-                })}
+                {t(
+                  state.kind === "staff"
+                    ? "oauthConsent.staffBody"
+                    : "oauthConsent.lockedBody",
+                  {
+                    client: clientName(state.client),
+                  },
+                )}
               </p>
               {signedInLine(state.email)}
               <button

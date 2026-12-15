@@ -4,7 +4,6 @@ import { FiShield, FiFileText, FiRefreshCw, FiArrowLeft, FiHelpCircle } from "re
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../hooks/useRTL";
 import LanguageSwitcher from "../components/LanguageSwitcher";
-import { PLATFORM_CURRENCY } from "../config/runtimeConfig";
 
 interface LegalProps {
   initialTab?: "terms" | "privacy" | "refund";
@@ -160,8 +159,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? `جميع أسعار الباقات تُحتسب بعملة ${PLATFORM_CURRENCY}. يتم تحصيل الرسوم شهريًا أو سنويًا وفقًا لاختيارك. تجدد الاشتراكات تلقائيًا ما لم تقم بإلغاء الاشتراك من لوحة إعدادات الفوترة قبل نهاية الفترة الحالية. تُحتسب الضرائب المطبقة وتُحصَّل عند الدفع عبر مزود الدفع لدينا Paddle.`
-                      : `All subscription fees are billed in ${PLATFORM_CURRENCY}. Fees are payable in advance on a recurring monthly or annual basis. Subscriptions automatically renew unless cancelled through your dashboard billing settings prior to the renewal date. Applicable taxes are calculated and collected at checkout by our payment provider, Paddle.`}
+                      ? "تُشترى الاشتراكات من تطبيق MTDRB Go وتُفوترها Apple عبر App Store بعملتك المحلية، وتُحصّل Apple الضرائب المطبقة. تُحصَّل الرسوم مقدمًا وتتجدد تلقائيًا ما لم تُلغَ من إعدادات معرّف Apple قبل 24 ساعة على الأقل من نهاية الفترة الحالية."
+                      : "Subscriptions are bought in the MTDRB Go app and billed by Apple through the App Store, in your local currency; Apple calculates and collects applicable taxes. Fees are payable in advance and renew automatically unless cancelled in your Apple ID settings at least 24 hours before the end of the current period."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -260,8 +259,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "نستعين بالجهات التالية لتشغيل المنصة، وهي تعالج البيانات نيابةً عنا: Supabase (قاعدة البيانات والمصادقة وتخزين الملفات)، وVercel (استضافة التطبيق)، وPaddle (مدفوعات اشتراكك في المنصة وإصدار فواتيرها، وهي التاجر المسجّل ولا نطّلع على بيانات بطاقتك)، وCloudflare Turnstile (الحماية من البرمجيات الآلية في نماذج التسجيل والدخول)، وSentry (تقارير الأخطاء الفنية، إن كانت مفعّلة). لا تعالج المنصة مدفوعات بطاقات أعضاء ناديك؛ فأنت من تسجّل مدفوعاتهم فيها."
-                      : "We use the following providers to run the Platform; they process data on our behalf: Supabase (database, authentication and file storage), Vercel (hosting of the application), Paddle (payments and invoicing for your MTDRB subscription - Paddle is the merchant of record and we never see your card details), Cloudflare Turnstile (bot protection on the sign-up and sign-in forms) and, if enabled, Sentry (technical error reports). The Platform does not process your members' card payments; you record their payments in it."}
+                      ? "نستعين بالجهات التالية لتشغيل المنصة، وهي تعالج البيانات نيابةً عنا: Supabase (قاعدة البيانات والمصادقة وتخزين الملفات)، وVercel (استضافة التطبيق)، وApple (مشتريات اشتراكك عبر App Store، وهي البائع ولا نطّلع على بيانات بطاقتك)، وRevenueCat (التي تؤكد لنا تلك المشتريات)، وCloudflare Turnstile (الحماية من البرمجيات الآلية في نماذج التسجيل والدخول)، وSentry (تقارير الأخطاء الفنية، إن كانت مفعّلة). لا تعالج المنصة مدفوعات بطاقات أعضاء ناديك؛ فأنت من تسجّل مدفوعاتهم فيها."
+                      : "We use the following providers to run the Platform; they process data on our behalf: Supabase (database, authentication and file storage), Vercel (hosting of the application), Apple (App Store purchases of your MTDRB subscription - Apple is the seller and we never see your card details), RevenueCat (which confirms those purchases to us), Cloudflare Turnstile (bot protection on the sign-up and sign-in forms) and, if enabled, Sentry (technical error reports). The Platform does not process your members' card payments; you record their payments in it."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -278,8 +277,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "عند حذف النادي نهائياً تُحذف بياناته والملفات المرفوعة وحسابات الموظفين المرتبطة به وحده من أنظمتنا، ويُلغى الاشتراك فوراً. نحتفظ فقط بسجل مجهول يفيد بحدوث الحذف (التاريخ وأعداد ما أُزيل)، وبسجلات الدفع لدى Paddle بالقدر الذي يوجبه القانون. قد تبقى نسخ من البيانات في النسخ الاحتياطية المشفّرة لدى مزود قاعدة البيانات لفترة محدودة إلى أن تنتهي صلاحيتها."
-                      : "When a gym is permanently deleted, its data, uploaded files and the accounts of staff who belong to no other gym are removed from our systems, and the subscription is cancelled immediately. We keep only an anonymous record that a deletion took place (date and counts of what was removed), and payment records held by Paddle as the law requires. Copies may remain in our database provider's encrypted backups for a limited period until they expire."}
+                      ? "عند حذف النادي نهائياً تُحذف بياناته والملفات المرفوعة وحسابات الموظفين المرتبطة به وحده من أنظمتنا. لا يُلغي الحذفُ اشتراكَ App Store، فألغِه من إعدادات معرّف Apple. نحتفظ فقط بسجل مجهول يفيد بحدوث الحذف (التاريخ وأعداد ما أُزيل)، وتحتفظ Apple بسجلات الدفع بالقدر الذي يوجبه القانون. قد تبقى نسخ من البيانات في النسخ الاحتياطية المشفّرة لدى مزود قاعدة البيانات لفترة محدودة إلى أن تنتهي صلاحيتها."
+                      : "When a gym is permanently deleted, its data, uploaded files and the accounts of staff who belong to no other gym are removed from our systems. Deleting does not cancel an App Store subscription: cancel it in your Apple ID settings. We keep only an anonymous record that a deletion took place (date and counts of what was removed), and Apple keeps payment records as the law requires. Copies may remain in our database provider's encrypted backups for a limited period until they expire."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -287,8 +286,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تستخدم المنصة تخزيناً في المتصفح لازماً لتشغيل الخدمة: جلسة تسجيل الدخول وتفضيلات اللغة والمظهر، وسجلاً مؤقتاً لوسوم الحملة الإعلانية (UTM) للرابط الذي وصلت منه يُحفظ طوال جلسة المتصفح فقط. لا نستخدم ملفات تعريف ارتباط إعلانية. قد تضع Paddle وCloudflare ملفاتهما الخاصة بالقدر اللازم للدفع والأمان. وإذا تغيّر ذلك فسنحدّث هذه السياسة ونطلب الموافقة حيث يُشترط."
-                      : "The Platform uses browser storage that is necessary to run the service: your sign-in session, your language and theme preferences, and a short-lived record of the campaign (UTM) tags on the link you arrived from, kept only for the browser session. We do not use advertising cookies. Paddle and Cloudflare may set their own cookies as needed for payment and security. If this changes we will update this policy and ask for consent where required."}
+                      ? "تستخدم المنصة تخزيناً في المتصفح لازماً لتشغيل الخدمة: جلسة تسجيل الدخول وتفضيلات اللغة والمظهر، وسجلاً مؤقتاً لوسوم الحملة الإعلانية (UTM) للرابط الذي وصلت منه يُحفظ طوال جلسة المتصفح فقط. لا نستخدم ملفات تعريف ارتباط إعلانية. قد تضع Cloudflare ملفاتها الخاصة بالقدر اللازم للأمان. وإذا تغيّر ذلك فسنحدّث هذه السياسة ونطلب الموافقة حيث يُشترط."
+                      : "The Platform uses browser storage that is necessary to run the service: your sign-in session, your language and theme preferences, and a short-lived record of the campaign (UTM) tags on the link you arrived from, kept only for the browser session. We do not use advertising cookies. Cloudflare may set its own cookies as needed for security. If this changes we will update this policy and ask for consent where required."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -333,8 +332,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "عند الترقية من باقة Starter إلى باقة Pro، يتم احتساب الفارق النسبي وتعديل الفاتورة فورًا وفقًا للأيام المتبقية في دورة الفوترة الحالية. ويتم تطبيق الأسعار الجديدة كاملة بدءًا من الفاتورة التالية."
-                      : "When upgrading your plan (e.g., from Starter to Pro), our payment provider (Paddle) will calculate the prorated amount for the remainder of your current billing cycle. You will be charged only the difference immediately, and the full new rate will apply at the next billing renewal."}
+                      ? "عند الترقية (من Starter إلى Pro أو إلى عدد أكبر من الفروع) في التطبيق، تطبّق Apple التغيير فورًا وتردّ الجزء غير المستخدم من الفترة الحالية. أما الانتقال إلى باقة أقل فيسري من التجديد التالي."
+                      : "When you upgrade in the app (from Starter to Pro, or to more locations), Apple applies the change straight away and refunds the unused part of the current period. Moving to a smaller plan takes effect at the next renewal."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -342,25 +341,25 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من خلال لوحة إعدادات الفوترة. بمجرد الإلغاء، سيظل حسابك نشطًا ولديك كامل الصلاحيات للوصول إلى لوحة التحكم والبيانات الخاصة بك حتى نهاية فترة الفوترة الحالية."
-                      : "You may cancel your subscription renewal at any time via Settings -> Billing. Upon cancellation, your workspace access remains active with all premium features until the end of your current pre-paid billing cycle."}
+                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من إعدادات معرّف Apple (أو من MTDRB Go ← الحساب). بعد الإلغاء يظل حسابك نشطًا بكامل الصلاحيات حتى نهاية الفترة المدفوعة."
+                      : "You may cancel your subscription renewal at any time in your Apple ID settings (or from MTDRB Go → Account). After cancelling, your workspace stays active with all its features until the end of the period you have paid for."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
-                    {isArabic ? "4. ضمان استرداد الأموال خلال 14 يوماً" : "4. 14-Day Money-Back Guarantee"}
+                    {isArabic ? "4. استرداد الأموال" : "4. Refunds"}
                   </h2>
                   <p>
                     {isArabic
-                      ? "إذا لم تكن راضياً عن المنصة، فاطلب استرداد أموالك خلال 14 يوماً من أول دفعة لاشتراكك وسنردّ لك كل ما دفعته في تلك الفترة، بما في ذلك أي مواقع إضافية أضفتها خلالها. يُرد المبلغ إلى وسيلة الدفع الأصلية عبر مزود الدفع لدينا Paddle وقد يستغرق ظهوره بضعة أيام. يؤدي الاسترداد إلى إنهاء الاشتراك والوصول إلى الحساب، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية. التجديدات اللاحقة غير قابلة للاسترداد بعد تحصيلها، ويمكنك تجنّبها بالإلغاء قبل موعد التجديد؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
-                      : "If you are not satisfied, ask for a refund within 14 days of your first payment for a subscription and we will refund everything you paid in that period, including any extra locations you added during it. The refund goes back to the original payment method through our payment provider, Paddle, and can take a few days to appear. A refund ends the subscription and your access to the account, so download your data first from Settings → Data & privacy. Later renewals are not refundable once charged (cancel before the renewal date to avoid them), without affecting any rights the law gives you."}
+                      ? "تُرد مشتريات App Store من قِبل Apple وفق قواعدها؛ ولا يمكننا رد مبالغ مشتريات App Store بأنفسنا. يؤدي الاسترداد إلى إنهاء الاشتراك أو فتح المتتبع، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
+                      : "Purchases made in MTDRB Go are refunded by Apple under Apple's rules; we can't issue App Store refunds ourselves. A refund ends the subscription or the tracker unlock, so download your data first from Settings → Data & privacy. This does not affect any rights the law gives you."}
                   </p>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white pt-2">
                     {isArabic ? "كيف تطلب الاسترداد" : "How to request a refund"}
                   </h3>
                   <p>
                     {isArabic
-                      ? "راسلنا على legal@mtdrb.net من البريد الإلكتروني المسجّل في حسابك مع ذكر اسم ناديك. سنؤكد استلام الطلب ونعالجه في أقرب وقت."
-                      : "Email legal@mtdrb.net from the email address on your account and name your gym. We will confirm your request and process it promptly."}
+                      ? "اطلب الاسترداد من Apple عبر reportaproblem.apple.com بمعرّف Apple الذي اشتريت به. ولأي سؤال راسلنا على legal@mtdrb.net."
+                      : "Ask Apple at reportaproblem.apple.com, signed in with the Apple ID you bought with. For any question, email legal@mtdrb.net."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -368,8 +367,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "إذا حذفت ناديك نهائياً من الإعدادات ← البيانات والخصوصية فإن الاشتراك يُلغى فوراً ولا تُحصَّل أي رسوم إضافية. ويظل بإمكانك طلب الاسترداد خلال 14 يوماً من أول دفعة وفق البند 4؛ أما بعد ذلك فلا يُرد مبلغ عن الفترة الحالية."
-                      : "If you permanently delete your gym from Settings → Data & privacy, the subscription is cancelled immediately and you are not charged again. You can still ask for a refund within 14 days of your first payment as described in section 4; after that, no amount is refunded for the current period."}
+                      ? "حذف ناديك نهائياً من الإعدادات ← البيانات والخصوصية لا يُلغي اشتراك App Store: ألغِه من إعدادات معرّف Apple حتى لا يتجدد."
+                      : "Permanently deleting your gym from Settings → Data & privacy does not cancel an App Store subscription: cancel it in your Apple ID settings so it doesn't renew."}
                   </p>
                 </div>
               </article>

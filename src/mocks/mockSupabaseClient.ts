@@ -3,7 +3,7 @@
  * Remove when connecting to the real backend.
  */
 
-import { mockOAuth } from "./oauthMock";
+import { mockOAuth, mockOAuthRpc } from "./oauthMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
@@ -570,7 +570,7 @@ export function createMockSupabaseClient() {
   return {
     from: (table: string) => new MockQueryBuilder(table),
     rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+      Promise.resolve(mockOAuthRpc(name) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,

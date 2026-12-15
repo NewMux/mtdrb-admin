@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  LOCKED_REFUSAL,
   STAFF_REFUSAL,
   TOOLS,
   createMcpHandler,
@@ -28,7 +29,9 @@ function makeDeps(over: Partial<McpDeps> = {}) {
         ? customer
         : token === "staff"
           ? { ...customer, staff: true }
-          : null,
+          : token === "free"
+            ? { ...customer, locked: true }
+            : null,
     ),
     rpc,
     today: () => "2026-12-14",
@@ -109,6 +112,16 @@ describe("sign-in discovery", () => {
     );
     expect(res.status).toBe(403);
     expect((await res.json()).error_description).toBe(STAFF_REFUSAL);
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a customer without the tracker unlock, and runs nothing for them", async () => {
+    const deps = makeDeps();
+    const res = await createMcpHandler(deps)(
+      post({ jsonrpc: "2.0", id: 1, method: "initialize" }, "free"),
+    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).error_description).toBe(LOCKED_REFUSAL);
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 

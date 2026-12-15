@@ -92,7 +92,51 @@ Optional:
 The MTDRB AI assistant, its browser integration, and its (separate, unrelated)
 Edge Function are not part of this deployment.
 
-## Payment gateway (Paddle) and Edge Functions
+## Pricing and billing (App Store)
+
+Everything is sold through Apple in-app purchase in MTDRB Go, via RevenueCat; the web has
+no checkout. `apple-subscription-sync` reads what RevenueCat says and records it:
+
+| Who | What | Store product(s) | RevenueCat entitlement | Recorded in |
+|---|---|---|---|---|
+| Personal trainer | MTDRB Go Pro, 9.99 a month (and annual) | monthly / annual subscriptions, group "MTDRB Go Pro" | `pro` | `platform_subscriptions` (`apple`, `pro`) |
+| Gym (its admin) | Starter or Pro for 1, 2, 3, 5 or 10 locations; Starter from 24.99 a month | `mtdrb_gym_<starter\|pro>_<1\|2\|3\|5\|10>`, group "MTDRB Gym" | `gym` | `platform_subscriptions` (`apple`, `plan_tier`, `extra_locations` = locations − 1) |
+| Customer | the tracker unlock, 19.99 once | non-consumable `mtdrb_tracking_lifetime` | `tracking` | `app_entitlements` (`tracking`, `active` / `revoked`) |
+
+- A gym's plan is bought in the app and also opens this dashboard (App Store Review
+  Guideline 3.1.3(b), multiplatform services). `/subscribe` here only explains that, and
+  Settings → Billing shows an Apple plan without any way to change it; change plan or
+  locations, or cancel, in MTDRB Go (Account → Your gym's plan) or the Apple ID settings.
+  `tenant_location_limit()` reads `extra_locations`, so the branch limit follows the product.
+- The tracker unlock is the database's lock: the `fitness_tracking_gate` trigger refuses new
+  personal food, workout and meal entries without it (`HINT 'tracking_locked'`), staff of a
+  business with an active plan have it with the plan, and reading, correcting and deleting
+  one's own entries never needs it. The AI connector and the `/oauth/consent` page refuse a
+  customer without it. Free for everyone: the marketplace, communities, a customer's gym or
+  coach membership, and the daily check-in (`portal_checkin`); a check-in or a gym visit
+  counts as one workout on a day with nothing logged (`fitness_workout_days`), for streaks,
+  weekly goals, XP and community challenges.
+- Prices are set in App Store Connect; the app shows the store's own. The web's plan cards
+  read `VITE_STARTER_PRICE` (default 24.99) and `VITE_PRO_PRICE`; keep them in step with
+  App Store Connect, and set `VITE_APP_STORE_URL` so `/subscribe` links to the app.
+
+**Setup**
+
+1. Apply `20261218090000_tracking_unlock_and_checkins.sql`.
+2. App Store Connect and RevenueCat: the products, entitlements and offerings in
+   `mtdrb-go/release-checklist.md` (sections 2 and 3). Offerings: the current one for the
+   trainer, `gym`, and `tracking`.
+3. Deploy `apple-subscription-sync` with its secrets (see "MTDRB Go" below); optional
+   `REVENUECAT_GYM_ENTITLEMENT` (default `gym`) and `REVENUECAT_TRACKING_ENTITLEMENT`
+   (default `tracking`). Redeploy `mtdrb-mcp` (it now refuses locked customers).
+4. Vercel: `VITE_APP_STORE_URL`, and the plan prices if they differ from the defaults. The
+   Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
+5. Cancel any Paddle test subscriptions in the Paddle dashboard.
+
+## Payment gateway (Paddle) and Edge Functions (retired)
+
+New gyms no longer subscribe through Paddle (see "Pricing and billing" above). What
+follows describes the integration as it was, for subscriptions it billed before.
 
 Platform subscription billing (gym owners paying MTDRB for Starter/Pro
 plans) goes through Paddle Billing, a merchant-of-record provider (Paddle

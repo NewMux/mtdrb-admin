@@ -1,6 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openPage, useAppearance, type Lang, type Theme } from "./helpers";
+import {
+  openPage,
+  useAppearance,
+  useDemoPlan,
+  type Lang,
+  type Theme,
+} from "./helpers";
 
 // The page ChatGPT, Claude and other AI apps send people to when they add the
 // MTDRB Go connector (Supabase Auth's OAuth 2.1 server). The demo backend stands
@@ -17,11 +23,11 @@ async function scan(page: Page) {
   );
 }
 
-async function as(page: Page, who: "customer" | "signed-out") {
+async function as(page: Page, who: "customer" | "free" | "signed-out") {
   await page.addInitScript((account) => {
-    if (account === "customer")
-      sessionStorage.setItem("mtdrb.demoAccount", "customer");
-    else sessionStorage.setItem("mock_logged_in", "false");
+    if (account === "signed-out")
+      sessionStorage.setItem("mock_logged_in", "false");
+    else sessionStorage.setItem("mtdrb.demoAccount", account);
   }, who);
 }
 
@@ -47,6 +53,19 @@ test("a personal account sees who is asking and what it can do", async ({
 test("cancel sends the person back with a refusal", async ({ page }) => {
   await as(page, "customer");
   await openPage(page, PATH);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/demo=denied/);
+});
+
+test("a customer without the tracker unlock is sent to unlock it first", async ({
+  page,
+}) => {
+  await as(page, "free");
+  await openPage(page, PATH);
+  await expect(
+    page.getByRole("heading", { name: "Unlock your tracker first" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/demo=denied/);
 });
@@ -109,3 +128,28 @@ for (const { theme, lang } of COMBOS) {
     expect(await scan(page)).toEqual([]);
   });
 }
+
+// Gyms subscribe in the MTDRB Go app; the web has no checkout.
+test.describe("subscribing", () => {
+  for (const { theme, lang } of COMBOS) {
+    test(`the subscribe page points to the app (${theme}, ${lang})`, async ({
+      page,
+    }) => {
+      await useAppearance(page, theme, lang);
+      await useDemoPlan(page, "none");
+      await openPage(page, "/subscribe");
+      if (lang === "en") {
+        await expect(
+          page.getByRole("heading", { name: "Subscribe in the MTDRB Go app" }),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            "Sign in with the same email and password you use here.",
+          ),
+        ).toBeVisible();
+      }
+      expect(await page.locator("script[src*='paddle']").count()).toBe(0);
+      expect(await scan(page)).toEqual([]);
+    });
+  }
+});

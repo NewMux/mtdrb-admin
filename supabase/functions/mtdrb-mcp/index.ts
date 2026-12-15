@@ -37,11 +37,12 @@ const handler = createMcpHandler({
     const first = data.user.user_metadata?.first_name;
     // Staff and platform owners are refused (handler.ts, STAFF_REFUSAL).
     const me = asUser(token);
-    const [access, platform] = await Promise.all([
+    const [access, platform, tracking] = await Promise.all([
       me.rpc("my_staff_access"),
       me.rpc("platform_admin_status"),
+      me.rpc("portal_tracking_status", { p_today: gulfToday() }),
     ]);
-    if (access.error || platform.error)
+    if (access.error || platform.error || tracking.error)
       throw new Error("Could not check the account");
     const staff =
       access.data !== null ||
@@ -51,6 +52,8 @@ const handler = createMcpHandler({
       firstName:
         typeof first === "string" && first.trim() ? first.trim() : null,
       staff,
+      // Customers need the tracker unlock (handler.ts, LOCKED_REFUSAL).
+      locked: (tracking.data as { unlocked?: boolean } | null)?.unlocked !== true,
     };
   },
   rpc: async (token, fn, args) => {

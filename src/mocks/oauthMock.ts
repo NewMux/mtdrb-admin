@@ -4,13 +4,15 @@
 //
 // The demo user is a gym admin, whom the page refuses. Setting
 // sessionStorage["mtdrb.demoAccount"] = "customer" makes the demo answer as a
-// personal MTDRB Go account instead (my_staff_access null, not a platform admin).
+// personal MTDRB Go account instead (my_staff_access null, not a platform admin)
+// with the tracker unlock; "free" is a personal account without it.
 
 export const DEMO_ACCOUNT_KEY = "mtdrb.demoAccount";
 
 export function isDemoCustomer(): boolean {
   try {
-    return window.sessionStorage.getItem(DEMO_ACCOUNT_KEY) === "customer";
+    const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);
+    return account === "customer" || account === "free";
   } catch {
     return false;
   }
@@ -55,3 +57,25 @@ export const mockOAuth = {
   listGrants: async () => ({ data: [], error: null }),
   revokeGrant: async () => ({ data: {}, error: null }),
 };
+
+/** portal_tracking_status for the demo: a "free" account has no tracker unlock. */
+export function mockOAuthRpc(
+  name: string,
+): { data: unknown; error: null } | undefined {
+  if (name !== "portal_tracking_status") return undefined;
+  let free = false;
+  try {
+    free = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY) === "free";
+  } catch {
+    free = false;
+  }
+  return {
+    data: {
+      unlocked: !free,
+      via: free ? null : "purchase",
+      checked_in_today: false,
+      checked_in_yesterday: false,
+    },
+    error: null,
+  };
+}

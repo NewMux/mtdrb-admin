@@ -18,6 +18,8 @@ export interface McpUser {
   firstName: string | null;
   /** Gym staff or platform owner: refused (see STAFF_REFUSAL). */
   staff: boolean;
+  /** A customer without the tracker unlock: refused (see LOCKED_REFUSAL). */
+  locked?: boolean;
 }
 
 export interface RpcResult {
@@ -48,6 +50,11 @@ export interface McpDeps {
 // so staff and platform-owner logins are refused here and on the consent page.
 export const STAFF_REFUSAL =
   "This connector is for MTDRB Go customer accounts. Gym staff logins can't connect an AI app, because it would hold the gym's access too. Sign in with a personal account instead.";
+
+// Logging from an AI app is part of the customer's one-time tracker unlock
+// (app_entitlements; the database refuses new entries without it anyway).
+export const LOCKED_REFUSAL =
+  "AI apps come with MTDRB Go's tracker unlock. Unlock it in the MTDRB Go app (Account → Personal tracker), then connect again.";
 
 export const SUPPORTED_VERSIONS = [
   "2025-11-25",
@@ -775,6 +782,11 @@ export function createMcpHandler(
     if (user.staff)
       return json(
         { error: "insufficient_scope", error_description: STAFF_REFUSAL },
+        403,
+      );
+    if (user.locked)
+      return json(
+        { error: "insufficient_scope", error_description: LOCKED_REFUSAL },
         403,
       );
 

@@ -197,7 +197,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
                       {date(info.cancelAt ?? info.currentPeriodEnd)}
                     </Detail>
                   )}
-                  {selfService && (
+                  {(selfService || appStore) && (
                     <Detail label={t("billingTab.locations")}>
                       {(info.extraLocations ?? 0) > 0
                         ? t("billingTab.locationsWithExtra", { count: info.extraLocations })

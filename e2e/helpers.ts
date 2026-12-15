@@ -26,7 +26,7 @@ export async function openPage(page: Page, path: string) {
 }
 
 /** Puts the demo gym on a platform plan (it is on the top plan by default). */
-export async function useDemoPlan(page: Page, tier: "starter" | "pro") {
+export async function useDemoPlan(page: Page, tier: "starter" | "pro" | "none") {
   await page.addInitScript((planTier) => {
     try {
       sessionStorage.setItem("mtdrb.demoPlan", planTier);

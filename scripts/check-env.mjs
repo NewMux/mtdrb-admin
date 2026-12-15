@@ -1,5 +1,3 @@
-import { checkCheckoutConfig } from "./checkoutConfig.mjs";
-
 const required = [
   ["VITE_SUPABASE_URL", "the Supabase project URL"],
   ["VITE_SUPABASE_ANON_KEY", "the Supabase publishable/anon key"],
@@ -24,13 +22,8 @@ try {
   process.exit(1);
 }
 
-const checkout = checkCheckoutConfig(process.env);
-for (const warning of checkout.warnings) console.warn(`Warning: ${warning}`);
-if (checkout.errors.length > 0) {
-  console.error("The checkout (Paddle) settings are not usable:");
-  for (const error of checkout.errors) console.error(`- ${error}`);
-  process.exit(1);
-}
+// No checkout settings to check: gyms subscribe in the MTDRB Go app (App Store),
+// not on the web. scripts/checkoutConfig.mjs is the retired Paddle check.
 
 if (process.env.VERCEL_ENV === "production" && !process.env.VITE_TURNSTILE_SITE_KEY?.trim()) {
   console.warn(

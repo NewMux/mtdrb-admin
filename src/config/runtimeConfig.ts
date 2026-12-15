@@ -43,7 +43,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: "starter",
     name: readEnv("VITE_STARTER_PLAN_NAME") || "Starter",
-    price: readNumber("VITE_STARTER_PRICE", 49),
+    price: readNumber("VITE_STARTER_PRICE", 24.99),
     period: "month",
     currency: PLATFORM_CURRENCY,
     description: "Perfect for single-location gyms",

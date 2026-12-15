@@ -120,7 +120,8 @@ describe("ExtraLocationModal (add)", () => {
     ["an enterprise plan", { planTier: "enterprise" }],
   ])("cannot buy on %s", (_label, over) => {
     open(usage(over));
-    expect(screen.getByText(/can't be added/i)).toBeInTheDocument();
+    // Locations beyond the plan are bought in MTDRB Go (an App Store plan for more locations).
+    expect(screen.getByText(/To add more, open MTDRB Go/i)).toBeInTheDocument();
     expect(confirmButton(/add location/i)).toBeNull();
   });
 
