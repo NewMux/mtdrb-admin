@@ -45,6 +45,40 @@ export function isPersonalAccount(
   );
 }
 
+/**
+ * What a failed Supabase Auth request on the approval page means for the person.
+ *
+ * - "signin": the browser's saved login is no good any more. Its user was
+ *   deleted (403 user_not_found, "User from sub claim in JWT does not exist"),
+ *   its session was ended (403 session_not_found), or the token was refused
+ *   (401). The page drops that login and asks them to sign in again, keeping
+ *   the authorization_id, so the request itself is not lost.
+ * - "expired": the authorization request is gone or too old (404 or 410). Only
+ *   then does the page say the link has expired.
+ * - "error": anything else, such as a network failure or a server error.
+ */
+export type ConsentFailure = "signin" | "expired" | "error";
+
+const STALE_LOGIN_CODES = new Set(["user_not_found", "session_not_found"]);
+
+export function consentFailure(
+  error:
+    | { status?: number; code?: string; message?: string }
+    | null
+    | undefined,
+): ConsentFailure {
+  const status = error?.status;
+  if (status === 401) return "signin";
+  if (
+    status === 403 &&
+    (STALE_LOGIN_CODES.has(error?.code ?? "") ||
+      /user from sub claim in jwt does not exist/i.test(error?.message ?? ""))
+  )
+    return "signin";
+  if (status === 404 || status === 410) return "expired";
+  return "error";
+}
+
 export const OAUTH_CONSENT_PATH = "/oauth/consent";
 
 /** The approval page handles its own sign-in, so the app's sign-in redirects leave it alone. */

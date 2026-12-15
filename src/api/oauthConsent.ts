@@ -28,9 +28,20 @@ export interface OAuthRedirect {
   redirect_url: string;
 }
 
+/**
+ * A failed request. status and code are Supabase Auth's HTTP status and error
+ * code (for example 403 and "user_not_found"), so the page can tell a stale
+ * login from an expired request (utils/oauthConsent.ts, consentFailure).
+ */
+export interface OAuthError {
+  message: string;
+  status?: number;
+  code?: string;
+}
+
 export type OAuthResult<T> =
   | { data: T; error: null }
-  | { data: null; error: { message: string } };
+  | { data: null; error: OAuthError };
 
 export interface OAuthConsentApi {
   getAuthorizationDetails(
@@ -60,7 +71,8 @@ export function restOAuthConsentApi(deps: RestDeps): OAuthConsentApi {
     body?: unknown,
   ): Promise<OAuthResult<T>> {
     const token = await deps.accessToken();
-    if (!token) return { data: null, error: { message: "Not signed in" } };
+    if (!token)
+      return { data: null, error: { message: "Not signed in", status: 401 } };
     let response: Response;
     try {
       response = await deps.fetch(
@@ -87,12 +99,17 @@ export function restOAuthConsentApi(deps: RestDeps): OAuthConsentApi {
       const message = [j.msg, j.message, j.error_description, j.error].find(
         (v) => typeof v === "string",
       );
+      // API version 2024-01-01 puts the error code in `code`; older replies use
+      // `error_code` (with `code` the HTTP status), as auth-js reads them.
+      const code = [j.code, j.error_code].find((v) => typeof v === "string");
       return {
         data: null,
         error: {
           message:
             (message as string | undefined) ??
             `Request failed (${response.status})`,
+          status: response.status,
+          ...(code ? { code: code as string } : {}),
         },
       };
     }

@@ -95,6 +95,29 @@ test("signed out: sign in on the page, staying on it", async ({ page }) => {
   await expect(page).toHaveURL(/\/oauth\/consent/);
 });
 
+test("a saved login whose account was deleted asks to sign in again, not 'expired'", async ({
+  page,
+}) => {
+  await as(page, "customer");
+  // Supabase answers 403 user_not_found for a login whose user no longer exists.
+  await page.addInitScript(() =>
+    sessionStorage.setItem("mtdrb.demoStaleLogin", "1"),
+  );
+  await openPage(page, PATH);
+  await expect(
+    page.getByRole("heading", { name: "Sign in to MTDRB Go" }),
+  ).toBeVisible();
+  await expect(page.getByText("This link has expired")).toHaveCount(0);
+  await expect(page).toHaveURL(/authorization_id=demo/);
+  await page.getByLabel("Email").fill("sara@example.com");
+  await page.getByLabel("Password").fill("demo-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Connect ChatGPT to MTDRB Go" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/oauth\/consent\?authorization_id=demo/);
+});
+
 test("an expired or missing request says so", async ({ page }) => {
   await as(page, "customer");
   await openPage(page, "/oauth/consent?authorization_id=expired");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  consentFailure,
   isOAuthConsentPath,
   isPersonalAccount,
   returnHost,
@@ -39,6 +40,25 @@ describe("AI app approval helpers", () => {
     ).toBe("chatgpt.com");
     expect(returnHost("myapp://callback")).toBeNull();
     expect(returnHost("")).toBeNull();
+  });
+
+  it("a deleted user's or ended login means sign in again; only 404 and 410 mean expired", () => {
+    const stale = {
+      status: 403,
+      code: "user_not_found",
+      message: "User from sub claim in JWT does not exist",
+    };
+    expect(consentFailure(stale)).toBe("signin");
+    expect(consentFailure({ ...stale, code: undefined })).toBe("signin");
+    expect(consentFailure({ status: 403, code: "session_not_found" })).toBe("signin");
+    expect(consentFailure({ status: 401, message: "invalid JWT" })).toBe("signin");
+    expect(consentFailure({ status: 404, message: "authorization not found" })).toBe("expired");
+    expect(consentFailure({ status: 410 })).toBe("expired");
+    // Other refusals and failures are not an expired link.
+    expect(consentFailure({ status: 403, code: "bad_jwt" })).toBe("error");
+    expect(consentFailure({ status: 500 })).toBe("error");
+    expect(consentFailure({ message: "Network error" })).toBe("error");
+    expect(consentFailure(null)).toBe("error");
   });
 
   it("matches the approval page path exactly", () => {

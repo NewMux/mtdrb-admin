@@ -6,8 +6,28 @@
 // sessionStorage["mtdrb.demoAccount"] = "customer" makes the demo answer as a
 // personal MTDRB Go account instead (my_staff_access null, not a platform admin)
 // with the tracker unlock; "free" is a personal account without it.
+// sessionStorage["mtdrb.demoStaleLogin"] = "1" makes the saved login stale, as when
+// its account was deleted: Supabase answers 403 user_not_found until signing out.
 
 export const DEMO_ACCOUNT_KEY = "mtdrb.demoAccount";
+export const DEMO_STALE_LOGIN_KEY = "mtdrb.demoStaleLogin";
+
+function demoStaleLogin(): boolean {
+  try {
+    return window.sessionStorage.getItem(DEMO_STALE_LOGIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Signing out drops the stale login, so the next sign-in is a good one. */
+export function clearDemoStaleLogin(): void {
+  try {
+    window.sessionStorage.removeItem(DEMO_STALE_LOGIN_KEY);
+  } catch {
+    // Storage blocked: nothing was saved either.
+  }
+}
 
 export function isDemoCustomer(): boolean {
   try {
@@ -33,7 +53,16 @@ const back = (outcome: string) => ({
 
 export const mockOAuth = {
   getAuthorizationDetails: async (authorizationId: string) =>
-    authorizationId === "expired"
+    demoStaleLogin()
+      ? {
+          data: null,
+          error: {
+            message: "User from sub claim in JWT does not exist",
+            status: 403,
+            code: "user_not_found",
+          },
+        }
+      : authorizationId === "expired"
       ? {
           data: null,
           error: { message: "authorization not found", status: 404 },

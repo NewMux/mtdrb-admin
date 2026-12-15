@@ -99,12 +99,47 @@ describe("OAuth approval requests", () => {
       ).getAuthorizationDetails("x"),
     ).toEqual({
       data: null,
-      error: { message: "authorization not found" },
+      error: { message: "authorization not found", status: 404 },
     });
     const fetcher = reply(200, {});
     expect((await api(fetcher, null).approveAuthorization("x")).error).toEqual({
       message: "Not signed in",
+      status: 401,
     });
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("passes on Auth's status and error code, so a deleted user's login can be told from an expired request", async () => {
+    // API version 2024-01-01: the error code is in `code`.
+    expect(
+      (
+        await api(
+          reply(403, {
+            code: "user_not_found",
+            message: "User from sub claim in JWT does not exist",
+          }),
+        ).getAuthorizationDetails("x")
+      ).error,
+    ).toEqual({
+      message: "User from sub claim in JWT does not exist",
+      status: 403,
+      code: "user_not_found",
+    });
+    // Older replies: `code` is the HTTP status and the error code is `error_code`.
+    expect(
+      (
+        await api(
+          reply(403, {
+            code: 403,
+            error_code: "user_not_found",
+            msg: "User from sub claim in JWT does not exist",
+          }),
+        ).approveAuthorization("x")
+      ).error,
+    ).toEqual({
+      message: "User from sub claim in JWT does not exist",
+      status: 403,
+      code: "user_not_found",
+    });
   });
 });

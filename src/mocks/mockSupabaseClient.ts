@@ -3,7 +3,7 @@
  * Remove when connecting to the real backend.
  */
 
-import { mockOAuth, mockOAuthRpc } from "./oauthMock";
+import { clearDemoStaleLogin, mockOAuth, mockOAuthRpc } from "./oauthMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
@@ -681,6 +681,7 @@ export function createMockSupabaseClient() {
       signOut: async () => {
         if (typeof window !== "undefined") {
           sessionStorage.setItem("mock_logged_in", "false");
+          clearDemoStaleLogin();
         }
         currentMockUser = { ...MOCK_USER };
         return { error: null };

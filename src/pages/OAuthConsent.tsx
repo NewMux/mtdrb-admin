@@ -6,11 +6,12 @@ import LanguageSwitcher from "../components/LanguageSwitcher";
 import { supabase } from "../supabaseClient";
 import { useRTL } from "../hooks/useRTL";
 import {
+  consentFailure,
   isPersonalAccount,
   returnHost,
   safeRedirect,
 } from "../utils/oauthConsent";
-import { oauthConsentApi } from "../api/oauthConsent";
+import { oauthConsentApi, type OAuthError } from "../api/oauthConsent";
 
 // ===== AI APP APPROVAL (/oauth/consent) =====
 // Supabase Auth's OAuth 2.1 server sends people here when they add MTDRB Go as a
@@ -50,6 +51,18 @@ export default function OAuthConsent() {
   const [password, setPassword] = React.useState("");
   const [formError, setFormError] = React.useState("");
 
+  // A failed request: a stale saved login (its user deleted, its session ended)
+  // is signed out on this browser only and the sign-in form shown, keeping the
+  // authorization_id in the address so signing in comes back to the approval.
+  // Only a gone or expired request (404 or 410) says the link has expired.
+  const failed = React.useCallback(async (error: OAuthError | null) => {
+    const failure = consentFailure(error);
+    if (failure === "signin") {
+      await supabase.auth.signOut({ scope: "local" });
+      setState({ kind: "signin" });
+    } else setState({ kind: failure === "expired" ? "invalid" : "error" });
+  }, []);
+
   const load = React.useCallback(async () => {
     if (!authorizationId) {
       setState({ kind: "missing" });
@@ -63,7 +76,7 @@ export default function OAuthConsent() {
     const { data, error } =
       await oauthConsentApi().getAuthorizationDetails(authorizationId);
     if (error || !data) {
-      setState({ kind: "invalid" });
+      await failed(error);
       return;
     }
     // Already allowed before: Supabase hands back where to continue.
@@ -108,7 +121,7 @@ export default function OAuthConsent() {
       client: data.client,
       redirectUri: data.redirect_uri,
     });
-  }, [authorizationId]);
+  }, [authorizationId, failed]);
 
   React.useEffect(() => {
     void load();
@@ -177,8 +190,13 @@ export default function OAuthConsent() {
       : await oauthConsentApi().denyAuthorization(authorizationId, {
           skipBrowserRedirect: true,
         });
+    if (error) {
+      setBusy(false);
+      await failed(error);
+      return;
+    }
     const next = safeRedirect(data?.redirect_url);
-    if (error || !next) {
+    if (!next) {
       setBusy(false);
       setState({ kind: "error" });
       return;
