@@ -27,7 +27,6 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Subscribe = lazy(() => import("./pages/Subscribe"));
-const SubscribeCallback = lazy(() => import("./pages/SubscribeCallback"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Legal = lazy(() => import("./pages/Legal"));
@@ -150,7 +149,8 @@ const App = () => {
                       <Route path="/reset-password" element={<ResetPassword />} />
                       <Route path="/signup" element={<Signup />} />
                       <Route path="/subscribe" element={<Subscribe />} />
-                      <Route path="/subscribe/callback" element={<SubscribeCallback />} />
+                      {/* The old web checkout's return address: gyms now subscribe in MTDRB Go. */}
+                      <Route path="/subscribe/callback" element={<Navigate to="/subscribe" replace />} />
                       <Route path="/onboarding" element={<Onboarding />} />
                       <Route path="/welcome" element={<Welcome />} />
                       <Route path="/terms" element={<Legal initialTab="terms" />} />

@@ -21,7 +21,9 @@ const inputClass =
 
 // Settings > Data & privacy: take your data with you, answer a member's data
 // request, and erase an account (or the whole gym). Deletion is permanent.
-export default function DataPrivacyTab() {
+// paymentProvider is the gym's billing: deleting a gym cancels a legacy Paddle
+// subscription itself, but nothing here can cancel an App Store one.
+export default function DataPrivacyTab({ paymentProvider }: { paymentProvider?: string | null } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, tenantId, userMetadata } = useAuth();
@@ -157,7 +159,12 @@ export default function DataPrivacyTab() {
             <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
               {isAdmin ? t("dataPrivacy.deleteGymWarning") : t("dataPrivacy.deleteMeWarning")}
             </p>
-            {isAdmin && <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">{t("dataPrivacy.deleteGymBilling")}</p>}
+            {isAdmin && paymentProvider === "apple" && (
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mt-2">{t("dataPrivacy.deleteGymBillingApple")}</p>
+            )}
+            {isAdmin && paymentProvider === "paddle" && (
+              <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">{t("dataPrivacy.deleteGymBilling")}</p>
+            )}
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{t("dataPrivacy.retained")}</p>
           </div>
         </div>

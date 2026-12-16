@@ -9,7 +9,6 @@ import {
   FiCreditCard,
   FiUserCheck,
   FiSettings,
-  FiBell,
   FiTrendingUp,
   FiClipboard,
   FiFileText,
@@ -66,14 +65,7 @@ export const navigationConfig = {
     icon: <FiClipboard className="h-5 w-5" />,
     path: "/dashboard/tasks",
     description: "Task management and automation",
-    connections: ["dashboard", "members", "notifications"],
-  },
-  notifications: {
-    title: "Notifications",
-    icon: <FiBell className="h-5 w-5" />,
-    path: "/dashboard/notifications",
-    description: "Communication and alerts",
-    connections: ["members", "tasks"],
+    connections: ["dashboard", "members"],
   },
   reports: {
     title: "Reports",
@@ -94,7 +86,7 @@ export const navigationConfig = {
     icon: <FiSettings className="h-5 w-5" />,
     path: "/dashboard/settings",
     description: "System configuration",
-    connections: ["notifications", "billing"],
+    connections: ["billing"],
   },
 };
 
@@ -226,22 +218,13 @@ export const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({
     }
 
     if (currentPage === "members") {
-      suggestions.push(
-        {
-          title: "Schedule Classes",
-          description: "Create classes based on member preferences",
-          path: "/dashboard/classes",
-          icon: <FiCalendar className="h-5 w-5" />,
-          priority: "high",
-        },
-        {
-          title: "Send Notifications",
-          description: "Communicate with your members",
-          path: "/dashboard/notifications",
-          icon: <FiBell className="h-5 w-5" />,
-          priority: "medium",
-        },
-      );
+      suggestions.push({
+        title: "Schedule Classes",
+        description: "Create classes based on member preferences",
+        path: "/dashboard/classes",
+        icon: <FiCalendar className="h-5 w-5" />,
+        priority: "high",
+      });
     }
 
     if (currentPage === "billing") {

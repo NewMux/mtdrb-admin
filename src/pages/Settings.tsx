@@ -531,7 +531,7 @@ const Settings: React.FC = () => {
 
           {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
 
-          {activeTab === "privacy" && <DataPrivacyTab />}
+          {activeTab === "privacy" && <DataPrivacyTab paymentProvider={subscriptionInfo.paymentProvider} />}
 
           {activeTab === "profile" && (
             <div className="space-y-6">
