@@ -10,6 +10,17 @@ app; it also opens this dashboard) and a customer's one-time tracker unlock. The
 no checkout: never add one, and never link from the app to a purchase outside the App
 Store. `apple-subscription-sync` is the only writer of what Apple sold.
 
+## Database migrations
+
+The live database once drifted from this repository (`DEPLOYMENT.md`, "Live database
+drift"): SQL applied there but never committed, and old migrations run out of order, which
+reopened plans and subscriptions to every staff role and broke invoice updates.
+
+- Change the live database only through a migration file committed here first, applied in
+  filename order. Never run DDL in the SQL editor, and never apply SQL that is not in a file.
+- `supabase/tests/live_alignment.test.sql` recreates that drift and checks the repair;
+  keep it passing.
+
 ## Paddle integration (retired)
 
 New gyms no longer subscribe through Paddle. Its code (`paddle-*` Edge Functions, the

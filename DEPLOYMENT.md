@@ -120,18 +120,55 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
   read `VITE_STARTER_PRICE` (default 24.99) and `VITE_PRO_PRICE`; keep them in step with
   App Store Connect, and set `VITE_APP_STORE_URL` so `/subscribe` links to the app.
 
-**Setup**
+**Setup** (in this order: each step needs the one before it)
 
-1. Apply `20261218090000_tracking_unlock_and_checkins.sql`.
+1. Apply `20261218090000_tracking_unlock_and_checkins.sql`, then
+   `20261219090000_align_live_with_repo.sql` (see "Live database drift" below). The
+   versions `20261017*` are already recorded on live: they were applied there before
+   they were committed, so `supabase db push` skips them.
 2. App Store Connect and RevenueCat: the products, entitlements and offerings in
    `mtdrb-go/release-checklist.md` (sections 2 and 3). Offerings: the current one for the
-   trainer, `gym`, and `tracking`.
+   trainer, `gym`, and `tracking`. The Paid Applications agreement, tax and banking must be
+   active before anything can be sold.
 3. Deploy `apple-subscription-sync` with its secrets (see "MTDRB Go" below); optional
    `REVENUECAT_GYM_ENTITLEMENT` (default `gym`) and `REVENUECAT_TRACKING_ENTITLEMENT`
-   (default `tracking`). Redeploy `mtdrb-mcp` (it now refuses locked customers).
-4. Vercel: `VITE_APP_STORE_URL`, and the plan prices if they differ from the defaults. The
+   (default `tracking`). It reads `app_entitlements` on every sync, so it fails for every
+   purchase, a trainer's and a gym's too, until step 1 has run. Point the RevenueCat
+   webhook at it. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
+   (it also removes a deleted business's marketplace photos).
+4. Delete the `credimax-checkout` and `credimax-webhook` Edge Functions (Supabase dashboard,
+   Edge Functions). They are not in this repository: an old card checkout that can still
+   write a gym's `platform_subscriptions` row, over an App Store one.
+5. Vercel: `VITE_APP_STORE_URL`, and the plan prices if they differ from the defaults. The
    Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
-5. Cancel any Paddle test subscriptions in the Paddle dashboard.
+   Deploy the dashboard after step 1: its approval page calls `portal_tracking_status`.
+6. EAS: `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` (RevenueCat's public App Store key,
+   `appl_…`) for the production build environment, then a new MTDRB Go build. Without it
+   the app shows "In-app purchase isn't set up in this build" and sells nothing.
+7. Cancel any Paddle test subscriptions in the Paddle dashboard.
+
+**Live database drift (December 2026 audit)**
+
+A comparison of every function, policy, trigger, column, index and constraint of the live
+database with one built from these migrations found that live had drifted:
+
+* Six migrations had been applied to live on 17 October 2026 without being committed. They
+  are now in `supabase/migrations/20261017*.sql`, recovered from
+  `supabase_migrations.schema_migrations` byte for byte.
+* The numbered migrations `001`-`007` had run on live after the dated hardening ones, which
+  put back their tenant-wide policies on `plans`, `subscriptions`, `class_waitlist`,
+  `trainer_schedule` and `tasks` (any staff login, a trainer too, could change plan prices
+  and members' subscriptions), `updated_at` triggers on `invoices` and `vat_returns`, which
+  have no such column (every invoice update failed: recording a payment, cancelling), and
+  the old `get_*_metrics` bodies (they failed). Live's staff roles were
+  owner/admin/manager/trainer/staff, so an employee could not be added. `expenses` needed a
+  title that MTDRB Go never sends (every expense from the app failed) and a description
+  the dashboard leaves out when it is empty.
+
+`20261219090000_align_live_with_repo.sql` repairs all of it and changes nothing on a
+database that never drifted; `supabase/tests/live_alignment.test.sql` recreates the drift
+and checks the repair. Change the live database only through migration files committed
+here, applied in filename order.
 
 ## Payment gateway (Paddle) and Edge Functions (retired)
 
