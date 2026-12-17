@@ -44,6 +44,35 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+-- A signed-in user's direct write to platform_subscriptions: RLS lets it reach
+-- no row, and with RLS out of the way the billing trigger still refuses it.
+CREATE FUNCTION test.expect_refused(p_sql text, p_label text) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_rows bigint;
+BEGIN
+  EXECUTE p_sql;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'TEST FAILED: % (RLS let % row(s) through)', p_label, v_rows;
+  END IF;
+  RESET ROLE;
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION 'TEST FAILED: % (the billing trigger let the write through)', p_label;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'TEST FAILED:%' THEN
+      RAISE;
+    END IF;
+    IF SQLSTATE <> 'P0001' OR position('through billing' IN SQLERRM) = 0 THEN
+      RAISE EXCEPTION 'TEST FAILED: % (expected the billing trigger, got % "%")', p_label, SQLSTATE, SQLERRM;
+    END IF;
+  END;
+  SET LOCAL ROLE authenticated;
+  UPDATE test.counter SET n = n + 1;
+END;
+$$;
+
 CREATE FUNCTION test.become(p_user uuid) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -190,12 +219,12 @@ RESET ROLE;
 -- 3. extra_locations cannot be set by a tenant admin
 -- --------------------------------------------------------------------------
 SELECT test.become('00000000-0000-0000-0000-0000000000a2');
-SELECT test.expect_err($q$UPDATE public.platform_subscriptions SET extra_locations = 10 WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$,
-                       'P0001', 'through billing', 'plain self-service raise is rejected');
+SELECT test.expect_refused($q$UPDATE public.platform_subscriptions SET extra_locations = 10 WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$,
+                         'plain self-service raise is rejected');
 -- Cancelling and raising in one update used to slip a change through; now no
 -- self-service write is accepted at all.
-SELECT test.expect_err($q$UPDATE public.platform_subscriptions SET status = 'cancelled', extra_locations = 10 WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$,
-                       'P0001', 'through billing', 'cancel + raise in one update is rejected');
+SELECT test.expect_refused($q$UPDATE public.platform_subscriptions SET status = 'cancelled', extra_locations = 10 WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000002'$q$,
+                         'cancel + raise in one update is rejected');
 RESET ROLE;
 SELECT test.ok((SELECT extra_locations FROM public.platform_subscriptions WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000002') = 0,
                'extra_locations is unchanged after the rejected updates');

@@ -1,4 +1,5 @@
 import React from "react";
+import i18n from "../../i18n";
 import { SmartButton } from "./DesignSystem";
 import { FiFilter } from "react-icons/fi";
 
@@ -22,7 +23,7 @@ const FilterButton: React.FC<FilterButtonProps> = ({ active, className, ...props
     icon={<FiFilter className="w-5 h-5" />}
     className={`p-2 ${active ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400" : ""} ${className || ""}`}
     {...props}
-    aria-label="Filter"
+    aria-label={i18n.t("common.filter")}
   />
 );
 

@@ -549,7 +549,7 @@ export function AddExpenseModal({
                         <div className="flex justify-center">
                           <img
                             src={filePreview}
-                            alt="Receipt preview"
+                            alt={t("billing.receiptPreview")}
                             className="max-w-xs max-h-32 object-contain rounded-lg"
                           />
                         </div>

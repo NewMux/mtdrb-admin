@@ -37,6 +37,9 @@ import {
   Cell,
 } from "recharts";
 import { AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
+import { exportCSV } from "../../utils/exportData";
+import { formatMoney } from "../../utils/formatMoney";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusinessKind } from "../../hooks/useBusinessKind";
@@ -191,11 +194,22 @@ const toMonthKey = (dateValue: string) => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 };
 
+const DEFAULT_FILTERS: FilterState = {
+  branches: [],
+  dateRange: "this-month",
+  membershipType: "",
+  paymentMethod: "",
+  invoiceStatus: "",
+  vatFilingStatus: "",
+};
+
 const FilterBar: React.FC<{
   filters: FilterState;
   options: FilterOptions;
   onFilterChange: (filters: FilterState) => void;
-}> = ({ filters, options, onFilterChange }) => {
+  onReset: () => void;
+  onExport: () => void;
+}> = ({ filters, options, onFilterChange, onReset, onExport }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
   const { isTrainer } = useBusinessKind();
@@ -227,13 +241,13 @@ const FilterBar: React.FC<{
 
         {isExpanded && (
           <div className="flex items-center gap-2">
-            <button className="flex items-center gap-2 px-3 py-2 text-sm bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+            <button type="button" onClick={onReset} className="flex items-center gap-2 px-3 py-2 text-sm bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
               <FiRefreshCw className="w-4 h-4 flex-shrink-0" />
-              <span>{t("billing.reset", "إعادة ضبط")}</span>
+              <span>{t("billing.reset")}</span>
             </button>
-            <button className="flex items-center gap-2 px-3 py-2 text-sm bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+            <button type="button" onClick={onExport} className="flex items-center gap-2 px-3 py-2 text-sm bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
               <FiDownload className="w-4 h-4 flex-shrink-0" />
-              <span>{t("billing.export", "تصدير")}</span>
+              <span>{t("billing.export")}</span>
             </button>
           </div>
         )}
@@ -403,6 +417,7 @@ const MetricCard: React.FC<{
   format = "number",
   currency,
 }) => {
+  const { i18n } = useTranslation();
   const { isRTL } = useRTL();
 
   const getTrendColor = () => {
@@ -419,11 +434,11 @@ const MetricCard: React.FC<{
 
   const formatValue = (val: string | number) => {
     if (format === "currency") {
-      const amount = Number(val).toLocaleString("en-US", {
+      if (currency) return formatMoney(Number(val), currency, i18n.language);
+      return Number(val).toLocaleString(i18n.language, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
-      return currency ? `${currency} ${amount}` : amount;
     }
     if (format === "percentage") {
       return `${val}%`;
@@ -488,14 +503,7 @@ export default function FinancialInsightsDashboard({
   const { t } = useTranslation();
   const { isTrainer } = useBusinessKind();
   const { isRTL } = useRTL();
-  const [filters, setFilters] = useState<FilterState>({
-    branches: [],
-    dateRange: "this-month",
-    membershipType: "",
-    paymentMethod: "",
-    invoiceStatus: "",
-    vatFilingStatus: "",
-  });
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     branches: [],
@@ -548,6 +556,33 @@ export default function FinancialInsightsDashboard({
   });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+
+  const handleExportSummary = () => {
+    const rows: Array<[string, number | string]> = [
+      [t("billing.totalRevenue"), revenueMetrics.totalRevenue],
+      [t("billing.mrr"), revenueMetrics.mrr],
+      [t("billing.avgRevenuePerMember"), revenueMetrics.avgRevenuePerMember],
+      [t("billing.newRevenue"), revenueMetrics.newRevenue],
+      [t("billing.projectedRevenue"), revenueMetrics.projectedRevenue],
+      [t("billing.revenueFromAddons"), revenueMetrics.revenueFromAddons],
+      [t("billing.totalInvoicesIssued"), invoiceMetrics.totalInvoicesIssued],
+      [t("billing.paidInvoices"), invoiceMetrics.paidInvoices],
+      [t("billing.unpaidOverdue"), invoiceMetrics.unpaidOverdueInvoices],
+      [t("billing.avgInvoiceValue"), invoiceMetrics.avgInvoiceValue],
+      [t("billing.failedPayments"), invoiceMetrics.failedPayments],
+      [t("billing.totalExpenses"), expenseMetrics.totalExpenses],
+      [t("billing.netProfit"), expenseMetrics.netProfit],
+      [t("billing.avgProfitMargin"), expenseMetrics.avgProfitMargin],
+      [t("billing.vatCollected"), vatMetrics.vatCollected],
+      [t("billing.vatPaid"), vatMetrics.vatPaid],
+      [t("billing.vatBalance"), vatMetrics.vatBalance],
+    ];
+    exportCSV(
+      rows.map(([metric, value]) => ({ metric, value, currency: currencyCode })),
+      "financial-summary",
+    );
+    toast.success(t("billing.exportDone"));
+  };
 
   /**
    * Fetch billing analytics data from Supabase and hydrate metrics.
@@ -1040,6 +1075,8 @@ export default function FinancialInsightsDashboard({
         filters={filters}
         options={filterOptions}
         onFilterChange={setFilters}
+        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onExport={handleExportSummary}
       />
 
       {loadError && (

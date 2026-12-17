@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import i18n from "../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { FiX, FiLock } from "react-icons/fi";
 import { useRTL } from "../../hooks/useRTL";
@@ -127,7 +128,7 @@ export const MacSheet: React.FC<MacSheetProps> = ({
                   type="button"
                   onClick={onClose}
                   className="mac-toolbar-button -me-1.5"
-                  aria-label="Close"
+                  aria-label={i18n.t("common.close")}
                 >
                   <FiX className="w-4 h-4" />
                 </button>

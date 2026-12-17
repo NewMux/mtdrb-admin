@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { m as motion } from "framer-motion";
 import {
-  FiTrendingUp,
   FiUsers,
   FiAlertTriangle,
   FiDollarSign,
@@ -10,10 +9,8 @@ import {
   FiTarget,
   FiActivity,
   FiCreditCard,
-  FiFilter,
   FiPlay,
   FiX,
-  FiMinus,
 } from "react-icons/fi";
 import {
   Chart as ChartJS,
@@ -30,13 +27,14 @@ import {
   RadialLinearScale,
 } from "chart.js";
 import { Line, Bar, Doughnut } from "react-chartjs-2";
-import { AnimatePresence } from "framer-motion";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { fetchAllRows } from "../../../utils/fetchAllRows";
+import { useGymConfig } from "../../../contexts/gym-config-context";
+import { formatMoney } from "../../../utils/formatMoney";
 
 // Register Chart.js components
 ChartJS.register(
@@ -70,6 +68,8 @@ interface TrainerPerformanceEntry {
   name: string;
   attendance: number;
   rating: number;
+  /** Distinct sessions with at least one check-in. */
+  sessions: number;
 }
 
 interface TrainerPerformanceData {
@@ -93,6 +93,7 @@ interface BookingItem {
     };
   };
   classes?: {
+    id?: string;
     name?: string;
     class_type?: string;
     trainer_id?: string;
@@ -153,18 +154,9 @@ interface MemberBehaviorData {
   dropOffPoints: DropOffPointEntry[];
 }
 
-interface RevenueByClassTypeEntry {
-  type: string;
-  revenue: number;
-  classes: number;
-}
-
 interface RevenueData {
   totalRevenue: number;
   avgRevenuePerClass: number;
-  costPerClass: number;
-  profitPerClass: number;
-  revenueByClassType: RevenueByClassTypeEntry[];
 }
 
 interface AttendanceTrendEntry {
@@ -244,9 +236,6 @@ const emptyClassAnalyticsData: ClassAnalyticsData = {
   revenue: {
     totalRevenue: 0,
     avgRevenuePerClass: 0,
-    costPerClass: 0,
-    profitPerClass: 0,
-    revenueByClassType: [],
   },
   charts: {
     attendanceTrend: [],
@@ -254,168 +243,6 @@ const emptyClassAnalyticsData: ClassAnalyticsData = {
     trainerImpact: [],
     noShowTrend: [],
   },
-};
-
-// Filter Component
-interface ClassAnalyticsFiltersState {
-  branch: string;
-  classType: string;
-  trainer: string;
-  dateRange: string;
-  timeOfDay: string;
-  memberGender: string;
-  membershipType: string;
-}
-
-const ClassAnalyticsFilters: React.FC = () => {
-  const { t } = useTranslation();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [filters, setFilters] = useState<ClassAnalyticsFiltersState>({
-    branch: "all",
-    classType: "all",
-    trainer: "all",
-    dateRange: "last30days",
-    timeOfDay: "all",
-    memberGender: "all",
-    membershipType: "all",
-  });
-
-  const toggleFilters = () => {
-    setIsExpanded(!isExpanded);
-  };
-
-  return (
-    <div className="sticky top-0 z-10 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4 rounded-xl">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={toggleFilters}
-          className="flex items-center btn btn-secondary"
-        >
-          <FiFilter className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t("classes.analyticsFilters") || "Class Analytics Filters"}
-          </span>
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
-          >
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mt-4">
-              {/* Branch */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.branch}
-                onChange={(e) =>
-                  setFilters({ ...filters, branch: e.target.value })
-                }
-              >
-                <option value="">All Branches</option>
-                <option value="main">Main Branch</option>
-                <option value="downtown">Downtown</option>
-                <option value="westside">Westside</option>
-              </select>
-
-              {/* Class Type */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.classType}
-                onChange={(e) =>
-                  setFilters({ ...filters, classType: e.target.value })
-                }
-              >
-                <option value="all">All Types</option>
-                <option value="yoga">Yoga</option>
-                <option value="hiit">HIIT</option>
-                <option value="strength">Strength</option>
-                <option value="pilates">Pilates</option>
-                <option value="cardio">Cardio</option>
-              </select>
-
-              {/* Trainer */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.trainer}
-                onChange={(e) =>
-                  setFilters({ ...filters, trainer: e.target.value })
-                }
-              >
-                <option value="all">All Trainers</option>
-                <option value="sarah">Sarah Johnson</option>
-                <option value="mike">Mike Chen</option>
-                <option value="emma">Emma Davis</option>
-                <option value="alex">Alex Kim</option>
-              </select>
-
-              {/* Date Range */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.dateRange}
-                onChange={(e) =>
-                  setFilters({ ...filters, dateRange: e.target.value })
-                }
-              >
-                <option value="last7days">Last 7 Days</option>
-                <option value="last30days">Last 30 Days</option>
-                <option value="last90days">Last 90 Days</option>
-                <option value="last6months">Last 6 Months</option>
-                <option value="lastyear">Last Year</option>
-              </select>
-
-              {/* Time of Day */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.timeOfDay}
-                onChange={(e) =>
-                  setFilters({ ...filters, timeOfDay: e.target.value })
-                }
-              >
-                <option value="all">All Times</option>
-                <option value="morning">Morning (6-12)</option>
-                <option value="afternoon">Afternoon (12-6)</option>
-                <option value="evening">Evening (6-10)</option>
-              </select>
-
-              {/* Member Gender */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.memberGender}
-                onChange={(e) =>
-                  setFilters({ ...filters, memberGender: e.target.value })
-                }
-              >
-                <option value="all">All Genders</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-
-              {/* Membership Type */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.membershipType}
-                onChange={(e) =>
-                  setFilters({ ...filters, membershipType: e.target.value })
-                }
-              >
-                <option value="all">All Memberships</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-                <option value="classpack">Class Pack</option>
-                <option value="trial">Free Trial</option>
-              </select>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
 };
 
 // Performance Overview Cards Component
@@ -598,12 +425,6 @@ const TrainerPerformanceCards: React.FC<TrainerPerformanceCardsProps> = ({ train
               {trainerPerformance.avgRating}
             </div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.avgRating")}</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${trainerPerformance.totalRevenue.toLocaleString()}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.totalRevenue")}</div>
           </div>
         </div>
       </div>
@@ -792,7 +613,7 @@ const MemberBehaviorCards: React.FC<MemberBehaviorCardsProps> = ({ memberBehavio
   // Gender Split Chart Data
   const genderChartData = useMemo(() => ({
     labels: memberBehavior.genderSplit.length > 0 
-      ? memberBehavior.genderSplit.map((item) => item.gender)
+      ? memberBehavior.genderSplit.map((item) => t(`classes.genders.${item.gender}`))
       : [t("classes.noData")],
     datasets: [
       {
@@ -818,7 +639,7 @@ const MemberBehaviorCards: React.FC<MemberBehaviorCardsProps> = ({ memberBehavio
   // Time of Day Chart Data
   const timeOfDayChartData = useMemo(() => ({
     labels: memberBehavior.timeOfDay.length > 0
-      ? memberBehavior.timeOfDay.map((item) => item.time)
+      ? memberBehavior.timeOfDay.map((item) => t(`classes.timeSlots.${item.time}`))
       : [t("classes.noData")],
     datasets: [
       {
@@ -838,7 +659,7 @@ const MemberBehaviorCards: React.FC<MemberBehaviorCardsProps> = ({ memberBehavio
   // Membership Type Chart Data
   const membershipChartData = useMemo(() => ({
     labels: memberBehavior.attendanceByMembership.length > 0
-      ? memberBehavior.attendanceByMembership.map((item) => item.type)
+      ? memberBehavior.attendanceByMembership.map((item) => item.type || t("classes.noPlanSet"))
       : [t("classes.noData")],
     datasets: [
       {
@@ -966,104 +787,43 @@ interface RevenueCardsProps {
 }
 
 const RevenueCards: React.FC<RevenueCardsProps> = ({ revenue, loading = false }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
-  
+  const { config: gymConfig } = useGymConfig();
+  const money = (value: number) => formatMoney(value, gymConfig.currency, i18n.language);
+
   if (loading) {
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-white rounded-3xl p-6 shadow-sm border border-gray-200 animate-pulse">
-            <div className="h-32 bg-gray-200 rounded"></div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div key={i} className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 animate-pulse">
+            <div className="h-16 bg-gray-200 dark:bg-gray-700 rounded"></div>
           </div>
         ))}
       </div>
     );
   }
 
+  // Revenue is every paid invoice in the period: invoices are not linked to a
+  // class, so there is no per-class cost or profit to show.
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6" dir={isRTL ? "rtl" : "ltr"}>
-      {/* Total Revenue */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" dir={isRTL ? "rtl" : "ltr"}>
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center justify-center flex-shrink-0 [&_svg]:w-4 [&_svg]:h-4">
-            <FiDollarSign className="w-6 h-6 text-green-600 dark:text-green-400" />
-          </div>
+        <div className="flex items-center gap-4">
+          <FiDollarSign className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" aria-hidden="true" />
           <div className="text-start flex-1">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.totalRevenue.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{money(revenue.totalRevenue)}</div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.totalRevenue")}</div>
           </div>
         </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-green-500 h-2 rounded-full"
-            style={{ width: "85%" }}
-          ></div>
-        </div>
       </div>
-
-      {/* Avg Revenue per Class */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center justify-center flex-shrink-0 [&_svg]:w-4 [&_svg]:h-4">
-            <FiCreditCard className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-          </div>
+        <div className="flex items-center gap-4">
+          <FiCreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" aria-hidden="true" />
           <div className="text-start flex-1">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.avgRevenuePerClass}
-            </div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{money(revenue.avgRevenuePerClass)}</div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.avgRevenuePerClass")}</div>
           </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-blue-500 h-2 rounded-full"
-            style={{ width: "72%" }}
-          ></div>
-        </div>
-      </div>
-
-      {/* Cost per Class */}
-      <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center justify-center flex-shrink-0 [&_svg]:w-4 [&_svg]:h-4">
-            <FiMinus className="w-6 h-6 text-orange-600 dark:text-orange-400" />
-          </div>
-          <div className="text-start flex-1">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.costPerClass}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.costPerClass")}</div>
-          </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-orange-500 h-2 rounded-full"
-            style={{ width: "58%" }}
-          ></div>
-        </div>
-      </div>
-
-      {/* Profit per Class */}
-      <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div className="flex items-center justify-center flex-shrink-0 [&_svg]:w-4 [&_svg]:h-4">
-            <FiTrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div className="text-start flex-1">
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.profitPerClass}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">{t("classes.profitPerClass")}</div>
-          </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-purple-500 h-2 rounded-full"
-            style={{ width: "78%" }}
-          ></div>
         </div>
       </div>
     </div>
@@ -1298,7 +1058,7 @@ interface ClassAnalyticsTabProps {
 const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
   classes: _classes,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
   const { tenantId } = useAuth();
   const [analyticsData, setAnalyticsData] =
@@ -1445,17 +1205,19 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
           if (booking.classes?.trainer_id && (booking.status === "checked_in" || booking.status === "completed")) {
             const trainerId = booking.classes.trainer_id;
             if (!trainerStats.has(trainerId)) {
-              trainerStats.set(trainerId, { attendance: 0, bookings: [] });
+              trainerStats.set(trainerId, { attendance: 0, bookings: [], classIds: new Set<string>() });
             }
             const stats = trainerStats.get(trainerId);
             stats.attendance++;
             stats.bookings.push(booking);
+            if (booking.classes.id) stats.classIds.add(booking.classes.id);
           }
         });
 
         interface TrainerStats {
           attendance: number;
           bookings: unknown[];
+          classIds: Set<string>;
         }
         // Revenue and retention are deliberately not computed per trainer:
         // invoices have no trainer_id or class_id, so any "per-trainer
@@ -1473,6 +1235,7 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
               name: `${trainer.first_name || ''} ${trainer.last_name || ''}`.trim() || trainer.email,
               attendance: stats.attendance,
               rating: parseFloat(trainer.rating || "0"),
+              sessions: stats.classIds.size,
             };
           })
           .filter(
@@ -1493,7 +1256,7 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
         const classStats = new Map();
         (allBookings || []).forEach((booking: BookingItem) => {
           if (booking.classes) {
-            const className = booking.classes.name || booking.classes.class_type || "Unknown";
+            const className = booking.classes.name || booking.classes.class_type || t("classes.unnamedClass");
             if (!classStats.has(className)) {
               classStats.set(className, { attendance: 0, sessions: 0, cancelled: 0, total: 0, capacity: 0 });
             }
@@ -1515,7 +1278,7 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
           class_type?: string;
         }
         (allClasses || []).forEach((cls: ClassItem) => {
-          const className = cls.name || cls.class_type || "Unknown";
+          const className = cls.name || cls.class_type || t("classes.unnamedClass");
           if (classStats.has(className)) {
             classStats.get(className).sessions++;
           }
@@ -1567,19 +1330,20 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
             const member = booking.members;
             if (member) {
               // Membership type
-              const membershipType = member.membership_type || "Monthly";
+              const membershipType = member.membership_type || "";
               membershipStats.set(membershipType, (membershipStats.get(membershipType) || 0) + 1);
 
               // Gender
-              const gender = member.gender || member.metadata?.gender || "Other";
+              const rawGender = String(member.gender || member.metadata?.gender || "").toLowerCase();
+              const gender = rawGender === "male" || rawGender === "female" ? rawGender : "other";
               genderStats.set(gender, (genderStats.get(gender) || 0) + 1);
 
               // Time of day
               if (booking.classes?.start_time) {
                 const hour = new Date(booking.classes.start_time).getHours();
-                let timeSlot = "Evening (6-10)";
-                if (hour >= 6 && hour < 12) timeSlot = "Morning (6-12)";
-                else if (hour >= 12 && hour < 18) timeSlot = "Afternoon (12-6)";
+                let timeSlot = "evening";
+                if (hour >= 6 && hour < 12) timeSlot = "morning";
+                else if (hour >= 12 && hour < 18) timeSlot = "afternoon";
                 timeStats.set(timeSlot, (timeStats.get(timeSlot) || 0) + 1);
               }
             }
@@ -1595,7 +1359,7 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
 
         const totalGenderAttendance = Array.from(genderStats.values()).reduce((a, b) => a + b, 0);
         const genderSplit = Array.from(genderStats.entries()).map(([gender, attendance]) => ({
-          gender: gender.charAt(0).toUpperCase() + gender.slice(1),
+          gender,
           attendance,
           percentage: totalGenderAttendance > 0 ? (attendance / totalGenderAttendance) * 100 : 0,
         }));
@@ -1607,26 +1371,15 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
           percentage: totalTimeAttendance > 0 ? (attendance / totalTimeAttendance) * 100 : 0,
         }));
 
-        // Calculate revenue by class type
-        const revenueByClassType = Array.from(classStats.entries()).map(([name, stats]: [string, ClassStatsType]) => {
-          // Estimate revenue - would need proper invoice-class mapping
-          const estimatedRevenue = (stats.attendance * 25); // Rough estimate
-          return {
-            type: name,
-            revenue: estimatedRevenue,
-            classes: stats.sessions,
-          };
-        });
-
+        // Invoices are not linked to classes, so there is no per-class revenue,
+        // cost or profit to report - only the period's revenue per class held.
         const avgRevenuePerClass = totalClassesHeld > 0 ? totalRevenue / totalClassesHeld : 0;
-        const costPerClass = 120; // Would need actual cost data
-        const profitPerClass = avgRevenuePerClass - costPerClass;
 
         // Generate chart data
         const last7Days = Array.from({ length: 7 }, (_, i) => {
           const date = new Date(now.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            date: date.toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' }),
             dateObj: date,
           };
         });
@@ -1657,8 +1410,8 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
 
         const trainerImpact = topTrainers.map((trainer: TrainerPerformanceEntry) => ({
           trainer: trainer.name.split(' ').map((n: string) => n[0]).join('. '),
-          avgAttendance: trainer.attendance / 10, // Rough estimate
-          classes: 10, // Would need actual count
+          avgAttendance: trainer.sessions > 0 ? Math.round((trainer.attendance / trainer.sessions) * 10) / 10 : 0,
+          classes: trainer.sessions,
         }));
 
         const noShowTrend = last7Days.map(({ date, dateObj }) => {
@@ -1702,9 +1455,6 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
           revenue: {
             totalRevenue,
             avgRevenuePerClass,
-            costPerClass,
-            profitPerClass,
-            revenueByClassType,
           },
           charts: {
             attendanceTrend,
@@ -1722,7 +1472,7 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
     };
 
     fetchClassAnalytics();
-  }, [tenantId, _classes]);
+  }, [tenantId, _classes, t, i18n.language]);
 
   return (
     <div className="space-y-6">
@@ -1731,9 +1481,6 @@ const ClassAnalyticsTab: React.FC<ClassAnalyticsTabProps> = ({
           {t("dashboard.failedToLoadData", "Failed to load business overview data")}
         </div>
       )}
-
-      {/* Filters */}
-      <ClassAnalyticsFilters />
 
       {/* Performance Overview Cards */}
       <div className="space-y-6">

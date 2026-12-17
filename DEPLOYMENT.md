@@ -308,6 +308,26 @@ PGHOST=localhost PGUSER=postgres PGPASSWORD=... scripts/run-sql-tests.sh
 The script **drops and recreates** its own database (`mtdrb_sql_tests` unless you
 pass a name), so never aim it at a database you care about.
 
+`database_health.test.sql` holds the whole schema to what the Supabase advisors
+check, so a new table or function cannot bring the warnings back:
+
+- **A function that writes is `VOLATILE`.** PostgREST runs a call to a `STABLE` or
+  `IMMUTABLE` function in a read-only transaction, where any write (counting a rate
+  limit with `check_rate_limit()` included) fails. `get_lockout_threshold()` was
+  `STABLE` until December 2026, so the sign-in page never got a gym's own lockout
+  setting and always used 5.
+- **Every foreign key has an index** that starts with its columns, so deleting a
+  member, product or sale does not scan the tables that point at it.
+- **Policies call `(SELECT auth.uid())`**, not `auth.uid()`, so it is worked out once
+  per statement instead of once per row.
+- **One permissive policy per table, role and command.** A "manage" policy is split
+  into `INSERT`, `UPDATE` and `DELETE` when the table already has a read policy.
+- **`platform_subscriptions` has only a read policy.** The browser can read its own
+  gym's plan and never write it; billing writes use the service role, and the owner
+  console's `platform_*` functions are `SECURITY DEFINER`. The
+  `enforce_platform_subscription_self_service` trigger still refuses such writes
+  underneath, and the subscription tests check both layers.
+
 These tests prove the **schema and migrations** on a plain Postgres with a small
 stand-in for Supabase (`supabase/tests/support/supabase_shim.sql`). They do not
 prove your hosted project. The same files could be pointed at a Supabase

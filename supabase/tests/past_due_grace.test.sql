@@ -44,6 +44,35 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+-- A signed-in user's direct write to platform_subscriptions: RLS lets it reach
+-- no row, and with RLS out of the way the billing trigger still refuses it.
+CREATE FUNCTION test.expect_refused(p_sql text, p_label text) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_rows bigint;
+BEGIN
+  EXECUTE p_sql;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'TEST FAILED: % (RLS let % row(s) through)', p_label, v_rows;
+  END IF;
+  RESET ROLE;
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION 'TEST FAILED: % (the billing trigger let the write through)', p_label;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'TEST FAILED:%' THEN
+      RAISE;
+    END IF;
+    IF SQLSTATE <> 'P0001' OR position('through billing' IN SQLERRM) = 0 THEN
+      RAISE EXCEPTION 'TEST FAILED: % (expected the billing trigger, got % "%")', p_label, SQLSTATE, SQLERRM;
+    END IF;
+  END;
+  SET LOCAL ROLE authenticated;
+  UPDATE test.counter SET n = n + 1;
+END;
+$$;
+
 CREATE FUNCTION test.become(p_user uuid) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -126,10 +155,10 @@ SELECT test.ok(NOT public.is_tenant_entitled('dddddddd-0000-0000-0000-0000000000
 -- 2. A tenant cannot extend its own grace
 -- --------------------------------------------------------------------------
 SELECT test.become('00000000-0000-0000-0000-0000000000d1');
-SELECT test.expect_err($q$UPDATE public.platform_subscriptions SET grace_until = now() + interval '3650 days' WHERE tenant_id = 'dddddddd-0000-0000-0000-000000000001'$q$,
-                       'P0001', 'through billing', 'a tenant admin cannot move grace_until');
-SELECT test.expect_err($q$UPDATE public.platform_subscriptions SET status = 'past_due', grace_until = now() + interval '3650 days' WHERE tenant_id = 'dddddddd-0000-0000-0000-000000000001'$q$,
-                       'P0001', 'through billing', 'nor set past_due with a long grace');
+SELECT test.expect_refused($q$UPDATE public.platform_subscriptions SET grace_until = now() + interval '3650 days' WHERE tenant_id = 'dddddddd-0000-0000-0000-000000000001'$q$,
+                         'a tenant admin cannot move grace_until');
+SELECT test.expect_refused($q$UPDATE public.platform_subscriptions SET status = 'past_due', grace_until = now() + interval '3650 days' WHERE tenant_id = 'dddddddd-0000-0000-0000-000000000001'$q$,
+                         'nor set past_due with a long grace');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------

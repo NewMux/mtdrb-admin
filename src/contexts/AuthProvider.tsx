@@ -32,6 +32,9 @@ const DEFAULT_ERROR: AuthErrorState = {
  * and TOKEN_REFRESHED hourly; storing each one made every consumer with `user`
  * in an effect dependency list reload its data ("the app keeps refreshing").
  */
+// How long a page change may reuse the last answer for a paid business (see accountCheck).
+const ACCOUNT_CHECK_TTL_MS = 30_000;
+
 function sameAuthUser(a: User | null, b: User | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -65,6 +68,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // The user the last SIGNED_IN redirect decision was made for. supabase-js
   // fires SIGNED_IN again on every tab refocus; those must not navigate.
   const signedInUserId = useRef<string | null>(null);
+  // The last account answer (auth user + membership, plan, kind, access). checkAuth
+  // runs on every page change for the redirects; between pages the account rarely
+  // changes, so a recent answer for a paid business is reused (see ACCOUNT_CHECK_TTL_MS).
+  const accountCheck = useRef<{ at: number; user: User; metadata: UserMetadata } | null>(null);
+  const remember = useCallback((sessionUser: User | null, metadata: UserMetadata | null) => {
+    accountCheck.current = sessionUser && metadata ? { at: Date.now(), user: sessionUser, metadata } : null;
+  }, []);
+  // The auth listener is subscribed once; it reads the page it is on from here.
+  const pathnameRef = useRef(location.pathname);
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+  }, [location.pathname]);
 
   // Signing out, or a gym, takes a trainer's words off the dashboard again (businessWording.ts).
   const businessKind = userMetadata?.business_kind ?? "gym";
@@ -285,16 +300,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const { user, error } = await withTimeout(
-        getCurrentUser(),
-        8000,
-        "Timed out checking your session"
-      );
+      let user: User | null;
+      let metadata: UserMetadata | null;
+      const recent = accountCheck.current;
+      if (recent && recent.metadata.paid && Date.now() - recent.at < ACCOUNT_CHECK_TTL_MS) {
+        // A paid business a moment ago: nothing below redirects it, and the
+        // database still decides every read and write.
+        user = recent.user;
+        metadata = recent.metadata;
+      } else {
+        const result = await withTimeout(
+          getCurrentUser(),
+          8000,
+          "Timed out checking your session"
+        );
 
-      if (error) throw error;
+        if (result.error) throw result.error;
+        user = result.user;
 
-      setUser((current) => (sameAuthUser(current, user) ? current : user));
-      const metadata = await handleUserMetadata(user);
+        setUser((current) => (sameAuthUser(current, user) ? current : user));
+        metadata = await handleUserMetadata(user);
+        remember(user, metadata);
+      }
 
       // Signed in but no business yet (they signed up as a gym or a personal
       // trainer and confirmed their email somewhere the inline setup never ran):
@@ -372,11 +399,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, [navigate, location.pathname, handleAuthError, handleUserMetadata]);
+  }, [navigate, location.pathname, handleAuthError, handleUserMetadata, remember]);
 
   useEffect(() => {
     checkAuth();
+  }, [checkAuth]);
 
+  useEffect(() => {
     if (IS_MOCK_MODE) {
       return;
     }
@@ -388,6 +417,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       setUser((current) => (sameAuthUser(current, sessionUser) ? current : sessionUser));
       const metadata = await handleUserMetadata(sessionUser);
+      remember(sessionUser, metadata);
       setIsLoading(false);
 
       switch (event) {
@@ -405,12 +435,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (isOAuthConsentPath(window.location.pathname)) break;
 
           if (
-            location.pathname === "/signup" ||
-            location.pathname === "/reset-password" ||
-            location.pathname === "/forgot-password" ||
-            location.pathname === "/terms" ||
-            location.pathname === "/privacy" ||
-            location.pathname === "/refund"
+            pathnameRef.current === "/signup" ||
+            pathnameRef.current === "/reset-password" ||
+            pathnameRef.current === "/forgot-password" ||
+            pathnameRef.current === "/terms" ||
+            pathnameRef.current === "/privacy" ||
+            pathnameRef.current === "/refund"
           ) {
             break;
           }
@@ -443,7 +473,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             navigate("/onboarding");
             break;
           }
-          if (location.pathname === "/login") {
+          if (pathnameRef.current === "/login") {
             navigate("/dashboard");
           }
           break;
@@ -457,7 +487,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         case "USER_UPDATED":
           if (sessionUser) {
-            await handleUserMetadata(sessionUser);
+            remember(sessionUser, await handleUserMetadata(sessionUser));
           }
           break;
       }
@@ -466,7 +496,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       subscription.unsubscribe();
     };
-  }, [checkAuth, navigate, location.pathname, handleUserMetadata]);
+  }, [navigate, handleUserMetadata, remember]);
 
   // Fetch the tenant's configured security policy (session timeout, password
   // expiry) once the tenant is known - both live in gym_settings.metadata.
@@ -645,6 +675,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      accountCheck.current = null;
       const { error } = await api.auth.signOut();
       if (error) throw error;
       setUser(null);
@@ -702,14 +733,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) throw error;
       if (session) {
         setUser(session.user);
-        handleUserMetadata(session.user);
+        remember(session.user, await handleUserMetadata(session.user));
       }
     } catch (err) {
       handleAuthError(err);
     } finally {
       setIsLoading(false);
     }
-  }, [handleAuthError, handleUserMetadata]);
+  }, [handleAuthError, handleUserMetadata, remember]);
 
   const value = useMemo(
     () => ({

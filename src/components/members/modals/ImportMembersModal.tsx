@@ -220,7 +220,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
     } catch (error) {
       console.error("Import failed:", error);
       setErrors([
-        `Import failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+        t("members.importForm.failed", { reason: error instanceof Error ? error.message : "" }),
       ]);
     } finally {
       setIsUploading(false);
@@ -351,45 +351,45 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                 </div>
 
                 {previewMode && (
-                  <div className="max-h-64 overflow-y-auto border border-gray-200border-gray-700 rounded-lg">
+                  <div className="max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-gray-800">
                         <tr>
                           <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                            Name
+                            {t("members.importForm.name")}
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                            Email
+                            {t("common.email")}
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                            Status
+                            {t("common.status")}
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                            Type
+                            {t("members.importForm.type")}
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-gray-200divide-gray-700">
+                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                         {importedData.slice(0, 10).map((member, index) => (
                           <tr key={index} className="bg-whitebg-gray-900">
-                            <td className="px-4 py-2 text-gray-900text-white">
+                            <td className="px-4 py-2 text-gray-900 dark:text-white">
                               {member.name}
                             </td>
-                            <td className="px-4 py-2 text-gray-600text-gray-400">
+                            <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
                               {member.email}
                             </td>
                             <td className="px-4 py-2">
                               <span
                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                                   member.status === "active"
-                                    ? "bg-emerald-100 text-emerald-800bg-emerald-900text-emerald-200"
-                                    : "bg-gray-100 text-gray-800bg-gray-900text-gray-200"
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                                    : "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200"
                                 }`}
                               >
                                 {member.status}
                               </span>
                             </td>
-                            <td className="px-4 py-2 text-gray-600text-gray-400">
+                            <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
                               {member.membershipType}
                             </td>
                           </tr>
@@ -397,17 +397,17 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                       </tbody>
                     </table>
                     {importedData.length > 10 && (
-                      <div className="px-4 py-2 text-xs text-gray-500text-gray-400 text-center">
+                      <div className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 text-center">
                         Showing first 10 of {importedData.length} members
                       </div>
                     )}
                   </div>
                 )}
 
-                <div className="bg-green-50bg-green-900/20 border border-green-200border-green-800 rounded-lg p-4">
+                <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
                   <div className="flex items-center space-x-2">
-                    <FiCheck className="w-5 h-5 text-green-600text-green-400" />
-                    <span className="text-sm font-medium text-green-800text-green-200">
+                    <FiCheck className="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <span className="text-sm font-medium text-green-800 dark:text-green-200">
                       {importedData.length} members ready to import
                     </span>
                   </div>
@@ -416,13 +416,13 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
             )}
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end space-x-3 pt-6 border-t border-gray-200border-gray-700">
+            <div className="flex items-center justify-end space-x-3 pt-6 border-t border-gray-200 dark:border-gray-700">
               <SmartButton
                 variant="secondary"
                 onClick={handleClose}
                 disabled={isUploading}
               >
-                Cancel
+                {t("common.cancel")}
               </SmartButton>
 
               <SmartButton
@@ -434,8 +434,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                 icon={<FiUpload className="w-4 h-4" />}
               >
                 {isUploading
-                  ? "Importing..."
-                  : `Import ${importedData.length} Members`}
+                  ? t("members.importForm.importing")
+                  : t("members.importForm.import", { count: importedData.length })}
               </SmartButton>
             </div>
           </div>

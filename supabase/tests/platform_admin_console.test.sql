@@ -47,6 +47,35 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $$;
 
+-- A signed-in user's direct write to platform_subscriptions: RLS lets it reach
+-- no row, and with RLS out of the way the billing trigger still refuses it.
+CREATE FUNCTION test.expect_refused(p_sql text, p_label text) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_rows bigint;
+BEGIN
+  EXECUTE p_sql;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'TEST FAILED: % (RLS let % row(s) through)', p_label, v_rows;
+  END IF;
+  RESET ROLE;
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION 'TEST FAILED: % (the billing trigger let the write through)', p_label;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE 'TEST FAILED:%' THEN
+      RAISE;
+    END IF;
+    IF SQLSTATE <> 'P0001' OR position('through billing' IN SQLERRM) = 0 THEN
+      RAISE EXCEPTION 'TEST FAILED: % (expected the billing trigger, got % "%")', p_label, SQLSTATE, SQLERRM;
+    END IF;
+  END;
+  SET LOCAL ROLE authenticated;
+  UPDATE test.counter SET n = n + 1;
+END;
+$$;
+
 CREATE FUNCTION test.become(p_user uuid, p_aal text, p_session uuid) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -397,28 +426,28 @@ SELECT test.ok((public.platform_overview() #>> '{recent_changes,0}') IS NOT NULL
 RESET ROLE;
 -- Tenant admin of Alpha (now has a manual active row): cannot self-upgrade or fake a charge
 SELECT test.become('00000000-0000-0000-0000-0000000000b1', 'aal2', NULL);
-SELECT test.expect_err('UPDATE public.platform_subscriptions SET status = ''active'', amount = 999 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
-                       'P0001', 'through billing', 'trigger: tenant admin still cannot write status=active');
+SELECT test.expect_refused('UPDATE public.platform_subscriptions SET status = ''active'', amount = 999 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
+                         'trigger: tenant admin still cannot write status=active');
 SELECT test.expect_err('INSERT INTO public.platform_subscriptions (tenant_id, status) VALUES (''aaaaaaaa-0000-0000-0000-000000000001'', ''active'')',
                        'P0001', NULL, 'trigger: tenant admin still cannot insert');
 RESET ROLE;
 
 -- The owner (also admin of gym Delta) gets NO bypass on a direct, flagless write
 SELECT test.become('00000000-0000-0000-0000-0000000000a1', 'aal2', '11111111-1111-1111-1111-111111111111');
-SELECT test.expect_err('UPDATE public.platform_subscriptions SET status = ''active'', amount = 5 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000004''',
-                       'P0001', 'through billing', 'trigger: owner direct write (no RPC flag) is blocked');
+SELECT test.expect_refused('UPDATE public.platform_subscriptions SET status = ''active'', amount = 5 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000004''',
+                         'trigger: owner direct write (no RPC flag) is blocked');
 -- ...and the flag alone is not enough without being a valid admin
 RESET ROLE;
 SELECT test.become('00000000-0000-0000-0000-0000000000b1', 'aal2', NULL);
 SELECT set_config('app.platform_admin_write', 'on', true);
-SELECT test.expect_err('UPDATE public.platform_subscriptions SET status = ''active'', amount = 5 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
-                       'P0001', 'through billing', 'trigger: a forged flag does not help a non-admin');
+SELECT test.expect_refused('UPDATE public.platform_subscriptions SET status = ''active'', amount = 5 WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
+                         'trigger: a forged flag does not help a non-admin');
 SELECT set_config('app.platform_admin_write', 'off', true);
 
 -- Cancelling is no longer a self-service write: it goes through Paddle
 -- (paddle-cancel-subscription) so billing and our row cannot disagree.
-SELECT test.expect_err('UPDATE public.platform_subscriptions SET status = ''cancelled'' WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
-                       'P0001', 'through billing', 'trigger: tenant admin cannot cancel by editing the row');
+SELECT test.expect_refused('UPDATE public.platform_subscriptions SET status = ''cancelled'' WHERE tenant_id = ''aaaaaaaa-0000-0000-0000-000000000001''',
+                         'trigger: tenant admin cannot cancel by editing the row');
 RESET ROLE;
 SELECT test.ok((SELECT status <> 'cancelled' FROM public.platform_subscriptions WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
                'trigger: the row is untouched');

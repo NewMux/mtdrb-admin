@@ -1,4 +1,7 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
+// Initialises the translations for screens (and tests) that reach this guard first.
+import "../../i18n";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { hasRole, UserRole } from "../../types/roles";
@@ -60,6 +63,7 @@ export default function PermissionGuard({
   unauthorizedComponent,
 }: PermissionGuardProps) {
   const { userMetadata, isLoading, can } = useAuth();
+  const { t } = useTranslation();
 
   // Show loading state while checking auth
   if (isLoading) {
@@ -80,10 +84,10 @@ export default function PermissionGuard({
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <h2 className="text-lg font-semibold text-gray-900 mb-2">
-            Authentication Required
+            {t("guards.signInTitle")}
           </h2>
           <p className="text-gray-600">
-            Please sign in to access this page.
+            {t("guards.signInBody")}
           </p>
         </div>
       </div>
@@ -128,21 +132,21 @@ export default function PermissionGuard({
             </svg>
           </div>
           <h2 className="text-lg font-semibold text-gray-900 mb-2">
-            Access Denied
+            {t("guards.deniedTitle")}
           </h2>
           <p className="text-gray-600 mb-4">
-            You don&apos;t have permission to access this page.
+            {t("guards.deniedBody")}
           </p>
           <p className="text-sm text-gray-500">
-            Required role: <span className="font-semibold">{requiredRole}</span>
+            {t("guards.requiredRole")} <span className="font-semibold">{["admin", "employee", "trainer"].includes(requiredRole) ? t(`team.builtIn.${requiredRole}`) : requiredRole}</span>
             <br />
-            Your role: <span className="font-semibold">{userRole}</span>
+            {t("guards.yourRole")} <span className="font-semibold">{userRole && ["admin", "employee", "trainer"].includes(userRole) ? t(`team.builtIn.${userRole}`) : userRole}</span>
           </p>
           <button
             onClick={() => window.history.back()}
             className="mt-6 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
-            Go Back
+            {t("guards.goBack")}
           </button>
         </div>
       </div>

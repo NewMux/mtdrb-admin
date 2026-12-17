@@ -1,9 +1,22 @@
 import i18n from "../../../i18n";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
+
+// Report sections are listed in English above; shown in the reader's language.
+const SECTION_KEYS: Record<string, string> = {
+  Attendance: "attendance",
+  Payments: "payments",
+  Payment: "payments",
+  Progress: "progress",
+  Revenue: "revenue",
+  Expenses: "expenses",
+  Profit: "profit",
+  VAT: "vat",
+  "Trainer Feedback": "trainerFeedback",
+};
 import {
   FiDownload,
   FiFileText,
-  FiImage,
   FiClock,
   FiCheckCircle,
   FiAlertTriangle,
@@ -141,6 +154,11 @@ export default function ExportReportModal({
   isPro,
 }: ExportReportModalProps) {
   const { tenantId } = useAuth();
+  const { t } = useTranslation();
+  const reportName = (id: string) =>
+    t(`analytics.exportReport.reports.r${id}.name`, { quarter: currentQuarter, year: now.getFullYear() });
+  const reportDescription = (id: string) =>
+    t(`analytics.exportReport.reports.r${id}.description`, { quarter: currentQuarter, year: now.getFullYear() });
   const { loading, alerts, clearAlerts } = useSmartAnalyticsModal();
 
   // Default to the safe (non-Pro) state when the caller doesn't pass a
@@ -149,7 +167,6 @@ export default function ExportReportModal({
 
   const [selectedReport, setSelectedReport] = React.useState<string>("");
   const [exportFormat, setExportFormat] = React.useState("csv");
-  const [includeVisuals, setIncludeVisuals] = React.useState(true);
   const [exporting, setExporting] = React.useState(false);
   const [savedReports, setSavedReports] = React.useState(initialSavedReports);
 
@@ -330,9 +347,9 @@ export default function ExportReportModal({
       if (exportFormat === "csv") {
         exportCSV(exportData, filename);
       } else if (exportFormat === "excel") {
-        await exportExcel(exportData, filename, report.name);
+        await exportExcel(exportData, filename, reportName(report.id));
       } else if (exportFormat === "pdf") {
-        await exportPDF(exportData, filename, report.name);
+        await exportPDF(exportData, filename, reportName(report.id));
       } else if (exportFormat === "json") {
         exportJSON(exportData, filename);
       }
@@ -392,8 +409,8 @@ export default function ExportReportModal({
     <SmartAnalyticsModal
       open={open}
       onClose={onClose}
-      title="Export Report"
-      subtitle="Select a saved report and export in your preferred format"
+      title={t("analytics.exportReport.title")}
+      subtitle={t("analytics.exportReport.subtitle")}
     >
       {/* Alerts */}
       {alerts.map((alert, i) => (
@@ -419,12 +436,12 @@ export default function ExportReportModal({
       ))}
       {!isProUser && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800 text-sm mb-4">
-          Exporting reports is available on Pro plans.
+          {t("analytics.exportReport.proOnly")}
         </div>
       )}
 
       {/* Saved Reports */}
-      <Section title="Select Report">
+      <Section title={t("analytics.exportReport.select")}>
         <div className="space-y-3">
           {savedReports.map((report) => (
             <label
@@ -441,16 +458,16 @@ export default function ExportReportModal({
               />
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <h4 className="font-semibold text-gray-900">{report.name}</h4>
+                  <h4 className="font-semibold text-gray-900">{reportName(report.id)}</h4>
                   {report.isStale && (
                     <span className="text-xs px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full flex items-center gap-1">
                       <FiClock className="w-3 h-3" />
-                      Stale
+                      {t("analytics.exportReport.stale")}
                     </span>
                   )}
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">
-                  {report.description}
+                  {reportDescription(report.id)}
                 </p>
                 <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
                   <span>Size: {report.size}</span>
@@ -468,7 +485,8 @@ export default function ExportReportModal({
                     handleRefreshReport(report.id);
                   }}
                   className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-100 rounded-lg transition-colors"
-                  title="Refresh report data"
+                  title={t("analytics.exportReport.refresh")}
+                  aria-label={t("analytics.exportReport.refresh")}
                 >
                   <FiRefreshCw
                     className={`w-4 h-4 ${exporting ? "animate-spin" : ""}`}
@@ -483,63 +501,40 @@ export default function ExportReportModal({
       {/* Export Options */}
       {selectedReport && (
         <>
-          <Section title="Export Options">
+          <Section title={t("classes.exportForm.options")}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <FiDownload /> Format
+                  <FiDownload /> {t("analytics.exportReport.format")}
                 </label>
                 <select
+                  aria-label={t("analytics.exportReport.format")}
                   className="w-full ps-4 pe-9 py-2 border rounded-lg focus:ring-2 focus:ring-blue-200"
                   value={exportFormat}
                   onChange={(e) => setExportFormat(e.target.value)}
                 >
                   {exportFormats.map((format) => (
                     <option key={format.id} value={format.id}>
-                      {format.label} - {format.description}
+                      {format.label} - {t(`analytics.exportReport.formats.${format.id}`)}
                     </option>
                   ))}
                 </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <FiImage /> Content
-                </label>
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={includeVisuals}
-                      onChange={(e) => setIncludeVisuals(e.target.checked)}
-                      className="rounded"
-                    />
-                    <span className="text-sm text-gray-600 dark:text-gray-300">
-                      Include charts and graphs
-                    </span>
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" defaultChecked className="rounded" />
-                    <span className="text-sm text-gray-600 dark:text-gray-300">
-                      Include raw data
-                    </span>
-                  </label>
-                </div>
               </div>
             </div>
           </Section>
 
           {/* Report Preview */}
-          <Section title="Report Preview">
+          <Section title={t("analytics.exportReport.preview")}>
             <div className="bg-gray-50 rounded-lg p-4">
               <div className="flex items-center justify-between mb-4">
                 <h4 className="font-semibold text-gray-900">
-                  {getSelectedReport()?.name}
+                  {getSelectedReport() ? reportName(getSelectedReport()!.id) : ""}
                 </h4>
                 <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                  <span>Size: {getSelectedReport()?.size}</span>
-                  <span>•</span>
+                  
+                  
                   <span>
-                    Format:{" "}
+                    {t("analytics.exportReport.formatLabel")}{" "}
                     {exportFormats.find((f) => f.id === exportFormat)?.label}
                   </span>
                 </div>
@@ -548,9 +543,9 @@ export default function ExportReportModal({
                 {getSelectedReport()?.sections.map((section, i) => (
                   <div key={i} className="bg-white rounded-lg p-3 border">
                     <div className="text-sm font-medium text-gray-900 mb-1">
-                      {section}
+                      {SECTION_KEYS[section] ? t(`analytics.exportReport.sections.${SECTION_KEYS[section]}`) : section}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">Section {i + 1}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t("analytics.exportReport.sectionNumber", { n: i + 1 })}</div>
                   </div>
                 ))}
               </div>
@@ -559,8 +554,8 @@ export default function ExportReportModal({
                   <div className="flex items-center gap-2 text-sm text-yellow-700">
                     <FiAlertTriangle className="text-yellow-500" />
                     <span>
-                      This report contains data older than 7 days. Consider
-                      refreshing for the latest information.
+                      {t("analytics.exportReport.staleHint")}
+                      
                     </span>
                   </div>
                 </div>
@@ -578,7 +573,7 @@ export default function ExportReportModal({
             onClick={onClose}
             disabled={loading || exporting}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             className="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg shadow hover:bg-blue-700 transition disabled:opacity-60 flex items-center gap-2"
@@ -588,12 +583,12 @@ export default function ExportReportModal({
             {exporting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Exporting...
+                {t("classes.exportForm.exporting")}
               </>
             ) : (
               <>
                 <FiDownload />
-                Export Report
+                {t("analytics.exportReport.title")}
               </>
             )}
           </button>

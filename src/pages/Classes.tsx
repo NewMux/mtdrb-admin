@@ -3,6 +3,9 @@ import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
+import { exportCSV } from "../utils/exportData";
+import { formatMoney } from "../utils/formatMoney";
+import { useGymConfig } from "../contexts/gym-config-context";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { supabase } from "../supabaseClient";
 import { Class } from "../types";
@@ -145,6 +148,7 @@ export default function SmartClassManagement() {
   const { isRTL } = useRTL();
   usePageThemeContext();
   const { t } = useTranslation();
+  const { config: gymConfig } = useGymConfig();
 
   type ClassRow = Class & {
     bookings?: Array<{ count: number }>;
@@ -155,7 +159,7 @@ export default function SmartClassManagement() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { tenantId: authTenantId } = useAuth();
   const { isPro } = useSubscription();
 
   // View State
@@ -231,7 +235,7 @@ export default function SmartClassManagement() {
     },
     {
       name: t("classes.revenue"),
-      value: `$${classStats.revenue.toLocaleString()}`,
+      value: formatMoney(classStats.revenue, gymConfig.currency, i18n.language),
       icon: FiDollarSign,
       color: "bg-yellow-500",
     },
@@ -299,8 +303,8 @@ export default function SmartClassManagement() {
 
   const fetchSmartInsights = useCallback(async () => {
     try {
-      // Get tenantId from user metadata or memberships
-      const tenantId = user?.user_metadata?.tenant_id || user?.user_metadata?.tenantId;
+      // The gym of the signed-in staff member (from the membership).
+      const tenantId = authTenantId;
       if (!tenantId) {
         setSmartInsights({
           criticalAlerts: [],
@@ -328,7 +332,7 @@ export default function SmartClassManagement() {
         automationSuggestions: [],
       });
     }
-  }, [user]);
+  }, [authTenantId]);
 
   // Initialize data
   useEffect(() => {
@@ -457,7 +461,24 @@ export default function SmartClassManagement() {
   };
 
   const handleExport = () => {
-    // Export functionality
+    if (classes.length === 0) {
+      toast.error(t("classes.nothingToExport"));
+      return;
+    }
+    exportCSV(
+      classes.map((c) => ({
+        name: c.name,
+        type: c.type,
+        start_time: c.start_time,
+        end_time: c.end_time,
+        location: c.location,
+        trainer: c.trainer,
+        capacity: c.capacity,
+        booked: c.bookings?.[0]?.count ?? 0,
+        price: c.price ?? "",
+      })),
+      "classes",
+    );
     toast.success(t("classes.exportCompleted"));
   };
 
@@ -489,9 +510,6 @@ export default function SmartClassManagement() {
                           {alert.title}
                         </span>
                       </div>
-                      <button className="text-sm text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300">
-                        {alert.action}
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -594,7 +612,7 @@ export default function SmartClassManagement() {
           <div className="h-[calc(100vh-300px)]">
             <Suspense
               fallback={
-                <div className="flex h-full items-center justify-center" role="status" aria-label="Loading calendar">
+                <div className="flex h-full items-center justify-center" role="status" aria-label={t("classes.loadingCalendar")}>
                   <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-sky-600" />
                 </div>
               }
@@ -837,7 +855,7 @@ export default function SmartClassManagement() {
         {/* Class Type Filter */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Class Type
+            {t("classes.form.type")}
           </label>
           <select
             className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
@@ -847,22 +865,22 @@ export default function SmartClassManagement() {
               setAdvancedFilters((prev) => ({ ...prev, type: e.target.value }))
             }
           >
-            <option value="">All Types</option>
-            <option value="yoga">Yoga</option>
-            <option value="pilates">Pilates</option>
-            <option value="hiit">HIIT</option>
-            <option value="strength">Strength Training</option>
-            <option value="cardio">Cardio</option>
-            <option value="spinning">Spinning</option>
-            <option value="zumba">Zumba</option>
-            <option value="boxing">Boxing</option>
+            <option value="">{t("classes.allTypes")}</option>
+            <option value="yoga">{t("classes.form.types.yoga")}</option>
+            <option value="pilates">{t("classes.form.types.pilates")}</option>
+            <option value="hiit">{t("classes.form.types.hiit")}</option>
+            <option value="strength">{t("classes.form.types.strength")}</option>
+            <option value="cardio">{t("classes.form.types.cardio")}</option>
+            <option value="spinning">{t("classes.form.types.spinning")}</option>
+            <option value="zumba">{t("classes.form.types.zumba")}</option>
+            <option value="boxing">{t("classes.form.types.boxing")}</option>
           </select>
         </div>
 
         {/* Trainer Filter */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Trainer
+            {t("classes.form.trainer")}
           </label>
           <select
             className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
@@ -872,7 +890,7 @@ export default function SmartClassManagement() {
               setAdvancedFilters((prev) => ({ ...prev, trainerId: e.target.value }))
             }
           >
-            <option value="">All Trainers</option>
+            <option value="">{t("classes.allTrainers")}</option>
             {trainerOptions.map((trainer) => (
               <option key={trainer.id} value={trainer.id}>
                 {trainer.name}
@@ -884,7 +902,7 @@ export default function SmartClassManagement() {
         {/* Date Range Filter */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("classes.dateRange") || "Date Range"}
+            {t("classes.dateRange")}
           </label>
           <div className="grid grid-cols-2 gap-2">
             <input

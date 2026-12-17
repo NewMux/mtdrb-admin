@@ -1,4 +1,5 @@
 import React, { Fragment } from "react";
+import i18n from "../i18n";
 import { Dialog, Transition } from "@headlessui/react";
 import { FiX, FiLock } from "react-icons/fi";
 import { useRTL } from "../hooks/useRTL";
@@ -117,7 +118,7 @@ export const AppleStyleModal: React.FC<AppleStyleModalProps> = ({
                   <button
                     onClick={onClose}
                     type="button"
-                    aria-label="Close"
+                    aria-label={i18n.t("common.close")}
                     className="mac-toolbar-button -me-1.5 flex-shrink-0"
                   >
                     <FiX className="h-4 w-4" />

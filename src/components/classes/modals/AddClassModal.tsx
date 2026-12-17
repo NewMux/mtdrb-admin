@@ -335,7 +335,7 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
               name="name"
               value={formData.name}
               onChange={handleInputChange}
-              placeholder="e.g., Morning Yoga Flow"
+              placeholder={t("classes.form.namePlaceholder")}
               error={getError("name")}
               required
               aria-label={t("classes.className")}

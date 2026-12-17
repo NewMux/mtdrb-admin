@@ -11,6 +11,7 @@ import {
 import ColorfulModalUI from "../../ui/ColorfulModalUI";
 import { SmartButton } from "../../ui/DesignSystem";
 import { Member } from "../../../types/member";
+import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../supabaseClient";
 import type { Database } from "../../../types/supabase";
 import { useTranslation } from "react-i18next";
@@ -41,12 +42,14 @@ type TrainerRow = Pick<
   "id" | "first_name" | "last_name" | "email" | "specialties" | "rating" | "max_members"
 >;
 
-const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 const formatAvailability = (
   schedule: { day_of_week: number | null; start_time: string | null; end_time: string | null }[],
+  lang: string,
+  noneLabel: string,
 ): string => {
-  if (schedule.length === 0) return "No schedule set";
+  // day_of_week 0 is Sunday; 1 January 2023 was a Sunday, so it names the days in the reader's language.
+  const dayLabel = (d: number) => new Date(2023, 0, 1 + d).toLocaleDateString(lang, { weekday: "short" });
+  if (schedule.length === 0) return noneLabel;
   const byTime = new Map<string, number[]>();
   for (const slot of schedule) {
     if (slot.day_of_week === null || !slot.start_time || !slot.end_time) continue;
@@ -55,11 +58,11 @@ const formatAvailability = (
     days.push(slot.day_of_week);
     byTime.set(key, days);
   }
-  if (byTime.size === 0) return "No schedule set";
+  if (byTime.size === 0) return noneLabel;
   return Array.from(byTime.entries())
     .map(([time, days]) => {
       const sorted = [...days].sort((a, b) => a - b);
-      const labels = sorted.map((d) => DAY_LABELS[d]).join(", ");
+      const labels = sorted.map((d) => dayLabel(d)).join(", ");
       return `${labels} ${time}`;
     })
     .join(" • ");
@@ -72,8 +75,9 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
   onSuccess,
   modalRef,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
+  const { tenantId: authTenantId } = useAuth();
   const [selectedTrainer, setSelectedTrainer] = React.useState<string>("");
   const [isAssigning, setIsAssigning] = React.useState(false);
 
@@ -84,7 +88,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
-        let tenantId = user.user_metadata?.tenant_id;
+        let tenantId: string | null | undefined = authTenantId;
         if (!tenantId) {
           const { data: membershipData } = await supabase
             .from("memberships")
@@ -124,7 +128,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
                 name: `${t.first_name || ''} ${t.last_name || ''}`.trim() || t.email,
                 specialization: (t.specialties || []).join(", "),
                 rating: t.rating ?? null,
-                availability: formatAvailability(schedule || []),
+                availability: formatAvailability(schedule || [], i18n.language, i18n.t("members.assignTrainerForm.noSchedule")),
                 currentMembers: count || 0,
                 maxMembers: t.max_members,
                 avatar: `${t.first_name?.[0] || ''}${t.last_name?.[0] || ''}`.toUpperCase() || "T",
@@ -142,7 +146,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
     if (isOpen) {
       fetchTrainers();
     }
-  }, [isOpen]);
+  }, [isOpen, authTenantId, i18n, t]);
 
   const [trainers, setTrainers] = React.useState<Trainer[]>([]);
 
@@ -327,7 +331,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
 
                     {!isAvailable(trainer) && (
                       <div className="mt-2 text-xs text-red-600 dark:text-red-400">
-                        Trainer is at full capacity
+                        {t("members.assignTrainerForm.full")}
                       </div>
                     )}
                   </div>
@@ -339,7 +343,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center">
                 <FiTarget className="w-5 h-5 mr-2" />
-                Member Information
+                {t("members.assignTrainerForm.memberInfo")}
               </h3>
 
               <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
@@ -370,7 +374,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${fitnessClass}`}
                           >
-                            {fitnessLevel}
+                            {["beginner", "intermediate", "advanced"].includes(fitnessKey) ? t(`classes.settingsForm.levels.${fitnessKey}`) : fitnessLevel}
                           </span>
                         );
                       })()}
@@ -393,7 +397,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
                 onClick={handleClose}
                 disabled={isAssigning}
               >
-                Cancel
+                {t("common.cancel")}
               </SmartButton>
 
               <SmartButton
@@ -402,7 +406,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
                 disabled={!selectedTrainer || isAssigning}
                 icon={<FiUser className="w-4 h-4" />}
               >
-                {isAssigning ? "Assigning..." : "Assign Trainer"}
+                {isAssigning ? t("classes.assignTrainerForm.assigning") : t("classes.assignTrainerForm.title")}
               </SmartButton>
             </div>
           </div>

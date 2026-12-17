@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
@@ -13,6 +14,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
   // Held in a ref so the run-once setup effect below keeps its [] dependencies.
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -319,7 +321,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-blue-600">Setting up your account...</p>
+          <p className="text-blue-700">{t("authSetup.working")}</p>
         </div>
       </div>
     );
@@ -335,9 +337,10 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
         <div className="text-center max-w-md p-8 bg-white rounded-3xl shadow-lg">
           <FiAlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" />
           <h1 className="text-xl font-bold text-red-600 mb-4">
-            {isSessionError ? "Authentication Error" : "Connection Error"}
+            {isSessionError ? t("authSetup.sessionTitle") : t("authSetup.connectionTitle")}
           </h1>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <p className="text-gray-700 mb-2">{isSessionError ? t("authSetup.sessionBody") : t("authSetup.connectionBody")}</p>
+          <p className="text-xs text-gray-600 mb-6" dir="auto">{error}</p>
           <div className="flex gap-3 justify-center">
             {isSessionError ? (
               <button
@@ -346,14 +349,14 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
                 }}
                 className="px-6 py-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition font-medium"
               >
-                Go to Login
+                {t("authSetup.toLogin")}
               </button>
             ) : (
               <button
                 onClick={() => window.location.reload()}
                 className="px-6 py-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition font-medium"
               >
-                Try Again
+                {t("errorBoundary.retry")}
               </button>
             )}
           </div>

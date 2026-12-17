@@ -55,11 +55,7 @@ const calculateChange = (current: number, previous: number) => {
 // Import all modal components
 import {
   ExportReportModal,
-  ScheduleReportModal,
-  ShareReportModal,
-  PrintReportModal,
 } from "../components/analytics/modals";
-import ViewDetailsModal from "../components/analytics/ViewDetailsModal";
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
@@ -128,10 +124,6 @@ export default function Analytics() {
     viewDetails: false,
   });
 
-  const [viewDetailsData] = useState({
-    section: "",
-    data: null,
-  });
   // The figures are kept as numbers and worded when drawn, so a language change (or a
   // trainer's words, businessWording.ts) shows at once without loading the data again.
   const [analyticsStats, setAnalyticsStats] = useState<
@@ -897,77 +889,42 @@ export default function Analytics() {
     }
   };
 
+  // An insight's stored action (English, from the database) and the screen it opens.
+  // Anything else gets no button rather than one that does nothing.
+  const INSIGHT_ACTIONS: Record<string, { label: string; path: string }> = React.useMemo(
+    () => ({
+      "Create Task": { label: t("analytics.insightActions.createTask"), path: "/dashboard/tasks" },
+      "View Members": { label: t("analytics.insightActions.viewMembers"), path: "/dashboard/members" },
+      "Create Campaign": { label: t("analytics.insightActions.contactMembers"), path: "/dashboard/members" },
+      "Schedule Class": { label: t("analytics.insightActions.scheduleClass"), path: "/dashboard/classes" },
+      "Create Package": { label: t("analytics.insightActions.createPackage"), path: "/dashboard/plans" },
+    }),
+    [t],
+  );
+
   const uiInsights = React.useMemo(
     () =>
       insights.map((insight) => ({
         id: insight.id,
         title: insight.title,
-        description: insight.description ?? "No description available.",
+        description: insight.description ?? "",
         priority: mapInsightPriority(insight.priority),
-        impact: insight.impact ?? insight.potential ?? "N/A",
-        action: insight.action ?? "Review",
+        impact: insight.impact ?? insight.potential ?? undefined,
+        actionLabel: insight.action ? INSIGHT_ACTIONS[insight.action]?.label : undefined,
+        action: insight.action ?? "",
         category: mapInsightCategory(insight.insight_type),
       })),
-    [insights],
+    [insights, INSIGHT_ACTIONS],
   );
 
-  const handleInsightAction = (id: string, action: string) => {
-    const label = action || id;
-    switch (action) {
-      case "Create Task":
-        toast.success(i18n.t("toasts.openingTask"));
-        break;
-      case "Create Campaign":
-        toast.success(i18n.t("toasts.openingCampaign"));
-        break;
-      case "View Members":
-        toast.success(i18n.t("toasts.openingMembers"));
-        navigate("/dashboard/members");
-        break;
-      case "Schedule Class":
-        toast.success(i18n.t("toasts.openingScheduling"));
-        break;
-      case "Create Package":
-        toast.success(i18n.t("toasts.openingPackage"));
-        break;
-      default:
-        toast(label);
-    }
+  const handleInsightAction = (action: string) => {
+    const target = INSIGHT_ACTIONS[action];
+    if (target) navigate(target.path);
   };
 
-  const showToast = (type: "success" | "error" | "info", message: string) => {
-    if (type === "success") {
-      toast.success(message);
-      return;
-    }
-    if (type === "error") {
-      toast.error(message);
-      return;
-    }
-    toast(message);
-  };
-
-  // ExportReportModal and ShareReportModal already show their own success
-  // toast before calling onSuccess (real export / real clipboard copy), so
-  // these two intentionally don't toast again here - they're just the
-  // modal-close completion hook.
+  // ExportReportModal shows its own success toast before calling onSuccess, so
+  // this is only the modal-close completion hook.
   const handleExportReport = async () => {};
-
-  // ScheduleReportModal already surfaces its own honest result (including
-  // the "automatic delivery isn't set up yet" caveat) as an in-modal
-  // alert - a toast here claiming success would just restate it minus the
-  // caveat, or contradict it outright on failure.
-  const handleScheduleReport = async () => {};
-
-  const handleShareReport = async () => {};
-
-  const handlePrintReport = async () => {
-    try {
-      showToast("success", "Report sent to printer!");
-    } catch (error) {
-      showToast("error", "Failed to print report");
-    }
-  };
 
   const closeModal = (modalName: keyof typeof modalState) => {
     setModalState((prev) => ({ ...prev, [modalName]: false }));
@@ -1148,10 +1105,7 @@ export default function Analytics() {
               ) : (
                 <SmartInsightCards
                   insights={uiInsights}
-                  onActionClick={(insight) =>
-                    handleInsightAction(insight.id, insight.action)
-                  }
-                  isPro={isPro}
+                  onActionClick={(insight) => handleInsightAction(insight.action ?? "")}
                 />
               )}
             </div>
@@ -1246,7 +1200,7 @@ export default function Analytics() {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>
@@ -1330,42 +1284,6 @@ export default function Analytics() {
           />
         )}
 
-        {modalState.scheduleReport && (
-          <ScheduleReportModal
-            open={modalState.scheduleReport}
-            onClose={() => closeModal("scheduleReport")}
-            onSuccess={handleScheduleReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.shareReport && (
-          <ShareReportModal
-            open={modalState.shareReport}
-            onClose={() => closeModal("shareReport")}
-            onSuccess={handleShareReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.printReport && (
-          <PrintReportModal
-            open={modalState.printReport}
-            onClose={() => closeModal("printReport")}
-            onSuccess={handlePrintReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.viewDetails && (
-          <ViewDetailsModal
-            open={modalState.viewDetails}
-            onClose={() => closeModal("viewDetails")}
-            section={viewDetailsData.section}
-            data={viewDetailsData.data}
-            dateRange={filters.dateRange}
-          />
-        )}
       </AnimatePresence>
 
       {/* Filter Modal */}

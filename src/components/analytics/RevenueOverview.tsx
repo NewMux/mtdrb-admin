@@ -132,7 +132,7 @@ const ChartPlaceholder = ({
       <div className="h-64">
         {chartData.length === 0 ? (
           <div className="h-full bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.revenueView.noData")}</p>
           </div>
         ) : type === "line" ? (
           <ResponsiveContainer width="100%" height="100%">

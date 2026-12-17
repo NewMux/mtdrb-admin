@@ -561,7 +561,7 @@ export function AddInvoiceModal({
                         <div className="flex justify-center">
                           <img
                             src={filePreview}
-                            alt="Invoice preview"
+                            alt={t("billing.invoicePreview")}
                             className="max-w-xs max-h-32 object-contain rounded-lg"
                           />
                         </div>

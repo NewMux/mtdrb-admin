@@ -69,6 +69,7 @@ const Trainers: React.FC = () => {
   const [activeTab, setActiveTab] = React.useState("dashboard");
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedFilter, setSelectedFilter] = React.useState("all");
+  const [advanced, setAdvanced] = React.useState({ specialty: "", experience: "", rating: "", status: "" });
   const [activeModal, setActiveModal] = React.useState<ModalType>(null);
   const [selectedTrainer, setSelectedTrainer] = React.useState<Trainer | null>(
     null,
@@ -123,6 +124,21 @@ const Trainers: React.FC = () => {
     return Array.isArray(trainers) ? trainers : [];
   }, [trainers]);
 
+  // The search box, the status menu and the advanced filters all narrow the list.
+  const visibleTrainers = React.useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    const has = (value: unknown, part: string) => String(value ?? "").toLowerCase().includes(part);
+    return safeTrainers.filter((trainer) => {
+      if (query && ![trainer.name, trainer.email, trainer.phone, trainer.specialty].some((v) => has(v, query))) return false;
+      if (selectedFilter !== "all" && trainer.status !== selectedFilter) return false;
+      if (advanced.specialty && !has(trainer.specialty, advanced.specialty)) return false;
+      if (advanced.experience && !has(trainer.experience, advanced.experience)) return false;
+      if (advanced.rating && Number(trainer.rating ?? 0) < Number(advanced.rating)) return false;
+      if (advanced.status && trainer.status !== advanced.status) return false;
+      return true;
+    });
+  }, [safeTrainers, searchTerm, selectedFilter, advanced]);
+
 
   const { canUseAnalytics } = useSubscription();
   const allTabs = [
@@ -164,7 +180,7 @@ const Trainers: React.FC = () => {
   };
 
   const handleModalSuccess = () => {
-    toast.success(t("common.success") || "Action completed successfully!");
+    toast.success(t("common.success"));
     handleCloseModal();
     setRefreshKey((prev) => prev + 1);
   };
@@ -300,7 +316,7 @@ const Trainers: React.FC = () => {
                 </button>
               </div>
               <TrainerTable
-                trainers={safeTrainers}
+                trainers={visibleTrainers}
                 onEdit={handleEditTrainer}
                 onDelete={handleDeleteTrainer}
                 onView={handleViewTrainer}
@@ -363,7 +379,7 @@ const Trainers: React.FC = () => {
               </div>
 
               <TrainerTable
-                trainers={safeTrainers}
+                trainers={visibleTrainers}
                 onEdit={handleEditTrainer}
                 onDelete={handleDeleteTrainer}
                 onView={handleViewTrainer}
@@ -449,7 +465,7 @@ const Trainers: React.FC = () => {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>
@@ -553,6 +569,7 @@ const Trainers: React.FC = () => {
         clearLabel={t("trainers.clearAllFilters")}
         onClear={() => {
           setSelectedFilter("all");
+          setAdvanced({ specialty: "", experience: "", rating: "", status: "" });
         }}
       >
         {/* Specialty Filter */}
@@ -560,17 +577,17 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.specialty")}
           </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.specialty")} value={advanced.specialty} onChange={(e) => setAdvanced((a) => ({ ...a, specialty: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allSpecialties")}</option>
-            <option value="strength">Strength Training</option>
-            <option value="cardio">Cardio</option>
-            <option value="hiit">HIIT</option>
-            <option value="yoga">Yoga</option>
-            <option value="pilates">Pilates</option>
-            <option value="crossfit">CrossFit</option>
-            <option value="boxing">Boxing</option>
-            <option value="nutrition">Nutrition</option>
-            <option value="rehabilitation">Rehabilitation</option>
+            <option value="strength">{t("trainers.filterOptions.strength")}</option>
+            <option value="cardio">{t("trainers.filterOptions.cardio")}</option>
+            <option value="hiit">{t("trainers.filterOptions.hiit")}</option>
+            <option value="yoga">{t("trainers.filterOptions.yoga")}</option>
+            <option value="pilates">{t("trainers.filterOptions.pilates")}</option>
+            <option value="crossfit">{t("trainers.filterOptions.crossfit")}</option>
+            <option value="boxing">{t("trainers.filterOptions.boxing")}</option>
+            <option value="nutrition">{t("trainers.filterOptions.nutrition")}</option>
+            <option value="rehabilitation">{t("trainers.filterOptions.rehabilitation")}</option>
           </select>
         </div>
 
@@ -579,12 +596,12 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.experienceLevel")}
           </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.experienceLevel")} value={advanced.experience} onChange={(e) => setAdvanced((a) => ({ ...a, experience: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allLevels")}</option>
-            <option value="beginner">Beginner (0-2 years)</option>
-            <option value="intermediate">Intermediate (2-5 years)</option>
-            <option value="advanced">Advanced (5-10 years)</option>
-            <option value="expert">Expert (10+ years)</option>
+            <option value="beginner">{t("trainers.addForm.experience.beginner")}</option>
+            <option value="intermediate">{t("trainers.addForm.experience.intermediate")}</option>
+            <option value="advanced">{t("trainers.addForm.experience.advanced")}</option>
+            <option value="expert">{t("trainers.addForm.experience.expert")}</option>
           </select>
         </div>
 
@@ -593,12 +610,12 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.minimumRating")}
           </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.minimumRating")} value={advanced.rating} onChange={(e) => setAdvanced((a) => ({ ...a, rating: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.anyRating")}</option>
-            <option value="4.5">4.5+ Stars</option>
-            <option value="4.0">4.0+ Stars</option>
-            <option value="3.5">3.5+ Stars</option>
-            <option value="3.0">3.0+ Stars</option>
+            <option value="4.5">{t("trainers.filterOptions.stars", { value: "4.5" })}</option>
+            <option value="4.0">{t("trainers.filterOptions.stars", { value: "4.0" })}</option>
+            <option value="3.5">{t("trainers.filterOptions.stars", { value: "3.5" })}</option>
+            <option value="3.0">{t("trainers.filterOptions.stars", { value: "3.0" })}</option>
           </select>
         </div>
 
@@ -607,11 +624,11 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.status")}
           </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.status")} value={advanced.status} onChange={(e) => setAdvanced((a) => ({ ...a, status: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allStatuses")}</option>
             <option value="active">{t("trainers.active")}</option>
-            <option value="inactive">Inactive</option>
-            <option value="on_leave">On Leave</option>
+            <option value="inactive">{t("trainers.inactive")}</option>
+            <option value="on_leave">{t("trainers.addForm.statuses.onLeave")}</option>
             <option value="available">{t("trainers.available")}</option>
             <option value="busy">{t("trainers.busy")}</option>
           </select>

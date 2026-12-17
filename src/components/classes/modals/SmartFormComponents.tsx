@@ -1,4 +1,5 @@
 import React from "react";
+import i18n from "../../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiAlertCircle,
@@ -415,7 +416,7 @@ export const SmartRecommendationCard: React.FC<SmartRecommendationCardProps> = (
               onClick={onApply}
               className="px-3 py-1 text-xs bg-brand-500 text-white rounded-lg hover:bg-brand-600 transition-colors duration-200"
             >
-              Apply
+              {i18n.t("common.apply")}
             </button>
           )}
         </div>
@@ -441,7 +442,7 @@ export const ConflictAlert: React.FC<ConflictAlertProps> = ({ conflicts }) => {
         <FiAlertCircle className="h-5 w-5 text-red-600 mt-0.5" />
         <div className="flex-1">
           <h4 className="text-sm font-semibold text-red-900">
-            Scheduling Conflict Detected
+            {i18n.t("classes.form.conflictTitle")}
           </h4>
           <p className="text-sm text-red-700 mt-1">
             The selected trainer has {conflicts.length} conflicting class(es) at

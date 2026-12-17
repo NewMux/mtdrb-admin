@@ -14,8 +14,6 @@ import {
   FiDollarSign,
   FiShield,
   FiTarget,
-  FiEye,
-  FiEdit,
   FiSend,
 } from "react-icons/fi";
 import { VatDashboardData, VatReturn } from "../../types";
@@ -982,18 +980,6 @@ export default function SmartVatDashboard({
                         </td>
                         <td className={`px-6 py-4 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'} text-sm font-medium`}>
                           <div className={`flex items-center ${isRTL ? 'justify-start flex-row-reverse space-x-reverse' : 'justify-end'} gap-2`}>
-                            <SmartButton
-                              size="sm"
-                              variant="ghost"
-                              icon={<FiEye size={16} />}
-                              title={t("billing.view")}
-                            />
-                            <SmartButton
-                              size="sm"
-                              variant="ghost"
-                              icon={<FiEdit size={16} />}
-                              title={t("billing.edit")}
-                            />
                             {vatReturn.status === "draft" && (
                               <SmartButton
                                 size="sm"

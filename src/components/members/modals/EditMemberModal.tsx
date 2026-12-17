@@ -56,6 +56,16 @@ const schema = z.object({
   idDocument: z.any().optional(),
 });
 
+// Goals are stored in English; shown in the reader's language.
+const GOAL_KEYS: Record<string, string> = {
+  "Weight Loss": "weightLoss",
+  "Muscle Gain": "muscleGain",
+  "General Fitness": "general",
+  "Athletic Performance": "athletic",
+  "Rehabilitation": "rehab",
+  "Stress Relief": "stress",
+};
+
 interface EditMemberModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -317,7 +327,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Email (Optional)
+                    {t("members.editForm.emailOptional")}
                   </label>
                   <Controller
                     name="email"
@@ -352,10 +362,10 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    Fitness Goals
+                    {t("members.editForm.goals")}
                   </h3>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Select primary fitness objective
+                    {t("members.editForm.goalsSubtitle")}
                   </p>
                 </div>
               </div>
@@ -368,32 +378,32 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                       {
                         value: "Weight Loss",
                         icon: "⚖️",
-                        description: "Lose weight and get leaner",
+                        description: t("members.editForm.goalDesc.weightLoss"),
                       },
                       {
                         value: "Muscle Gain",
                         icon: "💪",
-                        description: "Build muscle and strength",
+                        description: t("members.editForm.goalDesc.muscleGain"),
                       },
                       {
                         value: "General Fitness",
                         icon: "🏃",
-                        description: "Stay healthy and active",
+                        description: t("members.editForm.goalDesc.general"),
                       },
                       {
                         value: "Athletic Performance",
                         icon: "🏆",
-                        description: "Improve sports performance",
+                        description: t("members.editForm.goalDesc.athletic"),
                       },
                       {
                         value: "Rehabilitation",
                         icon: "🩺",
-                        description: "Recover from injury",
+                        description: t("members.editForm.goalDesc.rehab"),
                       },
                       {
                         value: "Stress Relief",
                         icon: "🧘",
-                        description: "Reduce stress and relax",
+                        description: t("members.editForm.goalDesc.stress"),
                       },
                     ].map((goal) => (
                       <button
@@ -410,7 +420,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                           <span className="text-2xl">{goal.icon}</span>
                           <div>
                             <div className="font-medium text-gray-900 dark:text-white">
-                              {goal.value}
+                              {GOAL_KEYS[goal.value] ? t(`members.editForm.goalNames.${GOAL_KEYS[goal.value]}`) : goal.value}
                             </div>
                             <div className="text-sm text-gray-600 dark:text-gray-400">
                               {goal.description}
@@ -441,17 +451,17 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    Medical Info
+                    {t("members.editForm.medical")}
                   </h3>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Injuries, medical conditions, and staff notes
+                    {t("members.editForm.medicalSubtitle")}
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Injuries / Medical Conditions
+                    {t("members.editForm.injuries")}
                   </label>
                   <Controller
                     name="injuries"
@@ -461,14 +471,14 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         {...field}
                         rows={3}
                         className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                        placeholder="Describe any injuries or medical conditions..."
+                        placeholder={t("members.editForm.injuriesPlaceholder")}
                       />
                     )}
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Staff Notes
+                    {t("members.editForm.staffNotes")}
                   </label>
                   <Controller
                     name="staffNotes"
@@ -478,7 +488,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         {...field}
                         rows={3}
                         className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                        placeholder="Add any notes for staff..."
+                        placeholder={t("members.editForm.staffNotesPlaceholder")}
                       />
                     )}
                   />
@@ -498,16 +508,16 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    Document Upload
+                    {t("members.editForm.documents")}
                   </h3>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Upload ID for verification
+                    {t("members.editForm.documentsSubtitle")}
                   </p>
                 </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  ID Document
+                  {t("members.editForm.idDocument")}
                 </label>
                 <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center hover:border-gray-400 dark:hover:border-gray-500 transition-colors">
                   <input
@@ -525,17 +535,17 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                           {uploadedFile.name}
                         </p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                          File uploaded successfully
+                          {t("members.editForm.uploaded")}
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-2">
                         <FiUpload className="w-8 h-8 text-gray-500 dark:text-gray-400 mx-auto" />
                         <p className="text-gray-600 dark:text-gray-400">
-                          Click to upload or drag and drop
+                          {t("members.editForm.uploadHint")}
                         </p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                          PNG, JPG, PDF up to 10MB
+                          {t("members.editForm.uploadTypes")}
                         </p>
                       </div>
                     )}

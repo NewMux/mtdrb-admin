@@ -30,7 +30,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
   onClose,
   member,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
 
   if (!member) {
@@ -40,7 +40,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
   const memberName = member.name ?? t("members.member", "عضو");
   const status = member.status ?? "inactive";
   const membershipLabel =
-    member.membership_type ?? member.membershipType ?? "Standard";
+    member.membership_type ?? member.membershipType ?? t("members.profileView.standard");
   const avatarInitials = memberName
     .split(" ")
     .filter(Boolean)
@@ -166,7 +166,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                       <FiMapPin className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Address</p>
+                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.address")}</p>
                       <p className="text-sm font-medium text-gray-900">
                         {member.address}
                       </p>
@@ -180,7 +180,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                       <FiPhone className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                     </div>
                     <div>
-                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Emergency Contact</p>
+                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.profileView.emergency")}</p>
                       <p className="text-sm font-medium text-gray-900">
                         {member.emergency_contact}
                       </p>
@@ -194,7 +194,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-gray-900 flex items-center">
                 <FiCalendar className="w-5 h-5 mr-2" />
-                Membership Details
+                {t("members.profileView.membership")}
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -203,11 +203,11 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     <FiCalendar className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Join Date</p>
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.joinDate")}</p>
                     <p className="text-sm font-medium text-gray-900">
                       {joinDateValue
-                        ? new Date(joinDateValue).toLocaleDateString()
-                        : "Unknown"}
+                        ? new Date(joinDateValue).toLocaleDateString(i18n.language)
+                        : t("members.profileView.unknown")}
                     </p>
                   </div>
                 </div>
@@ -217,11 +217,11 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     <FiActivity className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Last Visit</p>
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.profileView.lastVisit")}</p>
                     <p className="text-sm font-medium text-gray-900">
                       {lastVisitValue
-                        ? new Date(lastVisitValue).toLocaleDateString()
-                        : "Never"}
+                        ? new Date(lastVisitValue).toLocaleDateString(i18n.language)
+                        : t("members.profileView.never")}
                     </p>
                   </div>
                 </div>
@@ -231,7 +231,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     <FiTrendingUp className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Membership Type</p>
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.membershipType")}</p>
                     <p className="text-sm font-medium text-gray-900">
                       {membershipLabel}
                     </p>
@@ -244,7 +244,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
             <div className="space-y-4">
               <h3 className="text-base font-semibold text-gray-900 flex items-center">
                 <FiTarget className="w-5 h-5 mr-2" />
-                Fitness Profile
+                {t("members.profileView.fitness")}
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -253,7 +253,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     <div className="flex items-center space-x-2 mb-3">
                       <FiTarget className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                       <span className="text-sm font-medium text-gray-700">
-                        Fitness Goals
+                        {t("members.editForm.goals")}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -276,7 +276,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                       <div className="flex items-center space-x-2 mb-3">
                         <FiHeart className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">
-                          Health Conditions
+                          {t("members.profileView.health")}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -301,7 +301,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
               <div className="space-y-4">
                 <h3 className="text-base font-semibold text-gray-900 flex items-center">
                   <FiUser className="w-5 h-5 mr-2" />
-                  Personal Trainer
+                  {t("members.profileView.trainer")}
                 </h3>
 
                 <div className="bg-gray-50 rounded-lg p-4">
@@ -311,7 +311,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     </div>
                     <div>
                       <p className="font-medium text-gray-900">
-                        Personal Trainer
+                        {t("members.profileView.trainer")}
                       </p>
                       <p className="text-sm text-gray-500 dark:text-gray-400">
                         Assigned trainer ID: {member.trainer_id}
@@ -330,7 +330,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
               <div className="space-y-4">
                 <h3 className="text-base font-semibold text-gray-900 flex items-center">
                   <FiFileText className="w-5 h-5 mr-2" />
-                  Notes
+                  {t("common.notes")}
                 </h3>
 
                 <div className="bg-gray-50 rounded-lg p-4">

@@ -54,6 +54,8 @@ const emptyClasses: CalendarEvent[] = [];
 const ClassCalendar: React.FC = () => {
   const { t } = useTranslation();
   const [events, setEvents] = useState<CalendarEvent[]>(emptyClasses);
+  // The gym's own trainers, for the trainer filter (matched on trainer id).
+  const [trainerOptions, setTrainerOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
@@ -176,12 +178,24 @@ const ClassCalendar: React.FC = () => {
           return;
         }
 
-        const { data: classes, error } = await supabase
-          .from("classes")
-          .select("*")
-          .eq("tenant_id", membership.tenant_id)
-          .gte("start_time", new Date().toISOString())
-          .order("start_time", { ascending: true });
+        const [{ data: classes, error }, { data: trainerRows }] = await Promise.all([
+          supabase
+            .from("classes")
+            .select("*")
+            .eq("tenant_id", membership.tenant_id)
+            .gte("start_time", new Date().toISOString())
+            .order("start_time", { ascending: true }),
+          supabase
+            .from("trainers")
+            .select("id, first_name, last_name, email")
+            .eq("tenant_id", membership.tenant_id),
+        ]);
+        setTrainerOptions(
+          (trainerRows || []).map((row) => ({
+            id: String(row.id),
+            name: `${row.first_name || ""} ${row.last_name || ""}`.trim() || String(row.email || ""),
+          })),
+        );
 
         if (error) {
           console.error("Error loading classes:", error);
@@ -246,7 +260,7 @@ const ClassCalendar: React.FC = () => {
               </div>
               
               <span className="text-xl font-semibold text-gray-900 dark:text-white">
-                {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                {new Date().toLocaleDateString(i18n.language, { month: 'long', year: 'numeric' })}
               </span>
             </div>
 
@@ -309,12 +323,12 @@ const ClassCalendar: React.FC = () => {
                 className="ps-3 pe-9 py-1 text-sm bg-gray-100 dark:bg-gray-700 border-0 rounded text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">{t('classes.allTypes')}</option>
-                <option value="hiit">HIIT</option>
-                <option value="yoga">Yoga</option>
-                <option value="pilates">Pilates</option>
-                <option value="strength">Strength</option>
-                <option value="cardio">Cardio</option>
-                <option value="spinning">Spinning</option>
+                <option value="hiit">{t("classes.form.types.hiit")}</option>
+                <option value="yoga">{t("classes.form.types.yoga")}</option>
+                <option value="pilates">{t("classes.form.types.pilates")}</option>
+                <option value="strength">{t("classes.form.types.strength")}</option>
+                <option value="cardio">{t("classes.form.types.cardio")}</option>
+                <option value="spinning">{t("classes.form.types.spinning")}</option>
               </select>
               
               <select
@@ -326,10 +340,11 @@ const ClassCalendar: React.FC = () => {
                 className="ps-3 pe-9 py-1 text-sm bg-gray-100 dark:bg-gray-700 border-0 rounded text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">{t('classes.allTrainers')}</option>
-                <option value="ahmed">Ahmed</option>
-                <option value="lina">Lina</option>
-                <option value="mike">Mike</option>
-                <option value="sarah">Sarah</option>
+                {trainerOptions.map((trainer) => (
+                  <option key={trainer.id} value={trainer.id.toLowerCase()}>
+                    {trainer.name}
+                  </option>
+                ))}
               </select>
               
               <input

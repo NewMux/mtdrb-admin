@@ -12,6 +12,7 @@ import {
 } from "react-icons/fi";
 import { SmartAnalyticsHeader, PerformanceMetricsCard } from "../ui";
 import { supabase } from "../../supabaseClient";
+import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import { useGymConfig } from "../../contexts/gym-config-context";
@@ -59,6 +60,7 @@ export default function SmartDashboardAnalytics({
 
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  const { tenantId: authTenantId } = useAuth();
   const [selectedTimeRange, setSelectedTimeRange] = useState<
     "week" | "month" | "quarter" | "year"
   >("month");
@@ -94,7 +96,7 @@ export default function SmartDashboardAnalytics({
       if (!user) return;
 
       // Get tenant_id
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -339,7 +341,7 @@ export default function SmartDashboardAnalytics({
     } finally {
       setLoading(false);
     }
-  }, [selectedTimeRange, t, gymConfig.currency]);
+  }, [selectedTimeRange, t, gymConfig.currency, authTenantId]);
 
   useEffect(() => {
     fetchDashboardData();

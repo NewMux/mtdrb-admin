@@ -873,7 +873,7 @@ function StaffSetupStep({ formData, setFormData }: { formData: OnboardingFormDat
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Phone Number
+              {t("members.phoneNumber")}
             </label>
             <input
               type="tel"
@@ -920,7 +920,7 @@ function StaffSetupStep({ formData, setFormData }: { formData: OnboardingFormDat
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email Address
+              {t("settings.emailAddress")}
             </label>
             <input
               type="email"

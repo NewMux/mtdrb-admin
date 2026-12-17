@@ -205,7 +205,7 @@ const Tasks: React.FC = () => {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>
@@ -259,9 +259,6 @@ const Tasks: React.FC = () => {
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white text-start">
                     {t("tasks.recentTasks")}
                   </h3>
-                  <button className="text-sm text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 font-medium transition-colors">
-                    {t("tasks.viewAllTasks")}
-                  </button>
                 </div>
                 <div className="mt-4">
                   <TaskTable refreshKey={refreshKey} />

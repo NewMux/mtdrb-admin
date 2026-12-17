@@ -1,5 +1,6 @@
 import i18n from "../../../i18n";
 import React, { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { m as motion } from "framer-motion";
 import { toast } from "react-hot-toast";
 import {
@@ -61,6 +62,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
   onSuccess,
   isPro = false,
 }) => {
+  const { t, i18n: lang } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [waitlistMembers, setWaitlistMembers] = useState<WaitlistMember[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -83,7 +85,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
       return {
         id: w.id,
         memberId: w.member_id,
-        name: `${m?.first_name || ""} ${m?.last_name || ""}`.trim() || "Unknown",
+        name: `${m?.first_name || ""} ${m?.last_name || ""}`.trim() || t("classes.detailsView.unknownMember"),
         email: m?.email || "",
         joined_waitlist: w.created_at,
         attendance_score: 0,
@@ -197,8 +199,8 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
       if (failedCount > 0) {
         toast.error(
           processedCount > 0
-            ? `Enrolled ${processedCount} member(s), but ${failedCount} failed`
-            : "Failed to process waitlist",
+            ? t("toasts.waitlistPartial", { done: processedCount, failed: failedCount })
+            : t("toasts.waitlistFailed"),
         );
       } else {
         toast.success(i18n.t("toasts.waitlistEnrolled", { count: processedCount }));
@@ -229,8 +231,8 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
       <UnifiedModal
         isOpen={isOpen}
         onClose={onClose}
-        title="Process Waitlist"
-        subtitle="Loading class data..."
+        title={t("classes.waitlistForm.title")}
+        subtitle={t("classes.settingsForm.loading")}
         maxWidth="4xl"
         slideFrom="right"
       >
@@ -245,7 +247,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
     <UnifiedModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Process Waitlist"
+      title={t("classes.waitlistForm.title")}
       subtitle={`Manage waitlist for ${classData.name}`}
       maxWidth="4xl"
       slideFrom="right"
@@ -262,7 +264,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               onClick={handleProcess}
@@ -270,8 +272,8 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
               className="px-4 py-2 bg-brand-500 text-white rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading
-                ? "Processing..."
-                : `Enroll ${selectedMembers.length} Members`}
+                ? t("classes.waitlistForm.processing")
+                : t("classes.waitlistForm.enroll", { count: selectedMembers.length })}
             </button>
           </div>
         </div>
@@ -292,7 +294,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
             </div>
             <div className="text-right">
               <div className="text-sm text-light-600 dark:text-dark-400">
-                Available Spots
+                {t("classes.waitlistForm.spots")}
               </div>
               <div className="text-lg font-semibold text-dark-900 dark:text-white">
                 {availableSpots}
@@ -303,22 +305,22 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
 
         {/* Assignment Logic */}
         <FormSection
-          title="Assignment Logic"
-          subtitle="Choose how to automatically assign waitlist members"
+          title={t("classes.waitlistForm.logicTitle")}
+          subtitle={t("classes.waitlistForm.logicSubtitle")}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                Auto-assignment Logic
+                {t("classes.waitlistForm.logic")}
               </label>
               <select
                 value={assignmentLogic}
                 onChange={(e) => setAssignmentLogic(e.target.value as "first-come" | "engagement" | "manual")}
                 className="w-full ps-4 pe-9 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
               >
-                <option value="first-come">First Come, First Served</option>
-                <option value="engagement">Engagement Score</option>
-                <option value="manual">Manual Selection</option>
+                <option value="first-come">{t("classes.waitlistForm.firstCome")}</option>
+                <option value="engagement">{t("classes.waitlistForm.engagement")}</option>
+                <option value="manual">{t("classes.waitlistForm.manual")}</option>
               </select>
             </div>
 
@@ -328,7 +330,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
                 disabled={assignmentLogic === "manual"}
                 className="px-4 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                Auto-assign {availableSpots} Spots
+                {t("classes.waitlistForm.autoAssign", { count: availableSpots })}
               </button>
             </div>
           </div>
@@ -336,7 +338,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
 
         {/* Waitlist Members */}
         <FormSection
-          title="Waitlist Members"
+          title={t("classes.waitlistForm.members")}
           subtitle={`${waitlistMembers.length} members on waitlist`}
         >
           <div className="space-y-3">
@@ -384,17 +386,17 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
                     <div className="flex items-center space-x-4 text-xs">
                       <div className="text-center">
                         <div className="text-light-600 dark:text-dark-400">
-                          Joined
+                          {t("classes.detailsView.joined")}
                         </div>
                         <div className="font-medium text-dark-900 dark:text-white">
                           {new Date(
                             member.joined_waitlist,
-                          ).toLocaleDateString()}
+                          ).toLocaleDateString(lang.language)}
                         </div>
                       </div>
                       <div className="text-center">
                         <div className="text-light-600 dark:text-dark-400">
-                          Attendance
+                          {t("classes.detailsView.attendance")}
                         </div>
                         <div className="font-medium text-dark-900 dark:text-white">
                           {member.attendance_score}%
@@ -405,7 +407,7 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
 
                   {isOverLimit && (
                     <div className="mt-2 text-xs text-red-600 dark:text-red-400">
-                      No more spots available
+                      {t("classes.waitlistForm.full")}
                     </div>
                   )}
                 </motion.div>
@@ -446,20 +448,6 @@ const ProcessWaitlistModal: React.FC<ProcessWaitlistModalProps> = ({
           </div>
         )}
 
-        {/* Smart Suggestions */}
-        {isPro && (
-          <div className="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-xl">
-            <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-2">
-              Smart Suggestions
-            </h3>
-            <div className="space-y-2 text-sm text-blue-700 dark:text-blue-300">
-              <p>• Members with 90%+ attendance are more likely to show up</p>
-              <p>
-                • First-come assignment respects how long each member has waited
-              </p>
-            </div>
-          </div>
-        )}
       </div>
     </UnifiedModal>
   );

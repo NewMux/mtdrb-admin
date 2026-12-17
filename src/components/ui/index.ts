@@ -11,7 +11,6 @@ export { SmartModal } from './SmartModal';
 export { default as SmartFormComponents, SelectField, TextAreaField, CheckboxField, ValidationSummary, SuccessMessage } from './SmartFormComponents';
 export { default as SmartKpiCard } from './SmartKpiCard';
 export { default as SmartAnalyticsHeader } from './SmartAnalyticsHeader';
-export { default as SmartNavigation, navigationConfig, QuickNavigation, SmartBreadcrumb, SmartSuggestions, usePageNavigation } from './SmartNavigation';
 
 // UI Components
 export { default as AddButton } from './AddButton';
