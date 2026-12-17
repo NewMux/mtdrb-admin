@@ -1,0 +1,220 @@
+-- Tests for 20261221090000_database_health.sql, written so that the same mistakes
+-- cannot come back anywhere in the schema.
+-- Same setup as the other files here (shim + schema + ALL migrations), then
+--   psql -X -v ON_ERROR_STOP=1 -f supabase/tests/database_health.test.sql
+-- Everything runs in one transaction that is rolled back.
+
+\set ON_ERROR_STOP on
+BEGIN;
+
+CREATE SCHEMA test;
+GRANT USAGE ON SCHEMA test TO PUBLIC;
+CREATE TABLE test.counter (n integer NOT NULL);
+INSERT INTO test.counter VALUES (0);
+GRANT ALL ON test.counter TO PUBLIC;
+
+CREATE FUNCTION test.ok(p_cond boolean, p_label text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_cond IS NOT TRUE THEN
+    RAISE EXCEPTION 'TEST FAILED: %', p_label;
+  END IF;
+  UPDATE test.counter SET n = n + 1;
+END;
+$$;
+
+CREATE FUNCTION test.become(p_user uuid) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', jsonb_build_object(
+    'sub', p_user, 'role', 'authenticated', 'aal', 'aal1',
+    'email', (SELECT email FROM auth.users WHERE id = p_user)
+  )::text, true);
+  SET LOCAL ROLE authenticated;
+END;
+$$;
+
+CREATE FUNCTION test.become_anon() RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"anon"}', true);
+  SET LOCAL ROLE anon;
+END;
+$$;
+
+-- --------------------------------------------------------------------------
+-- Fixtures: two gyms, one with its own lockout setting.
+-- --------------------------------------------------------------------------
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-0000000000f1', 'strict-admin@test.dev'),
+  ('00000000-0000-0000-0000-0000000000f2', 'other-admin@test.dev');
+INSERT INTO public.tenants (id, name) VALUES
+  ('ffffffff-0000-0000-0000-000000000001', 'Strict Gym'),
+  ('ffffffff-0000-0000-0000-000000000002', 'Other Gym');
+INSERT INTO public.memberships (user_id, tenant_id, role) VALUES
+  ('00000000-0000-0000-0000-0000000000f1', 'ffffffff-0000-0000-0000-000000000001', 'admin'),
+  ('00000000-0000-0000-0000-0000000000f2', 'ffffffff-0000-0000-0000-000000000002', 'admin');
+INSERT INTO public.gym_settings (tenant_id, metadata) VALUES
+  ('ffffffff-0000-0000-0000-000000000001', '{"security": {"lockout_threshold": 3}}'),
+  ('ffffffff-0000-0000-0000-000000000002', '{}');
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+INSERT INTO public.platform_subscriptions (tenant_id, status, plan_tier, amount, currency, payment_provider, payment_reference, current_period_end) VALUES
+  ('ffffffff-0000-0000-0000-000000000001', 'active', 'pro', 0, 'USD', 'manual', 'health-1', now() + interval '30 days'),
+  ('ffffffff-0000-0000-0000-000000000002', 'active', 'pro', 0, 'USD', 'manual', 'health-2', now() + interval '30 days');
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO public.notifications (tenant_id, title, message) VALUES
+  ('ffffffff-0000-0000-0000-000000000001', 'Strict', 'For the strict gym'),
+  ('ffffffff-0000-0000-0000-000000000002', 'Other', 'For the other gym');
+
+-- --------------------------------------------------------------------------
+-- 1. The sign-in lockout lookup can run the way PostgREST calls it
+-- --------------------------------------------------------------------------
+SELECT test.ok((SELECT provolatile = 'v' FROM pg_proc WHERE oid = 'public.get_lockout_threshold(text)'::regprocedure),
+               'get_lockout_threshold is VOLATILE, so PostgREST runs it read-write');
+-- PostgREST runs STABLE and IMMUTABLE functions in a read-only transaction, where
+-- any write fails. None may write (or count a rate limit, which writes).
+SELECT test.ok(NOT EXISTS (
+  SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.provolatile IN ('s', 'i')
+    AND p.prosrc ~* '(\minsert\s+into\M|\mupdate\s+public\.|\mdelete\s+from\M|check_rate_limit\s*\()'
+), 'no STABLE or IMMUTABLE function writes');
+
+SELECT test.become_anon();
+SELECT test.ok(public.get_lockout_threshold('strict-admin@test.dev') = 3, 'a gym''s own lockout setting is returned before sign-in');
+SELECT test.ok(public.get_lockout_threshold('Strict-Admin@Test.dev') = 3, 'the email is matched without case');
+SELECT test.ok(public.get_lockout_threshold('other-admin@test.dev') = 5, 'a gym without a setting gets the default');
+SELECT test.ok(public.get_lockout_threshold('nobody@test.dev') = 5, 'an unknown email gets the same default');
+RESET ROLE;
+SELECT test.ok((SELECT count = 1 FROM public.rate_limits WHERE key = 'lockout_threshold:nobody@test.dev'),
+               'each lookup is counted');
+
+-- --------------------------------------------------------------------------
+-- 2. Policies work out the signed-in user once per statement
+-- --------------------------------------------------------------------------
+SELECT test.ok(NOT EXISTS (
+  SELECT 1 FROM pg_policies
+  WHERE schemaname = 'public'
+    AND (SELECT count(*) FROM regexp_matches(coalesce(qual, '') || ' ' || coalesce(with_check, ''), 'auth\.(uid|jwt|role)\(\)', 'g'))
+     <> (SELECT count(*) FROM regexp_matches(coalesce(qual, '') || ' ' || coalesce(with_check, ''), 'SELECT auth\.(uid|jwt|role)\(\)', 'g'))
+), 'every auth.uid()/jwt()/role() in a policy is wrapped in SELECT');
+
+SELECT test.become('00000000-0000-0000-0000-0000000000f1');
+SELECT test.ok((SELECT count(*) FROM public.notifications) = 1
+               AND (SELECT title FROM public.notifications) = 'Strict', 'staff read only their own gym''s notifications');
+INSERT INTO public.notifications (tenant_id, title, message) VALUES ('ffffffff-0000-0000-0000-000000000001', 'Mine', 'ok');
+SELECT test.ok((SELECT count(*) FROM public.notifications) = 2, 'and can add one for their gym');
+DO $$
+BEGIN
+  INSERT INTO public.notifications (tenant_id, title, message) VALUES ('ffffffff-0000-0000-0000-000000000002', 'Theirs', 'no');
+  RAISE EXCEPTION 'TEST FAILED: a notification for another gym was accepted';
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END;
+$$;
+SELECT test.ok(true, 'but not for another gym');
+UPDATE public.notifications SET title = 'Changed' WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000002';
+DELETE FROM public.notifications WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000002';
+RESET ROLE;
+SELECT test.ok((SELECT title FROM public.notifications WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000002') = 'Other',
+               'another gym''s notification cannot be changed or deleted');
+
+SELECT test.become_anon();
+SELECT test.ok((SELECT count(*) FROM public.notifications) = 0, 'signed-out visitors read no notifications');
+SELECT test.ok((SELECT count(*) FROM public.platform_subscriptions) = 0, 'or subscriptions');
+RESET ROLE;
+
+-- --------------------------------------------------------------------------
+-- 3. The browser can read its gym's plan and never write it
+-- --------------------------------------------------------------------------
+SELECT test.ok(NOT EXISTS (
+  SELECT 1 FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'platform_subscriptions' AND cmd <> 'SELECT'
+), 'platform_subscriptions has no write policy');
+SELECT test.become('00000000-0000-0000-0000-0000000000f1');
+SELECT test.ok((SELECT count(*) FROM public.platform_subscriptions) = 1
+               AND (SELECT tenant_id FROM public.platform_subscriptions) = 'ffffffff-0000-0000-0000-000000000001',
+               'an admin reads only their own gym''s plan');
+UPDATE public.platform_subscriptions SET plan_tier = 'enterprise', current_period_end = now() + interval '10 years';
+RESET ROLE;
+SELECT test.ok((SELECT plan_tier FROM public.platform_subscriptions WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000001') = 'pro',
+               'and cannot change it');
+
+-- --------------------------------------------------------------------------
+-- 4. Every foreign key has an index that starts with its columns
+-- --------------------------------------------------------------------------
+SELECT test.ok(NOT EXISTS (
+  SELECT 1
+  FROM pg_constraint c
+  JOIN pg_class cl ON cl.oid = c.conrelid
+  JOIN pg_namespace n ON n.oid = cl.relnamespace
+  WHERE c.contype = 'f' AND n.nspname = 'public'
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_index i
+      WHERE i.indrelid = c.conrelid
+        AND (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey
+    )
+), 'every foreign key in public is indexed');
+
+-- --------------------------------------------------------------------------
+-- 5. One permissive policy per table, role and command
+-- --------------------------------------------------------------------------
+SELECT test.ok(NOT EXISTS (
+  WITH p AS (
+    SELECT pp.tablename, c.cmd, rl.role, pp.policyname
+    FROM pg_policies pp
+    CROSS JOIN LATERAL unnest(CASE WHEN pp.cmd = 'ALL' THEN ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] ELSE ARRAY[pp.cmd] END) AS c(cmd)
+    CROSS JOIN LATERAL unnest(pp.roles) AS rl(role)
+    WHERE pp.schemaname = 'public' AND pp.permissive = 'PERMISSIVE'
+  )
+  SELECT 1
+  FROM p CROSS JOIN (VALUES ('anon'), ('authenticated')) AS x(role)
+  WHERE p.role = x.role OR p.role = 'public'
+  GROUP BY p.tablename, p.cmd, x.role
+  HAVING count(*) > 1
+), 'no table has two permissive policies for the same role and command');
+
+-- The split manage policies still let the right people write.
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-0000000000f3', 'strict-employee@test.dev'),
+  ('00000000-0000-0000-0000-0000000000f4', 'strict-trainer@test.dev');
+INSERT INTO public.memberships (user_id, tenant_id, role) VALUES
+  ('00000000-0000-0000-0000-0000000000f3', 'ffffffff-0000-0000-0000-000000000001', 'employee'),
+  ('00000000-0000-0000-0000-0000000000f4', 'ffffffff-0000-0000-0000-000000000001', 'trainer');
+
+SELECT test.become('00000000-0000-0000-0000-0000000000f3');
+INSERT INTO public.pos_categories (tenant_id, name) VALUES ('ffffffff-0000-0000-0000-000000000001', 'Drinks');
+UPDATE public.pos_categories SET name = 'Cold drinks' WHERE name = 'Drinks';
+SELECT test.ok((SELECT name FROM public.pos_categories WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000001') = 'Cold drinks',
+               'an employee still adds and renames shop categories');
+RESET ROLE;
+
+SELECT test.become('00000000-0000-0000-0000-0000000000f4');
+SELECT test.ok((SELECT count(*) FROM public.pos_categories) = 1, 'a trainer still reads them');
+DO $$
+BEGIN
+  INSERT INTO public.pos_categories (tenant_id, name) VALUES ('ffffffff-0000-0000-0000-000000000001', 'Snacks');
+  RAISE EXCEPTION 'TEST FAILED: a trainer added a shop category';
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END;
+$$;
+SELECT test.ok(true, 'but cannot add one');
+DELETE FROM public.pos_categories;
+RESET ROLE;
+SELECT test.ok((SELECT count(*) FROM public.pos_categories WHERE tenant_id = 'ffffffff-0000-0000-0000-000000000001') = 1,
+               'or delete one');
+
+SELECT test.become('00000000-0000-0000-0000-0000000000f3');
+DO $$
+BEGIN
+  INSERT INTO public.attendance_connectors (tenant_id, provider, connection_type) VALUES ('ffffffff-0000-0000-0000-000000000001', 'door', 'manual');
+  RAISE EXCEPTION 'TEST FAILED: an employee added an attendance connector';
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END;
+$$;
+SELECT test.ok(true, 'attendance connectors stay admin-only');
+RESET ROLE;
+
+SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
+ROLLBACK;

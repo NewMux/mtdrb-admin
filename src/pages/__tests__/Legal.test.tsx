@@ -24,7 +24,7 @@ describe("Legal pages", () => {
     h.language = "en";
     page("/privacy", "privacy");
     const text = document.body.textContent ?? "";
-    for (const provider of ["Supabase", "Vercel", "Paddle", "Cloudflare Turnstile"]) expect(text).toContain(provider);
+    for (const provider of ["Supabase", "Vercel", "Apple", "RevenueCat", "Cloudflare Turnstile"]) expect(text).toContain(provider);
     expect(text).toContain("Settings → Data & privacy");
     expect(text).toMatch(/controller/);
     expect(text).toMatch(/anonymous record/);
@@ -33,16 +33,14 @@ describe("Legal pages", () => {
     expect(text).toMatch(/provided by MTDRB, a company established in the Kingdom of Bahrain/);
   });
 
-  it("refund: no longer names a payment gateway the product does not use", () => {
+  it("refund: purchases are refunded by Apple, and no retired gateway is named", () => {
     h.language = "en";
     page("/refund", "refund");
     const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/Tap Payments/);
-    expect(text).toMatch(/Paddle/);
-    expect(text).toMatch(/cancelled immediately/);
-    expect(text).toMatch(/14-Day Money-Back Guarantee/);
-    expect(text).toMatch(/within 14 days of your first payment/);
-    expect(text).not.toMatch(/non-refundable/);
+    expect(text).not.toMatch(/Tap Payments|Paddle/);
+    expect(text).toMatch(/refunded by Apple/);
+    expect(text).toMatch(/reportaproblem\.apple\.com/);
+    expect(text).toMatch(/does not cancel an App Store subscription/);
     expect(text).toMatch(/How to request a refund/);
   });
 
@@ -52,18 +50,19 @@ describe("Legal pages", () => {
     const text = document.body.textContent ?? "";
     expect(text).toMatch(/not tax advice/);
     expect(text).toMatch(/Deleting Your Account/);
-    expect(text).toMatch(/collected at checkout by our payment provider, Paddle/);
+    expect(text).toMatch(/billed by Apple through the App Store/);
+    expect(text).not.toMatch(/Paddle/);
     expect(text).toMatch(/7\. Governing Law/);
     expect(text).toMatch(/operated by MTDRB, a company established in the Kingdom of Bahrain/);
     expect(text).toMatch(/laws of the Kingdom of Bahrain/);
     expect(text).not.toMatch(/Dubai|United Arab Emirates/);
   });
 
-  it("the Arabic refund page states the same guarantee", () => {
+  it("the Arabic refund page says the same", () => {
     h.language = "ar";
     page("/refund", "refund");
     const text = document.body.textContent ?? "";
-    expect(text).toContain("ضمان استرداد الأموال خلال 14 يوماً");
+    expect(text).toContain("تُرد مشتريات App Store من قِبل Apple");
     expect(text).toContain("كيف تطلب الاسترداد");
     expect(text).not.toContain("سياسة عدم الاسترجاع");
   });
@@ -72,7 +71,7 @@ describe("Legal pages", () => {
     h.language = "ar";
     page("/privacy", "privacy");
     const text = document.body.textContent ?? "";
-    for (const provider of ["Supabase", "Vercel", "Paddle", "Cloudflare Turnstile"]) expect(text).toContain(provider);
+    for (const provider of ["Supabase", "Vercel", "Apple", "RevenueCat", "Cloudflare Turnstile"]) expect(text).toContain(provider);
     expect(text).toContain("الإعدادات ← البيانات والخصوصية");
     expect(text).toContain("9. التواصل");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("سياسة الخصوصية");

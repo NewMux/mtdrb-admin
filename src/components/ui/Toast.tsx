@@ -1,4 +1,5 @@
 import * as React from "react";
+import i18n from "../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiCheck,
@@ -63,7 +64,7 @@ const Toast: React.FC<ToastProps> = ({ toast, onRemove }) => {
         </div>
         <button
           onClick={() => onRemove(toast.id)}
-          aria-label="Dismiss"
+          aria-label={i18n.t("common.dismiss")}
           className="absolute -top-1.5 -start-1.5 w-5 h-5 rounded-full bg-white dark:bg-gray-700 shadow ring-1 ring-black/10 text-gray-500 dark:text-gray-300 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
         >
           <FiX className="w-3 h-3" />

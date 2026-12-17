@@ -26,7 +26,7 @@ export async function openPage(page: Page, path: string) {
 }
 
 /** Puts the demo gym on a platform plan (it is on the top plan by default). */
-export async function useDemoPlan(page: Page, tier: "starter" | "pro") {
+export async function useDemoPlan(page: Page, tier: "starter" | "pro" | "none") {
   await page.addInitScript((planTier) => {
     try {
       sessionStorage.setItem("mtdrb.demoPlan", planTier);
@@ -34,4 +34,15 @@ export async function useDemoPlan(page: Page, tier: "starter" | "pro") {
       // storage unavailable: the demo's own default applies
     }
   }, tier);
+}
+
+/** Runs the demo as a personal trainer's own business (tenants.kind = 'trainer') instead of a gym. */
+export async function useDemoKind(page: Page, kind: "gym" | "trainer") {
+  await page.addInitScript((businessKind) => {
+    try {
+      sessionStorage.setItem("mtdrb.demoKind", businessKind);
+    } catch {
+      // storage unavailable: the demo stays a gym
+    }
+  }, kind);
 }

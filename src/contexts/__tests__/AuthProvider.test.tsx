@@ -5,7 +5,12 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 
 type AuthCallback = (event: string, session: { user: User } | null) => Promise<void>;
-const h = vi.hoisted(() => ({ callback: null as null | AuthCallback, current: null as User | null }));
+const h = vi.hoisted(() => ({
+  callback: null as null | AuthCallback,
+  current: null as User | null,
+  userChecks: 0,
+  plan: { status: "active", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null } as Record<string, unknown>,
+}));
 
 function makeUser(over: Partial<User> = {}): User {
   return {
@@ -29,13 +34,16 @@ vi.mock("../../supabaseClient", () => {
   };
   return {
     IS_MOCK_MODE: false,
-    getCurrentUser: async () => ({ user: h.current, error: null }),
+    getCurrentUser: async () => {
+      h.userChecks += 1;
+      return { user: h.current, error: null };
+    },
     supabase: {
       from: (table: string) =>
         chain(
           table === "memberships"
             ? { tenant_id: "t1", role: "admin" }
-            : { status: "active", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null },
+            : h.plan,
         ),
       rpc: async () => ({ data: null, error: null }),
       auth: {
@@ -71,6 +79,8 @@ beforeEach(() => {
   seen.path = "";
   h.callback = null;
   h.current = makeUser();
+  h.userChecks = 0;
+  h.plan = { status: "active", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null };
 });
 
 async function mount(path: string) {
@@ -128,5 +138,30 @@ describe("AuthProvider session events", () => {
       await h.callback!("USER_UPDATED", { user: makeUser({ updated_at: "2026-10-22T11:00:00Z", email: "new@b.dev" }) });
     });
     expect(seen.users.at(-1)?.email).toBe("new@b.dev");
+  });
+
+  it("does not ask the auth server again on every page of a paid business", async () => {
+    await mount("/dashboard");
+    await waitFor(() => expect(h.userChecks).toBe(1));
+    await act(async () => {
+      seen.go("/dashboard/members");
+    });
+    await act(async () => {
+      seen.go("/dashboard/classes");
+    });
+    await waitFor(() => expect(seen.path).toBe("/dashboard/classes"));
+    expect(h.userChecks).toBe(1);
+  });
+
+  it("checks an unpaid business afresh on each page, so it is never let in on an old answer", async () => {
+    h.plan = { status: "cancelled", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null };
+    await mount("/dashboard");
+    await waitFor(() => expect(seen.path).toBe("/subscribe"));
+    const checks = h.userChecks;
+    await act(async () => {
+      seen.go("/dashboard/members");
+    });
+    await waitFor(() => expect(h.userChecks).toBeGreaterThan(checks));
+    await waitFor(() => expect(seen.path).toBe("/subscribe"));
   });
 });

@@ -133,7 +133,7 @@ export const validateInput = <T>(
     return { success: true, data: validated };
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { success: false, errors: error.errors.map((e) => e.message) };
+      return { success: false, errors: error.issues.map((e) => e.message) };
     }
     return { success: false, errors: ["Validation failed"] };
   }

@@ -45,6 +45,21 @@ beforeEach(() => {
 });
 
 describe("DataPrivacyTab", () => {
+  it("tells an App Store gym that deleting it does not cancel Apple's billing, and makes no Paddle promise", async () => {
+    render(<MemoryRouter><DataPrivacyTab paymentProvider="apple" /></MemoryRouter>);
+    expect(screen.getByText("dataPrivacy.deleteGymBillingApple")).toBeInTheDocument();
+    expect(screen.queryByText("dataPrivacy.deleteGymBilling")).not.toBeInTheDocument();
+  });
+
+  it("says a legacy Paddle subscription is cancelled with the gym, and says nothing about billing otherwise", async () => {
+    const { unmount } = render(<MemoryRouter><DataPrivacyTab paymentProvider="paddle" /></MemoryRouter>);
+    expect(screen.getByText("dataPrivacy.deleteGymBilling")).toBeInTheDocument();
+    expect(screen.queryByText("dataPrivacy.deleteGymBillingApple")).not.toBeInTheDocument();
+    unmount();
+    render(<MemoryRouter><DataPrivacyTab paymentProvider="manual" /></MemoryRouter>);
+    expect(screen.queryByText(/dataPrivacy.deleteGymBilling/)).not.toBeInTheDocument();
+  });
+
   it("an admin sees the export section and must type the gym's exact name before deleting", async () => {
     show();
     expect(screen.getByText("dataPrivacy.exportTitle")).toBeInTheDocument();

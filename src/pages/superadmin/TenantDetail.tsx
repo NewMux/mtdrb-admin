@@ -27,6 +27,7 @@ import {
   formatDate,
   formatDateTime,
   formatRelativeDays,
+  isAppStoreManaged,
   isPaddleManaged,
   isProTier,
   tierLabel,
@@ -83,6 +84,7 @@ export default function TenantDetail() {
 
   const { tenant, subscription, access_state: state, usage } = data;
   const paddleManaged = isPaddleManaged(subscription, state);
+  const appStoreManaged = isAppStoreManaged(subscription, state);
   const hasAccess = state === "paid" || state === "complimentary" || state === "trialing" || state === "past_due";
   const target = { id: tenant.id, name: tenant.name, subscription, accessState: state };
   const suspension = data.suspension;
@@ -122,7 +124,7 @@ export default function TenantDetail() {
               </span>
             )}
             <AccessStateBadge state={state} />
-            {!paddleManaged && (
+            {!paddleManaged && !appStoreManaged && (
               <SmartButton size="sm" onClick={() => setDialog({ kind: "grant" })}>
                 {state === "complimentary" ? "Change access" : state === "awaiting_activation" ? "Activate" : "Grant access"}
               </SmartButton>
@@ -163,6 +165,11 @@ export default function TenantDetail() {
         {paddleManaged && (
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
             This gym is billed through Paddle, so access can’t be changed here. Change or cancel the subscription in Paddle.
+          </p>
+        )}
+        {appStoreManaged && (
+          <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
+            This business pays through the App Store (MTDRB Go), so access can’t be changed here. Only the person who subscribed can cancel it, in their Apple ID settings; refunds go through Apple.
           </p>
         )}
         {error && (
@@ -366,6 +373,12 @@ export default function TenantDetail() {
               </p>
               {paddleManaged && (
                 <p>This gym is billed through Paddle. Cancel its subscription there first, or the delete will be refused.</p>
+              )}
+              {appStoreManaged && (
+                <p>
+                  This business pays through the App Store. Deleting does not stop Apple billing it: ask the person who
+                  subscribed to cancel in their Apple ID settings first.
+                </p>
               )}
             </div>
           }

@@ -1,4 +1,5 @@
 import React, { Fragment, useEffect } from 'react';
+import i18n from "../../i18n";
 import { Dialog, Transition } from '@headlessui/react';
 import { FiX } from 'react-icons/fi';
 import { MODAL_STYLES } from '../../lib/constants/designSystem';
@@ -121,7 +122,7 @@ export const MTDRBModal: React.FC<MTDRBModalProps> = ({
                   <button
                     onClick={onClose}
                     className={MODAL_STYLES.header.closeButton}
-                    aria-label="Close modal"
+                    aria-label={i18n.t("common.close")}
                   >
                     <FiX className="h-5 w-5" />
                   </button>

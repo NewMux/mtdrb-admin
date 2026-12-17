@@ -92,7 +92,127 @@ Optional:
 The MTDRB AI assistant, its browser integration, and its (separate, unrelated)
 Edge Function are not part of this deployment.
 
-## Payment gateway (Paddle) and Edge Functions
+## Pricing and billing (App Store)
+
+Everything is sold through Apple in-app purchase in MTDRB Go, via RevenueCat; the web has
+no checkout. `apple-subscription-sync` reads what RevenueCat says and records it:
+
+| Who | What | Store product(s) | RevenueCat entitlement | Recorded in |
+|---|---|---|---|---|
+| Personal trainer | MTDRB Go Pro, 9.99 a month or 99.99 a year | `mtdrb_go_pro_month` and `mtdrb_go_pro_annual`, group "MTDRB Go Pro" (current offering) | `pro` | `platform_subscriptions` (`apple`, `pro`) |
+| Gym (its admin) | MTDRB Gym, one plan with everything: every location and analytics, 24.99 a month | `mtdrb_gym_month`, group "MTDRB Gym" (offering `gym`) | `gym` | `platform_subscriptions` (`apple`, `pro`, `extra_locations` 0) |
+| Customer | the personal tracker, 19.99 a year, renews automatically | `mtdrb_tracking_annual`, group "MTDRB Go Tracking" (offering `tracking`) | `tracking` | `app_entitlements` (`tracking`, `active` / `revoked`, `expires_at`) |
+
+These are the prices decided on 17 December 2026 (`20261222090000_one_gym_plan_yearly_tracking.sql`).
+They replaced Starter and Pro for 1, 2, 3, 5 or 10 locations (ten `mtdrb_gym_<starter|pro>_<n>`
+products) and a one-time 19.99 tracker unlock (`mtdrb_tracking_lifetime`), which were never
+on sale. `apple-subscription-sync` still reads any product under the `gym` entitlement as the
+one plan, and a one-time unlock bought in the sandbox as a purchase that does not expire.
+
+- A gym's plan is bought in the app and also opens this dashboard (App Store Review
+  Guideline 3.1.3(b), multiplatform services). `/subscribe` here only explains that, and
+  Settings → Billing shows an Apple plan ("MTDRB Gym", every location included) without
+  any way to change it; cancel in MTDRB Go (Account → Your gym's plan) or the Apple ID
+  settings. `tenant_location_limit()` has no limit for an `apple` row, so an App Store gym
+  adds as many branches as it needs; a legacy Paddle gym keeps one location plus the extra
+  locations Paddle bills, and a new gym without a plan has one until it subscribes.
+- Personal tracking is the database's lock: the `fitness_tracking_gate` trigger refuses new
+  personal food, workout and meal entries without it (`HINT 'tracking_locked'`). The yearly
+  subscription counts until `app_entitlements.expires_at` (the end of the paid year, or of
+  Apple's billing grace period), so a lapsed year locks new entries even if RevenueCat's
+  expiry webhook never arrives; every renewal moves the date on. Staff of a
+  business with an active plan have it with the plan, and reading, correcting and deleting
+  one's own entries never needs it. The AI connector and the `/oauth/consent` page refuse a
+  customer without it. Free for everyone: the marketplace, communities, a customer's gym or
+  coach membership, and the daily check-in (`portal_checkin`); a check-in or a gym visit
+  counts as one workout on a day with nothing logged (`fitness_workout_days`), for streaks,
+  weekly goals, XP and community challenges.
+- Prices are set in App Store Connect; the app shows the store's own. The website only
+  displays them: a gym's plan is `VITE_GYM_PRICE` (default 24.99, a month), a trainer's
+  MTDRB Go Pro `VITE_TRAINER_PRO_PRICE` (default 9.99, a month) and
+  `VITE_TRAINER_PRO_YEARLY_PRICE` (default 99.99, a year), and the personal tracker `VITE_TRACKER_PRICE`
+  (default 19.99, a year). Keep them in step with App Store Connect. `VITE_STARTER_PRICE`
+  and `VITE_PRO_PRICE` are now only for legacy Paddle gyms (Settings → Billing).
+  Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
+  link to it (until then the landing page says MTDRB Go is coming soon to the App Store).
+  The landing page's phone screenshots (`public/screens/app-*.webp`, `-ar` for Arabic) are
+  the app's web preview with demo data, 390x844 at 2x with a status bar drawn in.
+
+**Setup** (in this order: each step needs the one before it). Steps 1, 3 (the deploys),
+4 and 5 (the deploy) were done on 17 December 2026 for the first prices; what is left
+there is marked.
+
+1. Apply `20261218090000_tracking_unlock_and_checkins.sql`, then
+   `20261219090000_align_live_with_repo.sql` (see "Live database drift" below), then
+   `20261220090000_grant_access_app_store_message.sql`. *Done.* Then
+   `20261222090000_one_gym_plan_yearly_tracking.sql` (`supabase db push`). *Still to do:*
+   the new `apple-subscription-sync` writes `app_entitlements.expires_at`, so it fails
+   until this has run.
+2. App Store Connect and RevenueCat: the products, entitlements and offerings in
+   `mtdrb-go/release-checklist.md` (sections 2 and 3). Offerings: the current one for the
+   trainer, `gym`, and `tracking`. The Paid Applications agreement, tax and banking must be
+   active before anything can be sold.
+3. Deploy `apple-subscription-sync` with its secrets (see "MTDRB Go" below); optional
+   `REVENUECAT_GYM_ENTITLEMENT` (default `gym`) and `REVENUECAT_TRACKING_ENTITLEMENT`
+   (default `tracking`). It reads `app_entitlements` on every sync, so it fails for every
+   purchase, a trainer's and a gym's too, until step 1 has run. Point the RevenueCat
+   webhook at it. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
+   (it also removes a deleted business's marketplace photos). *Deployed for the first
+   prices; still to do: redeploy `apple-subscription-sync` and `mtdrb-mcp` for the new
+   ones (after step 1), the two RevenueCat secrets and the webhook.*
+4. Delete the `credimax-checkout` and `credimax-webhook` Edge Functions (Supabase dashboard,
+   Edge Functions). They are not in this repository: an old card checkout that could
+   write a gym's `platform_subscriptions` row, over an App Store one. *Both now answer
+   410 Gone (a stub replaced each); delete them when convenient.*
+5. Vercel: `VITE_APP_STORE_URL`, and the prices (`VITE_GYM_PRICE`, `VITE_TRAINER_PRO_PRICE`,
+   `VITE_TRAINER_PRO_YEARLY_PRICE`, `VITE_TRACKER_PRICE`) if they differ from the defaults. The
+   Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
+   Deploy the dashboard after step 1: its approval page calls `portal_tracking_status`.
+   *Deployed; still to do: `VITE_APP_STORE_URL` once the app is public, then redeploy.*
+6. EAS: `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` (RevenueCat's public App Store key,
+   `appl_…`) for the production build environment, then a new MTDRB Go build. Without it
+   the app shows "In-app purchase isn't set up in this build" and sells nothing.
+7. Cancel any Paddle test subscriptions in the Paddle dashboard.
+
+**Live database drift (December 2026 audit)**
+
+A comparison of every function, policy, trigger, column, index and constraint of the live
+database with one built from these migrations found that live had drifted:
+
+* Six migrations had been applied to live on 17 October 2026 without being committed. They
+  are now in `supabase/migrations/20261017*.sql`, recovered from
+  `supabase_migrations.schema_migrations` byte for byte.
+* The numbered migrations `001`-`007` had run on live after the dated hardening ones, which
+  put back their tenant-wide policies on `plans`, `subscriptions`, `class_waitlist`,
+  `trainer_schedule` and `tasks` (any staff login, a trainer too, could change plan prices
+  and members' subscriptions), `updated_at` triggers on `invoices` and `vat_returns`, which
+  have no such column (every invoice update failed: recording a payment, cancelling), and
+  the old `get_*_metrics` bodies (they failed). Live's staff roles were
+  owner/admin/manager/trainer/staff, so an employee could not be added. `expenses` needed a
+  title that MTDRB Go never sends (every expense from the app failed) and a description
+  the dashboard leaves out when it is empty.
+
+`20261219090000_align_live_with_repo.sql` repairs all of it and changes nothing on a
+database that never drifted; `supabase/tests/live_alignment.test.sql` recreates the drift
+and checks the repair. Change the live database only through migration files committed
+here, applied in filename order.
+
+The migration history had drifted too: 20 migrations (`20261019090000` to `20261027090000`)
+had been run on live without being recorded, and 21 were recorded under the time they were
+applied instead of their file's version, so `supabase db push` would have refused to run
+(and its suggested `migration repair` would have re-run them). On 17 December 2026, after
+the three migrations above, `supabase_migrations.schema_migrations` was set to exactly this
+repository's 68 files, by version and name (the 20 unrecorded ones with no statements,
+since what ran is unknown). The schema itself was then compared again: every column,
+constraint, function (with its grants), index, policy and trigger matches a database built
+from these files. So `supabase db push` now applies only files added after
+`20261220090000`. If a migration is ever applied another way (the Supabase MCP server's
+`apply_migration` records the time it ran), record it under its file's version.
+
+## Payment gateway (Paddle) and Edge Functions (retired)
+
+New gyms no longer subscribe through Paddle (see "Pricing and billing" above). What
+follows describes the integration as it was, for subscriptions it billed before.
 
 Platform subscription billing (gym owners paying MTDRB for Starter/Pro
 plans) goes through Paddle Billing, a merchant-of-record provider (Paddle
@@ -100,10 +220,11 @@ is the seller of record and handles VAT/sales tax compliance itself). This
 replaced an earlier CrediMax integration whose CORS configuration could
 not be gotten working reliably; see git history for that attempt.
 
-- The checkout itself is entirely client-side: `Subscribe.tsx` loads
-  `https://cdn.paddle.com/paddle/v2/paddle.js` and calls
-  `Paddle.Checkout.open()` directly with a price ID — no Edge Function
-  round-trip to start a purchase, unlike the CrediMax flow this replaced.
+- The checkout was entirely client-side: `Subscribe.tsx` loaded
+  `https://cdn.paddle.com/paddle/v2/paddle.js` and called
+  `Paddle.Checkout.open()` directly with a price ID. It was removed in December
+  2026 (the web has no checkout), and the CSP in `vercel.json` /
+  `nginx.conf.template` no longer allows Paddle's scripts or frames.
 - `paddle-webhook` — public; receives Paddle's subscription event
   notifications, verifies Paddle's HMAC webhook signature (`Paddle-Signature`
   header). Only server-side code (this webhook and the `paddle-*` Edge
@@ -194,7 +315,8 @@ The database rules are tested in SQL (`supabase/tests/*.test.sql`): row level
 security and cross-tenant isolation (`tenant_isolation`), the platform console,
 subscription and billing guards (`cancel_subscription`, `past_due_grace`,
 `extra_locations`, `self_serve_entitlement`, `account_deletion`,
-`multiple_taxes`) and POS money (`pos_currency_decimals`). CI runs them on every
+`multiple_taxes`), POS money (`pos_currency_decimals`) and the MTDRB Go side
+(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`). CI runs them on every
 pull request in a throwaway Postgres 16; locally:
 
 ```
@@ -203,6 +325,26 @@ PGHOST=localhost PGUSER=postgres PGPASSWORD=... scripts/run-sql-tests.sh
 
 The script **drops and recreates** its own database (`mtdrb_sql_tests` unless you
 pass a name), so never aim it at a database you care about.
+
+`database_health.test.sql` holds the whole schema to what the Supabase advisors
+check, so a new table or function cannot bring the warnings back:
+
+- **A function that writes is `VOLATILE`.** PostgREST runs a call to a `STABLE` or
+  `IMMUTABLE` function in a read-only transaction, where any write (counting a rate
+  limit with `check_rate_limit()` included) fails. `get_lockout_threshold()` was
+  `STABLE` until December 2026, so the sign-in page never got a gym's own lockout
+  setting and always used 5.
+- **Every foreign key has an index** that starts with its columns, so deleting a
+  member, product or sale does not scan the tables that point at it.
+- **Policies call `(SELECT auth.uid())`**, not `auth.uid()`, so it is worked out once
+  per statement instead of once per row.
+- **One permissive policy per table, role and command.** A "manage" policy is split
+  into `INSERT`, `UPDATE` and `DELETE` when the table already has a read policy.
+- **`platform_subscriptions` has only a read policy.** The browser can read its own
+  gym's plan and never write it; billing writes use the service role, and the owner
+  console's `platform_*` functions are `SECURITY DEFINER`. The
+  `enforce_platform_subscription_self_service` trigger still refuses such writes
+  underneath, and the subscription tests check both layers.
 
 These tests prove the **schema and migrations** on a plain Postgres with a small
 stand-in for Supabase (`supabase/tests/support/supabase_shim.sql`). They do not
@@ -582,8 +724,28 @@ in the repo and the app cannot check them):
   protects nothing. The CSP in `vercel.json` / `nginx.conf.template` already
   allows `challenges.cloudflare.com`. A production Vercel build without the key
   prints a warning. Also review Authentication → Rate Limits.
-- Authentication → Email Templates → **Confirm signup**: Arabic/English wording
-  and your brand; it should say what happens next (choose a plan).
+- Authentication → Email Templates → **Confirm signup**: one email goes to everyone
+  who signs up: gyms and personal trainers on this site, and customers and trainers
+  in MTDRB Go (whose link opens the app). So it must not say "your gym" or "choose a
+  plan". Suggested wording, English then Arabic, with your brand:
+
+  ```html
+  <h2>Confirm your email</h2>
+  <p>Tap the button to confirm your email and finish setting up your MTDRB account.</p>
+  <p><a href="{{ .ConfirmationURL }}">Confirm my email</a></p>
+  <p>If you signed up in the MTDRB Go app, the link opens the app. If you signed up on
+  mtdrb.net, it takes you back there to finish setting up your gym or coaching business.</p>
+  <hr>
+  <div dir="rtl">
+    <h2>أكّد بريدك الإلكتروني</h2>
+    <p>اضغط الزر لتأكيد بريدك الإلكتروني وإكمال إعداد حسابك في MTDRB.</p>
+    <p><a href="{{ .ConfirmationURL }}">تأكيد بريدي الإلكتروني</a></p>
+    <p>إذا سجّلت في تطبيق MTDRB Go فسيفتح الرابط التطبيق، وإذا سجّلت في mtdrb.net فسيعيدك
+    إليه لإكمال إعداد ناديك أو عملك التدريبي.</p>
+  </div>
+  ```
+
+  Subject: `Confirm your MTDRB account / أكّد حسابك في MTDRB`.
 
 **Not built, and worth knowing before launch**
 
@@ -858,10 +1020,13 @@ the sandbox, run the smoke test, then repeat steps 3-6 for live.
      STAFF_ALLOWED_ORIGINS=https://your-app.example STAFF_APP_URL=https://your-app.example
    supabase functions deploy paddle-webhook paddle-manage-locations \
      paddle-cancel-subscription paddle-change-plan paddle-billing-info \
-     delete-account platform-invite-gym invite-staff attendance-ingest
+     delete-account platform-invite-gym invite-staff attendance-ingest \
+     apple-subscription-sync
    ```
 
-   Nine functions in all. `invite-staff` (Team & roles) needs the `STAFF_*` pair;
+   Ten functions in all. `apple-subscription-sync` (MTDRB Go's App Store billing)
+   needs `REVENUECAT_SECRET_API_KEY` and `REVENUECAT_WEBHOOK_AUTH`; see "MTDRB Go:
+   trainers, customer app and marketplace". `invite-staff` (Team & roles) needs the `STAFF_*` pair;
    `platform-invite-gym` (owner console) needs `PLATFORM_APP_URL`;
    `attendance-ingest` needs nothing extra (Supabase provides its keys).
 
@@ -1160,6 +1325,383 @@ country names in the Overview table link to it. That needs
 `20261024210000_gyms_list_country_filter.sql`, which replaces
 `platform_list_tenants` with a version that has one extra optional argument —
 apply it before the frontend.
+
+## MTDRB Go: trainers, customer app and marketplace
+
+MTDRB Go (the iOS app, repository `mtdrb-go`) runs on this same Supabase project.
+Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
+`apple-subscription-sync` are what it needs here; the app's own steps are in
+`mtdrb-go/release-checklist.md`.
+
+**What the migration adds**
+
+- **Personal-trainer workspaces.** `tenants.kind` is `gym` (every existing row) or
+  `trainer`. `create_trainer_workspace()` makes a trainer's tenant with them as its
+  admin. Nothing else is new: clients are `members`, packages are `plans`, sessions
+  are `classes` (capacity 1 for one-to-one) with `class_bookings`, payments are
+  `invoices`, plus `expenses` and `tasks`, under the same RLS, `has_permission()`
+  and `is_tenant_entitled()` rules as a gym. A trainer can also sign in to this web
+  dashboard and sees the same data ("Personal trainers on the web" below).
+- **Customer accounts.** A customer is an auth user with no staff membership. They
+  are linked to a gym's or trainer's `members` row through `members.user_id`, which
+  only two things can set: `portal_claim_invite()` (a one-time code staff create in
+  the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days)
+  and `join_request_accept()`. Customers never read tables directly; the
+  `portal_*` functions return only their own memberships, bookings, invoices and
+  requests, and let them book or cancel classes, ask to renew / freeze / cancel,
+  and unlink.
+- **Marketplace.** `marketplace_profiles` is opt-in: a business appears only after
+  its admin publishes a listing (**Settings → Marketplace**, or the app's More →
+  Marketplace listing), and only while it is entitled and not suspended. `marketplace_search()` and
+  `marketplace_profile()` are open to `anon` and return listing fields, plan names
+  and prices, and the first names and specialties of its trainers; never member data. "Request to join" creates a
+  `join_requests` row.
+- **Storefront (migration `20261212090000_marketplace_storefront.sql`).** The app's
+  Discover tab is laid out like a delivery app: a city picker, search, category
+  tiles, offer banners, rails (top rated, online coaching, new) and cards with a
+  cover photo, logo, rating and offer. Listings carry `cover_path`, `logo_path`
+  (files in the public **`marketplace-media`** bucket under
+  `listings/<tenant id>/`; only that business's admin can write there, and the
+  database refuses a path in another folder) and a 60-character `offer`.
+  Without a cover photo the app draws artwork from the specialties. Gym deletion
+  removes the folder with the gym's other files.
+- **Ratings.** Customers rate a business 1-5 stars through `portal_rate()`, only
+  while their account is linked to one of its member rows and never as its
+  staff. There is no written review, so there is no user-generated text to
+  moderate. `marketplace_ratings` has no browser privileges; the average is
+  published only from three ratings, so a single customer's rating can't be read
+  off a listing. The admin sees the split by stars in **Settings → Marketplace**
+  (`marketplace_my_ratings()`). Ratings come from linked members, whom the gym
+  itself creates, so treat them as member feedback rather than audited reviews.
+- **Rep and calorie tracking (migration `20261213090000_fitness_tracking.sql`).**
+  The app's **Track** tab lets a customer log food by meal (name, calories, and
+  optional protein / carbs / fat) against a daily calorie target, and workouts as
+  sets of reps × kg, with an exercise's history and best set. A trainer logs the
+  sets of a session from the client's profile (**Training log**); the customer
+  sees those read-only, labelled with the business's name.
+  - The five tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
+    `fitness_goals`, `fitness_shares`) have **no browser privileges at all**.
+    Customers reach their own log only through the `portal_fitness_*`,
+    `portal_food_*`, `portal_workout_*` and `portal_exercise_history` functions
+    (which read `auth.uid()`), and staff through `member_fitness`,
+    `member_workout_save` and `member_workout_delete`, which need the trainer tier
+    and `members.manage` (a custom role without it is refused; covered in
+    `custom_roles.test.sql`), and an active subscription to write.
+  - A customer's own log is **private by default**. They can share it with one of
+    their memberships (`portal_fitness_share`; the app offers it for trainer
+    memberships); staff of that business then see the food, own workouts and
+    target, read-only. Sessions a business logs are always visible to it and to the
+    linked customer. A share belongs to the app link: unlinking, or the member row
+    being linked to someone else, removes it (`members_fitness_share_cleanup`).
+  - Deleting a customer's account deletes their own log (foreign keys to
+    `auth.users`); sessions a business logged stay with that business's member
+    record until the business deletes it. Deleting a business deletes its sessions.
+  - Limits: 600 writes an hour per person or business, 100 food entries and 20
+    workouts per day, 100 sets per workout, dates from 2000 up to tomorrow, and
+    ranges of at most 93 days. Weights are in kilograms, and there is no Apple
+    Health link.
+  - **Barcode scanning (migration `20261213100000_food_barcodes.sql`).** In Add
+    food, the customer scans a pack (or types its number). The phone looks the
+    barcode up in [Open Food Facts](https://world.openfoodfacts.org), a free,
+    crowd-sourced database, by calling its public API directly. Only the barcode
+    is sent, never the user's identity, and no key is needed. A product found
+    there comes with its figures per 100 g. The customer then picks a portion
+    (one serving, 100 g or their own amount), and the app shows the required
+    attribution (the data is under the Open Database Licence). Whatever is
+    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits).
+    `portal_food_barcode()` returns the caller's **own** latest entry for a
+    barcode, so a product missing from Open Food Facts only has to be typed in
+    once. That memory is personal: it is never shared between customers, and is
+    not part of what a shared log shows. If Open Food Facts lacks too many
+    regional products, a paid database (Nutritionix, FatSecret, Edamam) can be
+    put behind an Edge Function later; keep its key in Edge Function secrets.
+  - There is no web view of a member's training log in this dashboard yet; it
+    lives in the app.
+- **Look around first.** The app's sign-in screen links to `/explore`, the same
+  Discover screens without an account; asking to join sends the person to sign
+  in.
+- **Requests inbox.** **Members → Requests** lists join requests and members'
+  renew / freeze / cancel requests; staff accept (picking or creating the member
+  row) or decline with a note. These, and creating app codes, need
+  `members.manage`; they are covered in `custom_roles.test.sql`.
+- **Gym staff in the app.** A gym's staff can sign in to MTDRB Go with the login
+  this dashboard gave them and run the gym from the app's business side: members
+  (add, edit, assign a plan, app codes), classes and who teaches them, manual
+  front-desk check-in (an `attendance_events` row with `method = 'staff'`),
+  payments and expenses, join and membership requests, trainers, plans, the
+  marketplace listing and the gym's name. It needs no migration: the app calls
+  `my_staff_access()` and hides what this dashboard's route guards and `can()`
+  would hide (a trainer-tier coach gets no Members or Money tab, a custom role
+  without `billing.view` no Money tab, and so on). As on the web, that is only
+  presentation; RLS and `has_permission()` are the guarantee. Staff and roles,
+  branches, the shop and POS, door-access devices and QR scanning, reports and
+  analytics stay on the web. The app narrows a coach's Today to their own classes
+  only when their `trainers` row has `metadata.user_id` set to their login, and
+  this dashboard has no field for that yet, so coaches currently see the whole
+  day.
+- **Communities** (migration `20261215090000_communities.sql`). Anyone signed in to
+  MTDRB Go can create a community (a running club, a training group) and becomes
+  its owner; people join with its invite code, or from the list when the owner
+  makes it public. It is not a chat: only the owner and the admins they name post
+  updates and events (date, place, optional number of places). Members react with
+  one of five emoji and join events; a full event has a waiting list, and the first
+  person waiting moves in when someone drops out or the places go up. Members see
+  counts only; the owner and admins see names. Removing a member also bars them
+  from rejoining. Communities are not tenant data: they belong to app accounts, and
+  deleting an account deletes the communities it owns. Every table is closed and
+  the app uses the `community_*` functions (signed-in only, none for anon).
+  **Reports** from the app's Report buttons land in `community_reports` (reason,
+  optional note, the post if any); App Review expects someone to act on them within
+  24 hours, so read them in the Supabase table editor (open ones have no
+  `resolved_at`) until the owner console has a page for them. To take a community
+  down, delete its row as the service role.
+- **Progress, XP and challenges** (migration `20261216090000_progress_and_challenges.sql`).
+  `portal_progress(today)` works out a customer's streak (days with anything logged;
+  one rest day per Monday-to-Sunday week), this week against their weekly workout goal
+  (`portal_weekly_goal_set`, 1 to 14), personal records (a day's heaviest set of an
+  exercise beating every earlier day's), last week's recap, badges (kept in
+  `fitness_badges` once earned) and **XP**, a score worked out from the log each time:
+  10 per active day, 20 per workout (2 a day), 30 per record (3 a day), 50 per week the
+  goal was met (`fitness_goal_weeks`), 40 per community event attended (1 a day) and 100
+  per finished challenge (1 a week). Only logs entered within 7 days of their date count,
+  so history cannot be typed in afterwards. Nothing counts calories, XP is never lost
+  for resting, and it cannot be bought or spent. **Seasons** are calendar quarters:
+  levels run on the XP earned in the current season (Bronze 0, Silver 300, Gold 800,
+  Platinum 1,600, Diamond 2,600, Elite 4,000, set in the app), so everyone starts again
+  from Bronze every three months, and `portal_progress` returns the last eight seasons'
+  XP for the app's past-seasons shelf. Lifetime XP, badges and records never reset.
+  Community owners and admins set **challenges** (`community_challenge_save`: workouts or active days between two dates,
+  up to 3 months); members opt in with `community_challenge_join`, which shares only
+  their count on the leaderboard, with their first name only if they turn it on (admins
+  see "Member" otherwise too). Leaving or being removed from a community clears its
+  challenge entries. Tables are closed; the functions are signed-in only.
+- **Food from ingredients and saved meals** (migration `20261217090000_food_ingredients.sql`).
+  A food entry can carry its ingredients (`fitness_food.ingredients`: name, amount in g or
+  ml, and kcal / protein / carbs / fat per 100 g); `portal_food_save` works the entry's
+  totals out from them, so they always match, and changes an entry later. Saved meals
+  (`fitness_meals`, "My meals") are recipes with a number of servings; `portal_meal_log`
+  scales the ingredients to the servings eaten. `portal_ingredient_recents` offers the
+  person's own past ingredients only. The app also ships a short list of common foods with
+  typical values (`mtdrb-go/lib/food-staples.ts`), which the person can change; nothing
+  they type goes into a shared list. The table is closed; the functions are signed-in only.
+- **First launch.** The app shows its welcome slides once per phone before the first
+  sign-in, and a customer's first-run setup (name if missing, weekly workout goal, food
+  targets, connect a gym or coach) once per account. Finishing it sets `onboarded_at` in
+  the account's user metadata (`supabase.auth.updateUser`), so nothing new is stored in a
+  table and a second phone skips it.
+- **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
+  the six Gulf countries: a new trainer business, a listing and Discover offer only
+  Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows
+  the country (BHD, KWD, OMR, QAR, SAR, AED). Nothing changed in the database for
+  it; this dashboard still allows any country and currency, and a business made
+  with another currency keeps it in the app. The app translates labels only:
+  values it writes stay in English, notably expense categories ("Equipment",
+  "Rent", ...), which this dashboard reads from the same `expenses` rows.
+- Limits: 200 app codes per business per hour, 10 code attempts per customer per
+  hour, 10 join requests per customer per day, 60 bookings per hour, 20 change
+  requests per day (`check_rate_limit`).
+- The owner console refuses a manual grant over a **live App Store subscription**,
+  as it already did for Paddle (only the person who subscribed, a trainer or a gym's
+  admin, can cancel an App Store subscription, so Apple would keep charging them).
+  Deleting such a business from the console does not stop Apple billing; the console
+  says so.
+
+**Trainer billing (App Store, through RevenueCat)**
+
+MTDRB Go sells **MTDRB Go Pro** as an auto-renewing App Store subscription; Apple
+requires in-app purchase for this. RevenueCat validates the purchase; the app logs
+RevenueCat in with the Supabase user id. `apple-subscription-sync` then writes the
+trainer's `platform_subscriptions` row with `payment_provider = 'apple'`,
+`plan_tier = 'pro'`, the status (`trialing`, `active`, `past_due` while Apple
+retries a failed payment, `cancelled`, `expired`), period end, grace end and a
+scheduled `cancel_at`. `amount` holds the **monthly equivalent** in the store
+currency (an annual price divided by 12); `metadata` records the product, list
+price and billing period. Settings → Billing shows such a workspace as "App Store"
+with no price, card or invoices, and points to Apple for changes.
+
+It is called two ways, and in both it re-reads the subscriber from RevenueCat's
+REST API (`GET /v1/subscribers/{app_user_id}`) instead of trusting the request:
+
+- by the app right after a purchase or restore, with the user's own JWT (it can
+  only sync itself; 30 calls an hour);
+- by RevenueCat's webhook on every renewal, cancellation, billing issue, expiry,
+  refund and transfer, authenticated by the Authorization value you configure in
+  RevenueCat. A RevenueCat outage returns 502 so RevenueCat retries.
+
+It only writes to the business whose oldest membership for that user is `admin` (a
+trainer's workspace or a gym), and never overwrites a live Paddle row: a gym still
+billed by Paddle keeps that subscription until a person cancels one of the two. A live
+manual grant from the owner console is replaced by a live App Store subscription,
+because Apple now bills that business (a lapsed purchase never replaces a live grant).
+A Paddle subscription or a manual grant unlocks a trainer workspace exactly as it
+unlocks a gym.
+
+**Gym plans are sold in the app too** (see "Pricing and billing" above). A gym's admin
+buys MTDRB Gym, the one plan with every location and analytics, in MTDRB Go (`/setup/subscribe`), and
+the plan also opens this dashboard (App Store Review Guideline 3.1.3(b), multiplatform
+services). Other staff of a gym without a plan get a neutral screen that sells nothing
+(`/setup/inactive`: check again, use the client side, sign out). A gym still billed by
+Paddle keeps that subscription until it is cancelled. Re-read 3.1.3 before each
+submission.
+
+The RevenueCat request and response shapes were written from RevenueCat's
+long-stable v1 API without access to its documentation (`handler.ts` reads every
+field defensively). **Confirm with a sandbox purchase before launch.**
+
+**Setup**
+
+1. Apply the migrations with the rest (`supabase db push`): `20261211090000`,
+   `20261212090000`, `20261213090000` and `20261213100000`.
+2. Secrets and deploy (`verify_jwt = false` is already in `supabase/config.toml`;
+   the function checks the JWT or the webhook value itself):
+
+   ```
+   supabase secrets set \
+     REVENUECAT_SECRET_API_KEY=sk_... \
+     REVENUECAT_WEBHOOK_AUTH="$(openssl rand -hex 32)"
+   # optional: REVENUECAT_ENTITLEMENT=pro (the default)
+   # optional: REVENUECAT_ACCEPT_SANDBOX=false - leave it on (the default) until
+   #   after App Review, which buys in the sandbox; while on, TestFlight testers'
+   #   free sandbox purchases also unlock workspaces.
+   supabase functions deploy apple-subscription-sync
+   ```
+
+   Keep the webhook value: RevenueCat needs the same string.
+3. RevenueCat: add the App Store app (bundle id `com.app.trainercoachios`), import
+   the monthly and annual products, attach both to an entitlement named `pro`, put
+   them in the current offering (the gym's `mtdrb_gym_month` goes in entitlement `gym`
+   and offering `gym`, the yearly `mtdrb_tracking_annual` in entitlement `tracking` and
+   offering `tracking`), and add a webhook to
+   `https://<project-ref>.supabase.co/functions/v1/apple-subscription-sync` with the
+   Authorization header set to `REVENUECAT_WEBHOOK_AUTH`.
+4. Supabase Auth:
+   - **Apple** provider on, with the app's bundle id under Client IDs (the app signs
+     in natively with `signInWithIdToken`, so no Services ID secret is needed for it).
+   - **Redirect URLs**: add `mtdrbgo://**` so confirmation and password-reset
+     emails sent from the app open the app.
+5. Check with a sandbox purchase in TestFlight: within seconds the trainer's row in
+   `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
+   the sandbox and `cancel_at` appears; let it expire and the workspace locks.
+
+
+### Personal trainers on the web
+
+A personal trainer's business (`tenants.kind = 'trainer'`) runs on this dashboard too,
+with the same account as MTDRB Go, the same data and the same database rules as a
+gym. Nothing in the database changed for it: the web only words and arranges the
+screens the way the app does.
+
+- **Words.** While a trainer's business is signed in, `src/businessWording.ts` lays
+  the app's words over the dashboard's text: clients, sessions, packages and "your
+  business", in English and Arabic (Arabic's own plural forms included).
+  `AuthProvider` reads `tenants.kind` into `userMetadata.business_kind`; a gym, or
+  signing out, puts the original text back. A screen a trainer sees that says member,
+  class, plan or gym needs an entry there; `businessWording.test.ts` checks that each
+  entry exists in its languages with the same placeholders.
+- **Screens.** The sidebar is Dashboard; Clients, Sessions, Packages; Billing,
+  Analytics; Tasks, Settings. A gym's own pages (the trainer list, front-desk check-in
+  and its scanner screen, the point of sale, branches) are wrapped in `GymOnly` and
+  send a trainer to the dashboard, and Settings has no Team tab. This mirrors the
+  app (`mtdrb-go/lib/access.ts`: `trainers` and `checkIn` are gym-only), so keep the
+  two in step. It is arrangement, not security: RLS and `has_permission()` are the
+  same for both kinds.
+- **Analytics and filters.** Branch filters, revenue by branch and the staff
+  productivity charts are hidden for a trainer's business (it has no branches or
+  staff); the rest is worded as clients, sessions and packages.
+- **A client's coach.** A client added or imported on the web gets the business's own
+  trainer row (`ownerTrainerId()`: the one `create_trainer_workspace()` made for the
+  owner), as MTDRB Go and `join_request_accept()` do, so the client's app shows who
+  coaches them. A new session starts with that trainer chosen.
+- **Signing up.** `/signup?type=trainer` (the landing page's trainer card links
+  there) asks for the name clients see and the Gulf country the trainer coaches in.
+  It records `intent: "trainer"` with first and last name, as the app does.
+  `create_trainer_workspace()` then runs with that country's currency and time zone:
+  from the form when sign-up returns a session, or from `/welcome` after the email is
+  confirmed. The trainer subscribes to MTDRB Go Pro in the app: `/subscribe` says how,
+  and Settings → Billing shows MTDRB Go Pro. There is no checkout on the web.
+- **Accounts without a business.** Opening the dashboard (`AuthSetup`) makes a gym
+  only for an account that signed up here as one (`user_metadata.gym_name`). Every
+  other account without a membership goes to `/welcome` (`setupKindFor()`):
+  - a trainer finishes setting up;
+  - a customer's MTDRB Go account (`intent: "client"`) is told the app is its home,
+    and can sign out;
+  - an account that says neither is asked whether it is a gym or a trainer.
+
+  Before this, `AuthSetup` gave each of them a "My Gym", which also made an app
+  customer a gym's staff.
+- **Trying it.** In the demo backend:
+  - `sessionStorage["mtdrb.demoKind"] = "trainer"` plays a trainer's business
+    (`useDemoKind()` in `e2e/helpers.ts`);
+  - `sessionStorage["mtdrb.demoAccount"]` set to `customer`, `trainer_signup` or
+    `no_business` plays an account without one.
+
+  `e2e/trainer.spec.ts` covers the words, the hidden pages, sign-up and `/welcome`,
+  with axe.
+
+### AI connector: ChatGPT, Claude and other AI apps
+
+People can add MTDRB Go as a connector in their own ChatGPT, Claude or any other
+MCP app, then tell it what they trained or ate and have it saved to their log, or
+ask it about their week. Three pieces:
+
+- **`supabase/functions/mtdrb-mcp`**: the connector (Model Context Protocol over
+  streamable HTTP, answered as plain JSON). Its address is
+  `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`,
+  `log_food` (ingredients with grams and per-100 g figures go to `portal_food_save`,
+  so the database works the totals out; calories-only items go to `portal_food_add`),
+  `get_day`, `get_progress`, `get_exercise_history`, `get_recent`, `get_schedule` and
+  `delete_entry`. Each runs the same `portal_*` function the app uses, as the
+  signed-in person. `handler.ts` holds all of it and is tested by `npm test`;
+  `index.ts` only wires it to Supabase.
+- **`/oauth/consent` on mtdrb.net** (`src/pages/OAuthConsent.tsx`): where the AI
+  app sends people to sign in and allow or cancel. It shows the app's name, what
+  it can and cannot do, and the host it will send them back to (a dynamically
+  registered app can call itself anything, so the host is what to check).
+  This dashboard's supabase-js has no `auth.oauth` methods and newer versions do
+  not fit its hand-written database types, so `src/api/oauthConsent.ts` makes the
+  same three Auth requests itself.
+- **MTDRB Go → Account → AI apps**: the address to copy, steps for Claude and
+  ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+
+**Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
+the token the AI app receives is a whole session for that person, not one limited
+to the connector's tools. For a customer that is only their own log, bookings and
+memberships (their `portal_*` functions), so customers can connect. For gym staff,
+personal trainers with a business and platform owners it would also be the
+business's member data, so they are refused twice: the approval page offers them
+only Cancel, and the connector answers 403 for any token whose owner has
+`my_staff_access()` or a platform role. If OAuth clients ever need to be narrower
+than the person's own session, the token's `client_id` claim is there for RLS or
+function checks (`auth.jwt() ->> 'client_id'`).
+
+**Setup**
+
+1. Apply `20261216090000_progress_and_challenges.sql` and
+   `20261217090000_food_ingredients.sql` (`get_progress` and ingredient logging
+   need them). Nothing else in the database is new.
+2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
+   authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
+   that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
+   registration** (Claude and ChatGPT register themselves). The feature is in beta.
+3. Authentication → URL Configuration → Redirect URLs: add
+   `https://mtdrb.net/oauth/consent` (the page's "Email me a sign-in link" returns
+   there, for people who signed up with Apple and have no password).
+4. `supabase functions deploy mtdrb-mcp` (`verify_jwt = false` is already in
+   `supabase/config.toml`: the AI app's first call has no token and must get the
+   function's own 401, which says where to sign in). It needs no secrets.
+5. Deploy this dashboard so `/oauth/consent` exists.
+6. Try it: in Claude, Settings → Connectors → Add custom connector with the
+   address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →
+   Advanced → Developer mode, then Create with the address and OAuth. Sign in as
+   a customer account, allow, and say "log pull day: lat pulldown 3x10 at 50 kg".
+   A staff login should get "Use a personal account".
+
+To run the connector against a local database without deploying, serve
+`handler.ts` from Node with a `verify` that checks a locally signed token and an
+`rpc` that runs `SELECT public.<function>(...)` after
+`set_config('request.jwt.claims', ...)` and `SET LOCAL ROLE authenticated` (the
+same thing PostgREST does), then connect with `@modelcontextprotocol/sdk`'s
+`StreamableHTTPClientTransport`.
 
 ## Financial document migration
 

@@ -16,7 +16,6 @@ import {
   FiAlertCircle,
   FiStar,
   FiRefreshCw,
-  FiFilter,
   FiCalendar,
 } from "react-icons/fi";
 import { supabase } from "../../../supabaseClient";
@@ -38,7 +37,6 @@ import {
   RadialLinearScale,
 } from "chart.js";
 import { Line, Bar, Doughnut } from "react-chartjs-2";
-import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import { useTheme } from "../../../contexts/ThemeContext";
@@ -58,157 +56,6 @@ ChartJS.register(
   Filler,
   RadialLinearScale,
 );
-
-// Filter Component
-const AnalyticsFilters: React.FC = () => {
-  const { t } = useTranslation();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [filters, setFilters] = useState({
-    branch: "all",
-    membershipType: "all",
-    joinDateRange: "last30days",
-    gender: "all",
-    ageRange: "all",
-    activityStatus: "all",
-    trainer: "all",
-  });
-
-  const toggleFilters = () => {
-    setIsExpanded(!isExpanded);
-  };
-
-  return (
-    <div className="sticky top-0 z-10 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4 rounded-xl">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={toggleFilters}
-          className="flex items-center btn btn-secondary"
-        >
-          <FiFilter className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t("members.analyticsFilters")}
-          </span>
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
-          >
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mt-4">
-              {/* Branch */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.branch}
-                onChange={(e) =>
-                  setFilters({ ...filters, branch: e.target.value })
-                }
-              >
-                <option value="">{t("members.allBranches")}</option>
-                <option value="main">{t("members.mainBranch")}</option>
-                <option value="downtown">Downtown</option>
-                <option value="westside">Westside</option>
-              </select>
-
-              {/* Membership Type */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.membershipType}
-                onChange={(e) =>
-                  setFilters({ ...filters, membershipType: e.target.value })
-                }
-              >
-                <option value="all">{t("members.allTypes")}</option>
-                <option value="monthly">{t("members.monthly")}</option>
-                <option value="yearly">{t("members.yearly")}</option>
-                <option value="classpack">{t("members.classPack")}</option>
-                <option value="trial">{t("members.trial")}</option>
-              </select>
-
-              {/* Join Date Range */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.joinDateRange}
-                onChange={(e) =>
-                  setFilters({ ...filters, joinDateRange: e.target.value })
-                }
-              >
-                <option value="last7days">Last 7 Days</option>
-                <option value="last30days">Last 30 Days</option>
-                <option value="last90days">Last 90 Days</option>
-                <option value="last6months">Last 6 Months</option>
-                <option value="lastyear">Last Year</option>
-              </select>
-
-              {/* Gender */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.gender}
-                onChange={(e) =>
-                  setFilters({ ...filters, gender: e.target.value })
-                }
-              >
-                <option value="all">{t("members.allGenders")}</option>
-                <option value="male">{t("members.male")}</option>
-                <option value="female">{t("members.female")}</option>
-                <option value="other">{t("members.other")}</option>
-              </select>
-
-              {/* Age Range */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.ageRange}
-                onChange={(e) =>
-                  setFilters({ ...filters, ageRange: e.target.value })
-                }
-              >
-                <option value="all">{t("members.allAges")}</option>
-                <option value="18-24">18-24</option>
-                <option value="25-34">25-34</option>
-                <option value="35-44">35-44</option>
-                <option value="45-54">45-54</option>
-                <option value="55+">55+</option>
-              </select>
-
-              {/* Activity Status */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.activityStatus}
-                onChange={(e) =>
-                  setFilters({ ...filters, activityStatus: e.target.value })
-                }
-              >
-                <option value="all">{t("members.allStatus")}</option>
-                <option value="active">{t("members.active")}</option>
-                <option value="inactive">{t("members.inactive")}</option>
-                <option value="at-risk">{t("members.atRisk")}</option>
-              </select>
-
-              {/* Trainer */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                value={filters.trainer}
-                onChange={(e) =>
-                  setFilters({ ...filters, trainer: e.target.value })
-                }
-              >
-                <option value="all">All Trainers</option>
-                <option value="sarah">Sarah Johnson</option>
-                <option value="mike">Mike Chen</option>
-                <option value="emma">Emma Davis</option>
-              </select>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
 
 // Overview Cards Component
 interface OverviewCardsProps {
@@ -364,7 +211,7 @@ const EngagementCards: React.FC<EngagementCardsProps> = ({ engagement }) => {
             <FiStar className="w-6 h-6 text-purple-600 dark:text-purple-400" />
           </div>
           <div className={isRTL ? "text-left" : "text-right"}>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">Top 3</div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{t("members.analyticsTop3")}</div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("members.mostPopularClasses")}</div>
           </div>
         </div>
@@ -565,7 +412,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
       subtitle: t("members.noActivity14Days"),
       icon: FiAlertTriangle,
       color: "red",
-      action: t("members.reEngage"),
     },
     {
       title: t("members.almostChurned"),
@@ -573,7 +419,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
       subtitle: t("members.renewalDue7Days"),
       icon: FiAlertCircle,
       color: "orange",
-      action: t("members.contact"),
     },
     {
       title: t("members.highValue"),
@@ -581,7 +426,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
       subtitle: t("members.sessionsPerWeek"),
       icon: FiStar,
       color: "green",
-      action: t("members.reward"),
     },
     {
       title: t("members.referralActive"),
@@ -589,7 +433,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
       subtitle: t("members.membersWithReferrals"),
       icon: FiGift,
       color: "blue",
-      action: t("members.incentivize"),
     },
     {
       title: t("members.unengagedNew"),
@@ -597,7 +440,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
       subtitle: t("members.joined30Days1Session"),
       icon: FiUserPlus,
       color: "yellow",
-      action: t("members.onboard"),
     },
   ];
 
@@ -611,12 +453,6 @@ const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportu
           transition={{ delay: index * 0.1 }}
           className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4"
         >
-          <div className="flex items-center justify-between mb-3">
-            <button className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
-              {card.action}
-            </button>
-          </div>
-
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">{card.value}</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{card.title}</p>
@@ -938,7 +774,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       }
 
       // Get tenant_id from context first, then try user metadata, then memberships
-      let tenantId = contextTenantId || user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = contextTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -1243,7 +1079,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       <div className="flex items-center justify-center py-12">
         <div className="flex flex-col items-center gap-4">
           <FiRefreshCw className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-spin" />
-          <p className="text-gray-600 dark:text-gray-400">Loading analytics data...</p>
+          <p className="text-gray-600 dark:text-gray-400">{t("members.analyticsLoading")}</p>
         </div>
       </div>
     );
@@ -1272,9 +1108,6 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
   return (
     <div className="space-y-6 text-start" dir={isRTL ? "rtl" : "ltr"}>
-      {/* Filters */}
-      <AnalyticsFilters />
-
       {/* Overview Cards */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">

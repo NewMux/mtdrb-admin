@@ -23,8 +23,10 @@ import {
   FiDollarSign,
   FiUserX,
 } from "react-icons/fi";
-import { SmartButton } from "../ui/DesignSystem";
+import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import { useGymConfig } from "../../contexts/gym-config-context";
+import { formatMoney } from "../../utils/formatMoney";
 
 const CHART_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4"];
 
@@ -62,8 +64,26 @@ interface MemberAnalyticsProps {
   noShows: { name: string; count: number; lastSeen: string }[];
 }
 
+/** An amount in the business's own currency (these were shown in dollars). */
+function useMoney() {
+  const { i18n } = useTranslation();
+  const { config } = useGymConfig();
+  return (amount: number) => formatMoney(amount, config.currency, i18n.language);
+}
+
+/** A funnel stage ("Leads", "Trials", ...) or a membership status, in the reader's words. */
+function useLabels() {
+  const { t } = useTranslation();
+  return {
+    stage: (stage: string) => t(`analytics.member.stages.${stage.toLowerCase()}`, { defaultValue: stage }),
+    status: (status: string) => t(`analytics.member.statuses.${status.toLowerCase()}`, { defaultValue: status }),
+  };
+}
+
 const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
+  const labels = useLabels();
   // Add null/undefined check
   if (!funnel || !Array.isArray(funnel)) {
     return (
@@ -74,16 +94,16 @@ const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
           </div>
           <div className={isRTL ? 'text-right' : 'text-left'}>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Member Funnel
+              {t("analytics.member.funnelTitle")}
             </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Conversion stages overview</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.funnelSubtitle")}</p>
           </div>
         </div>
 
         <div className="h-48 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">Loading funnel data...</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.member.noData")}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t("analytics.member.loading")}</p>
           </div>
         </div>
       </div>
@@ -97,8 +117,8 @@ const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
           <FiBarChart className="w-6 h-6 text-blue-600 dark:text-blue-400" />
         </div>
         <div className={isRTL ? 'text-right' : 'text-left'}>
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white">Member Funnel</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Conversion stages overview</p>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t("analytics.member.funnelTitle")}</h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.funnelSubtitle")}</p>
         </div>
       </div>
 
@@ -106,7 +126,7 @@ const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={funnel}>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="stage" />
+            <XAxis dataKey="stage" tickFormatter={labels.stage} />
             <YAxis />
             <Tooltip />
             <Bar dataKey="count" radius={[4, 4, 0, 0]}>
@@ -130,8 +150,8 @@ const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
             <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-3`}>
               <div className={`w-4 h-4 rounded-full ${stage.color}`} />
               <div className={isRTL ? 'text-right' : 'text-left'}>
-                <p className="font-medium text-gray-900 dark:text-white">{stage.stage}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">{stage.count} members</p>
+                <p className="font-medium text-gray-900 dark:text-white">{labels.stage(stage.stage)}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.count", { count: stage.count })}</p>
               </div>
             </div>
             <span className="font-bold text-gray-900 dark:text-white">{stage.percentage}%</span>
@@ -144,6 +164,8 @@ const FunnelChart = ({ funnel }: { funnel: MemberFunnel[] }) => {
 
 const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
+  const labels = useLabels();
   // Add null/undefined check
   if (!memberStatus || !Array.isArray(memberStatus)) {
     return (
@@ -154,18 +176,18 @@ const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
           </div>
           <div className={isRTL ? 'text-right' : 'text-left'}>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Member Status
+              {t("analytics.member.statusTitle")}
             </h3>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Current membership distribution
+              {t("analytics.member.statusSubtitle")}
             </p>
           </div>
         </div>
 
         <div className="h-48 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">Loading member status...</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.member.noData")}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t("analytics.member.loading")}</p>
           </div>
         </div>
       </div>
@@ -179,9 +201,9 @@ const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
           <FiPieChart className="w-6 h-6 text-green-600 dark:text-green-400" />
         </div>
         <div className={isRTL ? 'text-right' : 'text-left'}>
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white">Member Status</h3>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t("analytics.member.statusTitle")}</h3>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Current membership distribution
+            {t("analytics.member.statusSubtitle")}
           </p>
         </div>
       </div>
@@ -196,7 +218,7 @@ const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
               outerRadius={70}
               dataKey="count"
               nameKey="status"
-              label={({ status, percentage }: { status: string; percentage: number }) => `${status}: ${percentage}%`}
+              label={({ status, percentage }: { status: string; percentage: number }) => `${labels.status(status)}: ${percentage}%`}
             >
               {memberStatus.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
@@ -222,8 +244,8 @@ const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
                 style={{ backgroundColor: status.color }}
               />
               <div className={isRTL ? 'text-right' : 'text-left'}>
-                <p className="font-medium text-gray-900 dark:text-white">{status.status}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">{status.count} members</p>
+                <p className="font-medium text-gray-900 dark:text-white">{labels.status(status.status)}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.count", { count: status.count })}</p>
               </div>
             </div>
             <span className="font-bold text-gray-900 dark:text-white">
@@ -238,14 +260,19 @@ const StatusPieChart = ({ memberStatus }: { memberStatus: MemberStatus[] }) => {
 
 const MembersTable = ({
   title,
+  kind,
   members,
 }: {
   title: string;
+  /** "spend": the top spenders; "tenure": the longest-standing. */
+  kind: "spend" | "tenure";
   members: TopMember[];
   icon: React.ReactNode;
   iconColor: string;
 }) => {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
+  const money = useMoney();
   // Add null/undefined check
   if (!members || !Array.isArray(members)) {
     return (
@@ -253,14 +280,14 @@ const MembersTable = ({
         <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-3 mb-6`}>
           <div className={isRTL ? 'text-right' : 'text-left'}>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Top performing members</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.topSubtitle")}</p>
           </div>
         </div>
 
         <div className="h-48 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">Loading member data...</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.member.noData")}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t("analytics.member.loading")}</p>
           </div>
         </div>
       </div>
@@ -272,7 +299,7 @@ const MembersTable = ({
       <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-3 mb-6`}>
         <div className={isRTL ? 'text-right' : 'text-left'}>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Top performing members</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.topSubtitle")}</p>
         </div>
       </div>
 
@@ -309,23 +336,16 @@ const MembersTable = ({
             </div>
             <div className={isRTL ? 'text-left' : 'text-right'}>
               <p className="font-bold text-gray-900 dark:text-white">
-                {title.includes("Spenders")
-                  ? `$${member.spend.toLocaleString()}`
-                  : member.joinDate}
+                {kind === "spend" ? money(member.spend) : member.joinDate}
               </p>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                {title.includes("Spenders") ? "Total Spend" : "Member Since"}
+                {kind === "spend" ? t("analytics.member.totalSpend") : t("analytics.member.memberSince")}
               </p>
             </div>
           </motion.div>
         ))}
       </div>
 
-      <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-        <SmartButton variant="secondary" size="sm" className="w-full">
-          View Details
-        </SmartButton>
-      </div>
     </div>
   );
 };
@@ -336,6 +356,7 @@ const NoShowsTable = ({
   noShows: MemberAnalyticsProps["noShows"];
 }) => {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
   // Add null/undefined check
   if (!noShows || !Array.isArray(noShows)) {
     return (
@@ -346,16 +367,16 @@ const NoShowsTable = ({
           </div>
           <div className={isRTL ? 'text-right' : 'text-left'}>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              No-Show Members
+              {t("analytics.member.noShowTitle")}
             </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Members who need attention</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.noShowSubtitle")}</p>
           </div>
         </div>
 
         <div className="h-48 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">Loading no-show data...</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.member.noData")}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t("analytics.member.loading")}</p>
           </div>
         </div>
       </div>
@@ -370,9 +391,9 @@ const NoShowsTable = ({
         </div>
         <div className={isRTL ? 'text-right' : 'text-left'}>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-            No-Show Members
+            {t("analytics.member.noShowTitle")}
           </h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Members who need attention</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.noShowSubtitle")}</p>
         </div>
       </div>
 
@@ -391,22 +412,17 @@ const NoShowsTable = ({
               </div>
               <div className={isRTL ? 'text-right' : 'text-left'}>
                 <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
-                <p className="text-sm text-red-600 dark:text-red-400">{member.count} no-shows</p>
+                <p className="text-sm text-red-600 dark:text-red-400">{t("analytics.member.noShows", { count: member.count })}</p>
               </div>
             </div>
             <div className={isRTL ? 'text-left' : 'text-right'}>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Last seen</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.member.lastSeen")}</p>
               <p className="font-medium text-gray-900 dark:text-white">{member.lastSeen}</p>
             </div>
           </motion.div>
         ))}
       </div>
 
-      <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-        <SmartButton variant="primary" size="sm" className="w-full">
-          View Details
-        </SmartButton>
-      </div>
     </div>
   );
 };
@@ -417,6 +433,8 @@ const LTVTrendChart = ({
   ltvTrend: MemberAnalyticsProps["ltvTrend"];
 }) => {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
+  const money = useMoney();
   // Add null/undefined check
   if (!ltvTrend || !Array.isArray(ltvTrend)) {
     return (
@@ -427,18 +445,18 @@ const LTVTrendChart = ({
           </div>
           <div className={isRTL ? 'text-right' : 'text-left'}>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Lifetime Value Trend
+              {t("analytics.member.ltvTitle")}
             </h3>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Average member value over time
+              {t("analytics.member.ltvSubtitle")}
             </p>
           </div>
         </div>
 
         <div className="h-48 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-sm">No data available</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs">Loading LTV data...</p>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">{t("analytics.member.noData")}</p>
+            <p className="text-gray-500 dark:text-gray-400 text-xs">{t("analytics.member.loading")}</p>
           </div>
         </div>
       </div>
@@ -453,10 +471,10 @@ const LTVTrendChart = ({
         </div>
         <div className={isRTL ? 'text-right' : 'text-left'}>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-            Lifetime Value Trend
+            {t("analytics.member.ltvTitle")}
           </h3>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Average member value over time
+            {t("analytics.member.ltvSubtitle")}
           </p>
         </div>
       </div>
@@ -467,7 +485,7 @@ const LTVTrendChart = ({
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="month" />
             <YAxis />
-            <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
+            <Tooltip formatter={(value: number) => money(value)} />
             <Line type="monotone" dataKey="ltv" stroke="#8B5CF6" strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ResponsiveContainer>
@@ -481,7 +499,7 @@ const LTVTrendChart = ({
           >
             <span className="text-gray-600 dark:text-gray-400">{data.month}</span>
             <span className="font-medium text-gray-900 dark:text-white">
-              ${data.ltv.toLocaleString()}
+              {money(data.ltv)}
             </span>
           </div>
         ))}
@@ -499,22 +517,23 @@ export default function MemberAnalytics({
   noShows,
 }: MemberAnalyticsProps) {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
       id: "overview",
-      label: "Overview",
+      label: t("analytics.member.tabs.overview"),
       icon: <FiBarChart className="w-4 h-4" />,
     },
     {
       id: "performance",
-      label: "Performance",
+      label: t("analytics.member.tabs.performance"),
       icon: <FiTrendingUp className="w-4 h-4" />,
     },
     {
       id: "engagement",
-      label: "Engagement",
+      label: t("analytics.member.tabs.engagement"),
       icon: <FiUsers className="w-4 h-4" />,
     },
   ];
@@ -524,9 +543,9 @@ export default function MemberAnalytics({
       {/* Header */}
       <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between`}>
         <div className={isRTL ? 'text-right' : 'text-left'}>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Member Analytics</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("analytics.member.title")}</h2>
           <p className="text-gray-600 dark:text-gray-400">
-            Understand your member behavior and value
+            {t("analytics.member.subtitle")}
           </p>
         </div>
         {/* Remove Export Data and Member Campaign buttons from MemberAnalytics header */}
@@ -561,13 +580,15 @@ export default function MemberAnalytics({
       {activeTab === "performance" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <MembersTable
-            title="Top Spenders"
+            title={t("analytics.member.topSpenders")}
+            kind="spend"
             members={topSpenders}
             icon={<FiDollarSign className="w-6 h-6 text-green-600 dark:text-green-400" />}
             iconColor="bg-green-100"
           />
           <MembersTable
-            title="Longest Members"
+            title={t("analytics.member.longestMembers")}
+            kind="tenure"
             members={longestMembers}
             icon={<FiClock className="w-6 h-6 text-blue-600 dark:text-blue-400" />}
             iconColor="bg-blue-100"

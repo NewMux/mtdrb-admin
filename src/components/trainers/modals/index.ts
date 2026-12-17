@@ -8,5 +8,4 @@ export { default as EditTrainerModal } from "./EditTrainerModal";
 export { default as DeleteTrainerModal } from "./DeleteTrainerModal";
 export { default as AssignClassesModal } from "./AssignClassesModal";
 export { default as ViewTrainerProfileModal } from "./ViewTrainerProfileModal";
-export { default as UpdateTrainerStatusModal } from "./UpdateTrainerStatusModal";
 export { default as ExportTrainerDataModal } from "./ExportTrainerDataModal";

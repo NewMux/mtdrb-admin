@@ -59,7 +59,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
   accessUntil,
   onSuccess,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
   const { tenantId } = useAuth();
   
@@ -142,7 +142,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {subscriptionStart 
-                ? t("settings.memberSince", `Member since ${new Date(subscriptionStart).toLocaleDateString()}`)
+                ? t("settings.memberSince", { date: new Date(subscriptionStart).toLocaleDateString(i18n.language) })
                 : t("settings.activeSubscription", "Active subscription")}
             </p>
           </div>
@@ -333,7 +333,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
               icon={<FiArrowRight className="w-4 h-4" />}
               iconPosition="right"
             >
-              {t("settings.continueCancel", "Continue to Cancel")}
+              {t("settings.continueCancel")}
             </SmartButton>
           </>
         );
@@ -350,7 +350,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
               icon={<FiArrowRight className="w-4 h-4" />}
               iconPosition="right"
             >
-              {t("settings.continueCancel", "Continue")}
+              {t("settings.continueStep")}
             </SmartButton>
           </>
         );

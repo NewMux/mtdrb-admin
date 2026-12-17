@@ -13,6 +13,7 @@ import {
   FiBriefcase,
   FiUsers,
   FiLock,
+  FiGlobe,
 } from "react-icons/fi";
 import { SmartButton } from "../components/ui/DesignSystem";
 import TabsNav from "../components/ui/TabsNav";
@@ -33,6 +34,7 @@ import BillingTab, { type SubscriptionInfo } from "../components/settings/Billin
 import BusinessSettingsTab from "../components/settings/BusinessSettingsTab";
 import DataPrivacyTab from "../components/settings/DataPrivacyTab";
 import TeamSettingsTab from "../components/settings/TeamSettingsTab";
+import MarketplaceTab from "../components/settings/MarketplaceTab";
 import { resumeSubscription } from "../api/billing";
 import { validatePassword } from "../utils/passwordPolicy";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -77,10 +79,14 @@ const Settings: React.FC = () => {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    requestedTab && ["general", "business", "team", "profile", "security", "billing", "privacy"].includes(requestedTab)
+    requestedTab && ["general", "business", "team", "marketplace", "profile", "security", "billing", "privacy"].includes(requestedTab)
       ? requestedTab
       : "general",
   );
+  // A trainer's business has no Team tab: an old link to it opens General instead.
+  useEffect(() => {
+    if (activeTab === "team" && userMetadata?.business_kind === "trainer") setActiveTab("general");
+  }, [activeTab, userMetadata?.business_kind]);
 
 
   // Fetch billing state from the membership-scoped subscription row.
@@ -325,7 +331,11 @@ const Settings: React.FC = () => {
   const tabs = [
     { id: "general", name: t("settings.general"), icon: FiSettings },
     { id: "business", name: t("gymConfig.title"), icon: FiBriefcase },
-    ...(userMetadata?.role === "admin" ? [{ id: "team", name: t("team.title"), icon: FiUsers }] : []),
+    // A trainer's own business has no staff to manage, as in MTDRB Go.
+    ...(userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer"
+      ? [{ id: "team", name: t("team.title"), icon: FiUsers }]
+      : []),
+    ...(userMetadata?.role === "admin" ? [{ id: "marketplace", name: t("customers.marketplace.tab"), icon: FiGlobe }] : []),
     { id: "profile", name: t("settings.profile"), icon: FiUser },
     { id: "security", name: t("settings.security"), icon: FiShield },
     { id: "billing", name: t("settings.billing"), icon: FiCreditCard },
@@ -524,9 +534,13 @@ const Settings: React.FC = () => {
 
           {activeTab === "business" && <BusinessSettingsTab />}
 
-          {activeTab === "team" && userMetadata?.role === "admin" && <TeamSettingsTab />}
+          {activeTab === "team" && userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer" && (
+            <TeamSettingsTab />
+          )}
 
-          {activeTab === "privacy" && <DataPrivacyTab />}
+          {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
+
+          {activeTab === "privacy" && <DataPrivacyTab paymentProvider={subscriptionInfo.paymentProvider} />}
 
           {activeTab === "profile" && (
             <div className="space-y-6">
@@ -568,7 +582,7 @@ const Settings: React.FC = () => {
                       <div className="w-20 h-20 rounded-full ring-2 ring-white shadow-sm overflow-hidden">
                         <img
                           src={settings.profile.profilePicture}
-                          alt="Profile"
+                          alt={t("settings.profile")}
                           className="w-full h-full object-cover"
                           onError={(e) => {
                             // Fallback to initials if image fails to load
@@ -949,6 +963,7 @@ const Settings: React.FC = () => {
             <BillingTab
               info={subscriptionInfo}
               isAdmin={userMetadata?.role === "admin"}
+              businessKind={userMetadata?.business_kind}
               resuming={resumingSubscription}
               onUpgrade={() => setShowUpgradeModal(true)}
               onSubscribe={handleUpgradePlan}

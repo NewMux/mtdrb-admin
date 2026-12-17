@@ -181,6 +181,7 @@ export function describeSource(provider: string | null | undefined): string {
   if (!provider) return "—";
   if (provider === "paddle") return "Paddle";
   if (provider === "manual") return "Manual";
+  if (provider === "apple") return "App Store";
   return provider;
 }
 
@@ -194,6 +195,21 @@ export function isPaddleManaged(
 ): boolean {
   return (
     subscription?.payment_provider === "paddle" &&
+    (accessState === "paid" || accessState === "trialing" || accessState === "past_due")
+  );
+}
+
+/**
+ * A trainer whose access is currently paid through the App Store (MTDRB Go).
+ * Only the subscriber can cancel it, in their Apple ID settings, so the console
+ * must not replace it with a grant while it is live.
+ */
+export function isAppStoreManaged(
+  subscription: SubscriptionSummary | null | undefined,
+  accessState: AccessState,
+): boolean {
+  return (
+    subscription?.payment_provider === "apple" &&
     (accessState === "paid" || accessState === "trialing" || accessState === "past_due")
   );
 }

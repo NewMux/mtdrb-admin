@@ -13,9 +13,13 @@ import {
   FiUser,
   FiLogOut,
   FiMapPin,
+  FiPackage,
+  FiTarget,
 } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { useBusinessKind } from "../hooks/useBusinessKind";
+import type { BusinessKind } from "../types/business";
 import { BrandMark } from "./BrandMark";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -32,6 +36,8 @@ interface NavItem {
   permission?: readonly string[];
   /** Hidden on plans that do not include this feature. */
   feature?: "analytics";
+  /** Only the business's admin sees it (the page itself needs admin too). */
+  adminOnly?: boolean;
 }
 
 interface NavSection {
@@ -41,7 +47,38 @@ interface NavSection {
   items: NavItem[];
 }
 
-const getNavigation = (t: TFunction): NavSection[] => [
+// A personal trainer's business, as in MTDRB Go: clients, sessions and packages, and no
+// staff list, front-desk check-in, point of sale or branches (those routes send a trainer
+// back to the dashboard: GymOnly in App.tsx). The words come from businessWording.ts.
+const getTrainerNavigation = (t: TFunction): NavSection[] => [
+  {
+    items: [{ name: t("sidebar.dashboard"), href: "/dashboard", icon: FiHome }],
+  },
+  {
+    title: t("sidebar.sectionPeople"),
+    items: [
+      { name: t("sidebar.members"), href: "/dashboard/members", icon: FiUsers },
+      { name: t("sidebar.classes"), href: "/dashboard/classes", icon: FiCalendar },
+      { name: t("sidebar.packages"), href: "/dashboard/plans", icon: FiPackage, adminOnly: true },
+    ],
+  },
+  {
+    title: t("sidebar.sectionBusiness"),
+    items: [
+      { name: t("sidebar.billing"), href: "/dashboard/billing", icon: FiDollarSign, permission: ["billing.view", "billing.manage"] },
+      { name: t("sidebar.analytics"), href: "/dashboard/analytics", icon: FiBarChart2, feature: "analytics" },
+    ],
+  },
+  {
+    title: t("sidebar.sectionWorkspace"),
+    items: [
+      { name: t("sidebar.tasks"), href: "/dashboard/tasks", icon: FiCheckSquare },
+      { name: t("sidebar.settings"), href: "/dashboard/settings", icon: FiSettings },
+    ],
+  },
+];
+
+const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] => kind === "trainer" ? getTrainerNavigation(t) : [
   {
     items: [{ name: t("sidebar.dashboard"), href: "/dashboard", icon: FiHome }],
   },
@@ -60,6 +97,8 @@ const getNavigation = (t: TFunction): NavSection[] => [
       { name: t("sidebar.billing"), href: "/dashboard/billing", icon: FiDollarSign, permission: ["billing.view", "billing.manage"] },
       { name: t("sidebar.pos"), href: "/dashboard/pos", icon: FiShoppingCart, permission: ["pos.use", "pos.manage"] },
       { name: t("sidebar.analytics"), href: "/dashboard/analytics", icon: FiBarChart2, feature: "analytics" },
+      // Class popularity and trainer performance; it had a page but no link.
+      { name: t("sidebar.insights"), href: "/dashboard/insights", icon: FiTarget, feature: "analytics" },
     ],
   },
   {
@@ -82,6 +121,8 @@ function getActiveSidebarItem(pathname: string): string {
   if (pathname.startsWith("/dashboard/attendance")) return "/dashboard/attendance";
   if (pathname.startsWith("/dashboard/tasks")) return "/dashboard/tasks";
   if (pathname.startsWith("/dashboard/branches")) return "/dashboard/branches";
+  if (pathname.startsWith("/dashboard/plans")) return "/dashboard/plans";
+  if (pathname.startsWith("/dashboard/insights")) return "/dashboard/insights";
   if (pathname.startsWith("/dashboard/settings")) return "/dashboard/settings";
   if (pathname.startsWith("/dashboard")) return "/dashboard";
   // Handle reports redirect to analytics
@@ -98,24 +139,29 @@ function getActiveSidebarItem(pathname: string): string {
 
 export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const location = useLocation();
-  const { signOut, user, isLoading, can } = useAuth();
+  const { signOut, user, isLoading, can, userMetadata } = useAuth();
   const { canUseAnalytics } = useSubscription();
+  const { kind } = useBusinessKind();
+  const isAdmin = userMetadata?.role === "admin";
   const { t, i18n } = useTranslation();
   const activeItem = getActiveSidebarItem(location.pathname);
   // Force re-render when language changes by using i18n.language as dependency
   const currentLang = i18n.language;
   const navigation = React.useMemo(
     () =>
-      getNavigation(t)
+      getNavigation(t, kind)
         .map((section) => ({
           ...section,
           items: section.items.filter(
-            (item) => (!item.permission || can(item.permission)) && (item.feature !== "analytics" || canUseAnalytics),
+            (item) =>
+              (!item.permission || can(item.permission)) &&
+              (item.feature !== "analytics" || canUseAnalytics) &&
+              (!item.adminOnly || isAdmin),
           ),
         }))
         .filter((section) => section.items.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- currentLang forces a recompute when the language changes
-    [t, currentLang, can, canUseAnalytics],
+    [t, currentLang, can, canUseAnalytics, kind, isAdmin],
   );
   const isRTL = currentLang === "ar";
 

@@ -11,6 +11,8 @@ vi.mock("../../../../api/membershipPlans", () => ({
 vi.mock("../../../../contexts/AuthContext", () => ({ useAuth: () => ({ tenantId: "t1" }) }));
 vi.mock("../../../../contexts/gym-config-context", () => ({ useGymConfig: () => ({ config: { currency: "BHD" } }) }));
 vi.mock("react-i18next", () => ({
+  // The shared modal frame reads the app's i18n instance, which registers this plugin.
+  initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({
     i18n: { language: "en" },
     t: (key: string, opts?: Record<string, unknown> | string) =>

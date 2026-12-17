@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../supabaseClient";
@@ -28,6 +28,7 @@ import {
 import { PLATFORM_CONFIG_DEFAULTS, useGymConfig } from "../contexts/gym-config-context";
 import { fetchGymSettings } from "../api/settings";
 import GymConfigForm from "../components/settings/GymConfigForm";
+import { useBusinessKind } from "../hooks/useBusinessKind";
 
 // Pull a human-readable message out of an unknown thrown value, checking the
 // common shapes Supabase errors can take (message, nested error.message, code).
@@ -94,6 +95,9 @@ function initialConfig(): GymConfigInput {
 // ===== ONBOARDING WIZARD =====
 export default function Onboarding() {
   const navigate = useNavigate();
+  // This wizard sets up a gym: its branch, staff and branding. A personal trainer's
+  // business needs none of it (create_trainer_workspace() made its owner's coach record).
+  const { isTrainer } = useBusinessKind();
   const { t } = useTranslation();
   const { refresh: refreshGymConfig } = useGymConfig();
   const [currentStep, setCurrentStep] = useState(0);
@@ -503,6 +507,8 @@ export default function Onboarding() {
 
   const isRTL = formData.language === "ar";
 
+  if (isTrainer) return <Navigate to="/dashboard" replace />;
+
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -867,7 +873,7 @@ function StaffSetupStep({ formData, setFormData }: { formData: OnboardingFormDat
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Phone Number
+              {t("members.phoneNumber")}
             </label>
             <input
               type="tel"
@@ -914,7 +920,7 @@ function StaffSetupStep({ formData, setFormData }: { formData: OnboardingFormDat
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Email Address
+              {t("settings.emailAddress")}
             </label>
             <input
               type="email"

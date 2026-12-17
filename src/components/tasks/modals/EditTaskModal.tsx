@@ -1,18 +1,15 @@
 import * as React from "react";
 import { m as motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import {
   FiEdit,
   FiUser,
   FiCalendar,
   FiAlertTriangle,
   FiActivity,
-  FiZap,
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
-import {
-  useSmartTaskModal,
-  type SmartSuggestion,
-} from "./useSmartTaskModal";
+import { useSmartTaskModal } from "./useSmartTaskModal";
 
 interface EditTaskModalProps {
   open: boolean;
@@ -48,8 +45,11 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   taskId,
   isPro = false,
 }) => {
-  const { loading, task, smartSuggestions, updateTask, alerts, clearAlerts } =
+  const { t, i18n } = useTranslation();
+  const { loading, task, updateTask, alerts, clearAlerts } =
     useSmartTaskModal({ taskId, isPro });
+  const dueDateRef = React.useRef<HTMLInputElement>(null);
+  const assigneeRef = React.useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = React.useState<TaskFormData>({
     title: "",
@@ -62,7 +62,6 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   });
 
   const [showHistory, setShowHistory] = React.useState(false);
-  const [showAiSuggestions, setShowAiSuggestions] = React.useState(false);
 
   // Update form when task loads
   React.useEffect(() => {
@@ -81,27 +80,25 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
     }
   }, [task]);
 
-  const taskTypes: Array<{ value: TaskType; label: string; icon: string }> = [
-    { value: "onboarding", label: "Member Onboarding", icon: "👋" },
-    { value: "class_setup", label: "Class Setup", icon: "🏋️" },
-    { value: "maintenance", label: "Equipment Maintenance", icon: "🔧" },
-    { value: "cleaning", label: "Cleaning", icon: "🧹" },
-    { value: "equipment_check", label: "Equipment Check", icon: "✅" },
-    { value: "member_support", label: "Member Support", icon: "💬" },
-    { value: "admin", label: "Administrative", icon: "📋" },
-    { value: "custom", label: "Custom Task", icon: "📝" },
+  const taskTypes: Array<{ value: TaskType; icon: string }> = [
+    { value: "onboarding", icon: "👋" },
+    { value: "class_setup", icon: "🏋️" },
+    { value: "maintenance", icon: "🔧" },
+    { value: "cleaning", icon: "🧹" },
+    { value: "equipment_check", icon: "✅" },
+    { value: "member_support", icon: "💬" },
+    { value: "admin", icon: "📋" },
+    { value: "custom", icon: "📝" },
   ];
 
-  const priorities: Array<{
-    value: TaskPriority;
-    label: string;
-    color: string;
-  }> = [
-    { value: "low", label: "Low", color: "text-green-600 bg-green-50" },
-    { value: "medium", label: "Medium", color: "text-yellow-600 bg-yellow-50" },
-    { value: "high", label: "High", color: "text-orange-600 bg-orange-50" },
-    { value: "urgent", label: "Urgent", color: "text-red-600 bg-red-50" },
+  const priorities: Array<{ value: TaskPriority; color: string }> = [
+    { value: "low", color: "text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-900/20" },
+    { value: "medium", color: "text-yellow-700 bg-yellow-50 dark:text-yellow-300 dark:bg-yellow-900/20" },
+    { value: "high", color: "text-orange-700 bg-orange-50 dark:text-orange-300 dark:bg-orange-900/20" },
+    { value: "urgent", color: "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-900/20" },
   ];
+
+  const formatDate = (value: string) => new Date(value).toLocaleDateString(i18n.language);
 
   const isOverdue = task?.dueDate && new Date(task.dueDate) < new Date();
   const isPastDue =
@@ -131,16 +128,25 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
     setFormData((prev) => ({ ...prev, priority }));
   };
 
+  const focusField = (ref: React.RefObject<HTMLInputElement>) => {
+    ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    ref.current?.focus();
+  };
+
   if (!task) {
     return null;
   }
+
+  const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-start";
+  const fieldClass =
+    "w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 dark:bg-gray-800 dark:border-gray-600 dark:text-white";
 
   return (
     <SmartTaskModal
       open={open}
       onClose={onClose}
-      title="Edit Task"
-      subtitle={`Editing: ${task.title}`}
+      title={t("tasks.editForm.title")}
+      subtitle={t("tasks.editForm.subtitle", { title: task.title })}
     >
       <div className="space-y-6">
         {/* Alerts */}
@@ -151,20 +157,21 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                 key={index}
                 className={`p-3 rounded-lg ${
                   alert.type === "error"
-                    ? "bg-red-50 text-red-700"
+                    ? "bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300"
                     : alert.type === "warning"
-                      ? "bg-yellow-50 text-yellow-700"
-                      : "bg-blue-50 text-blue-700"
+                      ? "bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
+                      : "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300"
                 }`}
               >
                 {alert.message}
               </div>
             ))}
             <button
+              type="button"
               onClick={clearAlerts}
-              className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700"
+              className="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
             >
-              Clear alerts
+              {t("tasks.editForm.clearAlerts")}
             </button>
           </div>
         )}
@@ -172,26 +179,37 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
         {/* Overdue Warning */}
         {isOverdue && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 dark:bg-red-900/20 dark:border-red-800">
-            <div className="flex items-start space-x-3">
-              <FiAlertTriangle className="w-5 h-5 text-red-500 mt-0.5" />
-              <div>
+            <div className="flex items-start gap-3">
+              <FiAlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+              <div className="text-start">
                 <h4 className="text-sm font-medium text-red-800 dark:text-red-200">
-                  {isPastDue ? "Task is Past Due" : "Task is Overdue"}
+                  {isPastDue ? t("tasks.editForm.pastDueTitle") : t("tasks.editForm.overdueTitle")}
                 </h4>
                 <p className="text-sm text-red-700 dark:text-red-300 mt-1">
-                  {isPastDue
-                    ? "This task is more than 24 hours overdue. Consider reassignment or escalation."
-                    : "This task is overdue. Consider updating the deadline or priority."}
+                  {isPastDue ? t("tasks.editForm.pastDueHint") : t("tasks.editForm.overdueHint")}
                 </p>
-                <div className="flex items-center space-x-4 mt-2">
-                  <button className="text-sm text-red-600 hover:text-red-700 dark:text-red-400">
-                    Reassign
+                <div className="flex flex-wrap items-center gap-4 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => focusField(assigneeRef)}
+                    className="text-sm font-medium text-red-700 hover:text-red-800 dark:text-red-300"
+                  >
+                    {t("tasks.editForm.reassign")}
                   </button>
-                  <button className="text-sm text-red-600 hover:text-red-700 dark:text-red-400">
-                    Escalate
+                  <button
+                    type="button"
+                    onClick={() => handlePriorityChange("urgent")}
+                    disabled={formData.priority === "urgent"}
+                    className="text-sm font-medium text-red-700 hover:text-red-800 dark:text-red-300 disabled:opacity-60"
+                  >
+                    {formData.priority === "urgent" ? t("tasks.editForm.escalated") : t("tasks.editForm.escalate")}
                   </button>
-                  <button className="text-sm text-red-600 hover:text-red-700 dark:text-red-400">
-                    Update Deadline
+                  <button
+                    type="button"
+                    onClick={() => focusField(dueDateRef)}
+                    className="text-sm font-medium text-red-700 hover:text-red-800 dark:text-red-300"
+                  >
+                    {t("tasks.editForm.updateDeadline")}
                   </button>
                 </div>
               </div>
@@ -202,41 +220,43 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Task Name */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Task Name *
+            <label htmlFor="edit-task-title" className={labelClass}>
+              {t("tasks.form.taskTitle")} *
             </label>
             <input
+              id="edit-task-title"
               type="text"
               value={formData.title}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, title: e.target.value }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              placeholder="Enter task name..."
+              className={fieldClass}
+              placeholder={t("tasks.form.titlePlaceholder")}
               required
             />
           </div>
 
           {/* Task Type */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Task Type *
-            </label>
+            <p className={labelClass}>{t("tasks.form.type")} *</p>
             <div className="grid grid-cols-2 gap-2">
               {taskTypes.map((type) => (
                 <button
                   key={type.value}
                   type="button"
+                  aria-pressed={formData.type === type.value}
                   onClick={() => handleTypeChange(type.value)}
-                  className={`p-3 rounded-lg border text-left transition-all ${
+                  className={`p-3 rounded-lg border text-start transition-all ${
                     formData.type === type.value
                       ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                       : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                   }`}
                 >
-                  <div className="flex items-center space-x-2">
-                    <span className="text-lg">{type.icon}</span>
-                    <span className="text-sm font-medium">{type.label}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg" aria-hidden="true">{type.icon}</span>
+                    <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                      {t(`tasks.form.types.${type.value}`)}
+                    </span>
                   </div>
                 </button>
               ))}
@@ -245,10 +265,11 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Description
+            <label htmlFor="edit-task-description" className={labelClass}>
+              {t("tasks.form.description")}
             </label>
             <textarea
+              id="edit-task-description"
               value={formData.description}
               onChange={(e) =>
                 setFormData((prev) => ({
@@ -257,29 +278,28 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                 }))
               }
               rows={3}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              placeholder="Describe the task details..."
+              className={fieldClass}
+              placeholder={t("tasks.form.descriptionPlaceholder")}
             />
           </div>
 
           {/* Priority */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Priority *
-            </label>
-            <div className="grid grid-cols-4 gap-2">
+            <p className={labelClass}>{t("tasks.form.priority")} *</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {priorities.map((priority) => (
                 <button
                   key={priority.value}
                   type="button"
+                  aria-pressed={formData.priority === priority.value}
                   onClick={() => handlePriorityChange(priority.value)}
                   className={`p-2 rounded-lg border text-sm font-medium transition-all ${
                     formData.priority === priority.value
-                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                      ? "border-blue-500 ring-1 ring-blue-500"
                       : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                   } ${priority.color}`}
                 >
-                  {priority.label}
+                  {t(`tasks.${priority.value}`)}
                 </button>
               ))}
             </div>
@@ -287,31 +307,36 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
 
           {/* Due Date */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Due Date
+            <label htmlFor="edit-task-due" className={labelClass}>
+              {t("tasks.form.dueDate")}
             </label>
             <div className="relative">
-              <FiCalendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+              <FiCalendar className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" aria-hidden="true" />
               <input
+                id="edit-task-due"
+                ref={dueDateRef}
                 type="datetime-local"
                 value={formData.dueDate}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, dueDate: e.target.value }))
                 }
-                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                className={`${fieldClass} ps-10`}
               />
             </div>
           </div>
 
           {/* Assigned To */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Assigned To
+            <label htmlFor="edit-task-assignee" className={labelClass}>
+              {t("tasks.form.assignedTo")}
             </label>
             <div className="relative">
-              <FiUser className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400" />
+              <FiUser className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" aria-hidden="true" />
               <input
+                id="edit-task-assignee"
+                ref={assigneeRef}
                 type="email"
+                dir="ltr"
                 value={formData.assignedTo}
                 onChange={(e) =>
                   setFormData((prev) => ({
@@ -319,7 +344,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                     assignedTo: e.target.value,
                   }))
                 }
-                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                className={`${fieldClass} ps-10`}
                 placeholder="email@mtdrb.net"
               />
             </div>
@@ -328,16 +353,17 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
           {/* Task History */}
           <div className="border border-gray-200 rounded-lg p-4 dark:border-gray-700">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center space-x-2">
-                <FiActivity className="w-4 h-4" />
-                <span>Task History</span>
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                <FiActivity className="w-4 h-4" aria-hidden="true" />
+                <span>{t("tasks.editForm.history")}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setShowHistory(!showHistory)}
-                className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                aria-expanded={showHistory}
+                className="text-sm text-blue-700 hover:text-blue-800 dark:text-blue-400"
               >
-                {showHistory ? "Hide" : "Show"} history
+                {showHistory ? t("tasks.editForm.hideHistory") : t("tasks.editForm.showHistory")}
               </button>
             </div>
 
@@ -345,140 +371,48 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
-                className="space-y-3"
+                className="space-y-2"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600 dark:text-gray-400">
-                      Created by
-                    </span>
-                    <span className="font-medium">{task.createdBy}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600 dark:text-gray-400">
-                      Created at
-                    </span>
-                    <span className="font-medium">
-                      {new Date(task.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600 dark:text-gray-400">
-                      Last updated
-                    </span>
-                    <span className="font-medium">
-                      {new Date(task.updatedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  {task.completedAt && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">
-                        Completed at
-                      </span>
-                      <span className="font-medium">
-                        {new Date(task.completedAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                  )}
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdBy")}</span>
+                  <span className="font-medium text-gray-900 dark:text-gray-100">{task.createdBy}</span>
                 </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdAt")}</span>
+                  <span className="font-medium text-gray-900 dark:text-gray-100">{formatDate(task.createdAt)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.updatedAt")}</span>
+                  <span className="font-medium text-gray-900 dark:text-gray-100">{formatDate(task.updatedAt)}</span>
+                </div>
+                {task.completedAt && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.completedAt")}</span>
+                    <span className="font-medium text-gray-900 dark:text-gray-100">{formatDate(task.completedAt)}</span>
+                  </div>
+                )}
               </motion.div>
             )}
           </div>
 
-          {/* Smart Suggestions */}
-          {smartSuggestions.length > 0 && (
-            <div className="border border-gray-200 rounded-lg p-4 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Smart Suggestions
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowAiSuggestions(!showAiSuggestions)}
-                  className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                >
-                  {showAiSuggestions ? "Hide" : "Show"} suggestions
-                </button>
-              </div>
-
-              {showAiSuggestions && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="space-y-2"
-                >
-                  {smartSuggestions.map((suggestion: SmartSuggestion) => (
-                    <div
-                      key={suggestion.id}
-                      className="p-3 rounded-lg bg-white dark:bg-white/[0.04]"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                            {suggestion.title}
-                          </h4>
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                            {suggestion.description}
-                          </p>
-                          <div className="flex items-center space-x-4 mt-2">
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                              Confidence: {suggestion.confidence}%
-                            </span>
-                            <span
-                              className={`text-xs px-2 py-1 rounded ${
-                                suggestion.impact === "high"
-                                  ? "bg-red-100 text-red-700"
-                                  : suggestion.impact === "medium"
-                                    ? "bg-yellow-100 text-yellow-700"
-                                    : "bg-green-100 text-green-700"
-                              }`}
-                            >
-                              {suggestion.impact} impact
-                            </span>
-                          </div>
-                        </div>
-                        {suggestion.action && (
-                          <button
-                            type="button"
-                            className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                          >
-                            {suggestion.action}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </motion.div>
-              )}
-            </div>
-          )}
-
           {/* Sticky Footer */}
           <div className="sticky bottom-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 -mx-6 px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <FiZap className="w-4 h-4 text-blue-500" />
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  Smart updates available
-                </span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading || !formData.title}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
-                >
-                  <FiEdit className="w-4 h-4" />
-                  <span>{loading ? "Updating..." : "Update Task"}</span>
-                </button>
-              </div>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-800"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="submit"
+                disabled={loading || !formData.title}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              >
+                <FiEdit className="w-4 h-4" aria-hidden="true" />
+                <span>{loading ? t("tasks.editForm.updating") : t("tasks.editForm.update")}</span>
+              </button>
             </div>
           </div>
         </form>

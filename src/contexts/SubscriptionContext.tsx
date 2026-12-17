@@ -83,7 +83,8 @@ export function SubscriptionProvider({
     setSubscription({
       id: "localhost-subscription",
       member_id: "mock-member",
-      status: "active",
+      // "none": a gym that hasn't subscribed yet (the /subscribe page).
+      status: demoTier === "none" ? "expired" : "active",
       plan_type: demoTier,
       created_at: new Date().toISOString(),
     });

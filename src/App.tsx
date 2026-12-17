@@ -24,9 +24,9 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Signup = lazy(() => import("./pages/Signup"));
 const Subscribe = lazy(() => import("./pages/Subscribe"));
-const SubscribeCallback = lazy(() => import("./pages/SubscribeCallback"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Legal = lazy(() => import("./pages/Legal"));
@@ -59,6 +59,7 @@ import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
+import { GymOnly } from "./components/auth/GymOnly";
 
 // The animation engine arrives after the first paint (see motionFeatures.ts).
 const loadMotionFeatures = () => import("./motionFeatures").then((module) => module.default);
@@ -149,12 +150,14 @@ const App = () => {
                       <Route path="/reset-password" element={<ResetPassword />} />
                       <Route path="/signup" element={<Signup />} />
                       <Route path="/subscribe" element={<Subscribe />} />
-                      <Route path="/subscribe/callback" element={<SubscribeCallback />} />
+                      {/* The old web checkout's return address: gyms now subscribe in MTDRB Go. */}
+                      <Route path="/subscribe/callback" element={<Navigate to="/subscribe" replace />} />
                       <Route path="/onboarding" element={<Onboarding />} />
                       <Route path="/welcome" element={<Welcome />} />
                       <Route path="/terms" element={<Legal initialTab="terms" />} />
                       <Route path="/privacy" element={<Legal initialTab="privacy" />} />
                       <Route path="/refund" element={<Legal initialTab="refund" />} />
+                      <Route path="/oauth/consent" element={<OAuthConsent />} />
 
                       {/* Protected routes with AuthSetup wrapper */}
                       <Route
@@ -207,9 +210,11 @@ const App = () => {
                         <Route 
                           path="trainers" 
                           element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Trainers />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
+                                <Trainers />
+                              </PermissionGuard>
+                            </GymOnly>
                           } 
                         />
                         {/* Analytics - requires employee or higher */}
@@ -227,26 +232,32 @@ const App = () => {
                         <Route
                           path="attendance"
                           element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Attendance />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
+                                <Attendance />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
                         {/* Front-desk scanner screen - requires employee or higher */}
                         <Route
                           path="attendance/kiosk"
                           element={
-                            <PermissionGuard requiredRole="employee" requiredPermission="attendance.manage" fallbackPath="/dashboard">
-                              <Kiosk />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" requiredPermission="attendance.manage" fallbackPath="/dashboard">
+                                <Kiosk />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
-                        {/* Insights - requires employee or higher */}
+                        {/* Insights - requires employee or higher; an analytics surface, so not on Starter */}
                         <Route 
                           path="insights" 
                           element={
                             <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Insights />
+                              <AnalyticsGuard>
+                                <Insights />
+                              </AnalyticsGuard>
                             </PermissionGuard>
                           } 
                         />
@@ -272,9 +283,11 @@ const App = () => {
                         <Route
                           path="pos"
                           element={
-                            <PermissionGuard requiredRole="employee" requiredPermission={["pos.use", "pos.manage"]} fallbackPath="/dashboard">
-                              <POS />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" requiredPermission={["pos.use", "pos.manage"]} fallbackPath="/dashboard">
+                                <POS />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
                         {/* Billing - requires employee or higher */}
@@ -308,9 +321,11 @@ const App = () => {
                         <Route 
                           path="branches" 
                           element={
-                            <PermissionGuard requiredRole="admin" fallbackPath="/dashboard">
-                              <Branches />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="admin" fallbackPath="/dashboard">
+                                <Branches />
+                              </PermissionGuard>
+                            </GymOnly>
                           } 
                         />
                       </Route>

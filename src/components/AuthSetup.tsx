@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
+import { setupKindFor } from "../utils/ensureGym";
 
 interface AuthSetupProps {
   children: React.ReactNode;
@@ -12,6 +14,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
   // Held in a ref so the run-once setup effect below keeps its [] dependencies.
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
@@ -26,10 +29,27 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       setIsLoading(false);
     };
 
-    // Skip backend setup on localhost (frontend-only dev mode)
+    // Skip backend setup on localhost (frontend-only dev mode), except the routing
+    // below: a demo account without a business goes to /welcome, as a real one does.
     if (IS_MOCK_MODE) {
-      finishSetup();
-      return;
+      void (async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user && setupKindFor(user) !== "gym") {
+          const { data: membership } = await supabase
+            .from("memberships")
+            .select("id")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (!membership) {
+            if (!cancelled) navigateRef.current("/welcome", { replace: true });
+            return;
+          }
+        }
+        finishSetup();
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
 
     const failSetup = (message: string) => {
@@ -196,6 +216,19 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
           console.warn("AuthSetup: platform admin check failed", platformError);
         }
 
+        // Only an account that signed up here as a gym gets one made by opening
+        // the dashboard. A personal trainer, a customer's MTDRB Go account and an
+        // account that says neither go to /welcome, which sets up a trainer's
+        // business, explains the app to a customer, or asks: they used to be given
+        // a stray "My Gym" here, which also made an app customer a gym's staff.
+        if (setupKindFor(user) !== "gym") {
+          clearTimeout(timeoutId);
+          if (!cancelled) {
+            navigateRef.current("/welcome", { replace: true });
+          }
+          return;
+        }
+
         // A user without a membership may create only a new organization for
         // their own account. The database RPC ignores caller-supplied roles,
         // rejects users who already belong to an organization, and creates the
@@ -288,7 +321,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-blue-600">Setting up your account...</p>
+          <p className="text-blue-700">{t("authSetup.working")}</p>
         </div>
       </div>
     );
@@ -304,9 +337,10 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
         <div className="text-center max-w-md p-8 bg-white rounded-3xl shadow-lg">
           <FiAlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" />
           <h1 className="text-xl font-bold text-red-600 mb-4">
-            {isSessionError ? "Authentication Error" : "Connection Error"}
+            {isSessionError ? t("authSetup.sessionTitle") : t("authSetup.connectionTitle")}
           </h1>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <p className="text-gray-700 mb-2">{isSessionError ? t("authSetup.sessionBody") : t("authSetup.connectionBody")}</p>
+          <p className="text-xs text-gray-600 mb-6" dir="auto">{error}</p>
           <div className="flex gap-3 justify-center">
             {isSessionError ? (
               <button
@@ -315,14 +349,14 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
                 }}
                 className="px-6 py-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition font-medium"
               >
-                Go to Login
+                {t("authSetup.toLogin")}
               </button>
             ) : (
               <button
                 onClick={() => window.location.reload()}
                 className="px-6 py-2 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-100 transition font-medium"
               >
-                Try Again
+                {t("errorBoundary.retry")}
               </button>
             )}
           </div>

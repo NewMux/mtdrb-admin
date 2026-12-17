@@ -1081,7 +1081,7 @@ const Billing: React.FC = () => {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>
@@ -1296,7 +1296,7 @@ const Billing: React.FC = () => {
           </label>
           <input
             type="number"
-            placeholder="No limit"
+            placeholder={t("billing.noLimit")}
             step="0.01"
             className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all"
             dir={isRTL ? "rtl" : "ltr"}

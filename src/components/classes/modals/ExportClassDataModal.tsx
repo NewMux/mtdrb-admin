@@ -47,16 +47,6 @@ interface ExportOption {
   includes: string[];
 }
 
-interface ExportFilter {
-  dateRange: "all" | "this-week" | "this-month" | "custom";
-  customStart?: string;
-  customEnd?: string;
-  includeWaitlist: boolean;
-  includeAnalytics: boolean;
-  includeAttendance: boolean;
-  includeRevenue: boolean;
-}
-
 interface ExportClassDataModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -75,13 +65,6 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [selectedExport, setSelectedExport] = useState<string>("");
-  const [filters, setFilters] = useState<ExportFilter>({
-    dateRange: "all",
-    includeWaitlist: true,
-    includeAnalytics: true,
-    includeAttendance: true,
-    includeRevenue: false,
-  });
   const [exportProgress, setExportProgress] = useState(0);
 
   const { classData, fetchClass } = useSmartClassModal({
@@ -101,39 +84,39 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
   const exportOptions: ExportOption[] = [
     {
       id: "class-roster",
-      label: "Class Roster",
-      description: "Complete list of enrolled members with contact details",
+      label: t("classes.exportForm.roster"),
+      description: t("classes.exportForm.rosterDesc"),
       icon: <FiUsers className="h-5 w-5" />,
       format: "csv",
-      includes: ["Member names", "Contact info", "Enrollment date", "Status"],
+      includes: [t("classes.exportForm.inc.names"), t("classes.exportForm.inc.contact"), t("classes.exportForm.inc.enrolled"), t("classes.exportForm.inc.status")],
     },
     {
       id: "attendance-report",
-      label: "Attendance Report",
-      description: "Detailed attendance tracking and analytics",
+      label: t("classes.exportForm.attendance"),
+      description: t("classes.exportForm.attendanceDesc"),
       icon: <FiCalendar className="h-5 w-5" />,
       format: "excel",
-      includes: ["Attendance rates", "No-shows", "Trends", "Analytics"],
+      includes: [t("classes.exportForm.inc.names"), t("classes.exportForm.inc.attendedOrNot"), t("classes.exportForm.inc.bookingDate")],
     },
     {
       id: "financial-summary",
-      label: "Financial Summary",
-      description: "Revenue, costs, and profit analysis",
+      label: t("classes.exportForm.financial"),
+      description: t("classes.exportForm.financialDesc"),
       icon: <FiFileText className="h-5 w-5" />,
       format: "pdf",
-      includes: ["Revenue", "Costs", "Profit margins", "Per-member metrics"],
+      includes: [t("classes.exportForm.inc.revenue"), t("classes.exportForm.inc.costs"), t("classes.exportForm.inc.profit"), t("classes.exportForm.inc.perMember")],
     },
     {
       id: "comprehensive-report",
-      label: "Comprehensive Report",
-      description: "Complete class data with all analytics (Pro only)",
+      label: t("classes.exportForm.full"),
+      description: t("classes.exportForm.fullDesc"),
       icon: <FiSettings className="h-5 w-5" />,
       format: "excel",
       includes: [
-        "All data",
-        "Advanced analytics",
-        "Predictions",
-        "Recommendations",
+        t("classes.exportForm.inc.allBookings"),
+        t("classes.exportForm.inc.contact"),
+        t("classes.exportForm.inc.classDetails"),
+        t("classes.exportForm.inc.prices"),
       ],
     },
   ];
@@ -366,7 +349,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
               onClick={onClose}
               disabled={loading}
             >
-              Cancel
+              {t("common.cancel")}
             </SmartButton>
             <SmartButton
               variant="primary"
@@ -374,7 +357,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
               loading={loading}
               disabled={loading || !selectedExport}
             >
-              {loading ? "Exporting..." : "Export Data"}
+              {loading ? t("classes.exportForm.exporting") : t("classes.exportForm.export")}
             </SmartButton>
           </div>
         </div>
@@ -396,7 +379,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
               </div>
               <div className="text-right">
                 <div className="text-sm text-light-600 dark:text-dark-400">
-                  Members
+                  {t("classes.detailsView.tabs.members")}
                 </div>
                 <div className="text-lg font-semibold text-dark-900 dark:text-white">
                   {classData.enrolled_count}/{classData.capacity}
@@ -409,7 +392,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
         {/* Export Options */}
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-            Select Export Type
+            {t("classes.exportForm.selectType")}
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -440,7 +423,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
                         </h4>
                         {isProOnly && (
                           <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded-full">
-                            Pro
+                            {t("classes.exportForm.pro")}
                           </span>
                         )}
                       </div>
@@ -449,7 +432,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
                       </p>
                       <div className="mt-2">
                         <div className="text-xs text-light-600 dark:text-dark-400 mb-1">
-                          Includes:
+                          {t("classes.exportForm.includes")}
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {option.includes.map((item, idx) => (
@@ -463,7 +446,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
                         </div>
                       </div>
                       <div className="mt-2 text-xs text-light-600 dark:text-dark-400">
-                        Format: {option.format.toUpperCase()}
+                        {t("classes.exportForm.format", { format: option.format.toUpperCase() })}
                       </div>
                     </div>
                     {isSelected && (
@@ -473,7 +456,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
 
                   {!isPro && isProOnly && (
                     <div className="mt-2 text-xs text-purple-600 dark:text-purple-400">
-                      Upgrade to Pro to access this feature
+                      {t("classes.exportForm.proOnly")}
                     </div>
                   )}
                 </motion.div>
@@ -483,166 +466,6 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
         </div>
 
         {/* Export Filters */}
-        {selectedExport && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="space-y-4"
-          >
-            <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-              Export Options
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                  Date Range
-                </label>
-                <select
-                  value={filters.dateRange}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      dateRange: e.target.value as ExportFilter["dateRange"],
-                    }))
-                  }
-                  className="w-full ps-4 pe-9 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-                >
-                  <option value="all">All Time</option>
-                  <option value="this-week">This Week</option>
-                  <option value="this-month">This Month</option>
-                  <option value="custom">Custom Range</option>
-                </select>
-              </div>
-
-              {filters.dateRange === "custom" && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      value={filters.customStart || ""}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          customStart: e.target.value,
-                        }))
-                      }
-                      className="w-full px-4 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      value={filters.customEnd || ""}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          customEnd: e.target.value,
-                        }))
-                      }
-                      className="w-full px-4 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center space-x-3 p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="include-waitlist"
-                  checked={filters.includeWaitlist}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      includeWaitlist: e.target.checked,
-                    }))
-                  }
-                  className="rounded border-gray-300 text-blue-600 dark:text-blue-400 focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="include-waitlist"
-                  className="text-sm text-blue-900 dark:text-blue-100"
-                >
-                  Include waitlist members
-                </label>
-              </div>
-
-              <div className="flex items-center space-x-3 p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="include-analytics"
-                  checked={filters.includeAnalytics}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      includeAnalytics: e.target.checked,
-                    }))
-                  }
-                  className="rounded border-gray-300 text-green-600 dark:text-green-400 focus:ring-green-500"
-                />
-                <label
-                  htmlFor="include-analytics"
-                  className="text-sm text-green-900 dark:text-green-100"
-                >
-                  Include analytics and trends
-                </label>
-              </div>
-
-              <div className="flex items-center space-x-3 p-4 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                <input
-                  type="checkbox"
-                  id="include-attendance"
-                  checked={filters.includeAttendance}
-                  onChange={(e) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      includeAttendance: e.target.checked,
-                    }))
-                  }
-                  className="rounded border-gray-300 text-yellow-600 focus:ring-yellow-500"
-                />
-                <label
-                  htmlFor="include-attendance"
-                  className="text-sm text-yellow-900 dark:text-yellow-100"
-                >
-                  Include attendance history
-                </label>
-              </div>
-
-              {isPro && (
-                <div className="flex items-center space-x-3 p-4 bg-purple-50 dark:bg-purple-900/10 border border-purple-200 dark:border-purple-800 rounded-lg">
-                  <input
-                    type="checkbox"
-                    id="include-revenue"
-                    checked={filters.includeRevenue}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        includeRevenue: e.target.checked,
-                      }))
-                    }
-                    className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-                  />
-                  <label
-                    htmlFor="include-revenue"
-                    className="text-sm text-purple-900 dark:text-purple-100"
-                  >
-                    Include revenue data (Pro feature)
-                  </label>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-
         {/* Export Progress */}
         {loading && (
           <motion.div
@@ -654,7 +477,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
               <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
               <div className="flex-1">
                 <div className="text-sm font-medium text-blue-900 dark:text-blue-100">
-                  Exporting data...
+                  {t("classes.exportForm.exportingData")}
                 </div>
                 <div className="w-full bg-blue-200 rounded-full h-2 mt-2">
                   <div
@@ -663,30 +486,13 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
                   ></div>
                 </div>
                 <div className="text-xs text-blue-700 dark:text-blue-300 mt-1">
-                  {exportProgress}% complete
+                  {t("classes.exportForm.progress", { percent: exportProgress })}
                 </div>
               </div>
             </div>
           </motion.div>
         )}
 
-        {/* Smart Suggestions */}
-        {isPro && selectedExport && (
-          <div className="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-xl">
-            <h3 className="text-sm font-semibold text-green-900 dark:text-green-100 mb-2">
-              Smart Suggestions
-            </h3>
-            <div className="space-y-2 text-sm text-green-700 dark:text-green-300">
-              <p>
-                • Include analytics for better insights into class performance
-              </p>
-              <p>• Export attendance data to identify patterns and trends</p>
-              <p>
-                • Consider revenue data for financial analysis and optimization
-              </p>
-            </div>
-          </div>
-        )}
       </div>
     </SmartModal>
   );

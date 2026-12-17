@@ -3,12 +3,22 @@
  * Remove when connecting to the real backend.
  */
 
+import { clearDemoStaleLogin, mockOAuth, mockOAuthRpc } from "./oauthMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
+import { mockCustomersRpc } from "./customersMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
+import {
+  demoKindFromSignup,
+  mockCreateGym,
+  mockCreateTrainerWorkspace,
+  withDemoAccountIntent,
+  withDemoAccountMemberships,
+  withDemoKind,
+} from "./demoKind";
 
 type Filter =
   | { kind: "eq"; field: string; value: unknown }
@@ -54,7 +64,7 @@ const getMockUser = (): User | null => {
       return null;
     }
     if (loggedIn === "true") {
-      return currentMockUser;
+      return withDemoAccountIntent(currentMockUser);
     }
     
     // If it's not set (first load), check the current path
@@ -66,7 +76,7 @@ const getMockUser = (): User | null => {
     
     // For protected routes, default to logged in (bypass auth)
     sessionStorage.setItem("mock_logged_in", "true");
-    return currentMockUser;
+    return withDemoAccountIntent(currentMockUser);
   }
   return currentMockUser;
 };
@@ -127,6 +137,10 @@ function getTableRows(table: string): MockRow[] {
   if (table === "tenant_roles") return mockRoleRows() as MockRow[];
   // The plan the demo gym is on (a test or the console picks it), when one was picked.
   if (table === "platform_subscriptions") return demoSubscriptionRows() as MockRow[];
+  // A gym, or the same data as a personal trainer's business (a test picks it).
+  if (table === "tenants") return withDemoKind(clone(getMutableTableRows(table)));
+  // A demo account that belongs to no business (an MTDRB Go customer, say) has no membership.
+  if (table === "memberships") return withDemoAccountMemberships(clone(getMutableTableRows(table)), MOCK_USER.id);
   return clone(getMutableTableRows(table));
 }
 
@@ -518,6 +532,8 @@ function mockRpc(name: string): { data: unknown; error: null } {
     generate_vat_return: { id: "vr-mock", status: "draft" },
     create_tenant_with_membership: DEMO_TENANT_ID,
   };
+  if (name === "create_trainer_workspace") return mockCreateTrainerWorkspace(DEMO_TENANT_ID);
+  if (name === "create_tenant_with_membership") return mockCreateGym(DEMO_TENANT_ID);
   return { data: rpcMap[name] ?? overview, error: null };
 }
 
@@ -568,7 +584,7 @@ export function createMockSupabaseClient() {
   return {
     from: (table: string) => new MockQueryBuilder(table),
     rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+      Promise.resolve(mockOAuthRpc(name) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,
@@ -612,6 +628,8 @@ export function createMockSupabaseClient() {
         };
       },
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      signInWithOtp: async () => ({ data: {}, error: null }),
+      oauth: mockOAuth,
       updateUser: async (attributes?: UserAttributes) => {
         if (attributes?.data) {
           currentMockUser = {
@@ -649,9 +667,10 @@ export function createMockSupabaseClient() {
           error: null,
         };
       },
-      signUp: async () => {
+      signUp: async (credentials?: { options?: unknown }) => {
         if (typeof window !== "undefined") {
           sessionStorage.setItem("mock_logged_in", "true");
+          demoKindFromSignup(credentials?.options);
         }
         currentMockUser = {
           ...MOCK_USER,
@@ -677,6 +696,7 @@ export function createMockSupabaseClient() {
       signOut: async () => {
         if (typeof window !== "undefined") {
           sessionStorage.setItem("mock_logged_in", "false");
+          clearDemoStaleLogin();
         }
         currentMockUser = { ...MOCK_USER };
         return { error: null };
@@ -688,10 +708,21 @@ export function createMockSupabaseClient() {
       },
     },
     storage: {
-      from: () => ({
-        upload: async () => ({ data: { path: "mock/path.jpg" }, error: null }),
+      // Uploaded files stay in this tab as object URLs, so a photo picked in the
+      // demo shows up where the app would show the stored one.
+      from: (bucket: string) => ({
+        upload: async (path: string, file?: Blob) => {
+          if (file && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+            demoFiles().set(`${bucket}/${path}`, URL.createObjectURL(file));
+          }
+          return { data: { path }, error: null };
+        },
+        remove: async (paths: string[]) => {
+          for (const path of paths) demoFiles().delete(`${bucket}/${path}`);
+          return { data: [], error: null };
+        },
         getPublicUrl: (path: string) => ({
-          data: { publicUrl: `https://placeholder.demo/${path}` },
+          data: { publicUrl: demoFiles().get(`${bucket}/${path}`) ?? DEMO_MISSING_FILE },
         }),
       }),
     },
@@ -699,3 +730,14 @@ export function createMockSupabaseClient() {
 }
 
 export type MockSupabaseClient = ReturnType<typeof createMockSupabaseClient>;
+
+// A file uploaded before the last reload is gone from the demo: show a plain
+// grey tile rather than fetching anything.
+const DEMO_MISSING_FILE =
+  "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"><rect width="16" height="9" fill="#cbd5e1"/></svg>');
+
+let demoFileUrls: Map<string, string> | null = null;
+function demoFiles(): Map<string, string> {
+  demoFileUrls ??= new Map();
+  return demoFileUrls;
+}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { m as motion } from "framer-motion";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -10,7 +11,6 @@ import {
   FiClock,
   FiTarget,
   FiActivity,
-  FiFilter,
   FiAlertTriangle,
   FiCheckCircle,
   FiAlertCircle,
@@ -36,7 +36,6 @@ import {
   RadialLinearScale,
 } from "chart.js";
 import { Line, Bar, Doughnut } from "react-chartjs-2";
-import { AnimatePresence } from "framer-motion";
 import { fetchAllRows } from "../../utils/fetchAllRows";
 import { toLocalDateString } from "../../utils/analyticsRange";
 
@@ -189,166 +188,6 @@ const emptyTaskAnalyticsData = {
   },
 };
 
-// Filter Components - Updated to match other analytics tabs
-const AnalyticsFilters: React.FC = () => {
-  const { t } = useTranslation();
-  const { isRTL } = useRTL();
-  const { tenantId } = useAuth();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [filters, setFilters] = useState({
-    branch: "all",
-    assignedTo: "all",
-    dateRange: "last30days",
-    status: "all",
-    priority: "all",
-  });
-  const [branchOptions, setBranchOptions] = useState<{ id: string; name: string }[]>([]);
-  const [staffOptions, setStaffOptions] = useState<{ id: string; name: string }[]>([]);
-
-  useEffect(() => {
-    const loadFilterOptions = async () => {
-      if (!tenantId) return;
-      const [{ data: branches }, { data: trainers }] = await Promise.all([
-        supabase
-          .from("branches")
-          .select("id, name")
-          .eq("tenant_id", tenantId)
-          .eq("is_active", true)
-          .order("name", { ascending: true }),
-        supabase
-          .from("trainers")
-          .select("id, first_name, last_name")
-          .eq("tenant_id", tenantId)
-          .eq("status", "active")
-          .order("first_name", { ascending: true }),
-      ]);
-      setBranchOptions((branches || []).map((b) => ({ id: b.id, name: b.name })));
-      setStaffOptions(
-        (trainers || []).map((s) => ({
-          id: s.id,
-          name: `${s.first_name || ""} ${s.last_name || ""}`.trim(),
-        })),
-      );
-    };
-    loadFilterOptions();
-  }, [tenantId]);
-
-  const toggleFilters = () => {
-    setIsExpanded(!isExpanded);
-  };
-
-  return (
-    <div className="sticky top-0 z-10 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-4 rounded-xl">
-      <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between`}>
-        <button
-          onClick={toggleFilters}
-          className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} btn btn-secondary`}
-        >
-          <FiFilter className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t("tasks.analyticsFilters")}
-          </span>
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
-          >
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 mt-4">
-              {/* Branch */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
-                value={filters.branch}
-                onChange={(e) =>
-                  setFilters({ ...filters, branch: e.target.value })
-                }
-                dir={isRTL ? "rtl" : "ltr"}
-              >
-                <option value="all">{t("tasks.allBranches")}</option>
-                {branchOptions.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-
-              {/* Assigned To */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
-                value={filters.assignedTo}
-                onChange={(e) =>
-                  setFilters({ ...filters, assignedTo: e.target.value })
-                }
-                dir={isRTL ? "rtl" : "ltr"}
-              >
-                <option value="all">{t("tasks.allStaff")}</option>
-                {staffOptions.map((staff) => (
-                  <option key={staff.id} value={staff.id}>
-                    {staff.name}
-                  </option>
-                ))}
-              </select>
-
-              {/* Date Range */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
-                value={filters.dateRange}
-                onChange={(e) =>
-                  setFilters({ ...filters, dateRange: e.target.value })
-                }
-                dir={isRTL ? "rtl" : "ltr"}
-              >
-                <option value="last7days">{t("tasks.last7Days")}</option>
-                <option value="last30days">{t("tasks.last30Days")}</option>
-                <option value="last90days">{t("tasks.last90Days")}</option>
-                <option value="last6months">{t("tasks.last6Months")}</option>
-                <option value="lastyear">{t("tasks.lastYear")}</option>
-              </select>
-
-              {/* Status */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
-                value={filters.status}
-                onChange={(e) =>
-                  setFilters({ ...filters, status: e.target.value })
-                }
-                dir={isRTL ? "rtl" : "ltr"}
-              >
-                <option value="all">{t("tasks.allStatus")}</option>
-                <option value="open">{t("tasks.open")}</option>
-                <option value="in-progress">{t("tasks.inProgress")}</option>
-                <option value="done">{t("tasks.done")}</option>
-                <option value="overdue">{t("tasks.overdue")}</option>
-              </select>
-
-              {/* Priority */}
-              <select
-                className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
-                value={filters.priority}
-                onChange={(e) =>
-                  setFilters({ ...filters, priority: e.target.value })
-                }
-                dir={isRTL ? "rtl" : "ltr"}
-              >
-                <option value="all">{t("tasks.allPriorities")}</option>
-                <option value="low">{t("tasks.low")}</option>
-                <option value="medium">{t("tasks.medium")}</option>
-                <option value="high">{t("tasks.high")}</option>
-              </select>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
-
 // Color mappings for KPI cards
 
 // Performance Summary Cards - Updated to match other analytics tabs
@@ -451,11 +290,12 @@ const PerformanceSummaryCards: React.FC<{ data: typeof emptyTaskAnalyticsData }>
 // Chart Components
 const TasksOverTimeChart: React.FC<{ data: typeof emptyTaskAnalyticsData }> = ({ data: analyticsData }) => {
   const { isDark } = useTheme();
+  const { i18n } = useTranslation();
   const data = analyticsData.charts.tasksOverTime;
 
   const chartData = {
     labels: data.map((item) =>
-      new Date(item.date).toLocaleDateString("en-US", {
+      new Date(item.date).toLocaleDateString(i18n.language, {
         month: "short",
         day: "numeric",
       }),
@@ -542,11 +382,12 @@ const TasksOverTimeChart: React.FC<{ data: typeof emptyTaskAnalyticsData }> = ({
 
 const CompletionTrendChart: React.FC<{ data: typeof emptyTaskAnalyticsData }> = ({ data: analyticsData }) => {
   const { isDark } = useTheme();
+  const { i18n } = useTranslation();
   const data = analyticsData.charts.completionTrend;
 
   const chartData = {
     labels: data.map((item) =>
-      new Date(item.date).toLocaleDateString("en-US", {
+      new Date(item.date).toLocaleDateString(i18n.language, {
         month: "short",
         day: "numeric",
       }),
@@ -946,6 +787,8 @@ const RiskIndicatorsCards: React.FC<{ data: typeof emptyTaskAnalyticsData }> = (
 const SmartTaskAnalytics: React.FC<SmartTaskAnalyticsProps> = ({
   refreshKey,
 }) => {
+  // A trainer's business has no staff to compare.
+  const { isTrainer } = useBusinessKind();
   const { tenantId } = useAuth();
   const { t } = useTranslation();
   const [analyticsData, setAnalyticsData] = useState(emptyTaskAnalyticsData);
@@ -1382,9 +1225,6 @@ const SmartTaskAnalytics: React.FC<SmartTaskAnalyticsProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Filters */}
-      <AnalyticsFilters />
-
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
@@ -1410,16 +1250,18 @@ const SmartTaskAnalytics: React.FC<SmartTaskAnalyticsProps> = ({
               <StatusBreakdownChart data={analyticsData} />
               <PriorityDistributionChart data={analyticsData} />
             </div>
-            <StaffProductivityChart data={analyticsData} />
+            {!isTrainer && <StaffProductivityChart data={analyticsData} />}
           </div>
 
           {/* Team & Individual Insights */}
-          <div className="space-y-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t("tasks.teamInsights")}
-            </h2>
-            <TeamInsightsCards data={analyticsData} />
-          </div>
+          {!isTrainer && (
+            <div className="space-y-6">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                {t("tasks.teamInsights")}
+              </h2>
+              <TeamInsightsCards data={analyticsData} />
+            </div>
+          )}
 
           {/* Risk & Bottleneck Indicators */}
           <div className="space-y-6">

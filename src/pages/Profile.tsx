@@ -1,55 +1,122 @@
-import React, { useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { m as motion } from "framer-motion";
+import { toast } from "react-hot-toast";
+import { FiSave } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
+import { AppleInput } from "../components/AppleStyleModal";
+import { supabase } from "../supabaseClient";
+
+function splitName(fullName: string): { first: string; last: string } {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  return { first: parts[0] ?? "", last: parts.slice(1).join(" ") };
+}
 
 // ===== PROFILE PAGE =====
+// Every staff member's own name and phone. Settings (admins only) has the same
+// fields plus the sign-in email and photo; both save to the account itself.
 export default function Profile() {
-  const { user, isLoading } = useAuth();
-  const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
+  const { user, userMetadata } = useAuth();
+  const { t } = useTranslation();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      navigate("/login", { replace: true });
-    }
-  }, [isLoading, navigate, user]);
+    const meta = user?.user_metadata ?? {};
+    const name = splitName(String(meta.full_name || meta.name || ""));
+    setFirstName(name.first);
+    setLastName(name.last);
+    setPhone(String(meta.phone || ""));
+  }, [user]);
 
-  if (isLoading || !user) return null;
+  if (!user) return null;
+
+  const isAdmin = userMetadata?.role === "admin";
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!firstName.trim()) {
+      setError(t("profilePage.firstNameRequired"));
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    const { error: saveError } = await supabase.auth.updateUser({
+      data: {
+        full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+        phone: phone.trim(),
+      },
+    });
+    setSaving(false);
+    if (saveError) {
+      toast.error(t("toasts.profileSaveFailed"));
+      return;
+    }
+    toast.success(t("toasts.profileSaved"));
+  };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center font-sans antialiased text-blue-900 bg-white" dir={i18n.language === "ar" ? "rtl" : "ltr"}>
-      <motion.div
-        className="w-full max-w-md bg-white/90 rounded-2xl shadow-2xl border border-blue-100 px-12 py-14 flex flex-col items-center"
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.4, 0.1, 0.2, 1] }}
+    <div className="max-w-xl mx-auto space-y-6">
+      <div className="text-start">
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t("profilePage.title")}</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{t("profilePage.subtitle")}</p>
+      </div>
+
+      <form
+        onSubmit={save}
+        className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-4"
       >
-        <div className="mb-8">
-          <img
-            src="/mtdrb-logo.svg"
-            alt="MTDRB"
-            className="h-12 w-auto mx-auto"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <AppleInput
+            label={t("profilePage.firstName")}
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            error={error ?? undefined}
+            autoComplete="given-name"
+            required
+          />
+          <AppleInput
+            label={t("profilePage.lastName")}
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            autoComplete="family-name"
           />
         </div>
-        <h1 className="text-2xl font-bold mb-2 text-blue-900">{t("profilePage.title")}</h1>
-        <div className="mb-6 text-center">
-          <div className="text-blue-900 font-semibold text-lg">
-            {user.user_metadata?.full_name || user.user_metadata?.name || t("profilePage.noName")}
-          </div>
-          <div className="text-blue-400 text-base">{user.email}</div>
+        <AppleInput
+          label={t("profilePage.phone")}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          type="tel"
+          autoComplete="tel"
+          dir="ltr"
+        />
+        <div className="text-start">
+          <p className="block text-sm text-gray-700 dark:text-gray-300">{t("profilePage.email")}</p>
+          <p className="mt-1 text-sm text-gray-900 dark:text-gray-100" dir="ltr">{user.email}</p>
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+            {isAdmin ? t("profilePage.emailHintAdmin") : t("profilePage.emailHint")}
+          </p>
         </div>
-        <button className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-lg shadow-sm hover:shadow-md transition-all duration-300 ease-in-out min-h-[44px]">
-          {t("profilePage.saveChanges")}
-        </button>
-        <Link
-          to="/dashboard"
-          className="mt-8 text-blue-400 hover:text-blue-600 text-sm underline transition"
-        >
-          ← {t("profilePage.backDashboard")}
-        </Link>
-      </motion.div>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          {isAdmin ? (
+            <Link
+              to="/dashboard/settings?tab=profile"
+              className="text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline"
+            >
+              {t("profilePage.moreInSettings")}
+            </Link>
+          ) : (
+            <span />
+          )}
+          <button type="submit" disabled={saving} className="btn btn-primary">
+            <FiSave className="w-4 h-4" />
+            <span>{saving ? t("profilePage.saving") : t("profilePage.saveChanges")}</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

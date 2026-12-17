@@ -29,7 +29,7 @@ const dir = (name: string): StorageEntry => ({ name, id: null });
 describe("TENANT_STORAGE_FOLDERS", () => {
   it("covers every bucket the app uploads to", () => {
     expect(TENANT_STORAGE_FOLDERS.map((f) => f.bucket).sort()).toEqual(
-      ["expense-receipts", "gym-logos", "invoice-files", "profile-pictures", "task-attachments", "trainer-documents"],
+      ["expense-receipts", "gym-logos", "invoice-files", "marketplace-media", "profile-pictures", "task-attachments", "trainer-documents"],
     );
   });
 });

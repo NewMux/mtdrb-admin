@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "./useToast";
+import i18n from "../i18n";
 import {
   fetchGymSettings,
   getGymSettings,
@@ -214,13 +215,13 @@ export const useSettings = () => {
     setLoading(true);
     try {
       if (!tenantId) {
-        showError("Organization unavailable", "Your account is not connected to an organization yet.");
+        showError(i18n.t("toasts.businessUnavailableTitle"), i18n.t("toasts.businessUnavailable"));
         return;
       }
       const { settings: apiSettings, error } = await getGymSettings(tenantId);
 
       if (error) {
-        showError("Failed to load settings", error);
+        showError(i18n.t("toasts.settingsLoadFailed"), error);
         return;
       }
 
@@ -233,7 +234,7 @@ export const useSettings = () => {
       }
     } catch (error) {
       console.error("Error loading settings:", error);
-      showError("Failed to load settings", "Please try refreshing the page.");
+      showError(i18n.t("toasts.settingsLoadFailed"), i18n.t("toasts.refreshPage"));
     } finally {
       setLoading(false);
     }
@@ -283,7 +284,7 @@ export const useSettings = () => {
     async (section?: keyof SettingsData) => {
       if (!user) return;
       if (!tenantId) {
-        showError("Organization unavailable", "Your account is not connected to an organization yet.");
+        showError(i18n.t("toasts.businessUnavailableTitle"), i18n.t("toasts.businessUnavailable"));
         return;
       }
 
@@ -311,7 +312,7 @@ export const useSettings = () => {
             await saveProfile(currentSettings);
 
           if (!success) {
-            showError("Failed to save profile", error || "Please try again.");
+            showError(i18n.t("toasts.profileSaveFailed"), error || i18n.t("common.tryAgain"));
             return;
           }
 
@@ -348,7 +349,7 @@ export const useSettings = () => {
         if (!section) {
           const { success, error } = await saveProfile(settingsToSave);
           if (!success) {
-            showError("Failed to save profile", error || "Please try again.");
+            showError(i18n.t("toasts.profileSaveFailed"), error || i18n.t("common.tryAgain"));
             return;
           }
         }
@@ -364,7 +365,7 @@ export const useSettings = () => {
           await saveGymSettingsWithValidation(apiData);
 
         if (!success) {
-          showError("Failed to save settings", error || "Please try again.");
+          showError(i18n.t("toasts.settingsSaveFailed"), error || i18n.t("common.tryAgain"));
           return;
         }
 
@@ -422,7 +423,7 @@ export const useSettings = () => {
         }
       } catch (error) {
         console.error("Error saving settings:", error);
-        showError("Failed to save settings", "Please try again.");
+        showError(i18n.t("toasts.settingsSaveFailed"), i18n.t("common.tryAgain"));
       } finally {
         if (section) {
           setSavingSection(null);
@@ -539,7 +540,7 @@ export const useSettings = () => {
   const handleSave = useCallback(
     async (section?: keyof SettingsData) => {
       if (!validateSettings(section)) {
-        showError("Validation failed", "Please fix the errors before saving.");
+        showError(i18n.t("toasts.validationFailed"), i18n.t("toasts.fixErrors"));
         return;
       }
 
@@ -598,7 +599,7 @@ export const useSettings = () => {
           };
           sectionChangesRef.current = clearedSectionChanges;
           setSectionChanges(clearedSectionChanges);
-          showSuccess("Settings reset", "All changes have been discarded.");
+          showSuccess(i18n.t("toasts.settingsReset"), i18n.t("toasts.changesDiscarded"));
         }
         setErrors({});
       }

@@ -23,10 +23,12 @@ import { getSmartInsights as fetchSmartInsights } from "../api/automation";
 import type { Member, Invoice } from "../types";
 import type { SmartInsight } from "../api/automation";
 import { useRTL } from "../hooks/useRTL";
+import { useBusinessKind } from "../hooks/useBusinessKind";
 
 // Analytics Components
 import MemberAnalytics from "../components/analytics/MemberAnalytics";
 import RevenueOverview from "../components/analytics/RevenueOverview";
+const ClassAnalyticsTab = React.lazy(() => import("../components/classes/tabs/ClassAnalyticsTab"));
 // Report Components
 import SmartInsightCards from "../components/reports/SmartInsightCards";
 
@@ -53,11 +55,7 @@ const calculateChange = (current: number, previous: number) => {
 // Import all modal components
 import {
   ExportReportModal,
-  ScheduleReportModal,
-  ShareReportModal,
-  PrintReportModal,
 } from "../components/analytics/modals";
-import ViewDetailsModal from "../components/analytics/ViewDetailsModal";
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
@@ -90,6 +88,7 @@ export default function Analytics() {
   const { user, isLoading: authLoading, tenantId } = useAuth();
   const { isRTL } = useRTL();
   const { t } = useTranslation();
+  const { isTrainer } = useBusinessKind();
   const {
     isPro,
     isLoading: subscriptionLoading,
@@ -125,15 +124,14 @@ export default function Analytics() {
     viewDetails: false,
   });
 
-  const [viewDetailsData] = useState({
-    section: "",
-    data: null,
-  });
+  // The figures are kept as numbers and worded when drawn, so a language change (or a
+  // trainer's words, businessWording.ts) shows at once without loading the data again.
   const [analyticsStats, setAnalyticsStats] = useState<
     Array<{
-      name: string;
+      id: "revenue" | "members" | "attendance" | "collection";
       value: string;
-      change: string;
+      /** Percent change on the previous period; for members, how many are new this period. */
+      change: number;
       icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
       color: string;
     }>
@@ -435,36 +433,30 @@ export default function Analytics() {
 
       setAnalyticsStats([
         {
-          name: "Total Revenue",
+          id: "revenue",
           value: formatCurrency(currentRevenue),
-          change: `${revenueChange >= 0 ? "+" : ""}${revenueChange.toFixed(
-            1,
-          )}% vs previous period`,
+          change: revenueChange,
           icon: FiDollarSign,
           color: "bg-green-500",
         },
         {
-          name: "Active Members",
+          id: "members",
           value: activeMembers.toLocaleString(),
-          change: `${newMembersThisPeriod} new this period`,
+          change: newMembersThisPeriod,
           icon: FiUsers,
           color: "bg-blue-500",
         },
         {
-          name: "Class Attendance",
+          id: "attendance",
           value: `${attendanceRate(currentBookings).toFixed(1)}%`,
-          change: `${attendanceChange >= 0 ? "+" : ""}${attendanceChange.toFixed(
-            1,
-          )}% vs previous period`,
+          change: attendanceChange,
           icon: FiCalendar,
           color: "bg-purple-500",
         },
         {
-          name: "Collection Rate",
+          id: "collection",
           value: `${collectionRate(invoicesInRange).toFixed(1)}%`,
-          change: `${collectionChange >= 0 ? "+" : ""}${collectionChange.toFixed(
-            1,
-          )}% vs previous period`,
+          change: collectionChange,
           icon: FiCheckCircle,
           color: "bg-yellow-500",
         },
@@ -897,77 +889,42 @@ export default function Analytics() {
     }
   };
 
+  // An insight's stored action (English, from the database) and the screen it opens.
+  // Anything else gets no button rather than one that does nothing.
+  const INSIGHT_ACTIONS: Record<string, { label: string; path: string }> = React.useMemo(
+    () => ({
+      "Create Task": { label: t("analytics.insightActions.createTask"), path: "/dashboard/tasks" },
+      "View Members": { label: t("analytics.insightActions.viewMembers"), path: "/dashboard/members" },
+      "Create Campaign": { label: t("analytics.insightActions.contactMembers"), path: "/dashboard/members" },
+      "Schedule Class": { label: t("analytics.insightActions.scheduleClass"), path: "/dashboard/classes" },
+      "Create Package": { label: t("analytics.insightActions.createPackage"), path: "/dashboard/plans" },
+    }),
+    [t],
+  );
+
   const uiInsights = React.useMemo(
     () =>
       insights.map((insight) => ({
         id: insight.id,
         title: insight.title,
-        description: insight.description ?? "No description available.",
+        description: insight.description ?? "",
         priority: mapInsightPriority(insight.priority),
-        impact: insight.impact ?? insight.potential ?? "N/A",
-        action: insight.action ?? "Review",
+        impact: insight.impact ?? insight.potential ?? undefined,
+        actionLabel: insight.action ? INSIGHT_ACTIONS[insight.action]?.label : undefined,
+        action: insight.action ?? "",
         category: mapInsightCategory(insight.insight_type),
       })),
-    [insights],
+    [insights, INSIGHT_ACTIONS],
   );
 
-  const handleInsightAction = (id: string, action: string) => {
-    const label = action || id;
-    switch (action) {
-      case "Create Task":
-        toast.success(i18n.t("toasts.openingTask"));
-        break;
-      case "Create Campaign":
-        toast.success(i18n.t("toasts.openingCampaign"));
-        break;
-      case "View Members":
-        toast.success(i18n.t("toasts.openingMembers"));
-        navigate("/dashboard/members");
-        break;
-      case "Schedule Class":
-        toast.success(i18n.t("toasts.openingScheduling"));
-        break;
-      case "Create Package":
-        toast.success(i18n.t("toasts.openingPackage"));
-        break;
-      default:
-        toast(`Action: ${label}`);
-    }
+  const handleInsightAction = (action: string) => {
+    const target = INSIGHT_ACTIONS[action];
+    if (target) navigate(target.path);
   };
 
-  const showToast = (type: "success" | "error" | "info", message: string) => {
-    if (type === "success") {
-      toast.success(message);
-      return;
-    }
-    if (type === "error") {
-      toast.error(message);
-      return;
-    }
-    toast(message);
-  };
-
-  // ExportReportModal and ShareReportModal already show their own success
-  // toast before calling onSuccess (real export / real clipboard copy), so
-  // these two intentionally don't toast again here - they're just the
-  // modal-close completion hook.
+  // ExportReportModal shows its own success toast before calling onSuccess, so
+  // this is only the modal-close completion hook.
   const handleExportReport = async () => {};
-
-  // ScheduleReportModal already surfaces its own honest result (including
-  // the "automatic delivery isn't set up yet" caveat) as an in-modal
-  // alert - a toast here claiming success would just restate it minus the
-  // caveat, or contradict it outright on failure.
-  const handleScheduleReport = async () => {};
-
-  const handleShareReport = async () => {};
-
-  const handlePrintReport = async () => {
-    try {
-      showToast("success", "Report sent to printer!");
-    } catch (error) {
-      showToast("error", "Failed to print report");
-    }
-  };
 
   const closeModal = (modalName: keyof typeof modalState) => {
     setModalState((prev) => ({ ...prev, [modalName]: false }));
@@ -1015,7 +972,16 @@ export default function Analytics() {
               </div>
             ) : (
               <StatStrip
-                items={analyticsStats.map((stat) => ({ label: stat.name, value: stat.value, detail: stat.change }))}
+                items={analyticsStats.map((stat) => ({
+                  label: t(`analytics.kpi.${stat.id}`),
+                  value: stat.value,
+                  detail:
+                    stat.id === "members"
+                      ? t("analytics.kpi.newThisPeriod", { count: stat.change })
+                      : t("analytics.kpi.vsPreviousPeriod", {
+                          change: `${stat.change >= 0 ? "+" : ""}${stat.change.toFixed(1)}`,
+                        }),
+                }))}
               />
             )}
 
@@ -1088,33 +1054,21 @@ export default function Analytics() {
         );
 
       case "classes":
+        // The same session analytics as on the Classes page's Analytics tab (it reads
+        // its own data); this tab used to be an empty "coming soon" placeholder.
         return (
-          <div className="space-y-6">
-            {loading ? (
+          <React.Suspense
+            fallback={
               <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-400 ${isRTL ? 'mr-3 ml-0' : ''}`}>Loading class analytics...</p>
+                  <p className={`ml-3 text-gray-600 dark:text-gray-400 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingClassAnalytics")}</p>
                 </div>
               </div>
-            ) : (
-              <div className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-12 ${isRTL ? 'text-right' : 'text-center'}`}>
-                <FiCalendar className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
-                <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.classAnalytics")}
-                </h3>
-                <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.classAnalyticsContent")}
-                </p>
-                <button
-                  onClick={() => fetchDashboardData()}
-                  className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                >
-                  {t("analytics.refreshData")}
-                </button>
-              </div>
-            )}
-          </div>
+            }
+          >
+            <ClassAnalyticsTab classes={[]} />
+          </React.Suspense>
         );
 
       case "insights":
@@ -1127,16 +1081,16 @@ export default function Analytics() {
               {loading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-300 ${isRTL ? 'mr-3 ml-0' : ''}`}>Loading insights...</p>
+                  <p className={`ml-3 text-gray-600 dark:text-gray-300 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingInsights")}</p>
                 </div>
               ) : uiInsights.length === 0 ? (
                 <div className={`py-12 ${isRTL ? 'text-right' : 'text-center'}`}>
                   <FiTarget className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
                   <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                    No Insights Available
+                    {t("analytics.noInsightsTitle")}
                   </h3>
                   <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                    We&apos;re analyzing your data. Insights will appear here once we have enough information.
+                    {t("analytics.noInsightsBody")}
                   </p>
                   <button
                     onClick={() => {
@@ -1151,10 +1105,7 @@ export default function Analytics() {
               ) : (
                 <SmartInsightCards
                   insights={uiInsights}
-                  onActionClick={(insight) =>
-                    handleInsightAction(insight.id, insight.action)
-                  }
-                  isPro={isPro}
+                  onActionClick={(insight) => handleInsightAction(insight.action ?? "")}
                 />
               )}
             </div>
@@ -1221,8 +1172,9 @@ export default function Analytics() {
             </select>
           </div>
 
-          {/* Branch Filter */}
+          {/* Branch Filter (a trainer's business has no branches) */}
           <div className="flex items-center gap-2">
+            {!isTrainer && (
             <select
               aria-label={t("common.filter")}
               value={filters.branch}
@@ -1232,13 +1184,14 @@ export default function Analytics() {
               className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             >
-              <option value="all">All Branches</option>
+              <option value="all">{t("analytics.allBranches")}</option>
               {branchOptions.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
                 </option>
               ))}
             </select>
+            )}
 
             <button
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
@@ -1247,7 +1200,7 @@ export default function Analytics() {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>
@@ -1331,42 +1284,6 @@ export default function Analytics() {
           />
         )}
 
-        {modalState.scheduleReport && (
-          <ScheduleReportModal
-            open={modalState.scheduleReport}
-            onClose={() => closeModal("scheduleReport")}
-            onSuccess={handleScheduleReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.shareReport && (
-          <ShareReportModal
-            open={modalState.shareReport}
-            onClose={() => closeModal("shareReport")}
-            onSuccess={handleShareReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.printReport && (
-          <PrintReportModal
-            open={modalState.printReport}
-            onClose={() => closeModal("printReport")}
-            onSuccess={handlePrintReport}
-            isPro={isPro}
-          />
-        )}
-
-        {modalState.viewDetails && (
-          <ViewDetailsModal
-            open={modalState.viewDetails}
-            onClose={() => closeModal("viewDetails")}
-            section={viewDetailsData.section}
-            data={viewDetailsData.data}
-            dateRange={filters.dateRange}
-          />
-        )}
       </AnimatePresence>
 
       {/* Filter Modal */}

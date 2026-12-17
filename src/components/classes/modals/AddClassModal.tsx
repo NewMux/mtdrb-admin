@@ -18,6 +18,7 @@ import { toast } from "react-hot-toast";
 import { SmartButton } from "../../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
+import { useBusinessKind } from "../../../hooks/useBusinessKind";
 
 interface AddClassModalProps {
   isOpen: boolean;
@@ -77,6 +78,14 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
     saveClass,
     createRoom,
   } = useSmartClassModal({ isPro });
+
+  // A personal trainer's own business has one coach: them. Fill it in, as MTDRB Go does.
+  const { isTrainer } = useBusinessKind();
+  useEffect(() => {
+    if (isTrainer && trainers.length === 1 && !formData.trainer_id) {
+      setFormData((prev) => (prev.trainer_id ? prev : { ...prev, trainer_id: trainers[0].id }));
+    }
+  }, [isTrainer, trainers, formData.trainer_id]);
 
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomCapacity, setNewRoomCapacity] = useState(10);
@@ -197,16 +206,16 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
   };
 
   const classTypes = [
-    { value: "yoga", label: "Yoga" },
-    { value: "pilates", label: "Pilates" },
-    { value: "hiit", label: "HIIT" },
-    { value: "strength", label: "Strength Training" },
-    { value: "cardio", label: "Cardio" },
-    { value: "spinning", label: "Spinning" },
-    { value: "zumba", label: "Zumba" },
-    { value: "boxing", label: "Boxing" },
-    { value: "martial-arts", label: "Martial Arts" },
-    { value: "dance", label: "Dance" },
+    { value: "yoga", label: t("classes.form.types.yoga") },
+    { value: "pilates", label: t("classes.form.types.pilates") },
+    { value: "hiit", label: t("classes.form.types.hiit") },
+    { value: "strength", label: t("classes.form.types.strength") },
+    { value: "cardio", label: t("classes.form.types.cardio") },
+    { value: "spinning", label: t("classes.form.types.spinning") },
+    { value: "zumba", label: t("classes.form.types.zumba") },
+    { value: "boxing", label: t("classes.form.types.boxing") },
+    { value: "martial-arts", label: t("classes.form.types.martial-arts") },
+    { value: "dance", label: t("classes.form.types.dance") },
   ];
 
   const recurrenceOptions = [
@@ -326,7 +335,7 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
               name="name"
               value={formData.name}
               onChange={handleInputChange}
-              placeholder="e.g., Morning Yoga Flow"
+              placeholder={t("classes.form.namePlaceholder")}
               error={getError("name")}
               required
               aria-label={t("classes.className")}
@@ -488,7 +497,7 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
             >
               <FiAlertTriangle className="h-4 w-4" />
               <span className="text-sm">
-                End time must be after start time
+                {t("classes.form.endAfterStart")}
               </span>
             </motion.div>
           )}
@@ -503,7 +512,7 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
               <div className="flex items-center space-x-2 mb-3">
                 <FiTrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span className="text-sm font-medium text-blue-900 dark:text-blue-300">
-                  Popular Time Slots
+                  {t("classes.form.popularTimes")}
                 </span>
                 <div className="flex items-center space-x-1 bg-blue-100 px-2 py-1 rounded-full">
                   <FiStar className="h-3 w-3 text-blue-600 dark:text-blue-400" />
@@ -573,7 +582,7 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
             <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
               <FiCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
               <span className="text-sm text-green-700 dark:text-green-300">
-                Available spots: {formData.capacity}
+                {t("classes.form.availableSpots", { count: formData.capacity })}
               </span>
             </div>
           </div>

@@ -18,6 +18,7 @@ import {
 import { SmartButton } from "../../ui/DesignSystem";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useTranslation } from "react-i18next";
 // Removed mock data - using real data from Supabase
 
 interface AddTaskModalProps {
@@ -81,6 +82,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
   >([]);
 
   const { tenantId } = useAuth();
+  const { t } = useTranslation();
   const { createTask, smartSuggestions } =
     useSmartTaskModal({
       isPro,
@@ -145,15 +147,15 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
     const newErrors: Array<{ field: string; message: string }> = [];
 
     if (!data.title.trim()) {
-      newErrors.push({ field: "title", message: "Task title is required" });
+      newErrors.push({ field: "title", message: t("tasks.form.titleRequired") });
     }
 
     if (!data.type) {
-      newErrors.push({ field: "type", message: "Task type is required" });
+      newErrors.push({ field: "type", message: t("tasks.form.typeRequired") });
     }
 
     if (!data.priority) {
-      newErrors.push({ field: "priority", message: "Priority is required" });
+      newErrors.push({ field: "priority", message: t("tasks.form.priorityRequired") });
     }
 
     setErrors(newErrors);
@@ -198,21 +200,21 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
   };
 
   const taskTypes = [
-    { value: "onboarding", label: "Member Onboarding" },
-    { value: "class_setup", label: "Class Setup" },
-    { value: "maintenance", label: "Equipment Maintenance" },
-    { value: "cleaning", label: "Facility Cleaning" },
-    { value: "equipment_check", label: "Equipment Check" },
-    { value: "member_support", label: "Member Support" },
-    { value: "admin", label: "Administrative" },
-    { value: "custom", label: "Custom Task" },
+    { value: "onboarding", label: t("tasks.form.types.onboarding") },
+    { value: "class_setup", label: t("tasks.form.types.class_setup") },
+    { value: "maintenance", label: t("tasks.form.types.maintenance") },
+    { value: "cleaning", label: t("tasks.form.types.cleaning") },
+    { value: "equipment_check", label: t("tasks.form.types.equipment_check") },
+    { value: "member_support", label: t("tasks.form.types.member_support") },
+    { value: "admin", label: t("tasks.form.types.admin") },
+    { value: "custom", label: t("tasks.form.types.custom") },
   ];
 
   const priorityOptions = [
-    { value: "low", label: "Low Priority" },
-    { value: "medium", label: "Medium Priority" },
-    { value: "high", label: "High Priority" },
-    { value: "urgent", label: "Urgent" },
+    { value: "low", label: t("tasks.form.priorities.low") },
+    { value: "medium", label: t("tasks.form.priorities.medium") },
+    { value: "high", label: t("tasks.form.priorities.high") },
+    { value: "urgent", label: t("tasks.form.priorities.urgent") },
   ];
 
   const staffOptions: Array<{ value: string; label: string }> = staff.map(
@@ -245,7 +247,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
         {errors.length > 0 && (
           <div className="flex items-center space-x-1 text-sm text-orange-600">
             <FiAlertTriangle className="h-4 w-4" />
-            <span>{errors.length} validation errors</span>
+            <span>{t("tasks.form.errors", { count: errors.length })}</span>
           </div>
         )}
       </div>
@@ -255,7 +257,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
           onClick={onClose}
           disabled={loading}
         >
-          Cancel
+          {t("common.cancel")}
         </SmartButton>
         <SmartButton
           variant="primary"
@@ -264,7 +266,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
           disabled={!isFormValid || loading}
           className="bg-blue-600 hover:bg-blue-700"
         >
-          {loading ? "Creating Task..." : "Create Task"}
+          {loading ? t("tasks.form.creating") : t("tasks.form.create")}
         </SmartButton>
       </div>
     </>
@@ -274,8 +276,8 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
     <UnifiedModal
       isOpen={open}
       onClose={onClose}
-      title="Add New Task"
-      subtitle="Create a new task with smart automation"
+      title={t("tasks.form.title")}
+      subtitle={t("tasks.form.subtitle")}
       footer={footer}
       maxWidth="4xl"
       slideFrom="right"
@@ -297,7 +299,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
             <div className="flex items-center space-x-2 mb-3">
               <FiZap className="h-5 w-5 text-purple-600 dark:text-purple-400" />
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                Smart Recommendations
+                {t("tasks.form.recommendations")}
               </h3>
               <div className="flex items-center space-x-1 bg-purple-100 px-2 py-1 rounded-full">
                 <FiStar className="h-3 w-3 text-purple-600" />
@@ -328,31 +330,31 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
         <section className="space-y-6">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Task Details
+              {t("tasks.form.details")}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AppleInput
-              label="Task Title"
+              label={t("tasks.form.taskTitle")}
               name="title"
               value={formData.title}
               onChange={handleInputChange}
-              placeholder="e.g., Setup new yoga equipment"
+              placeholder={t("tasks.form.titlePlaceholder")}
               error={getError("title")}
               required
-              aria-label="Task title"
+              aria-label={t("tasks.form.taskTitle")}
             />
             <AppleSelect
-              label="Task Type"
+              label={t("tasks.form.type")}
               name="type"
               value={formData.type}
               onChange={handleInputChange}
               required
-              aria-label="Task type"
+              aria-label={t("tasks.form.type")}
               error={getError("type")}
             >
-              <option value="">Select task type</option>
+              <option value="">{t("tasks.form.selectType")}</option>
               {taskTypes.map((type) => (
                 <option key={type.value} value={type.value}>
                   {type.label}
@@ -362,13 +364,13 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </div>
 
           <AppleTextarea
-            label="Description"
+            label={t("tasks.form.description")}
             name="description"
             value={formData.description}
             onChange={handleInputChange}
-            placeholder="Describe the task, requirements, and expected outcomes..."
+            placeholder={t("tasks.form.descriptionPlaceholder")}
             rows={4}
-            aria-label="Task description"
+            aria-label={t("tasks.form.description")}
           />
         </section>
 
@@ -376,18 +378,18 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
         <section className="space-y-6">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Priority & Assignment
+              {t("tasks.form.priorityAndAssignment")}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AppleSelect
-              label="Priority Level"
+              label={t("tasks.form.priority")}
               name="priority"
               value={formData.priority}
               onChange={handleInputChange}
               required
-              aria-label="Priority level"
+              aria-label={t("tasks.form.priority")}
               error={getError("priority")}
             >
               {priorityOptions.map((priority) => (
@@ -397,14 +399,14 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
               ))}
             </AppleSelect>
             <AppleSelect
-              label="Assigned To"
+              label={t("tasks.form.assignedTo")}
               name="assignedTo"
               value={formData.assignedTo}
               onChange={handleInputChange}
-              aria-label="Assigned to"
+              aria-label={t("tasks.form.assignedTo")}
               error={getError("assignedTo")}
             >
-              <option value="">Select staff member</option>
+              <option value="">{t("tasks.form.selectStaff")}</option>
               {staffOptions.map((staff) => (
                 <option key={staff.value} value={staff.value}>
                   {staff.label}
@@ -422,7 +424,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
             >
               <FiInfo className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <span className="text-sm text-blue-700 dark:text-blue-300">
-                Priority auto-set to {formData.priority} based on task type
+                {t("tasks.form.priorityAutoSet", { priority: t(`tasks.form.priorities.${formData.priority}`) })}
               </span>
             </motion.div>
           )}
@@ -432,38 +434,38 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
         <section className="space-y-6">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Schedule & Organization
+              {t("tasks.form.scheduleAndOrganization")}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <AppleInput
-              label="Due Date"
+              label={t("tasks.form.dueDate")}
               name="dueDate"
               type="date"
               value={formData.dueDate}
               onChange={handleInputChange}
-              aria-label="Due date"
+              aria-label={t("tasks.form.dueDate")}
               error={getError("dueDate")}
               min={new Date().toISOString().split("T")[0]}
             />
             <AppleInput
-              label="Estimated Hours"
+              label={t("tasks.form.estimatedHours")}
               name="estimatedHours"
               type="number"
               value={formData.estimatedHours.toString()}
               onChange={handleInputChange}
-              aria-label="Estimated hours"
+              aria-label={t("tasks.form.estimatedHours")}
               error={getError("estimatedHours")}
               min="1"
             />
             <AppleInput
-              label="Tags"
+              label={t("tasks.form.tags")}
               name="tags"
               value={formData.tags}
               onChange={handleInputChange}
-              placeholder="maintenance, equipment, urgent"
-              aria-label="Tags"
+              placeholder={t("tasks.form.tagsPlaceholder")}
+              aria-label={t("tasks.form.tags")}
               error={getError("tags")}
             />
           </div>
@@ -474,7 +476,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
           <section className="space-y-6">
             <div className="flex items-center gap-3">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Recent Similar Tasks
+              {t("tasks.form.recent")}
             </h3>
             </div>
 
@@ -491,7 +493,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
                     </span>
                   </div>
                   <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {task.type}
+                    {t(`tasks.form.types.${task.type}`, { defaultValue: task.type })}
                   </span>
                 </div>
               ))}

@@ -9,12 +9,14 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard/billing", name: "Billing" },
   { path: "/dashboard/pos", name: "Point of sale" },
   { path: "/dashboard/analytics", name: "Analytics" },
+  { path: "/dashboard/insights", name: "Insights" },
   { path: "/dashboard/plans", name: "Plans" },
   { path: "/dashboard/tasks", name: "Tasks" },
   { path: "/dashboard/branches", name: "Branches" },
   { path: "/dashboard/settings", name: "Settings" },
   { path: "/dashboard/settings?tab=business", name: "Settings: business" },
   { path: "/dashboard/settings?tab=team", name: "Settings: team" },
+  { path: "/dashboard/settings?tab=marketplace", name: "Settings: marketplace" },
   { path: "/superadmin", name: "Owner console" },
   { path: "/superadmin/tenants", name: "Owner console: gyms" },
 ];
@@ -27,4 +29,6 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/terms", name: "Terms" },
   { path: "/privacy", name: "Privacy" },
   { path: "/refund", name: "Refund policy" },
+  // The demo user is a gym admin, so this shows the "use a personal account" refusal.
+  { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
 ];

@@ -183,10 +183,10 @@ const Attendance: React.FC = () => {
   };
 
   const eventMethodLabel = (event: AttendanceEventView) =>
-    methodOptions.find((option) => option.value === event.method)?.label || event.method;
+    t(`attendance.methods.${event.method}.label`, { defaultValue: event.method });
 
   const connectorState = snapshot?.connectors.length
-    ? `${snapshot.connectors.filter((connector) => connector.status === "active").length} active`
+    ? t("attendance.activeConnectors", { count: snapshot.connectors.filter((connector) => connector.status === "active").length })
     : t("attendance.noConnectors", "No vendor connectors yet");
 
   if (loading) {
@@ -280,7 +280,7 @@ const Attendance: React.FC = () => {
                 className="mt-2 w-full rounded-xl border border-gray-200 bg-white ps-4 pe-9 py-3 text-sm text-gray-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-sky-900/30"
               >
                 {methodOptions.map((option, index) => (
-                  <option key={`${option.value}-${index}`} value={option.value}>{option.label} — {option.description}</option>
+                  <option key={`${option.value}-${index}`} value={option.value}>{t(`attendance.methods.${option.value}.label`)} — {t(`attendance.methods.${option.value}.description`)}</option>
                 ))}
               </select>
             </label>

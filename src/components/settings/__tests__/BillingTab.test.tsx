@@ -113,6 +113,21 @@ describe("subscription card", () => {
     expect(fetchBillingOverview).not.toHaveBeenCalled();
   });
 
+  it("points an App Store subscription to Apple: no price, card, invoices or cancel button, no billing call", () => {
+    show({ tier: "pro", paymentProvider: "apple", amount: 7.5, currency: "BHD" });
+    expect(screen.getByText(/^app store$/i, { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText(/billed by apple/i)).toBeInTheDocument();
+    // A gym's App Store plan is the one plan, with every location.
+    expect(screen.getByRole("heading", { name: "MTDRB Gym" })).toBeInTheDocument();
+    expect(screen.getByText("Every location included")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /add locations/i })).toBeNull();
+    expect(screen.queryByText(/per month/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^cancel$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /upgrade/i })).toBeNull();
+    expect(screen.queryByText(/payment method/i)).toBeNull();
+    expect(fetchBillingOverview).not.toHaveBeenCalled();
+  });
+
   it("shows only the plan to someone who is not the admin, and never asks for card details", () => {
     show({}, { isAdmin: false });
     expect(screen.getByText(/only your gym's admin can see billing details/i)).toBeInTheDocument();

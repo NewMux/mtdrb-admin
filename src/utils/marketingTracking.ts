@@ -1,7 +1,8 @@
 export type MarketingEventName =
   | "marketing_attribution_captured"
   | "trial_cta_click"
-  | "demo_cta_click";
+  | "demo_cta_click"
+  | "app_store_click";
 
 type MarketingAttribution = {
   utm_source?: string;

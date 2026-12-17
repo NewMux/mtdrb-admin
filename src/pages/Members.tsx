@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiPlus,
@@ -9,6 +10,7 @@ import {
   FiUserPlus,
   FiActivity,
   FiBarChart2,
+  FiInbox,
   FiUpload,
   FiStar,
   FiClock,
@@ -36,6 +38,8 @@ import {
   AssignTrainerModal,
 } from "../components/members/modals";
 import { assignMemberPlan } from "../api/membershipPlans";
+import { ownerTrainerId } from "../api/trainerBusiness";
+import { useBusinessKind } from "../hooks/useBusinessKind";
 import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 
 // Import hooks
@@ -45,6 +49,7 @@ import { useSmartMemberModal } from "../hooks/useSmartMemberModal";
 import TabFallback from "../components/ui/TabFallback";
 // The charts (and the charting library) are fetched when the analytics tab is first opened.
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
+const RequestsTab = React.lazy(() => import("../components/members/tabs/RequestsTab"));
 import { usePermissions } from "../hooks/usePermissions";
 import { type Member } from "../types/member";
 import type { Database, Json } from "../types/supabase";
@@ -98,7 +103,10 @@ const Members: React.FC = () => {
   usePageThemeContext();
   const { isRTL } = useRTL();
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = React.useState("dashboard");
+  // The top bar's search arrives as ?search=…: open the list with it.
+  const [searchParams] = useSearchParams();
+  const searchFromUrl = searchParams.get("search");
+  const [activeTab, setActiveTab] = React.useState(searchFromUrl ? "list" : "dashboard");
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
 
@@ -107,11 +115,17 @@ const Members: React.FC = () => {
   const [members, setMembers] = React.useState<TableMember[]>([]);
   const [recentMembers, setRecentMembers] = React.useState<TableMember[]>([]);
   const [totalMembers, setTotalMembers] = React.useState(0);
-  const [searchTerm, setSearchTerm] = React.useState("");
+  const [searchTerm, setSearchTerm] = React.useState(searchFromUrl ?? "");
+  React.useEffect(() => {
+    if (searchFromUrl === null) return;
+    setSearchTerm(searchFromUrl);
+    setActiveTab("list");
+  }, [searchFromUrl]);
   const [search, setSearch] = React.useState("");
   const [selectedFilter, setSelectedFilter] = React.useState<MemberFilter>("all");
   const [loading, setLoading] = React.useState(true);
   const { tenantId } = useAuth();
+  const { isTrainer } = useBusinessKind();
   const [stats, setStats] = React.useState({
     total: 0,
     active: 0,
@@ -378,7 +392,7 @@ const Members: React.FC = () => {
   // Export members function
   const handleExportMembers = React.useCallback(async () => {
     if (!tenantId) {
-      showError("Error", "No tenant ID found");
+      showError(t("common.error"), t("toasts.noTenantSignIn"));
       return;
     }
 
@@ -413,7 +427,7 @@ const Members: React.FC = () => {
       console.error("Export failed:", error);
       showError(
         t("members.exportFailed"),
-        `${t("members.failedToExport")}: ${error instanceof Error ? error.message : "Unknown error"}`,
+        `${t("members.failedToExport")}: ${error instanceof Error ? error.message : t("common.unknown")}`,
       );
     }
   }, [tenantId, showSuccess, showError, t]);
@@ -499,6 +513,7 @@ const Members: React.FC = () => {
     { id: "dashboard", name: t("members.dashboard"), icon: FiUsers },
     { id: "list", name: t("members.memberList"), icon: FiUserPlus },
     { id: "analytics", name: t("members.analytics"), icon: FiBarChart2 },
+    { id: "requests", name: t("customers.requests.tab"), icon: FiInbox },
   ];
   const tabs = allTabs.filter((tab) => tab.id !== "analytics" || canUseAnalytics);
 
@@ -518,10 +533,10 @@ const Members: React.FC = () => {
           openEditMemberModal(originalMember);
         }
       } catch (error) {
-        showError("Error", "Failed to open edit modal. Please try again.");
+        showError(t("common.error"), t("toasts.memberOpenFailed"));
       }
     },
-    [openEditMemberModal, showError, findLoadedMember],
+    [openEditMemberModal, showError, findLoadedMember, t],
   );
 
   const handleDeleteMember = React.useCallback(
@@ -532,10 +547,10 @@ const Members: React.FC = () => {
           openDeleteMemberModal(originalMember);
         }
       } catch (error) {
-        showError("Error", "Failed to open delete modal. Please try again.");
+        showError(t("common.error"), t("toasts.memberOpenFailed"));
       }
     },
-    [openDeleteMemberModal, showError, findLoadedMember],
+    [openDeleteMemberModal, showError, findLoadedMember, t],
   );
 
   const handleViewMember = React.useCallback(
@@ -546,10 +561,10 @@ const Members: React.FC = () => {
           openViewProfileModal(originalMember);
         }
       } catch (error) {
-        showError("Error", "Failed to open profile modal. Please try again.");
+        showError(t("common.error"), t("toasts.memberOpenFailed"));
       }
     },
-    [openViewProfileModal, showError, findLoadedMember],
+    [openViewProfileModal, showError, findLoadedMember, t],
   );
 
   const handleAssignTrainer = React.useCallback(
@@ -560,13 +575,10 @@ const Members: React.FC = () => {
           openAssignTrainerModal(originalMember);
         }
       } catch (error) {
-        showError(
-          "Error",
-          "Failed to open trainer assignment modal. Please try again.",
-        );
+        showError(t("common.error"), t("toasts.memberOpenFailed"));
       }
     },
-    [openAssignTrainerModal, showError, findLoadedMember],
+    [openAssignTrainerModal, showError, findLoadedMember, t],
   );
 
   const [planMember, setPlanMember] = React.useState<{ id: string; name: string; planEnd: string } | null>(null);
@@ -583,20 +595,17 @@ const Members: React.FC = () => {
           openCancelMembershipModal(originalMember);
         }
       } catch (error) {
-        showError(
-          "Error",
-          "Failed to open cancel membership modal. Please try again.",
-        );
+        showError(t("common.error"), t("toasts.memberOpenFailed"));
       }
     },
-    [openCancelMembershipModal, showError, findLoadedMember],
+    [openCancelMembershipModal, showError, findLoadedMember, t],
   );
 
   // Handle adding a new member
   const handleAddMember = React.useCallback(
     async (memberData: Omit<Member, "id">) => {
       if (!tenantId) {
-        showError("Error", "No tenant ID found. Please log in again.");
+        showError(t("common.error"), t("toasts.noTenantSignIn"));
         return;
       }
 
@@ -620,7 +629,11 @@ const Members: React.FC = () => {
           membership_status: memberData.membership_status || "active",
           join_date: memberData.start_date || memberData.join_date || toLocalDateString(new Date()),
           expiry_date: memberData.end_date || memberData.expiry_date || null,
-          trainer_id: memberData.assigned_trainer_id || memberData.trainer_id || null,
+          // A trainer's client is coached by the trainer, as in MTDRB Go.
+          trainer_id:
+            memberData.assigned_trainer_id ||
+            memberData.trainer_id ||
+            (isTrainer ? await ownerTrainerId(tenantId) : null),
           metadata: {
             gender: memberData.gender || "Other",
             fitness_level: memberData.fitness_level || "Beginner",
@@ -677,23 +690,20 @@ const Members: React.FC = () => {
         // Success - refresh members list and show toast
         setRefreshKey((prev) => prev + 1);
         if (planError) {
-          showError("Plan not applied", t("membershipPlans.planAddedFailed", { message: planError }));
+          showError(t("toasts.planNotAppliedTitle"), t("membershipPlans.planAddedFailed", { message: planError }));
         } else {
-          showSuccess("Success", `Member ${firstName} ${lastName} added successfully!`);
+          showSuccess(t("common.success"), t("toasts.memberAdded", { name: `${firstName} ${lastName}`.trim() }));
         }
         handleAddMemberSuccess();
       } catch (error: unknown) {
         console.error("Failed to add member:", error);
         const message = error instanceof Error ? error.message : undefined;
-        showError(
-          "Error",
-          message || "Failed to add member. Please try again.",
-        );
+        showError(t("common.error"), message || t("toasts.memberAddFailed"));
       } finally {
         setModalLoading(false);
       }
     },
-    [tenantId, setModalLoading, showSuccess, showError, handleAddMemberSuccess, t],
+    [tenantId, isTrainer, setModalLoading, showSuccess, showError, handleAddMemberSuccess, t],
   );
 
   // Handle saving an edited member (persists EditMemberModal's form data)
@@ -742,17 +752,17 @@ const Members: React.FC = () => {
         if (error) throw error;
 
         setRefreshKey((prev) => prev + 1);
-        showSuccess("Success", "Member updated successfully!");
+        showSuccess(t("common.success"), t("toasts.memberUpdated"));
         handleEditMemberSuccess();
       } catch (error: unknown) {
         console.error("Failed to update member:", error);
         const message = error instanceof Error ? error.message : undefined;
-        showError("Error", message || "Failed to update member. Please try again.");
+        showError(t("common.error"), message || t("toasts.memberUpdateFailed"));
       } finally {
         setModalLoading(false);
       }
     },
-    [setModalLoading, showSuccess, showError, handleEditMemberSuccess],
+    [setModalLoading, showSuccess, showError, handleEditMemberSuccess, t],
   );
 
   // Handle confirming a member deletion
@@ -771,17 +781,17 @@ const Members: React.FC = () => {
         if (error) throw error;
 
         setRefreshKey((prev) => prev + 1);
-        showSuccess("Success", `${member.name || "Member"} deleted successfully!`);
+        showSuccess(t("common.success"), t("toasts.memberDeleted", { name: member.name || t("toasts.memberFallbackName") }));
         handleDeleteMemberSuccess();
       } catch (error: unknown) {
         console.error("Failed to delete member:", error);
         const message = error instanceof Error ? error.message : undefined;
-        showError("Error", message || "Failed to delete member. Please try again.");
+        showError(t("common.error"), message || t("toasts.memberDeleteFailed"));
       } finally {
         setModalLoading(false);
       }
     },
-    [setModalLoading, showSuccess, showError, handleDeleteMemberSuccess],
+    [setModalLoading, showSuccess, showError, handleDeleteMemberSuccess, t],
   );
 
   // Handle saving a trainer assignment (or removal, when trainerId is "") for a member
@@ -801,25 +811,31 @@ const Members: React.FC = () => {
 
         setRefreshKey((prev) => prev + 1);
         showSuccess(
-          "Success",
+          t("common.success"),
           trainerId
-            ? `Trainer assigned to ${member.name || "member"} successfully!`
-            : `Trainer removed from ${member.name || "member"}.`,
+            ? t("toasts.trainerAssigned", { name: member.name || t("toasts.memberFallbackName") })
+            : t("toasts.trainerUnassigned", { name: member.name || t("toasts.memberFallbackName") }),
         );
         handleAssignTrainerSuccess();
       } catch (error: unknown) {
         console.error("Failed to assign trainer:", error);
         const message = error instanceof Error ? error.message : undefined;
-        showError("Error", message || "Failed to assign trainer. Please try again.");
+        showError(t("common.error"), message || t("toasts.trainerAssignFailed"));
       } finally {
         setModalLoading(false);
       }
     },
-    [setModalLoading, showSuccess, showError, handleAssignTrainerSuccess],
+    [setModalLoading, showSuccess, showError, handleAssignTrainerSuccess, t],
   );
 
   const renderActiveTab = () => {
     switch (activeTab) {
+      case "requests":
+        return (
+          <React.Suspense fallback={<TabFallback />}>
+            <RequestsTab onMembersChanged={() => setRefreshKey((prev) => prev + 1)} />
+          </React.Suspense>
+        );
       case "dashboard":
         return (
           <div className="space-y-6">
@@ -1006,7 +1022,7 @@ const Members: React.FC = () => {
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
-              aria-label="Advanced filters"
+              aria-label={t("trainers.advancedFilters")}
             >
               <FiFilter className="w-4 h-4" />
             </button>

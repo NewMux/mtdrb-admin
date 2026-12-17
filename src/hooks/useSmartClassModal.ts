@@ -1,5 +1,6 @@
 import i18n from "../i18n";
 import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../supabaseClient";
 import { toast } from "react-hot-toast";
 import { toLocalDateString } from "../utils/analyticsRange";
@@ -130,6 +131,8 @@ export const useSmartClassModal = ({
   classId,
   isPro = false,
 }: UseSmartClassModalProps): UseSmartClassModalReturn => {
+  // The gym of the signed-in staff member (from the membership), never user_metadata.
+  const { tenantId: authTenantId } = useAuth();
   const [classData, setClassData] = useState<SmartClass | null>(null);
   const [trainers, setTrainers] = useState<SmartTrainer[]>([]);
   const [rooms, setRooms] = useState<SmartRoom[]>([]);
@@ -230,7 +233,7 @@ export const useSmartClassModal = ({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -262,7 +265,7 @@ export const useSmartClassModal = ({
     } catch (error) {
       console.error("Error fetching trainers:", error);
     }
-  }, []);
+  }, [authTenantId]);
 
   // Fetch rooms
   const fetchRooms = useCallback(async () => {
@@ -270,7 +273,7 @@ export const useSmartClassModal = ({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -306,7 +309,7 @@ export const useSmartClassModal = ({
       console.error("Error fetching rooms:", error);
       setRooms([]);
     }
-  }, []);
+  }, [authTenantId]);
 
   // Create a room (admin-only per RLS; callers should surface the resulting
   // error to non-admins rather than assume this always succeeds)
@@ -316,7 +319,7 @@ export const useSmartClassModal = ({
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return null;
 
-        let tenantId = user.user_metadata?.tenant_id;
+        let tenantId: string | null | undefined = authTenantId;
         if (!tenantId) {
           const { data: membershipData } = await supabase
             .from("memberships")
@@ -349,7 +352,7 @@ export const useSmartClassModal = ({
         return null;
       }
     },
-    [],
+    [authTenantId],
   );
 
   // Check for conflicts
@@ -365,7 +368,7 @@ export const useSmartClassModal = ({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return false;
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -408,7 +411,7 @@ export const useSmartClassModal = ({
       console.error("Error checking conflicts:", error);
       return false;
     }
-  }, []);
+  }, [authTenantId]);
 
   // Generate Smart recommendations using real data
   const generateRecommendations = useCallback(async (classData?: Partial<SmartClass>) => {
@@ -566,7 +569,7 @@ export const useSmartClassModal = ({
         return false;
       }
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -644,7 +647,7 @@ export const useSmartClassModal = ({
     } finally {
       setLoading(false);
     }
-  }, [classId, validateForm]);
+  }, [authTenantId, classId, validateForm]);
 
   // Delete class
   const deleteClass = useCallback(async (): Promise<boolean> => {
@@ -675,7 +678,7 @@ export const useSmartClassModal = ({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return [];
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -710,7 +713,7 @@ export const useSmartClassModal = ({
       console.error("Error fetching popular time slots:", error);
       return [];
     }
-  }, []);
+  }, [authTenantId]);
 
   // Modal management functions
   const openModal = useCallback((modalType: ModalType, classItem?: SmartClass) => {

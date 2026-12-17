@@ -120,7 +120,8 @@ describe("ExtraLocationModal (add)", () => {
     ["an enterprise plan", { planTier: "enterprise" }],
   ])("cannot buy on %s", (_label, over) => {
     open(usage(over));
-    expect(screen.getByText(/can't be added/i)).toBeInTheDocument();
+    // More locations come with MTDRB Gym in MTDRB Go, whose one plan includes every location.
+    expect(screen.getByText(/subscribe to MTDRB Gym in the MTDRB Go app/i)).toBeInTheDocument();
     expect(confirmButton(/add location/i)).toBeNull();
   });
 

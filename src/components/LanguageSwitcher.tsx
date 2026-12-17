@@ -38,7 +38,7 @@ export default function LanguageSwitcher({ forceLight = false }: LanguageSwitche
           : "mac-segmented flex-shrink-0"
       }
       role="group"
-      aria-label="Language"
+      aria-label={i18n.t("common.language")}
     >
       {orderedLangs.map((lang) => {
         const isActive = current === lang.code;

@@ -2,11 +2,41 @@
 
 Project-specific conventions for Claude Code sessions working on this repo.
 
-## Paddle integration
+## Billing: the App Store (Paddle is retired)
 
-Platform subscription billing goes through Paddle Billing (see
-`DEPLOYMENT.md`'s "Payment gateway (Paddle)" section for the full setup).
-When writing or modifying Paddle-related code:
+Everything is sold through Apple in-app purchase in MTDRB Go (`DEPLOYMENT.md`, "Pricing
+and billing"): a trainer's MTDRB Go Pro (monthly or yearly), a gym's one plan, MTDRB Gym
+(bought by the gym's admin in the app; every location and analytics; it also opens this
+dashboard) and a customer's yearly personal tracker subscription. The web has
+no checkout: never add one, and never link from the app to a purchase outside the App
+Store. `apple-subscription-sync` is the only writer of what Apple sold.
+
+## Database migrations
+
+The live database once drifted from this repository (`DEPLOYMENT.md`, "Live database
+drift"): SQL applied there but never committed, and old migrations run out of order, which
+reopened plans and subscriptions to every staff role and broke invoice updates.
+
+- Change the live database only through a migration file committed here first, applied in
+  filename order. Never run DDL in the SQL editor, and never apply SQL that is not in a file.
+- `supabase/tests/live_alignment.test.sql` recreates that drift and checks the repair;
+  keep it passing.
+- `supabase/tests/database_health.test.sql` checks the whole schema: a function that
+  writes (even only `check_rate_limit()`) must be `VOLATILE`, because PostgREST runs
+  `STABLE` functions read-only; every foreign key needs an index; policies use
+  `(SELECT auth.uid())`; one permissive policy per table, role and command; and
+  `platform_subscriptions` has no write policy (`DEPLOYMENT.md`, "Database tests").
+- Live's migration history (`supabase_migrations.schema_migrations`) lists exactly these
+  files, by the version in each filename, so `supabase db push` works. The Supabase MCP
+  server's `apply_migration` records the time it ran instead: after using it, set that
+  row's version to the file's version.
+
+## Paddle integration (retired)
+
+New gyms no longer subscribe through Paddle. Its code (`paddle-*` Edge Functions, the
+Paddle parts of the Billing tab, Starter → Pro, extra locations, cancellation) is only
+for subscriptions it billed before, and every one of those paths is limited to
+`payment_provider = 'paddle'`; build nothing new on it. When touching it:
 
 - Check current Paddle documentation via the `paddle-docs` MCP server
   before suggesting code, if it's connected in this session — the Paddle
@@ -93,26 +123,28 @@ function/table near them:
 - Every `<input>`, `<select>` and icon-only `<button>` needs an accessible name (`aria-label`, or a `<label htmlFor>`; `AppleInput`/`AppleSelect`/`AppleTextarea` link theirs automatically). `AppleSelect` must keep forwarding its ref — react-hook-form's `register()` needs it, and without it Add Invoice and Add Expense cannot be saved.
 - Tables go in an `overflow-x-auto` wrapper, never `overflow-hidden`, so phones can scroll them; row action buttons need at least 24×24 px of hit area. Give the wrapper `relative` when the table contains an `sr-only` element: it is absolutely positioned, escapes the scroller otherwise, and makes the whole page scroll sideways.
 - A flow that needs a database function the demo backend does not imitate gets a stand-in in `src/mocks/` (lazy state, no top-level side effects — `scripts/check-dist-no-mock.mjs` guards the production bundle).
-- User-facing toast text lives in the `toasts` block of `src/i18n.ts` / `src/i18n.ar.ts`; code with no component (hooks, `src/api`, modals) calls `i18n.t("toasts.…")`. Never hard-code English into `toast.*`.
+- User-facing toast text lives in the `toasts` block of `src/i18n.ts` / `src/i18n.ar.ts`; code with no component (hooks, `src/api`, modals) calls `i18n.t("toasts.…")`. Never hard-code English into `toast.*` (or `showSuccess`/`showError`).
+- Every `t("…")` key must exist in both `src/i18n.ts` and `src/i18n.ar.ts`: `src/i18nKeys.test.ts` fails otherwise. Don't lean on a default text in the call (`t("key", "English")`): it shows English on Arabic screens. Text the screens show is never a bare English string; values stored in the database stay in English and only their labels are translated.
 - Build-only packages (Tailwind and its plugins, PostCSS, Vite) stay in `devDependencies`, so `npm audit --omit=dev` reflects what actually ships; it must stay at 0 critical/high.
 
 ## Plan gating
 
 The Starter plan has no analytics; Pro and above do (`src/utils/planFeatures.ts`,
-`canUseAnalytics` from `useSubscription()`). When touching it:
+`canUseAnalytics` from `useSubscription()`). Starter now exists only for gyms Paddle still
+bills: an App Store gym's plan is written as `pro` (it includes analytics). When touching it:
 
 - Gate by calling `planIncludesAnalytics()` / reading `canUseAnalytics`, never by
   comparing `plan_tier` strings in a component. An unknown or missing tier is allowed;
   only `starter` is blocked, and `canUseAnalytics` is false while the plan loads.
-- The Analytics route is wrapped in `AnalyticsGuard` (upgrade page), and the sidebar
-  item and the Analytics tab on Dashboard, Members, Trainers, Billing and Tasks are
-  hidden. A new analytics surface needs the same treatment and a case in
+- The Analytics and Insights routes are wrapped in `AnalyticsGuard` (upgrade page), and
+  their sidebar items and the Analytics tab on Dashboard, Members, Trainers, Billing and
+  Tasks are hidden. A new analytics surface needs the same treatment and a case in
   `e2e/plans.spec.ts`.
 - This is a UI plan boundary, not a security boundary: the data still sits behind the
   ordinary RLS and `has_permission()` rules.
 - In the demo backend, `sessionStorage["mtdrb.demoPlan"]` picks the plan (default
   enterprise); `useDemoPlan()` in `e2e/helpers.ts` sets it for tests.
-- A Starter gym moves to Pro through the `paddle-change-plan` Edge Function (Settings →
+- Only a legacy Paddle Starter gym can move to Pro, through the `paddle-change-plan` Edge Function (Settings →
   Billing; `DEPLOYMENT.md` "Upgrading from Starter to Pro"). It builds the whole item
   list from Paddle's copy of the subscription, so a new add-on item has to be handled
   in `buildProItems` or it will be dropped from the customer's bill. The demo backend
@@ -120,10 +152,108 @@ The Starter plan has no analytics; Pro and above do (`src/utils/planFeatures.ts`
 
 ## Billing tab
 
-Settings → Billing is `components/settings/BillingTab.tsx`. Every button on it has to do
-something real: there is no "Manage plan" (the plan is changed by upgrading, adding
-locations or cancelling), the card is changed on Paddle's hosted page via the link
+Settings → Billing is `components/settings/BillingTab.tsx`. For an App Store plan (`apple`)
+it shows "MTDRB Gym", "Every location included" and the renewal date and says where to
+cancel it (MTDRB Go → Account, or Apple ID settings): nothing on the web can change an
+Apple subscription. For a
+legacy Paddle plan every button has to do something real: there is no "Manage plan" (the
+plan is changed by upgrading, adding locations or cancelling), the card is changed on
+Paddle's hosted page via the link
 `paddle-billing-info` returns, and invoices come from Paddle, not from the gym's own
 `/dashboard/billing` (that screen is the gym's member invoices and has nothing to do with
 this subscription). Card and invoice data is admin-only and read-only; never add a
 write path for it, and keep `paddle-billing-info` returning only what the screen shows.
+
+## Trainers, customer portal and marketplace (MTDRB Go)
+
+MTDRB Go (the iOS app in `mtdrb-go`) shares this backend (`DEPLOYMENT.md`, "MTDRB Go:
+trainers, customer app and marketplace"). When touching it:
+
+- A personal trainer's business is an ordinary tenant with `tenants.kind = 'trainer'`;
+  don't fork tables or RLS for it. The browser can never change `kind`
+  (`tenants_kind_guard`).
+- Customers are auth users with **no** staff membership. They reach data only through the
+  `portal_*` / `marketplace_*` SECURITY DEFINER functions, never by a policy on a tenant
+  table. `members.user_id` is set only by `portal_claim_invite()` and
+  `join_request_accept()` (the `members_user_link_guard` trigger enforces it); never let
+  the browser write it.
+- `marketplace_search()` / `marketplace_profile()` / `marketplace_cities()` are callable by
+  `anon`: anything added to their output is public. Never return member, invoice or contact
+  data from them. Ratings are stars only (no review text) and their average is published
+  from three ratings up (`marketplace_rating_stats`); keep both rules.
+- Listing photos live in the public `marketplace-media` bucket under `listings/<tenant id>/`,
+  and `marketplace_profiles_touch` refuses a `cover_path`/`logo_path` outside that folder.
+- Rep and calorie tracking (`fitness_*` tables) is closed to the browser: customers use the
+  `portal_fitness_*` / `portal_food_*` / `portal_workout_*` functions on their own `auth.uid()`
+  rows, staff use `member_fitness` / `member_workout_*` (trainer tier + `members.manage`). A
+  customer's own log stays private unless they share it with a membership
+  (`fitness_shares`), and a share must follow the app link (`members_fitness_share_cleanup`);
+  never let staff read it without one, and never return it from a `marketplace_*` function.
+  The barcode memory (`portal_food_barcode`) answers from the caller's own entries only;
+  don't make it a shared product catalogue (one person's typed-in figures are not checked),
+  and the app sends only the barcode to Open Food Facts, never who is asking.
+- A trainer's business runs on this dashboard too (`DEPLOYMENT.md`, "Personal trainers on
+  the web"). Its words come from the overlay in `src/businessWording.ts`: add an entry when a
+  screen a trainer sees says member, class, plan or gym. A gym's own pages are wrapped in
+  `GymOnly`, mirroring the app's `accessFor` (`trainers` and `checkIn` are gym-only); keep the
+  two in step. Opening the dashboard never makes a business for an account that didn't sign
+  up here as a gym: trainers, customers' MTDRB Go accounts and anyone else go to `/welcome`
+  (`setupKindFor()`).
+- Gym staff can run their gym from the app's business side. The app mirrors this
+  dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
+  keep the two in step when a guard or permission changes here, and remember the app
+  hiding something is not the protection - RLS and `has_permission()` are. A gym's plan
+  is sold in the app to the gym's admin only (`/setup/subscribe`, MTDRB Gym, one product:
+  every location and analytics); other staff of a gym without a plan see
+  `/setup/inactive`, which sells nothing.
+- Communities (`communities`, `community_*` tables) belong to app accounts, not tenants:
+  never key them to a tenant or reach them through tenant RLS or `marketplace_*`. They
+  are not a chat; keep members to reactions and joining events (only owners and admins
+  post). Members never see each other's names, only counts; admins see names through
+  `community_members_list` / `community_event_people`. Keep every table closed and
+  every `community_*` function off anon, and keep the report, remove-and-ban and leave
+  paths working (App Store guideline 1.2 requires them for user-generated content).
+- Progress (`portal_progress`, `fitness_badges`, `fitness_goal_weeks`) and community
+  challenges (`community_challenge_*`) reward showing up: logging days, workouts,
+  records, goals, events and challenges. Never reward eating less or a calorie figure,
+  never take XP away for missing a day, and never let XP, badges or streaks be bought,
+  spent or exchanged (App Store guideline 3.1.1). Keep XP worked out from the log, with
+  its daily caps and the 7-day entry window, rather than stored as a balance (levels
+  reset each season; lifetime XP, badges and records never do). A
+  challenge leaderboard shows only the opted-in count, and a name only when
+  `show_name` is on, for admins too; never return the log behind it.
+- Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
+  `portal_meal_*`): the database works an entry's totals out from its ingredients, so
+  never accept totals from the app for an ingredient entry. The ingredient memory
+  (`portal_ingredient_recents`) answers from the caller's own entries and meals only, like
+  the barcode memory; the common-foods list is fixed reference data in the app, never
+  filled from what people type.
+- The app is in English and Arabic (right to left) for the six Gulf countries. Every
+  sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
+  its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English
+  that is not wrapped or has no Arabic. Values the app stores stay in English (expense
+  categories are shared with this dashboard); translate only their labels.
+- The AI connector (`supabase/functions/mtdrb-mcp`, `/oauth/consent`; `DEPLOYMENT.md`
+  "AI connector") gives a person's own ChatGPT or Claude an OAuth token that is a whole
+  session for them. Keep its tools to `portal_*` functions on the caller's own data,
+  keep refusing staff and platform-owner logins, and customers without personal tracking,
+  in both the function and the page, and
+  keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
+  tool returns goes to the AI app's maker: never return other members' or customers'
+  names or contact details (their own gym's and coach's names, as the app shows them, are fine).
+- App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
+  rows with `payment_provider = 'apple'` for trainers and gyms (always `plan_tier` `pro` and
+  `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row
+  no location limit), and `app_entitlements` rows for the customer's yearly tracking, with
+  `expires_at`, the end of the paid year or of Apple's grace period. Treat a live `apple` row like
+  a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
+  web can change or cancel it. The browser never writes `app_entitlements`.
+- Personal tracking is the customer's yearly subscription, until `app_entitlements.expires_at`
+  (staff of a business with an active plan have it with the plan). The lock is the
+  `fitness_tracking_gate` trigger on new
+  personal entries, so the app, Log by chat and the AI connector meet it alike; keep it in
+  the database. Reading, correcting and deleting one's own entries, a trainer's sessions for
+  a client, the marketplace, communities, a customer's gym or coach membership and the daily
+  check-in (`portal_checkin`) stay free. A check-in or a gym visit counts as one workout on a
+  day with nothing logged (`fitness_workout_days`), so free members can take part in
+  challenges; the subscription buys the editors, never XP (XP still comes from the log).

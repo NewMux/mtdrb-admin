@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+import { openPage } from "./helpers";
+
+// Scheduling a recurring series: the day buttons store "monday", "wednesday"...,
+// and the preview used to compare them with "Mon", "Wed"..., so no session was
+// ever previewed and the series could not be created.
+
+const day = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+test("a recurring series previews its sessions for the chosen days", async ({ page }) => {
+  await openPage(page, "/dashboard/classes");
+  await page.getByRole("button", { name: /schedule class/i }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(/start date/i).fill(day(1));
+  await dialog.getByLabel(/end date/i).fill(day(14));
+  await dialog.getByRole("button", { name: "Monday" }).click();
+  await dialog.getByRole("button", { name: "Wednesday" }).click();
+  // Two weeks with two days each: four sessions.
+  await expect(dialog.getByText("4 classes will be created")).toBeVisible();
+});

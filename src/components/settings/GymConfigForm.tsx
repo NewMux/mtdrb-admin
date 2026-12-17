@@ -77,7 +77,7 @@ function TaxRow({
           className={inputClass}
           value={component.name}
           onChange={(e) => onChange({ ...component, name: e.target.value })}
-          placeholder="VAT"
+          placeholder={t("gymConfig.taxPlaceholder")}
           disabled={disabled}
         />
         <FieldError code={errors[`taxName${index}`]} />

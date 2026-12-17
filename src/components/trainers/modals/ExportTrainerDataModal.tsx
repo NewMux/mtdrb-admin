@@ -1,5 +1,6 @@
 import i18n from "../../../i18n";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import {
   FiDownload,
   FiFileText,
@@ -62,29 +63,29 @@ type ExportRow = Record<string, string | number>;
 const exportOptions: ExportOption[] = [
   {
     id: "all-trainers",
-    name: "All Trainers",
-    description: "Complete list of all trainers with basic information",
+    name: "trainers.exportForm.options.all",
+    description: "trainers.exportForm.options.allDesc",
     icon: FiUsers,
     format: "csv",
   },
   {
     id: "trainer-performance",
-    name: "Performance Report",
-    description: "Detailed performance metrics and ratings for all trainers",
+    name: "trainers.exportForm.options.performance",
+    description: "trainers.exportForm.options.performanceDesc",
     icon: FiFileText,
     format: "xlsx",
   },
   {
     id: "trainer-schedule",
-    name: "Schedule Report",
-    description: "Current class assignments and availability for all trainers",
+    name: "trainers.exportForm.options.schedule",
+    description: "trainers.exportForm.options.scheduleDesc",
     icon: FiCalendar,
     format: "csv",
   },
   {
     id: "trainer-analytics",
-    name: "Analytics Report",
-    description: "Comprehensive analytics and insights (Pro feature)",
+    name: "trainers.exportForm.options.analytics",
+    description: "trainers.exportForm.options.analyticsDesc",
     icon: FiFileText,
     format: "pdf",
   },
@@ -97,6 +98,7 @@ export default function ExportTrainerDataModal({
   isPro = false,
 }: ExportTrainerDataModalProps) {
   const { tenantId } = useAuth();
+  const { t } = useTranslation();
   const [selectedOptions, setSelectedOptions] = React.useState<string[]>([
     "all-trainers",
   ]);
@@ -248,8 +250,8 @@ export default function ExportTrainerDataModal({
 
               const availableSlots = (schedule || []).filter((slot) => slot.is_available !== false);
               const availability = availableSlots.length
-                ? `${availableSlots.length} configured slot${availableSlots.length === 1 ? "" : "s"}`
-                : "Not configured";
+                ? t("trainers.exportForm.slots", { count: availableSlots.length })
+                : t("trainers.exportForm.notConfigured");
 
               return {
                 "Trainer Name": `${trainer.first_name || ""} ${trainer.last_name || ""}`.trim() || trainer.email || "",
@@ -328,9 +330,9 @@ export default function ExportTrainerDataModal({
         if (option.format === "csv") {
           exportCSV(exportData, filename);
         } else if (option.format === "xlsx") {
-          await exportExcel(exportData, filename, option.name);
+          await exportExcel(exportData, filename, t(option.name));
         } else if (option.format === "pdf") {
-          await exportPDF(exportData, filename, option.name);
+          await exportPDF(exportData, filename, t(option.name));
         }
       }
 
@@ -360,25 +362,25 @@ export default function ExportTrainerDataModal({
     <ColorfulModalUI
       open={isOpen}
       onClose={handleClose}
-      title="Export Trainer Data"
-      subtitle="Select the data you want to export"
+      title={t("trainers.exportForm.title")}
+      subtitle={t("trainers.exportForm.subtitle")}
     >
       <div className="space-y-6">
         {/* Date Range Selection */}
         <div>
           <h3 className="text-base font-semibold text-gray-900 mb-4">
-            Date Range
+            {t("classes.exportForm.dateRange")}
           </h3>
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
             className="w-full ps-3 pe-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
-            <option value="last-7-days">Last 7 days</option>
-            <option value="last-30-days">Last 30 days</option>
-            <option value="last-90-days">Last 90 days</option>
-            <option value="this-year">This year</option>
-            <option value="all-time">All time</option>
+            <option value="last-7-days">{t("trainers.exportForm.ranges.last-7-days")}</option>
+            <option value="last-30-days">{t("trainers.exportForm.ranges.last-30-days")}</option>
+            <option value="last-90-days">{t("trainers.exportForm.ranges.last-90-days")}</option>
+            <option value="this-year">{t("trainers.exportForm.ranges.this-year")}</option>
+            <option value="all-time">{t("trainers.exportForm.ranges.all-time")}</option>
           </select>
         </div>
 
@@ -386,21 +388,21 @@ export default function ExportTrainerDataModal({
         <div>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base font-semibold text-gray-900">
-              Export Options
+              {t("classes.exportForm.options")}
             </h3>
             <div className="flex items-center gap-2">
               <button
                 onClick={handleSelectAll}
                 className="text-sm text-blue-600 hover:text-blue-700 font-medium"
               >
-                Select All
+                {t("trainers.exportForm.selectAll")}
               </button>
               <span className="text-gray-500">|</span>
               <button
                 onClick={handleDeselectAll}
                 className="text-sm text-gray-600 hover:text-gray-700 font-medium"
               >
-                Deselect All
+                {t("trainers.exportForm.deselectAll")}
               </button>
             </div>
           </div>
@@ -425,9 +427,9 @@ export default function ExportTrainerDataModal({
                 <div className="flex items-center gap-3 flex-1">
                   <option.icon className="text-gray-500 w-5 h-5" />
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">{option.name}</h4>
+                    <h4 className="font-medium text-gray-900">{t(option.name)}</h4>
                     <p className="text-sm text-gray-600">
-                      {option.description}
+                      {t(option.description)}
                     </p>
                   </div>
                 </div>
@@ -437,7 +439,7 @@ export default function ExportTrainerDataModal({
                   </span>
                   {option.id === "trainer-analytics" && !isPro && (
                     <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                      PRO
+                      {t("classes.exportForm.pro")}
                     </span>
                   )}
                 </div>
@@ -449,20 +451,18 @@ export default function ExportTrainerDataModal({
         {/* Export Summary */}
         {selectedOptions.length > 0 && (
           <div className="bg-green-50 rounded-lg p-4">
-            <h4 className="font-medium text-green-900 mb-2">Export Summary</h4>
+            <h4 className="font-medium text-green-900 mb-2">{t("trainers.exportForm.summary")}</h4>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-green-700">Selected Reports:</span>
+                <span className="text-green-700">{t("trainers.exportForm.selected")}</span>
                 <span className="font-medium text-green-900 ml-2">
                   {selectedOptions.length}
                 </span>
               </div>
               <div>
-                <span className="text-green-700">Date Range:</span>
+                <span className="text-green-700">{t("trainers.exportForm.rangeLabel")}</span>
                 <span className="font-medium text-green-900 ml-2">
-                  {dateRange
-                    .replace("-", " ")
-                    .replace(/\b\w/g, (l) => l.toUpperCase())}
+                  {t(`trainers.exportForm.ranges.${dateRange}`)}
                 </span>
               </div>
             </div>
@@ -479,7 +479,7 @@ export default function ExportTrainerDataModal({
           disabled={loading}
         >
           <FiX className="h-4 w-4 mr-2" />
-          Cancel
+          {t("common.cancel")}
         </SmartButton>
 
         <SmartButton
@@ -489,7 +489,7 @@ export default function ExportTrainerDataModal({
           loading={loading}
         >
           <FiDownload className="h-4 w-4 mr-2" />
-          {loading ? "Exporting..." : "Export Data"}
+          {loading ? t("classes.exportForm.exporting") : t("classes.exportForm.export")}
         </SmartButton>
       </div>
     </ColorfulModalUI>

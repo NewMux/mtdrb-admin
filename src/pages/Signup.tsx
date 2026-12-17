@@ -1,11 +1,19 @@
 import React from "react";
 import { m as motion } from "framer-motion";
 import { supabase } from "../supabaseClient";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { FiUser, FiMail, FiLock, FiEye, FiEyeOff, FiHome, FiArrowRight } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import type { User } from "@supabase/supabase-js";
-import { ensureGym, type GymSetupClient } from "../utils/ensureGym";
+import {
+  ensureGym,
+  ensureTrainerWorkspace,
+  guessTrainerCountry,
+  type GymSetupClient,
+  type TrainerSetupClient,
+} from "../utils/ensureGym";
+import type { RegionPreset } from "../config/regions";
+import TrainerCountryField from "../components/auth/TrainerCountryField";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
@@ -58,6 +66,13 @@ export default function Signup() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [gymName, setGymName] = React.useState("");
+  // A gym, or a personal trainer's own business (/signup?type=trainer starts there).
+  const [searchParams] = useSearchParams();
+  const [businessType, setBusinessType] = React.useState<"gym" | "trainer">(
+    searchParams.get("type") === "trainer" ? "trainer" : "gym",
+  );
+  const isTrainer = businessType === "trainer";
+  const [trainerCountry, setTrainerCountry] = React.useState<RegionPreset | null>(() => guessTrainerCountry());
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -105,9 +120,15 @@ export default function Signup() {
     setLoading(true);
     setError("");
 
-    // Validate gym name
-    if (!gymName.trim()) {
+    // A gym needs its name; a trainer's business is named after them and needs
+    // the country they coach in (its currency and time zone).
+    if (!isTrainer && !gymName.trim()) {
       setError(t("auth.pleaseEnterGymName"));
+      setLoading(false);
+      return;
+    }
+    if (isTrainer && !trainerCountry) {
+      setError(t("welcome.countryRequired"));
       setLoading(false);
       return;
     }
@@ -128,11 +149,16 @@ export default function Signup() {
     // email later, on another device, after this page is gone.
     const redirectUrl = `${appUrl}/welcome`;
     
+    // MTDRB Go records a trainer's sign-up the same way (intent, first and last name).
+    const [firstName, ...rest] = name.trim().split(/\s+/);
+    const signupData = isTrainer
+      ? { name, intent: "trainer", first_name: firstName ?? "", last_name: rest.join(" "), country: trainerCountry?.code }
+      : { name, gym_name: gymName };
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { 
-        data: { name, gym_name: gymName },
+      options: {
+        data: signupData,
         emailRedirectTo: redirectUrl,
         captchaToken: captcha.token,
       },
@@ -173,11 +199,18 @@ export default function Signup() {
         throw new Error("Missing signed-up user. Please refresh and try again.");
       }
 
-      // Reuses an existing gym if a prior attempt got that far.
-      await ensureGym(supabase as unknown as GymSetupClient, {
-        id: userForSetup.id,
-        user_metadata: { ...userForSetup.user_metadata, gym_name: gymName || userForSetup.user_metadata?.gym_name },
-      });
+      // Reuses an existing business if a prior attempt got that far.
+      if (isTrainer && trainerCountry) {
+        await ensureTrainerWorkspace(supabase as unknown as TrainerSetupClient, userForSetup, {
+          name,
+          country: trainerCountry,
+        });
+      } else {
+        await ensureGym(supabase as unknown as GymSetupClient, {
+          id: userForSetup.id,
+          user_metadata: { ...userForSetup.user_metadata, gym_name: gymName || userForSetup.user_metadata?.gym_name },
+        });
+      }
 
       // The gym name was already captured during signup. Avoid a second,
       // nonessential Auth metadata request that can block the redirect.
@@ -187,7 +220,7 @@ export default function Signup() {
     } catch (err: unknown) {
       if (import.meta.env.DEV) console.error("Tenant creation error:", err);
       const message = err instanceof Error ? err.message : undefined;
-      setOnboardingError(message || "Failed to set up gym. Please try again.");
+      setOnboardingError(message || (isTrainer ? t("welcome.businessFailed") : t("welcome.failed")));
       setOnboardingLoading(false);
     }
   };
@@ -219,10 +252,10 @@ export default function Signup() {
             </div>
             
             <h1 className="text-4xl font-bold mb-4">
-              {t("auth.signupSlogan")}
+              {isTrainer ? t("auth.signupTrainerSlogan") : t("auth.signupSlogan")}
             </h1>
             <p className="text-xl text-blue-100 mb-8 leading-relaxed">
-              {t("auth.signupDescription")}
+              {isTrainer ? t("auth.signupTrainerDescription") : t("auth.signupDescription")}
             </p>
 
             {/* Feature Highlights */}
@@ -267,7 +300,7 @@ export default function Signup() {
                 {t("auth.createAccount")}
               </h1>
               <p className="text-gray-600 dark:text-gray-400">
-                {t("auth.createAccountSubtitle")}
+                {isTrainer ? t("auth.createAccountSubtitleTrainer") : t("auth.createAccountSubtitle")}
               </p>
             </div>
 
@@ -298,7 +331,44 @@ export default function Signup() {
               </div>
             ) : (
             <form className="space-y-6" onSubmit={handleSignup}>
+              {/* What is being set up: a gym or a personal trainer's own business */}
+              <fieldset className="space-y-2">
+                <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {t("auth.signupTypeLabel")}
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["gym", "trainer"] as const).map((type) => (
+                    <label
+                      key={type}
+                      className={`flex items-center gap-2 px-3 py-3 rounded-xl border cursor-pointer text-sm font-medium transition-colors ${
+                        businessType === type
+                          ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-300"
+                          : "border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="businessType"
+                        value={type}
+                        checked={businessType === type}
+                        onChange={() => {
+                          setBusinessType(type);
+                          setError("");
+                        }}
+                        disabled={loading}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                      />
+                      {type === "gym" ? t("auth.signupTypeGym") : t("auth.signupTypeTrainer")}
+                    </label>
+                  ))}
+                </div>
+                {isTrainer && (
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{t("auth.signupTrainerHint")}</p>
+                )}
+              </fieldset>
+
               {/* Gym Name Field */}
+              {!isTrainer && (
               <div className="space-y-2">
                 <label htmlFor="gymName" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t("auth.gymName")} *
@@ -320,11 +390,12 @@ export default function Signup() {
                   />
                 </div>
               </div>
+              )}
 
               {/* Name Field */}
               <div className="space-y-2">
                 <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t("auth.fullName")} *
+                  {isTrainer ? t("welcome.trainerName") : t("auth.fullName")} *
                 </label>
                 <div className="relative">
                   <div className={`absolute inset-y-0 ${isRTL ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
@@ -343,6 +414,16 @@ export default function Signup() {
                   />
                 </div>
               </div>
+
+              {isTrainer && (
+                <TrainerCountryField
+                  id="trainerCountry"
+                  country={trainerCountry}
+                  onChange={setTrainerCountry}
+                  disabled={loading}
+                  required
+                />
+              )}
 
               {/* Email Field */}
               <div className="space-y-2">
@@ -524,7 +605,7 @@ export default function Signup() {
                 )}
               </div>
               <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                {onboardingError ? t("auth.setupFailed") : t("auth.settingUpGym")}
+                {onboardingError ? t("auth.setupFailed") : isTrainer ? t("welcome.trainerTitle") : t("auth.settingUpGym")}
               </h2>
               <p className="text-gray-600 dark:text-gray-300">
                 {onboardingError 

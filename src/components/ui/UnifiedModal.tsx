@@ -1,7 +1,9 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
+import i18n from "../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { FiX, FiLock } from "react-icons/fi";
 import { useRTL } from "../../hooks/useRTL";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 
 interface MacSheetProps {
   isOpen: boolean;
@@ -39,6 +41,8 @@ export const MacSheet: React.FC<MacSheetProps> = ({
   panelRef,
 }) => {
   const { isRTL } = useRTL();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, isOpen);
 
   // Handle escape key
   useEffect(() => {
@@ -64,6 +68,7 @@ export const MacSheet: React.FC<MacSheetProps> = ({
     <AnimatePresence>
       {isOpen && (
         <div
+          ref={dialogRef}
           className="fixed inset-0 z-50 flex justify-center items-center p-4"
           aria-modal="true"
           role="dialog"
@@ -123,7 +128,7 @@ export const MacSheet: React.FC<MacSheetProps> = ({
                   type="button"
                   onClick={onClose}
                   className="mac-toolbar-button -me-1.5"
-                  aria-label="Close"
+                  aria-label={i18n.t("common.close")}
                 >
                   <FiX className="w-4 h-4" />
                 </button>

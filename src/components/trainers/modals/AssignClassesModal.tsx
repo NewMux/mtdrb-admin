@@ -9,6 +9,8 @@ import {
 import { toast } from "react-hot-toast";
 import ColorfulModalUI from "../../ui/ColorfulModalUI";
 import { SmartButton } from "../../ui/DesignSystem";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useTranslation } from "react-i18next";
 import { supabase } from "../../../supabaseClient";
 
 interface Trainer {
@@ -41,7 +43,6 @@ interface ClassAssignment {
   assigned: boolean;
 }
 
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function AssignClassesModal({
   isOpen,
@@ -49,6 +50,8 @@ export default function AssignClassesModal({
   trainer,
   onSuccess,
 }: AssignClassesModalProps) {
+  const { tenantId: authTenantId } = useAuth();
+  const { t, i18n: lang } = useTranslation();
   const [classes, setClasses] = React.useState<ClassAssignment[]>([]);
   const [fetching, setFetching] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -66,7 +69,7 @@ export default function AssignClassesModal({
         } = await supabase.auth.getUser();
         if (!user) return;
 
-        let tenantId = user.user_metadata?.tenant_id;
+        let tenantId: string | null | undefined = authTenantId;
         if (!tenantId) {
           const { data: membershipData } = await supabase
             .from("memberships")
@@ -91,11 +94,11 @@ export default function AssignClassesModal({
             return {
               id: c.id,
               name: c.name,
-              time: start.toLocaleTimeString([], {
+              time: start.toLocaleTimeString(lang.language, {
                 hour: "2-digit",
                 minute: "2-digit",
               }),
-              day: DAY_NAMES[start.getDay()],
+              day: start.toLocaleDateString(lang.language, { weekday: "short" }),
               capacity: c.capacity,
               assigned: c.trainer_id === trainer.id,
             };
@@ -113,7 +116,7 @@ export default function AssignClassesModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, trainer.id]);
+  }, [isOpen, trainer.id, authTenantId, lang.language]);
 
   React.useEffect(() => {
     // Newly-selectable classes start unselected -- already-assigned classes
@@ -145,7 +148,7 @@ export default function AssignClassesModal({
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      let tenantId = user.user_metadata?.tenant_id;
+      let tenantId: string | null | undefined = authTenantId;
       if (!tenantId) {
         const { data: membershipData } = await supabase
           .from("memberships")
@@ -185,7 +188,7 @@ export default function AssignClassesModal({
     <ColorfulModalUI
       open={isOpen}
       onClose={handleClose}
-      title="Assign Classes"
+      title={t("trainers.assignClasses.title")}
       subtitle={`Assign classes to ${trainer.name}`}
     >
       <div className="space-y-6">
@@ -210,17 +213,17 @@ export default function AssignClassesModal({
         <div>
           <h3 className="text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
             <FiCalendar className="text-blue-500" />
-            Available Classes
+            {t("trainers.assignClasses.available")}
           </h3>
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {fetching && (
               <p className="text-sm text-gray-500 py-4 text-center">
-                Loading classes...
+                {t("trainers.assignClasses.loading")}
               </p>
             )}
             {!fetching && classes.length === 0 && (
               <p className="text-sm text-gray-500 py-4 text-center">
-                No classes found for this gym yet.
+                {t("trainers.assignClasses.none")}
               </p>
             )}
             {classes.map((classItem) => (
@@ -263,7 +266,7 @@ export default function AssignClassesModal({
                 <div className="flex items-center gap-2">
                   {classItem.assigned && (
                     <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      Currently Assigned
+                      {t("trainers.assignClasses.current")}
                     </span>
                   )}
                 </div>
@@ -274,16 +277,16 @@ export default function AssignClassesModal({
 
         {/* Summary */}
         <div className="bg-blue-50 rounded-lg p-4">
-          <h4 className="font-medium text-blue-900 mb-2">Assignment Summary</h4>
+          <h4 className="font-medium text-blue-900 mb-2">{t("trainers.assignClasses.summary")}</h4>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="text-blue-700">Selected Classes:</span>
+              <span className="text-blue-700">{t("trainers.assignClasses.selected")}</span>
               <span className="font-medium text-blue-900 ml-2">
                 {selectedClasses.length}
               </span>
             </div>
             <div>
-              <span className="text-blue-700">Total Hours:</span>
+              <span className="text-blue-700">{t("trainers.assignClasses.hours")}</span>
               <span className="font-medium text-blue-900 ml-2">
                 {selectedClasses.length * 1.5}h
               </span>
@@ -301,7 +304,7 @@ export default function AssignClassesModal({
           disabled={loading}
         >
           <FiX className="h-4 w-4 mr-2" />
-          Cancel
+          {t("common.cancel")}
         </SmartButton>
 
         <SmartButton
@@ -311,7 +314,7 @@ export default function AssignClassesModal({
           loading={loading}
         >
           <FiSave className="h-4 w-4 mr-2" />
-          {loading ? "Assigning..." : "Assign Classes"}
+          {loading ? t("classes.assignTrainerForm.assigning") : t("trainers.assignClasses.title")}
         </SmartButton>
       </div>
     </ColorfulModalUI>

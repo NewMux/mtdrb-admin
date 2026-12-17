@@ -261,6 +261,26 @@ SELECT test.expect_err(format($q$UPDATE public.memberships SET custom_role_id = 
 SELECT test.ok((SELECT jsonb_array_length(public.tenant_staff())) = 1, 'a gym lists only its own team');
 
 -- --------------------------------------------------------------------------
+-- 7b. Customer app and marketplace requests follow members.manage
+--     (20261211090000_trainers_portal_marketplace.sql)
+-- --------------------------------------------------------------------------
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.member_app_invite_create('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot invite a member to the app');
+SELECT test.expect_err($q$SELECT public.membership_request_resolve('00000000-0000-0000-0000-00000000dead', true)$q$, '42501', 'manage members', 'accountant: cannot answer membership requests');
+SELECT test.expect_err($q$SELECT public.join_request_accept('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot accept join requests');
+SELECT test.expect_err($q$SELECT public.join_request_decline('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot decline join requests');
+SELECT test.expect_err($q$SELECT public.member_fitness('11111111-0000-0000-0000-000000000001', current_date, current_date)$q$, '42501', 'manage members', 'accountant: cannot read a member''s training log');
+SELECT test.expect_err($q$SELECT public.member_workout_save('11111111-0000-0000-0000-000000000001', NULL, current_date, 'x', '[{"exercise": "Run", "reps": 1}]'::jsonb)$q$, '42501', 'manage members', 'accountant: cannot log a session');
+SELECT test.expect_err($q$SELECT public.member_workout_delete('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot delete a session');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+SELECT test.ok(public.member_app_invite_create('11111111-0000-0000-0000-000000000001') ->> 'code' IS NOT NULL, 'front desk (members.manage): can invite a member to the app');
+SELECT test.expect_err($q$SELECT public.membership_request_resolve('00000000-0000-0000-0000-00000000dead', true)$q$, 'P0002', 'not found', 'front desk: passes the permission check for membership requests');
+SELECT test.expect_err($q$SELECT public.join_request_accept('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'not found', 'front desk: passes the permission check for join requests');
+SELECT test.ok((public.member_fitness('11111111-0000-0000-0000-000000000001', current_date, current_date) ->> 'linked') = 'false', 'front desk (members.manage): can read a member''s training log');
+SELECT test.ok(public.member_workout_save('11111111-0000-0000-0000-000000000001', NULL, current_date, 'Intro', '[{"exercise": "Row", "reps": 10}]'::jsonb) IS NOT NULL, 'front desk: can log a session');
+RESET ROLE;
+
+-- --------------------------------------------------------------------------
 -- 8. Team management rules
 -- --------------------------------------------------------------------------
 SELECT test.become('00000000-0000-0000-0000-0000000000a1');

@@ -89,7 +89,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({
   onSuccess,
 }) => {
   const { tenantId } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
   
   const [cancellationType, setCancellationType] = useState<CancellationType>("immediate");
@@ -306,7 +306,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                         {expiryDate 
-                          ? t("members.endOfPeriodCancelDesc", `Cancel effective ${new Date(expiryDate).toLocaleDateString()}`)
+                          ? t("members.endOfPeriodCancelDesc", { date: new Date(expiryDate).toLocaleDateString(i18n.language) })
                           : t("members.endOfPeriodCancelDescGeneric", "Cancel at end of current billing period")}
                       </p>
                     </div>

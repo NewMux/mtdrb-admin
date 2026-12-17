@@ -171,24 +171,24 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
   };
 
   const classTypes = [
-    { value: "yoga", label: "Yoga" },
-    { value: "pilates", label: "Pilates" },
-    { value: "hiit", label: "HIIT" },
-    { value: "strength", label: "Strength Training" },
-    { value: "cardio", label: "Cardio" },
-    { value: "spinning", label: "Spinning" },
-    { value: "zumba", label: "Zumba" },
-    { value: "boxing", label: "Boxing" },
-    { value: "martial-arts", label: "Martial Arts" },
-    { value: "dance", label: "Dance" },
+    { value: "yoga", label: t("classes.form.types.yoga") },
+    { value: "pilates", label: t("classes.form.types.pilates") },
+    { value: "hiit", label: t("classes.form.types.hiit") },
+    { value: "strength", label: t("classes.form.types.strength") },
+    { value: "cardio", label: t("classes.form.types.cardio") },
+    { value: "spinning", label: t("classes.form.types.spinning") },
+    { value: "zumba", label: t("classes.form.types.zumba") },
+    { value: "boxing", label: t("classes.form.types.boxing") },
+    { value: "martial-arts", label: t("classes.form.types.martial-arts") },
+    { value: "dance", label: t("classes.form.types.dance") },
   ];
 
   const recurrenceOptions = [
-    { value: "none", label: "No Recurrence" },
-    { value: "daily", label: "Daily" },
-    { value: "weekly", label: "Weekly" },
-    { value: "biweekly", label: "Bi-weekly" },
-    { value: "monthly", label: "Monthly" },
+    { value: "none", label: t("classes.form.recurrence.none") },
+    { value: "daily", label: t("classes.form.recurrence.daily") },
+    { value: "weekly", label: t("classes.form.recurrence.weekly") },
+    { value: "biweekly", label: t("classes.form.recurrence.biweekly") },
+    { value: "monthly", label: t("classes.form.recurrence.monthly") },
   ];
 
   const isFormValid =
@@ -265,11 +265,10 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-                Class Status
+                {t("classes.form.status")}
               </h3>
               <p className="text-sm text-light-600 dark:text-dark-400">
-                {classData.enrolled_count} enrolled • {classData.waitlist_count}{" "}
-                on waitlist
+                {t("classes.form.enrolledSummary", { enrolled: classData.enrolled_count, waitlist: classData.waitlist_count })}
               </p>
             </div>
             <div
@@ -281,7 +280,7 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
                     : "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400"
               }`}
             >
-              {classData.status}
+              {t(`classes.form.statuses.${classData.status}`, { defaultValue: classData.status })}
             </div>
           </div>
         </div>
@@ -311,34 +310,34 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
 
         {/* Class Information */}
         <FormSection
-          title="Class Information"
-          subtitle="Basic details about your class"
+          title={t("classes.form.info")}
+          subtitle={t("classes.form.infoSubtitle")}
           icon={<FiEdit className="h-5 w-5" />}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
-              label="Class Name"
+              label={t("classes.form.name")}
               value={formData.name}
               onChange={(value) => handleInputChange("name", value)}
-              placeholder="e.g., Morning Yoga Flow"
+              placeholder={t("classes.form.namePlaceholder")}
               error={getError("name")}
               required
             />
             <SelectField
-              label="Class Type"
+              label={t("classes.form.type")}
               value={formData.type}
               onChange={(value) => handleInputChange("type", value)}
               options={classTypes}
-              placeholder="Select class type"
+              placeholder={t("classes.form.selectType")}
               error={getError("type")}
               required
             />
           </div>
           <FormField
-            label="Description"
+            label={t("classes.form.description")}
             value={formData.description}
             onChange={(value) => handleInputChange("description", value)}
-            placeholder="Describe the class, equipment needed, difficulty level..."
+            placeholder={t("classes.form.descriptionPlaceholder")}
             type="textarea"
           />
         </FormSection>
@@ -346,44 +345,44 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
         {/* Trainer & Location */}
         <FormSection
           title={t("classes.trainerLocation")}
-          subtitle="Assign trainer and select room"
+          subtitle={t("classes.form.trainerSubtitle")}
           icon={<FiUser className="h-5 w-5" />}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <SelectField
-              label="Trainer"
+              label={t("classes.form.trainer")}
               value={formData.trainer_id}
               onChange={(value) => handleInputChange("trainer_id", value)}
               options={trainers.map((trainer) => ({
                 value: trainer.id,
                 label: trainer.name,
               }))}
-              placeholder="Select trainer"
+              placeholder={t("classes.form.selectTrainer")}
               error={getError("trainer_id")}
               required
             />
             <SelectField
-              label="Room"
+              label={t("classes.form.room")}
               value={formData.room_id}
               onChange={(value) => handleInputChange("room_id", value)}
               options={rooms.map((room) => ({
                 value: room.id,
-                label: `${room.name} (${room.capacity} capacity)`,
+                label: t("classes.form.roomCapacity", { name: room.name, capacity: room.capacity }),
               }))}
-              placeholder="Select room"
+              placeholder={t("classes.form.selectRoom")}
             />
           </div>
         </FormSection>
 
         {/* Time & Date */}
         <FormSection
-          title="Time & Date"
-          subtitle="Schedule your class"
+          title={t("classes.form.timeDate")}
+          subtitle={t("classes.form.timeDateSubtitle")}
           icon={<FiClock className="h-5 w-5" />}
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <DateField
-              label="Date"
+              label={t("classes.form.date")}
               value={formData.date}
               onChange={(value) => handleInputChange("date", value)}
               error={getError("date")}
@@ -391,14 +390,14 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
               min={new Date().toISOString().split("T")[0]}
             />
             <TimeField
-              label="Start Time"
+              label={t("classes.form.startTime")}
               value={formData.start_time}
               onChange={(value) => handleInputChange("start_time", value)}
               error={getError("start_time")}
               required
             />
             <TimeField
-              label="End Time"
+              label={t("classes.form.endTime")}
               value={formData.end_time}
               onChange={(value) => handleInputChange("end_time", value)}
               error={getError("end_time")}
@@ -409,12 +408,12 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
 
         {/* Recurrence */}
         <FormSection
-          title="Recurrence"
-          subtitle="Set up recurring classes"
+          title={t("classes.form.recurrenceTitle")}
+          subtitle={t("classes.form.recurrenceSubtitle")}
           icon={<FiCalendar className="h-5 w-5" />}
         >
           <SelectField
-            label="Recurrence Pattern"
+            label={t("classes.form.recurrencePattern")}
             value={formData.recurrence}
             onChange={(value) => handleInputChange("recurrence", value)}
             options={recurrenceOptions}
@@ -423,13 +422,13 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
 
         {/* Capacity */}
         <FormSection
-          title="Capacity"
-          subtitle="Set maximum number of participants"
+          title={t("classes.form.capacityTitle")}
+          subtitle={t("classes.form.capacitySubtitle")}
           icon={<FiUsers className="h-5 w-5" />}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
-              label="Maximum Capacity"
+              label={t("classes.form.maxCapacity")}
               value={formData.capacity.toString()}
               onChange={(value) =>
                 handleInputChange("capacity", parseInt(value) || 0)
@@ -441,7 +440,7 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
             <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-lg">
               <FiCheck className="h-4 w-4 text-green-600 dark:text-green-400" />
               <span className="text-sm text-green-700 dark:text-green-300">
-                Available spots: {formData.capacity - classData.enrolled_count}
+                {t("classes.form.availableSpots", { count: formData.capacity - classData.enrolled_count })}
               </span>
             </div>
           </div>
@@ -450,8 +449,8 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
         {/* Notification Settings */}
         {hasChanges() && classData.enrolled_count > 0 && (
           <FormSection
-            title="Member Notifications"
-            subtitle="Notify enrolled members about changes"
+            title={t("classes.form.notifyTitle")}
+            subtitle={t("classes.form.notifySubtitle")}
             icon={<FiBell className="h-5 w-5" />}
           >
             <div className="flex items-center space-x-3 p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg">
@@ -466,8 +465,7 @@ const EditClassModal: React.FC<EditClassModalProps> = ({
                 htmlFor="notify-members"
                 className="text-sm text-blue-900 dark:text-blue-100"
               >
-                Send notification to {classData.enrolled_count} enrolled members
-                about schedule changes
+                {t("classes.form.notifyLabel", { count: classData.enrolled_count })}
               </label>
             </div>
           </FormSection>

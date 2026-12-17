@@ -1,4 +1,5 @@
 import React from "react";
+import i18n from "../../i18n";
 import { MacSheet } from "./UnifiedModal";
 
 interface ColorfulModalUIProps {
@@ -35,7 +36,7 @@ const ColorfulModalUI: React.FC<ColorfulModalUIProps> = ({
       onAction && (
         <>
           <button type="button" onClick={onClose} className="btn btn-secondary">
-            Cancel
+            {i18n.t("common.cancel")}
           </button>
           <button
             type="button"

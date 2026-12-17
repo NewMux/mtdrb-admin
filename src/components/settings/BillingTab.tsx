@@ -6,6 +6,7 @@ import { FiAlertTriangle, FiCheckCircle, FiCreditCard, FiDownload, FiExternalLin
 import { SmartButton } from "../ui/DesignSystem";
 import { fetchBillingOverview, fetchInvoiceUrl, type BillingOverview, type Invoice, type PaymentMethod } from "../../api/billing";
 import { formatMoney } from "../../utils/formatMoney";
+import type { BusinessKind } from "../../types/business";
 
 /** What Settings knows about the gym's platform subscription row. */
 export interface SubscriptionInfo {
@@ -18,7 +19,11 @@ export interface SubscriptionInfo {
   currentPeriodEnd?: string;
   /** When a cancellation already scheduled in billing takes effect; access continues until then. */
   cancelAt?: string;
-  /** "paddle" for a self-service subscription; "manual" for access granted by the platform owner. */
+  /**
+   * "paddle" for a self-service subscription; "manual" for access granted by the platform owner;
+   * "apple" for a plan bought in the MTDRB Go iOS app: a gym's plan or a trainer's MTDRB Go Pro
+   * (App Store, via apple-subscription-sync).
+   */
   paymentProvider?: string;
   /** Recurring price (base + extra locations) and its currency, as billing last reported. */
   amount?: number;
@@ -37,6 +42,8 @@ interface BillingTabProps {
   onSubscribe: () => void;
   onCancel: () => void;
   onKeep: () => void;
+  /** A personal trainer's business is on MTDRB Go Pro (no tiers or locations); missing means a gym. */
+  businessKind?: BusinessKind;
 }
 
 const BRANDS: Record<string, string> = {
@@ -75,12 +82,15 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
  * from the paddle-billing-info function, and the card is changed on the payment
  * provider's own page (this app never sees card numbers).
  */
-const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgrade, onSubscribe, onCancel, onKeep }) => {
+const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, resuming, onUpgrade, onSubscribe, onCancel, onKeep }) => {
+  const isTrainer = businessKind === "trainer";
   const { t, i18n } = useTranslation();
   const locale = i18n.language || "en";
   const date = (iso: string) => new Date(iso).toLocaleDateString(locale);
 
   const selfService = info.paymentProvider === "paddle";
+  // Billed and managed by Apple: nothing on this screen can change it.
+  const appStore = info.paymentProvider === "apple";
   const [load, setLoad] = React.useState<Load>({ state: "loading" });
   const [downloading, setDownloading] = React.useState<string | null>(null);
 
@@ -117,12 +127,16 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
         ? { text: t("billingTab.statusEnding", { date: date(info.cancelAt) }), warn: true }
         : selfService
           ? { text: t("billingTab.statusActive"), warn: false }
-          : { text: t("billingTab.statusManaged"), warn: false };
+          : appStore
+            ? { text: t("billingTab.statusAppStore"), warn: false }
+            : { text: t("billingTab.statusManaged"), warn: false };
 
   const canUpgrade = info.isPaid && selfService && info.tier === "starter";
   const canAddLocations = info.isPaid && selfService && (info.tier === "starter" || info.tier === "pro");
+  // An App Store amount is stored as a monthly equivalent (an annual plan is divided by 12),
+  // so it is not shown as a monthly price here; the App Store shows the real one.
   const price =
-    info.amount !== undefined && info.amount > 0 && info.currency
+    !appStore && info.amount !== undefined && info.amount > 0 && info.currency
       ? t("billingTab.perMonth", { amount: formatMoney(info.amount, info.currency, locale) })
       : null;
   const updateUrl = load.state === "ready" ? load.data.updatePaymentMethodUrl : null;
@@ -160,7 +174,13 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
               <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 dark:border-blue-800 dark:bg-blue-900/20">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="font-semibold text-gray-900 dark:text-white">{t("billingTab.planName", { plan: planLabel(info.tier) })}</h4>
+                    <h4 className="font-semibold text-gray-900 dark:text-white">
+                      {isTrainer
+                        ? t("billingTab.trainerPlanName")
+                        : appStore
+                          ? t("billingTab.gymPlanName")
+                          : t("billingTab.planName", { plan: planLabel(info.tier) })}
+                    </h4>
                     {statusBadge && (
                       <span
                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -188,9 +208,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
                       {date(info.cancelAt ?? info.currentPeriodEnd)}
                     </Detail>
                   )}
-                  {selfService && (
+                  {(selfService || appStore) && !isTrainer && (
                     <Detail label={t("billingTab.locations")}>
-                      {(info.extraLocations ?? 0) > 0
+                      {appStore
+                        ? t("billingTab.locationsAll")
+                        : (info.extraLocations ?? 0) > 0
                         ? t("billingTab.locationsWithExtra", { count: info.extraLocations })
                         : t("billingTab.locationsOnly")}
                       {canAddLocations && (
@@ -207,7 +229,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, resuming, onUpgr
                 </dl>
               </div>
 
-              {!selfService && <p className="text-sm text-gray-600 dark:text-gray-300">{t("billingTab.managedNote")}</p>}
+              {!selfService && (
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  {appStore ? t("billingTab.appStoreNote") : t("billingTab.managedNote")}
+                </p>
+              )}
 
               {/* Cancel / keep: only for a self-service subscription. Access granted by the
                   platform owner is changed from the owner console. */}

@@ -328,10 +328,10 @@ const FilterBar: React.FC<{
                 dir={isRTL ? "rtl" : "ltr"}
               >
                 <option value="">{t("common.allTypes") || "All Types"}</option>
-                <option value="yoga">Yoga</option>
-                <option value="hiit">HIIT</option>
-                <option value="strength">Strength</option>
-                <option value="pilates">Pilates</option>
+                <option value="yoga">{t("classes.form.types.yoga")}</option>
+                <option value="hiit">{t("classes.form.types.hiit")}</option>
+                <option value="strength">{t("classes.form.types.strength")}</option>
+                <option value="pilates">{t("classes.form.types.pilates")}</option>
               </select>
             </div>
 
@@ -349,9 +349,9 @@ const FilterBar: React.FC<{
                 dir={isRTL ? "rtl" : "ltr"}
               >
                 <option value="">{t("common.allTypes") || "All Types"}</option>
-                <option value="basic">Basic</option>
-                <option value="premium">Premium</option>
-                <option value="vip">VIP</option>
+                <option value="basic">{t("trainers.filterOptions.basic")}</option>
+                <option value="premium">{t("trainers.filterOptions.premium")}</option>
+                <option value="vip">{t("trainers.filterOptions.vip")}</option>
               </select>
             </div>
           </div>
@@ -441,7 +441,7 @@ export default function TrainerPerformanceDashboard({
 }: TrainerPerformanceDashboardProps) {
   const { tenantId } = useAuth();
   const { isRTL } = useRTL();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [filters, setFilters] = useState<FilterState>(initialFilters);
 
   const [metrics, setMetrics] = useState<PerformanceMetrics>(
@@ -547,7 +547,7 @@ export default function TrainerPerformanceDashboard({
       // Top class types
       const classTypeCounts = new Map<string, number>();
       completedClasses.forEach((cls) => {
-        const type = getClassType(cls) || cls.name || "Unknown";
+        const type = getClassType(cls) || cls.name || t("members.profileView.unknown");
         classTypeCounts.set(type, (classTypeCounts.get(type) || 0) + 1);
       });
       const topClassTypes = Array.from(classTypeCounts.entries())
@@ -567,9 +567,9 @@ export default function TrainerPerformanceDashboard({
       });
       const totalTimeDist = timeDistribution.Morning + timeDistribution.Afternoon + timeDistribution.Evening;
       const sessionTimeDistribution = [
-        { time: "Morning", percentage: totalTimeDist > 0 ? (timeDistribution.Morning / totalTimeDist) * 100 : 0 },
-        { time: "Afternoon", percentage: totalTimeDist > 0 ? (timeDistribution.Afternoon / totalTimeDist) * 100 : 0 },
-        { time: "Evening", percentage: totalTimeDist > 0 ? (timeDistribution.Evening / totalTimeDist) * 100 : 0 },
+        { time: t("classes.timeSlotsShort.morning"), percentage: totalTimeDist > 0 ? (timeDistribution.Morning / totalTimeDist) * 100 : 0 },
+        { time: t("classes.timeSlotsShort.afternoon"), percentage: totalTimeDist > 0 ? (timeDistribution.Afternoon / totalTimeDist) * 100 : 0 },
+        { time: t("classes.timeSlotsShort.evening"), percentage: totalTimeDist > 0 ? (timeDistribution.Evening / totalTimeDist) * 100 : 0 },
       ];
 
       // Calculate capacity and fill rate
@@ -596,7 +596,7 @@ export default function TrainerPerformanceDashboard({
       const months = Array.from({ length: 6 }, (_, i) => {
         const date = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
         return {
-          date: date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+          date: date.toLocaleDateString(i18n.language, { month: 'short', year: 'numeric' }),
           dateObj: date,
           monthKey: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
         };
@@ -723,7 +723,7 @@ export default function TrainerPerformanceDashboard({
       setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshKey isn't read directly but changes the callback identity to trigger a refetch
-  }, [tenantId, filters, refreshKey]);
+  }, [tenantId, filters, refreshKey, i18n.language, t]);
 
   useEffect(() => {
     fetchTrainerAnalyticsData();
@@ -840,7 +840,7 @@ export default function TrainerPerformanceDashboard({
           earnings was actively misleading, not just imprecise. */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-          {t("trainers.additionalMetrics") || "Additional Metrics"}
+          {t("trainers.additionalMetrics")}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard
