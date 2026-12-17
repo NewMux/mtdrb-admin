@@ -11,6 +11,14 @@ import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockCustomersRpc } from "./customersMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
+import {
+  demoKindFromSignup,
+  mockCreateGym,
+  mockCreateTrainerWorkspace,
+  withDemoAccountIntent,
+  withDemoAccountMemberships,
+  withDemoKind,
+} from "./demoKind";
 
 type Filter =
   | { kind: "eq"; field: string; value: unknown }
@@ -56,7 +64,7 @@ const getMockUser = (): User | null => {
       return null;
     }
     if (loggedIn === "true") {
-      return currentMockUser;
+      return withDemoAccountIntent(currentMockUser);
     }
     
     // If it's not set (first load), check the current path
@@ -68,7 +76,7 @@ const getMockUser = (): User | null => {
     
     // For protected routes, default to logged in (bypass auth)
     sessionStorage.setItem("mock_logged_in", "true");
-    return currentMockUser;
+    return withDemoAccountIntent(currentMockUser);
   }
   return currentMockUser;
 };
@@ -129,6 +137,10 @@ function getTableRows(table: string): MockRow[] {
   if (table === "tenant_roles") return mockRoleRows() as MockRow[];
   // The plan the demo gym is on (a test or the console picks it), when one was picked.
   if (table === "platform_subscriptions") return demoSubscriptionRows() as MockRow[];
+  // A gym, or the same data as a personal trainer's business (a test picks it).
+  if (table === "tenants") return withDemoKind(clone(getMutableTableRows(table)));
+  // A demo account that belongs to no business (an MTDRB Go customer, say) has no membership.
+  if (table === "memberships") return withDemoAccountMemberships(clone(getMutableTableRows(table)), MOCK_USER.id);
   return clone(getMutableTableRows(table));
 }
 
@@ -520,6 +532,8 @@ function mockRpc(name: string): { data: unknown; error: null } {
     generate_vat_return: { id: "vr-mock", status: "draft" },
     create_tenant_with_membership: DEMO_TENANT_ID,
   };
+  if (name === "create_trainer_workspace") return mockCreateTrainerWorkspace(DEMO_TENANT_ID);
+  if (name === "create_tenant_with_membership") return mockCreateGym(DEMO_TENANT_ID);
   return { data: rpcMap[name] ?? overview, error: null };
 }
 
@@ -653,9 +667,10 @@ export function createMockSupabaseClient() {
           error: null,
         };
       },
-      signUp: async () => {
+      signUp: async (credentials?: { options?: unknown }) => {
         if (typeof window !== "undefined") {
           sessionStorage.setItem("mock_logged_in", "true");
+          demoKindFromSignup(credentials?.options);
         }
         currentMockUser = {
           ...MOCK_USER,

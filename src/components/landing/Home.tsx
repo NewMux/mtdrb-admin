@@ -173,9 +173,9 @@ const Home: React.FC = () => {
     },
   ];
 
-  const ctaLink = (placement: string, className: string, label: string) => (
+  const ctaLink = (placement: string, className: string, label: string, to = "/signup") => (
     <Link
-      to="/signup"
+      to={to}
       onClick={() => trackMarketingEvent("trial_cta_click", { placement })}
       className={className}
     >
@@ -509,6 +509,12 @@ const Home: React.FC = () => {
                   </span>
                 </p>
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_trainer_desc")}</p>
+                {ctaLink(
+                  "trainer-pricing",
+                  "mt-6 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-[15px] font-medium text-gray-900 shadow-[0_0_0_0.5px_rgba(0,0,0,0.15)] transition-colors hover:bg-gray-50",
+                  t("home.trainer_get_started"),
+                  "/signup?type=trainer",
+                )}
               </div>
               <div className="rounded-2xl p-8 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] sm:p-10">
                 <h3 className="text-xl font-semibold">{t("home.plan_member_name")}</h3>

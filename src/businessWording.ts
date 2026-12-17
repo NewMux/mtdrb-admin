@@ -1,0 +1,291 @@
+// The words a personal trainer's business uses where a gym's uses others, as MTDRB Go
+// does (mtdrb-go/lib/access.ts termsFor): clients, sessions, packages and "your
+// business". While a trainer's business is signed in they are laid over the dashboard's
+// own text, so every screen says them without checking the kind itself; a gym (or
+// signing out) puts the original text back. Every key here must exist in each language
+// it gives words for (businessWording.test.ts checks), so there is always an original
+// to restore.
+
+import i18n from "./i18n";
+import type { BusinessKind } from "./types/business";
+
+/** Both languages, except Arabic's own plural forms (_zero, _two, _few, _many), which English doesn't have. */
+type Words = { en: string; ar: string } | { en?: undefined; ar: string };
+
+export const TRAINER_WORDING: Record<string, Words> = {
+  "sidebar.members": { en: "Clients", ar: "العملاء" },
+  "sidebar.classes": { en: "Sessions", ar: "الجلسات" },
+
+  "dashboard.totalMembers": { en: "Total Clients", ar: "إجمالي العملاء" },
+  "dashboard.activeMembers": { en: "Active Clients", ar: "العملاء النشطون" },
+  "dashboard.upcomingClasses": { en: "Upcoming Sessions", ar: "الجلسات القادمة" },
+  "dashboard.members": { en: "Clients", ar: "العملاء" },
+  "dashboard.classes": { en: "Sessions", ar: "الجلسات" },
+  "dashboard.welcomeMessage": { en: "Here's how your business is doing today.", ar: "إليك أداء عملك اليوم." },
+  "dashboard.classAttendance": { en: "Session Attendance", ar: "حضور الجلسات" },
+  "dashboard.memberSatisfaction": { en: "Client Satisfaction", ar: "رضا العملاء" },
+  "dashboard.basedOnTrainerRatings": { en: "Based on your ratings", ar: "بناءً على تقييماتك" },
+  "dashboard.membersInGym": { en: "Clients Checked In", ar: "العملاء الحاضرون" },
+  "dashboard.classesRunning": { en: "Sessions Running", ar: "الجلسات الجارية" },
+  "dashboard.realtimeGymStatus": { en: "Today's status", ar: "حالة اليوم" },
+  "dashboard.targets.membersDesc": { en: "Set your target number of active clients", ar: "قم بتعيين عدد العملاء النشطين المستهدف" },
+  "dashboard.targets.attendanceDesc": { en: "Set your target session attendance percentage", ar: "قم بتعيين نسبة حضور الجلسات المستهدفة" },
+  "dashboard.targets.satisfactionDesc": { en: "Set your target client satisfaction rating (out of 5)", ar: "قم بتعيين تقييم رضا العملاء المستهدف (من 5)" },
+  "dashboard.memberRetention": { en: "Client Retention", ar: "الاحتفاظ بالعملاء" },
+  "dashboard.memberEngagement": { en: "Client Engagement", ar: "تفاعل العملاء" },
+  "dashboard.memberActivityAndGrowth": { en: "Client activity and growth", ar: "نشاط العملاء ونموهم" },
+  "dashboard.newMembersLast30Days": { en: "New clients in the last 30 days.", ar: "عملاء جدد في آخر 30 يوماً." },
+  "dashboard.memberChurnRisk": { en: "Client Churn Risk", ar: "خطر فقدان العملاء" },
+  "dashboard.sendCampaign": { en: "View Clients", ar: "عرض العملاء" },
+  "dashboard.membersHaventVisited": {
+    en: "clients haven't trained in 14+ days. Review at-risk clients to keep them.",
+    ar: "عملاء لم يتدربوا منذ 14+ يوماً. راجع العملاء المعرضين للخطر للاحتفاظ بهم.",
+  },
+  "dashboard.considerAddingMoreClasses": {
+    en: "Consider adding more sessions at your busiest times to grow revenue.",
+    ar: "فكر في إضافة المزيد من الجلسات في أكثر أوقاتك ازدحاماً لزيادة الإيرادات.",
+  },
+  "dashboard.scheduleClass": { en: "Schedule Session", ar: "جدولة جلسة" },
+  "dashboard.smartPoweredInsights": { en: "Trends across clients, revenue and sessions.", ar: "الاتجاهات عبر العملاء والإيرادات والجلسات." },
+  "dashboard.memberInsights": { en: "Client Insights", ar: "رؤى العملاء" },
+  "dashboard.memberEngagementMetrics": { en: "Client engagement metrics", ar: "مقاييس تفاعل العملاء" },
+  "dashboard.trainerRating": { en: "Your Rating", ar: "تقييمك" },
+  "dashboard.gymHealthScore": { en: "Business Health Score", ar: "مؤشر صحة العمل" },
+
+  "setupChecklist.title": { en: "Get your business set up", ar: "جهّز عملك" },
+  "setupChecklist.items.plan.title": { en: "Create a package", ar: "أنشئ باقة" },
+  "setupChecklist.items.plan.hint": {
+    en: "What clients buy: monthly coaching, session packs, single sessions.",
+    ar: "ما يشتريه العملاء: تدريب شهري، باقات جلسات، جلسات مفردة.",
+  },
+  "setupChecklist.items.member.title": { en: "Add your first client", ar: "أضف أول عميل" },
+  "setupChecklist.items.member.hint": { en: "Add one by hand, or import your list.", ar: "أضف عميلاً يدوياً أو استورد قائمتك." },
+  "setupChecklist.items.class.title": { en: "Schedule a session", ar: "جدول جلسة" },
+  "setupChecklist.items.class.hint": { en: "Put your sessions in so clients can book.", ar: "أضف جلساتك حتى يتمكن العملاء من الحجز." },
+
+  "members.smartMemberManagement": { en: "Clients", ar: "العملاء" },
+  "members.intelligentTracking": { en: "Your clients, packages and sessions.", ar: "عملاؤك وباقاتهم وجلساتهم." },
+  "members.title": { en: "Clients", ar: "العملاء" },
+  "members.addMember": { en: "Add Client", ar: "إضافة عميل" },
+  "members.editMember": { en: "Edit Client", ar: "تعديل العميل" },
+  "members.deleteMember": { en: "Delete Client", ar: "حذف العميل" },
+  "members.noMembers": { en: "No clients found", ar: "لم يتم العثور على عملاء" },
+  "members.totalMembers": { en: "Total Clients", ar: "إجمالي العملاء" },
+  "members.activeMembers": { en: "Active Clients", ar: "العملاء النشطون" },
+  "members.viewAllMembers": { en: "View All Clients", ar: "عرض كل العملاء" },
+  "members.searchPlaceholder": { en: "Search clients by name, email, or phone...", ar: "ابحث عن العملاء بالاسم أو البريد أو الهاتف..." },
+  "members.allMembers": { en: "All Clients", ar: "كل العملاء" },
+  "members.addNewMember": { en: "Add New Client", ar: "إضافة عميل جديد" },
+  "members.createComprehensiveProfile": { en: "Create a client profile", ar: "أنشئ ملف عميل" },
+  "members.importMembers": { en: "Import Clients", ar: "استيراد العملاء" },
+  "members.noMembersFound": { en: "No clients found", ar: "لم يتم العثور على عملاء" },
+  "members.addingMember": { en: "Adding Client...", ar: "جارٍ إضافة العميل..." },
+  "members.viewProfileTitle": { en: "Client Profile", ar: "ملف العميل" },
+  "members.viewProfileSubtitle": { en: "View this client's profile", ar: "عرض ملف هذا العميل" },
+  "members.deleteMemberTitle": { en: "Delete Client", ar: "حذف العميل" },
+  "members.deleteMemberSubtitle": { en: "Remove this client from the system", ar: "إزالة هذا العميل من النظام" },
+  "members.newMembersNoActivity": { en: "New clients with no activity", ar: "عملاء جدد بلا نشاط" },
+  "members.acrossAllTrainers": { en: "Your rating", ar: "تقييمك" },
+
+  "classes.smartClassManagement": { en: "Sessions", ar: "الجلسات" },
+  "classes.intelligentScheduling": { en: "Your schedule and bookings.", ar: "جدولك وحجوزاتك." },
+  "classes.title": { en: "Sessions", ar: "الجلسات" },
+  "classes.addClass": { en: "Add Session", ar: "إضافة جلسة" },
+  "classes.editClass": { en: "Edit Session", ar: "تعديل الجلسة" },
+  "classes.deleteClass": { en: "Delete Session", ar: "حذف الجلسة" },
+  "classes.noClasses": { en: "No sessions found", ar: "لم يتم العثور على جلسات" },
+  "classes.totalClasses": { en: "Total Sessions", ar: "إجمالي الجلسات" },
+  "classes.allClasses": { en: "All Sessions", ar: "كل الجلسات" },
+  "classes.viewAllClasses": { en: "View All Sessions", ar: "عرض كل الجلسات" },
+  "classes.searchPlaceholder": { en: "Search sessions by name or time...", ar: "ابحث عن الجلسات بالاسم أو الوقت..." },
+  "classes.noClassesFound": { en: "No Sessions Found", ar: "لم يتم العثور على جلسات" },
+  "classes.addYourFirstClass": { en: "Add Your First Session", ar: "أضف أول جلسة" },
+  "classes.activeClassesToday": { en: "Active sessions today", ar: "الجلسات النشطة اليوم" },
+  "classes.totalClassesHeld": { en: "Total Sessions Held", ar: "إجمالي الجلسات المنعقدة" },
+  "classes.addNewClass": { en: "Add New Session", ar: "إضافة جلسة جديدة" },
+  "classes.createNewClassWithSmartScheduling": { en: "Create a new session", ar: "أنشئ جلسة جديدة" },
+  "classes.createClass": { en: "Create Session", ar: "إنشاء جلسة" },
+  "classes.noClassesScheduled": { en: "No sessions scheduled", ar: "لا توجد جلسات مجدولة" },
+  "classes.searchClasses": { en: "Search sessions...", ar: "ابحث عن الجلسات..." },
+  "classes.searchByClassNameOrTrainer": { en: "Search by session name...", ar: "ابحث باسم الجلسة..." },
+
+  "plans.title": { en: "Packages", ar: "الباقات" },
+  "plans.subtitle": { en: "Your packages and their prices.", ar: "باقاتك وأسعارها." },
+  "plans.overview": { en: "Package overview", ar: "نظرة عامة على الباقات" },
+  "plans.overviewSubtitle": { en: "How your packages are doing", ar: "أداء باقاتك" },
+  "plans.membershipPlans": { en: "Packages", ar: "الباقات" },
+  "plans.totalPlans": { en: "Total packages", ar: "إجمالي الباقات" },
+  "plans.activePlans": { en: "Active packages", ar: "الباقات النشطة" },
+  "plans.totalMembers": { en: "Total clients", ar: "إجمالي العملاء" },
+  "plans.createPlan": { en: "Create package", ar: "إنشاء باقة" },
+  "plans.search": { en: "Search packages…", ar: "ابحث في الباقات…" },
+  "plans.noPlans": { en: "No packages found", ar: "لم يتم العثور على باقات" },
+  "plans.noPlansDescription": { en: "Create your first package to set your prices.", ar: "أنشئ أول باقة لتحديد أسعارك." },
+  "plans.createFirst": { en: "Create first package", ar: "إنشاء أول باقة" },
+  "plans.editPlan": { en: "Edit package", ar: "تعديل الباقة" },
+  "plans.createNewPlan": { en: "Create new package", ar: "إنشاء باقة جديدة" },
+  "plans.editPlanSubtitle": { en: "Update this package's price and details", ar: "حدّث سعر هذه الباقة وتفاصيلها" },
+  "plans.createPlanSubtitle": { en: "Set up a new package for your clients", ar: "أنشئ باقة جديدة لعملائك" },
+  "plans.descriptionPlaceholder": { en: "10 one-to-one sessions", ar: "10 جلسات فردية" },
+  "plans.deleteConfirm": { en: "Delete this package? This cannot be undone.", ar: "حذف هذه الباقة؟ لا يمكن التراجع عن ذلك." },
+  "plans.deleted": { en: "Package deleted successfully", ar: "تم حذف الباقة بنجاح" },
+  "plans.deleteFailed": { en: "Failed to delete package", ar: "تعذر حذف الباقة" },
+  "plans.created": { en: "Package created successfully", ar: "تم إنشاء الباقة بنجاح" },
+  "plans.updated": { en: "Package updated successfully", ar: "تم تحديث الباقة بنجاح" },
+  "plans.planName": { en: "Package name", ar: "اسم الباقة" },
+  "plans.performance": { en: "Package performance", ar: "أداء الباقات" },
+
+  "toasts.classCreated": { en: "Session created successfully", ar: "تم إنشاء الجلسة" },
+  "toasts.classUpdated": { en: "Session updated successfully", ar: "تم تحديث الجلسة" },
+  "toasts.classDeleted": { en: "Session deleted successfully", ar: "تم حذف الجلسة" },
+  "toasts.classesLoadFailed": { en: "Could not load sessions", ar: "تعذر تحميل الجلسات" },
+  "toasts.classCancelFailed": { en: "Failed to cancel session", ar: "تعذر إلغاء الجلسة" },
+  "toasts.classRescheduled": { en: "Session rescheduled successfully!", ar: "تمت إعادة جدولة الجلسة" },
+  "toasts.customerRequestAccepted": { en: "Request accepted. {{name}} is now a client.", ar: "تم قبول الطلب. أصبح {{name}} عميلاً." },
+
+  "settings.subtitle": { en: "Manage your business's configuration, branding, and preferences", ar: "إدارة إعدادات عملك والعلامة التجارية والتفضيلات" },
+  "settings.gymName": { en: "Business Name", ar: "اسم العمل" },
+  "settings.gymNameRequired": { en: "Business name is required", ar: "اسم العمل مطلوب" },
+  "settings.brandColorsDesc": {
+    en: "Customize your business's primary and secondary brand colors to match your branding",
+    ar: "خصّص ألوان علامتك التجارية الأساسية والثانوية لتطابق هويتك",
+  },
+  "gymConfig.subtitle": {
+    en: "Where you work, how you charge tax, and the details printed on invoices.",
+    ar: "مكان عملك، وكيف تحتسب الضريبة، والبيانات التي تظهر في الفواتير.",
+  },
+  "gymConfig.taxEnabled": { en: "I charge sales tax (VAT, GST...)", ar: "أحتسب ضريبة مبيعات (قيمة مضافة أو غيرها)" },
+  "gymConfig.taxVaries": {
+    en: "{{country}} has no single national rate for personal training. Turn tax on and enter yours if it applies to you.",
+    ar: "لا توجد نسبة وطنية موحدة للتدريب الشخصي في {{country}}. فعّل الضريبة وأدخل نسبتك إن كانت تنطبق عليك.",
+  },
+
+  "billingTab.notSubscribed": {
+    en: "You don't have an active subscription yet. Subscribe to MTDRB Go Pro in the app to unlock your business.",
+    ar: "ليس لديك اشتراك نشط بعد. اشترك في MTDRB Go Pro من التطبيق لتفعيل عملك.",
+  },
+  "billingTab.appStoreNote": {
+    en: "MTDRB Go Pro is billed by Apple through the MTDRB Go app. Change or cancel it in your Apple ID settings.",
+    ar: "يُدفع اشتراك MTDRB Go Pro عبر Apple من خلال تطبيق MTDRB Go. غيّره أو ألغِه من إعدادات Apple ID.",
+  },
+  "billingTab.adminOnly": { en: "Only your business's admin can see billing details.", ar: "مدير عملك فقط يمكنه رؤية تفاصيل الفوترة." },
+
+  "dataPrivacy.exportTitle": { en: "Export your business's data", ar: "تصدير بيانات عملك" },
+  "dataPrivacy.exportHint": {
+    en: "A single file with your clients, packages, sessions, invoices, expenses and settings. Keep it safe: it contains personal data.",
+    ar: "ملف واحد يضم العملاء والباقات والجلسات والفواتير والمصروفات والإعدادات. احتفظ به بأمان فهو يحتوي بيانات شخصية.",
+  },
+  "dataPrivacy.memberTitle": { en: "A client's data request", ar: "طلب بيانات عميل" },
+  "dataPrivacy.memberHint": {
+    en: "A client can ask what you hold about them. Enter their email to download their record and everything linked to it.",
+    ar: "يحق للعميل أن يسأل عمّا تحتفظ به عنه. أدخل بريده الإلكتروني لتنزيل سجله وكل ما يرتبط به.",
+  },
+  "dataPrivacy.memberEmail": { en: "Client's email", ar: "البريد الإلكتروني للعميل" },
+  "dataPrivacy.memberButton": { en: "Download client data", ar: "تنزيل بيانات العميل" },
+  "dataPrivacy.memberNotFound": { en: "No client with that email.", ar: "لا يوجد عميل بهذا البريد." },
+  "dataPrivacy.deleteGymTitle": { en: "Delete this business and all its data", ar: "حذف هذا العمل وكل بياناته" },
+  "dataPrivacy.deleteGymWarning": {
+    en: "This permanently deletes your business: clients, sessions, packages, invoices, expenses, uploaded files and settings. It cannot be undone. Download your data first.",
+    ar: "سيؤدي هذا إلى حذف عملك نهائياً: العملاء والجلسات والباقات والفواتير والمصروفات والملفات المرفوعة والإعدادات. لا يمكن التراجع عنه. نزّل بياناتك أولاً.",
+  },
+  "dataPrivacy.deleteGymBillingApple": {
+    en: "Deleting your business does not cancel MTDRB Go Pro. Cancel it first in your Apple ID settings, or Apple will keep charging you.",
+    ar: "حذف عملك لا يُلغي اشتراك MTDRB Go Pro. ألغِه أولاً من إعدادات Apple ID، وإلا ستستمر Apple في تحصيل الرسوم.",
+  },
+  "dataPrivacy.typeGymName": { en: "To confirm, type your business's name exactly: {{name}}", ar: "للتأكيد، اكتب اسم عملك كما هو تماماً: {{name}}" },
+  "dataPrivacy.deleteGymButton": { en: "Delete business permanently", ar: "حذف العمل نهائياً" },
+
+  "members.memberList": { en: "Client List", ar: "قائمة العملاء" },
+  "members.recentMembers": { en: "Recent Clients", ar: "العملاء الأخيرون" },
+  "classes.classManagement": { en: "Session Management", ar: "إدارة الجلسات" },
+  "classes.recentClasses": { en: "Recent Sessions", ar: "الجلسات الأخيرة" },
+  "classes.className": { en: "Session Name", ar: "اسم الجلسة" },
+  "plans.planAnalytics": { en: "Package analytics", ar: "تحليلات الباقات" },
+  "plans.memberPlans": { en: "Client packages", ar: "باقات العملاء" },
+  "plans.avgPlanValue": { en: "Average package value", ar: "متوسط قيمة الباقة" },
+  "plans.popularPlans": { en: "Popular packages", ar: "الباقات الشائعة" },
+  "plans.members": { en: "{{count}} clients", ar: "{{count}} عملاء" },
+  "tasks.subtitle": { en: "Manage your business and to-dos", ar: "إدارة عملك ومهامك" },
+  "billing.member": { en: "Client", ar: "العميل" },
+  "analytics.members": { en: "Clients", ar: "العملاء" },
+  "analytics.classes": { en: "Sessions", ar: "الجلسات" },
+
+  "customers.marketplace.subtitle": {
+    en: "Let people find you in the MTDRB Go app and ask to join. Only what you enter here is shown, plus your active packages if you choose.",
+    ar: "دع الناس يجدونك في تطبيق MTDRB Go ويطلبون الانضمام. يظهر فقط ما تدخله هنا، بالإضافة إلى باقاتك النشطة إذا اخترت ذلك.",
+  },
+  "customers.marketplace.previewKind": { en: "Personal trainer", ar: "مدرب شخصي" },
+  "customers.marketplace.previewName": { en: "Your business", ar: "عملك" },
+  "customers.marketplace.headlinePlaceholder": { en: "Strength coach for busy people", ar: "مدرب قوة للمشغولين" },
+  "customers.marketplace.showPlans": { en: "Show my active packages and prices", ar: "عرض باقاتي النشطة وأسعارها" },
+  "customers.marketplace.acceptingClients": { en: "Accepting new clients", ar: "نقبل عملاء جددًا" },
+  "customers.marketplace.ratingsTitle": { en: "Ratings from your clients", ar: "تقييمات عملائك" },
+  "customers.marketplace.ratingsFrom_one": { en: "From {{count}} client who uses the app.", ar: "من عميل واحد يستخدم التطبيق." },
+  "customers.marketplace.ratingsFrom_other": { en: "From {{count}} clients who use the app.", ar: "من {{count}} عميل يستخدمون التطبيق." },
+  "customers.marketplace.ratingsFrom_zero": { ar: "لا أحد من العملاء قيّمك بعد." },
+  "customers.marketplace.ratingsFrom_two": { ar: "من عميلين يستخدمان التطبيق." },
+  "customers.marketplace.ratingsFrom_few": { ar: "من {{count}} عملاء يستخدمون التطبيق." },
+  "customers.marketplace.ratingsFrom_many": { ar: "من {{count}} عميلًا يستخدمون التطبيق." },
+  "customers.marketplace.ratingsNone": {
+    en: "No ratings yet. Clients who connect the app can rate you from their membership screen.",
+    ar: "لا توجد تقييمات بعد. يمكن للعملاء الذين يربطون التطبيق تقييمك من صفحة اشتراكهم.",
+  },
+};
+
+const LANGUAGES = ["en", "ar"] as const;
+type Language = (typeof LANGUAGES)[number];
+
+// What each key said before the trainer words went on, per language.
+const originals: Partial<Record<Language, Map<string, string>>> = {};
+let current: BusinessKind = "gym";
+
+function overlay(lng: Language): void {
+  // Arabic is fetched the first time it is needed; the "loaded" listener below covers it.
+  if (!i18n.hasResourceBundle(lng, "translation")) return;
+  const saved = originals[lng] ?? new Map<string, string>();
+  for (const [path, words] of Object.entries(TRAINER_WORDING)) {
+    const text = words[lng];
+    if (text === undefined) continue;
+    if (!saved.has(path)) {
+      const original = i18n.getResource(lng, "translation", path);
+      if (typeof original !== "string") continue;
+      saved.set(path, original);
+    }
+    i18n.addResource(lng, "translation", path, text, { silent: true });
+  }
+  originals[lng] = saved;
+}
+
+function restore(lng: Language): void {
+  const saved = originals[lng];
+  if (!saved) return;
+  for (const [path, original] of saved) i18n.addResource(lng, "translation", path, original, { silent: true });
+  delete originals[lng];
+}
+
+/** Lays the trainer words over the dashboard's text, or takes them off, and redraws the screens. */
+export function applyBusinessWording(kind: BusinessKind): void {
+  if (kind === current) return;
+  current = kind;
+  for (const lng of LANGUAGES) (kind === "trainer" ? overlay : restore)(lng);
+  redrawTranslations();
+}
+
+/**
+ * Redraws every useTranslation() with the words now in place (they all redraw on this
+ * event). A screen drawn just before the words changed may not be listening yet, since
+ * React starts its listener after the screen is painted, so AuthProvider calls this
+ * again once the change has reached the screen.
+ */
+export function redrawTranslations(): void {
+  i18n.emit("languageChanged", i18n.language);
+}
+
+export function currentBusinessWording(): BusinessKind {
+  return current;
+}
+
+i18n.on("loaded", (loaded: Record<string, unknown>) => {
+  if (current !== "trainer") return;
+  for (const lng of LANGUAGES) if (loaded && lng in loaded) overlay(lng);
+});

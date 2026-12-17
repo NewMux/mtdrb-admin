@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { UserRole } from "../types/roles";
+import type { BusinessKind } from "../types/business";
 
 export interface AuthErrorState {
   code: string;
@@ -20,6 +21,11 @@ export interface UserMetadata {
    */
   permissions?: string[] | null;
   custom_role_name?: string | null;
+  /**
+   * A gym, or a personal trainer's own business (tenants.kind). Missing means a gym.
+   * Words and arranges the dashboard like MTDRB Go; the database rules are the same.
+   */
+  business_kind?: BusinessKind;
 }
 
 export interface AuthContextType {

@@ -185,6 +185,13 @@ trainers, customer app and marketplace"). When touching it:
   The barcode memory (`portal_food_barcode`) answers from the caller's own entries only;
   don't make it a shared product catalogue (one person's typed-in figures are not checked),
   and the app sends only the barcode to Open Food Facts, never who is asking.
+- A trainer's business runs on this dashboard too (`DEPLOYMENT.md`, "Personal trainers on
+  the web"). Its words come from the overlay in `src/businessWording.ts`: add an entry when a
+  screen a trainer sees says member, class, plan or gym. A gym's own pages are wrapped in
+  `GymOnly`, mirroring the app's `accessFor` (`trainers` and `checkIn` are gym-only); keep the
+  two in step. Opening the dashboard never makes a business for an account that didn't sign
+  up here as a gym: trainers, customers' MTDRB Go accounts and anyone else go to `/welcome`
+  (`setupKindFor()`).
 - Gym staff can run their gym from the app's business side. The app mirrors this
   dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
   keep the two in step when a guard or permission changes here, and remember the app

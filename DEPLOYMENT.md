@@ -1283,7 +1283,7 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   are `classes` (capacity 1 for one-to-one) with `class_bookings`, payments are
   `invoices`, plus `expenses` and `tasks`, under the same RLS, `has_permission()`
   and `is_tenant_entitled()` rules as a gym. A trainer can also sign in to this web
-  dashboard and sees the same data.
+  dashboard and sees the same data ("Personal trainers on the web" below).
 - **Customer accounts.** A customer is an auth user with no staff membership. They
   are linked to a gym's or trainer's `members` row through `members.user_id`, which
   only two things can set: `portal_claim_invite()` (a one-time code staff create in
@@ -1523,6 +1523,57 @@ field defensively). **Confirm with a sandbox purchase before launch.**
    `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
    the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
+
+### Personal trainers on the web
+
+A personal trainer's business (`tenants.kind = 'trainer'`) runs on this dashboard too,
+with the same account as MTDRB Go, the same data and the same database rules as a
+gym. Nothing in the database changed for it: the web only words and arranges the
+screens the way the app does.
+
+- **Words.** While a trainer's business is signed in, `src/businessWording.ts` lays
+  the app's words over the dashboard's text: clients, sessions, packages and "your
+  business", in English and Arabic (Arabic's own plural forms included).
+  `AuthProvider` reads `tenants.kind` into `userMetadata.business_kind`; a gym, or
+  signing out, puts the original text back. A screen a trainer sees that says member,
+  class, plan or gym needs an entry there; `businessWording.test.ts` checks that each
+  entry exists in its languages with the same placeholders.
+- **Screens.** The sidebar is Dashboard; Clients, Sessions, Packages; Billing,
+  Analytics; Tasks, Settings. A gym's own pages (the trainer list, front-desk check-in
+  and its scanner screen, the point of sale, branches) are wrapped in `GymOnly` and
+  send a trainer to the dashboard, and Settings has no Team tab. This mirrors the
+  app (`mtdrb-go/lib/access.ts`: `trainers` and `checkIn` are gym-only), so keep the
+  two in step. It is arrangement, not security: RLS and `has_permission()` are the
+  same for both kinds.
+- **A client's coach.** A client added or imported on the web gets the business's own
+  trainer row (`ownerTrainerId()`: the one `create_trainer_workspace()` made for the
+  owner), as MTDRB Go and `join_request_accept()` do, so the client's app shows who
+  coaches them. A new session starts with that trainer chosen.
+- **Signing up.** `/signup?type=trainer` (the landing page's trainer card links
+  there) asks for the name clients see and the Gulf country the trainer coaches in.
+  It records `intent: "trainer"` with first and last name, as the app does.
+  `create_trainer_workspace()` then runs with that country's currency and time zone:
+  from the form when sign-up returns a session, or from `/welcome` after the email is
+  confirmed. The trainer subscribes to MTDRB Go Pro in the app: `/subscribe` says how,
+  and Settings → Billing shows MTDRB Go Pro. There is no checkout on the web.
+- **Accounts without a business.** Opening the dashboard (`AuthSetup`) makes a gym
+  only for an account that signed up here as one (`user_metadata.gym_name`). Every
+  other account without a membership goes to `/welcome` (`setupKindFor()`):
+  - a trainer finishes setting up;
+  - a customer's MTDRB Go account (`intent: "client"`) is told the app is its home,
+    and can sign out;
+  - an account that says neither is asked whether it is a gym or a trainer.
+
+  Before this, `AuthSetup` gave each of them a "My Gym", which also made an app
+  customer a gym's staff.
+- **Trying it.** In the demo backend:
+  - `sessionStorage["mtdrb.demoKind"] = "trainer"` plays a trainer's business
+    (`useDemoKind()` in `e2e/helpers.ts`);
+  - `sessionStorage["mtdrb.demoAccount"]` set to `customer`, `trainer_signup` or
+    `no_business` plays an account without one.
+
+  `e2e/trainer.spec.ts` covers the words, the hidden pages, sign-up and `/welcome`,
+  with axe.
 
 ### AI connector: ChatGPT, Claude and other AI apps
 

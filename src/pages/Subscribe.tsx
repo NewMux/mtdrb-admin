@@ -9,7 +9,9 @@ import {
   APP_STORE_URL,
   PLATFORM_CURRENCY,
   SUBSCRIPTION_PLANS,
+  TRAINER_PRO_PRICE,
 } from "../config/runtimeConfig";
+import { useBusinessKind } from "../hooks/useBusinessKind";
 import {
   contextSubscriptionToEntitlement,
   isSubscriptionEntitled,
@@ -18,9 +20,10 @@ import {
 // ===== SUBSCRIBE PAGE =====
 // A gym subscribes in the MTDRB Go app (an App Store subscription its admin buys
 // there: Starter or Pro, for 1, 2, 3, 5 or 10 locations), and that plan opens this
-// dashboard too: apple-subscription-sync records it on the gym. There is no
-// checkout on the web, so this page says how, shows the plans for reference, and
-// moves on to the dashboard as soon as the plan is active.
+// dashboard too: apple-subscription-sync records it on the gym. A personal trainer's
+// business does the same with MTDRB Go Pro. There is no checkout on the web, so this
+// page says how, shows the plans for reference, and moves on to the dashboard as soon
+// as the plan is active.
 
 function getRedirectPath(state: unknown): string {
   if (state && typeof state === "object" && "from" in state) {
@@ -35,6 +38,7 @@ export default function Subscribe() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoading, subscription, refresh } = useSubscription();
+  const { isTrainer } = useBusinessKind();
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
   const active = isSubscriptionEntitled(
@@ -64,13 +68,13 @@ export default function Subscribe() {
     setMessage("");
     await refresh();
     setChecking(false);
-    setMessage(t("subscribe.notYet"));
+    setMessage(isTrainer ? t("subscribe.trainerNotYet") : t("subscribe.notYet"));
   };
 
   const steps = [
     t("subscribe.step1"),
     t("subscribe.step2"),
-    t("subscribe.step3"),
+    isTrainer ? t("subscribe.trainerStep3") : t("subscribe.step3"),
   ];
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
@@ -84,7 +88,9 @@ export default function Subscribe() {
           <h1 className="text-3xl font-bold text-gray-900">
             {t("subscribe.inAppTitle")}
           </h1>
-          <p className="mt-3 text-gray-600">{t("subscribe.inAppIntro")}</p>
+          <p className="mt-3 text-gray-600">
+            {isTrainer ? t("subscribe.trainerIntro") : t("subscribe.inAppIntro")}
+          </p>
         </div>
 
         <section
@@ -150,46 +156,74 @@ export default function Subscribe() {
           >
             {t("subscribe.plansTitle")}
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {SUBSCRIPTION_PLANS.filter(
-              (plan) => plan.id === "starter" || plan.id === "pro",
-            ).map((plan) => (
-              <div key={plan.id} className="rounded-2xl bg-white p-6 shadow-sm">
-                <h3 className="text-xl font-semibold text-gray-900">
-                  {plan.name}
-                </h3>
-                <p className="mt-1 text-gray-600">
-                  {t("subscribe.fromPrice", {
-                    price: plan.price,
-                    currency: PLATFORM_CURRENCY,
-                  })}
-                </p>
-                <ul className="mt-4 space-y-2">
-                  {(
-                    t(
-                      plan.id === "pro"
-                        ? "subscribe.proFeatures"
-                        : "subscribe.starterFeatures",
-                      { returnObjects: true },
-                    ) as string[]
-                  ).map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex items-start gap-2 text-sm text-gray-700"
-                    >
-                      <FiCheck
-                        className="mt-0.5 h-4 w-4 flex-none text-green-700"
-                        aria-hidden="true"
-                      />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          {isTrainer ? (
+            <div className="rounded-2xl bg-white p-6 shadow-sm">
+              <h3 className="text-xl font-semibold text-gray-900">
+                {t("subscribe.trainerPlanName")}
+              </h3>
+              <p className="mt-1 text-gray-600">
+                {t("subscribe.trainerPrice", {
+                  price: TRAINER_PRO_PRICE,
+                  currency: PLATFORM_CURRENCY,
+                })}
+              </p>
+              <ul className="mt-4 space-y-2">
+                {(t("subscribe.trainerFeatures", { returnObjects: true }) as string[]).map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2 text-sm text-gray-700"
+                  >
+                    <FiCheck
+                      className="mt-0.5 h-4 w-4 flex-none text-green-700"
+                      aria-hidden="true"
+                    />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {SUBSCRIPTION_PLANS.filter(
+                (plan) => plan.id === "starter" || plan.id === "pro",
+              ).map((plan) => (
+                <div key={plan.id} className="rounded-2xl bg-white p-6 shadow-sm">
+                  <h3 className="text-xl font-semibold text-gray-900">
+                    {plan.name}
+                  </h3>
+                  <p className="mt-1 text-gray-600">
+                    {t("subscribe.fromPrice", {
+                      price: plan.price,
+                      currency: PLATFORM_CURRENCY,
+                    })}
+                  </p>
+                  <ul className="mt-4 space-y-2">
+                    {(
+                      t(
+                        plan.id === "pro"
+                          ? "subscribe.proFeatures"
+                          : "subscribe.starterFeatures",
+                        { returnObjects: true },
+                      ) as string[]
+                    ).map((feature) => (
+                      <li
+                        key={feature}
+                        className="flex items-start gap-2 text-sm text-gray-700"
+                      >
+                        <FiCheck
+                          className="mt-0.5 h-4 w-4 flex-none text-green-700"
+                          aria-hidden="true"
+                        />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="mt-4 text-sm text-gray-600">
-            {t("subscribe.pricesNote")}
+            {isTrainer ? t("subscribe.trainerPricesNote") : t("subscribe.pricesNote")}
           </p>
         </section>
 

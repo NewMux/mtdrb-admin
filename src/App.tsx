@@ -59,6 +59,7 @@ import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
+import { GymOnly } from "./components/auth/GymOnly";
 
 // The animation engine arrives after the first paint (see motionFeatures.ts).
 const loadMotionFeatures = () => import("./motionFeatures").then((module) => module.default);
@@ -209,9 +210,11 @@ const App = () => {
                         <Route 
                           path="trainers" 
                           element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Trainers />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
+                                <Trainers />
+                              </PermissionGuard>
+                            </GymOnly>
                           } 
                         />
                         {/* Analytics - requires employee or higher */}
@@ -229,18 +232,22 @@ const App = () => {
                         <Route
                           path="attendance"
                           element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Attendance />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
+                                <Attendance />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
                         {/* Front-desk scanner screen - requires employee or higher */}
                         <Route
                           path="attendance/kiosk"
                           element={
-                            <PermissionGuard requiredRole="employee" requiredPermission="attendance.manage" fallbackPath="/dashboard">
-                              <Kiosk />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" requiredPermission="attendance.manage" fallbackPath="/dashboard">
+                                <Kiosk />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
                         {/* Insights - requires employee or higher */}
@@ -274,9 +281,11 @@ const App = () => {
                         <Route
                           path="pos"
                           element={
-                            <PermissionGuard requiredRole="employee" requiredPermission={["pos.use", "pos.manage"]} fallbackPath="/dashboard">
-                              <POS />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="employee" requiredPermission={["pos.use", "pos.manage"]} fallbackPath="/dashboard">
+                                <POS />
+                              </PermissionGuard>
+                            </GymOnly>
                           }
                         />
                         {/* Billing - requires employee or higher */}
@@ -310,9 +319,11 @@ const App = () => {
                         <Route 
                           path="branches" 
                           element={
-                            <PermissionGuard requiredRole="admin" fallbackPath="/dashboard">
-                              <Branches />
-                            </PermissionGuard>
+                            <GymOnly>
+                              <PermissionGuard requiredRole="admin" fallbackPath="/dashboard">
+                                <Branches />
+                              </PermissionGuard>
+                            </GymOnly>
                           } 
                         />
                       </Route>

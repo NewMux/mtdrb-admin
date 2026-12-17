@@ -62,6 +62,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
     if (path.includes("/analytics") || path.includes("/reports")) return t("analytics.title");
     if (path.includes("/attendance")) return t("sidebar.attendance");
     if (path.includes("/tasks")) return t("tasks.title");
+    if (path.includes("/plans")) return t("plans.title");
     if (path.includes("/branches")) return t("sidebar.branches");
     if (path.includes("/settings")) return t("settings.title");
     if (path.includes("/profile")) return t("settings.profile");

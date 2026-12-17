@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
+import { setupKindFor } from "../utils/ensureGym";
 
 interface AuthSetupProps {
   children: React.ReactNode;
@@ -26,10 +27,27 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       setIsLoading(false);
     };
 
-    // Skip backend setup on localhost (frontend-only dev mode)
+    // Skip backend setup on localhost (frontend-only dev mode), except the routing
+    // below: a demo account without a business goes to /welcome, as a real one does.
     if (IS_MOCK_MODE) {
-      finishSetup();
-      return;
+      void (async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user && setupKindFor(user) !== "gym") {
+          const { data: membership } = await supabase
+            .from("memberships")
+            .select("id")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (!membership) {
+            if (!cancelled) navigateRef.current("/welcome", { replace: true });
+            return;
+          }
+        }
+        finishSetup();
+      })();
+      return () => {
+        cancelled = true;
+      };
     }
 
     const failSetup = (message: string) => {
@@ -194,6 +212,19 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
           }
         } catch (platformError) {
           console.warn("AuthSetup: platform admin check failed", platformError);
+        }
+
+        // Only an account that signed up here as a gym gets one made by opening
+        // the dashboard. A personal trainer, a customer's MTDRB Go account and an
+        // account that says neither go to /welcome, which sets up a trainer's
+        // business, explains the app to a customer, or asks: they used to be given
+        // a stray "My Gym" here, which also made an app customer a gym's staff.
+        if (setupKindFor(user) !== "gym") {
+          clearTimeout(timeoutId);
+          if (!cancelled) {
+            navigateRef.current("/welcome", { replace: true });
+          }
+          return;
         }
 
         // A user without a membership may create only a new organization for

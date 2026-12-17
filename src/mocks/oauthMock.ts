@@ -8,6 +8,9 @@
 // with the tracker unlock; "free" is a personal account without it.
 // sessionStorage["mtdrb.demoStaleLogin"] = "1" makes the saved login stale, as when
 // its account was deleted: Supabase answers 403 user_not_found until signing out.
+// Two more accounts without a business try /welcome (demoKind.ts): "trainer_signup",
+// a personal trainer who signed up in MTDRB Go and never finished, and
+// "no_business", an account that says neither.
 
 export const DEMO_ACCOUNT_KEY = "mtdrb.demoAccount";
 export const DEMO_STALE_LOGIN_KEY = "mtdrb.demoStaleLogin";
@@ -26,6 +29,29 @@ export function clearDemoStaleLogin(): void {
     window.sessionStorage.removeItem(DEMO_STALE_LOGIN_KEY);
   } catch {
     // Storage blocked: nothing was saved either.
+  }
+}
+
+/** What the demo account signed up as when it belongs to no business, else null (the demo gym's admin). */
+export function demoAccountWithoutBusiness(): "client" | "trainer" | "none" | null {
+  try {
+    const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);
+    if (account === "customer" || account === "free") return "client";
+    if (account === "trainer_signup") return "trainer";
+    if (account === "no_business") return "none";
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** The demo account has its business now (/welcome made one): back to the demo gym's admin. */
+export function demoAccountGotBusiness(): void {
+  try {
+    const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);
+    if (account === "trainer_signup" || account === "no_business") window.sessionStorage.removeItem(DEMO_ACCOUNT_KEY);
+  } catch {
+    // storage unavailable: nothing was set either
   }
 }
 

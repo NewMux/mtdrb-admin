@@ -37,6 +37,9 @@ import {
   usePageNavigation,
 } from "../components/ui/SmartNavigation";
 import FilterButton from "../components/ui/FilterButton";
+import { useBusinessKind } from "../hooks/useBusinessKind";
+import { useGymConfig } from "../contexts/gym-config-context";
+import { formatMoney } from "../utils/formatMoney";
 
 interface Plan {
   id: string;
@@ -85,6 +88,10 @@ export default function Plans() {
   const navigate = useNavigate();
   const { tenantId } = useAuth();
   const { currentPage } = usePageNavigation();
+  const { isTrainer } = useBusinessKind();
+  // Prices in the business's own currency (they were shown in dollars).
+  const { config: gymConfig } = useGymConfig();
+  const money = (amount: number) => formatMoney(amount, gymConfig.currency, i18n.language);
 
   // Plan KPIs
   const planKPIs = [
@@ -110,8 +117,8 @@ export default function Plans() {
       title: t("plans.avgPlanValue"),
       value:
         plans.length > 0
-          ? `$${(plans.reduce((sum, p) => sum + p.price, 0) / plans.length).toFixed(0)}`
-          : "$0",
+          ? money(Math.round(plans.reduce((sum, p) => sum + p.price, 0) / plans.length))
+          : money(0),
       icon: <FiDollarSign className="h-6 w-6" />,
       color: "green" as const,
     },
@@ -340,11 +347,9 @@ export default function Plans() {
         </div>
       }
     >
-      {/* Quick Navigation */}
-      <QuickNavigation currentPage={currentPage} />
-
-      {/* Smart Suggestions */}
-      <SmartSuggestions currentPage={currentPage} />
+      {/* Quick Navigation and suggestions: a gym's links; a trainer has the sidebar */}
+      {!isTrainer && <QuickNavigation currentPage={currentPage} />}
+      {!isTrainer && <SmartSuggestions currentPage={currentPage} />}
 
       {/* KPI Overview */}
       <Section
@@ -362,7 +367,7 @@ export default function Plans() {
       <FilterBar>
         <div className="flex-1 max-w-md">
           <div className="relative">
-            <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4" />
+            <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4 dark:text-gray-400" />
             <input
               type="text"
               placeholder={t("plans.search")}
@@ -394,7 +399,7 @@ export default function Plans() {
       {showAdvancedFilters && (
         <SmartCard className="mt-4 p-4">
           <div className="flex items-center justify-between mb-4">
-            <h4 className="text-sm font-semibold text-gray-700">{t("plans.advancedFilters")}</h4>
+            <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t("plans.advancedFilters")}</h4>
             <button
               onClick={() => {
                 setPriceRange({ min: "", max: "" });
@@ -407,7 +412,7 @@ export default function Plans() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
+              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.minPrice")}
               </label>
               <input
@@ -419,7 +424,7 @@ export default function Plans() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
+              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.maxPrice")}
               </label>
               <input
@@ -431,7 +436,7 @@ export default function Plans() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
+              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.duration")}
               </label>
               <select
@@ -482,10 +487,10 @@ export default function Plans() {
                   {/* Plan Header */}
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h3 className="text-base font-semibold text-gray-900 mb-1">
+                      <h3 className="text-base font-semibold text-gray-900 mb-1 dark:text-white">
                         {plan.name}
                       </h3>
-                      <p className="text-gray-600 text-sm">
+                      <p className="text-gray-600 text-sm dark:text-gray-300">
                         {plan.description}
                       </p>
                     </div>
@@ -502,29 +507,29 @@ export default function Plans() {
 
                   {/* Price */}
                   <div className="text-center py-4">
-                    <div className="text-3xl font-bold text-gray-900">
-                      ${plan.price}
+                    <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                      {money(plan.price)}
                     </div>
-                    <div className="text-sm text-gray-600">
-                      per {plan.duration} days
+                    <div className="text-sm text-gray-600 dark:text-gray-300">
+                      {t("plans.perDays", { count: plan.duration })}
                     </div>
                   </div>
 
                   {/* Features */}
                   <div className="space-y-2">
-                    <h4 className="font-medium text-gray-900">{t("plans.features")}:</h4>
+                    <h4 className="font-medium text-gray-900 dark:text-white">{t("plans.features")}:</h4>
                     <ul className="space-y-1">
                       {plan.features.slice(0, 3).map((feature, index) => (
                         <li
                           key={index}
-                          className="text-sm text-gray-600 flex items-center"
+                          className="text-sm text-gray-600 flex items-center dark:text-gray-300"
                         >
                           <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></div>
                           {feature}
                         </li>
                       ))}
                       {plan.features.length > 3 && (
-                        <li className="text-sm text-gray-500">
+                        <li className="text-sm text-gray-500 dark:text-gray-400">
                           {t("plans.moreFeatures", { count: plan.features.length - 3 })}
                         </li>
                       )}
@@ -533,7 +538,7 @@ export default function Plans() {
 
                   {/* Members Count */}
                   <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                    <div className="flex items-center text-gray-600">
+                    <div className="flex items-center text-gray-600 dark:text-gray-300">
                       <FiUsers className="h-4 w-4 mr-1" />
                       <span className="text-sm">
                         {t("plans.members", { count: plan.members_count })}
@@ -571,7 +576,7 @@ export default function Plans() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <SmartCard>
             <div className="p-6">
-              <h3 className="text-base font-semibold text-gray-900 mb-4">
+              <h3 className="text-base font-semibold text-gray-900 mb-4 dark:text-white">
                 {t("plans.popularPlans")}
               </h3>
               <div className="space-y-4">
@@ -594,19 +599,19 @@ export default function Plans() {
                           }`}
                         ></div>
                         <div>
-                          <p className="font-medium text-gray-900">
+                          <p className="font-medium text-gray-900 dark:text-white">
                             {plan.name}
                           </p>
-                          <p className="text-sm text-gray-600">
-                            ${plan.price}/{t("plans.perMonth")}
+                          <p className="text-sm text-gray-600 dark:text-gray-300">
+                            {money(plan.price)} {t("plans.perDays", { count: plan.duration })}
                           </p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-medium text-gray-900">
+                        <p className="font-medium text-gray-900 dark:text-white">
                           {plan.members_count}
                         </p>
-                        <p className="text-sm text-gray-600">{t("plans.members", { count: 0 }).replace("0 ", "")}</p>
+                        <p className="text-sm text-gray-600 dark:text-gray-300">{t("plans.members", { count: 0 }).replace("0 ", "")}</p>
                       </div>
                     </div>
                   ))}
@@ -614,38 +619,41 @@ export default function Plans() {
             </div>
           </SmartCard>
 
-          <SmartCard>
-            <div className="p-6">
-              <h3 className="text-base font-semibold text-gray-900 mb-4">
-                {t("plans.pricingRecommendations")}
-              </h3>
-              <div className="space-y-4">
-                <div className="p-4 bg-blue-50 rounded-xl">
-                  <div className="flex items-center mb-2">
-                    <FiTrendingUp className="h-5 w-5 text-blue-600 mr-2" />
-                    <p className="font-medium text-blue-900">
-                      {t("plans.optimizeBasic")}
+          {/* Fixed pricing tips, not drawn from the business's own data: not for a trainer's business */}
+          {!isTrainer && (
+            <SmartCard>
+              <div className="p-6">
+                <h3 className="text-base font-semibold text-gray-900 mb-4 dark:text-white">
+                  {t("plans.pricingRecommendations")}
+                </h3>
+                <div className="space-y-4">
+                  <div className="p-4 bg-blue-50 rounded-xl">
+                    <div className="flex items-center mb-2">
+                      <FiTrendingUp className="h-5 w-5 text-blue-600 mr-2" />
+                      <p className="font-medium text-blue-900">
+                        {t("plans.optimizeBasic")}
+                      </p>
+                    </div>
+                    <p className="text-sm text-blue-800">
+                      {t("plans.optimizeBasicDescription")}
                     </p>
                   </div>
-                  <p className="text-sm text-blue-800">
-                    {t("plans.optimizeBasicDescription")}
-                  </p>
-                </div>
 
-                <div className="p-4 bg-green-50 rounded-xl">
-                  <div className="flex items-center mb-2">
-                    <FiZap className="h-5 w-5 text-green-600 mr-2" />
-                    <p className="font-medium text-green-900">
-                      {t("plans.familyOpportunity")}
+                  <div className="p-4 bg-green-50 rounded-xl">
+                    <div className="flex items-center mb-2">
+                      <FiZap className="h-5 w-5 text-green-600 mr-2" />
+                      <p className="font-medium text-green-900">
+                        {t("plans.familyOpportunity")}
+                      </p>
+                    </div>
+                    <p className="text-sm text-green-800">
+                      {t("plans.familyDescription")}
                     </p>
                   </div>
-                  <p className="text-sm text-green-800">
-                    {t("plans.familyDescription")}
-                  </p>
                 </div>
               </div>
-            </div>
-          </SmartCard>
+            </SmartCard>
+          )}
         </div>
       </Section>
 

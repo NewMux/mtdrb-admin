@@ -7,7 +7,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
-import { isDemoCustomer } from "./oauthMock";
+import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 
 interface MockSubscription {
   status: string;
@@ -257,7 +257,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
 
   switch (name) {
     case "platform_admin_status":
-      return { data: isDemoCustomer() ? "not_admin" : "ok", error: null };
+      return { data: isDemoCustomer() || demoAccountWithoutBusiness() ? "not_admin" : "ok", error: null };
 
     case "platform_overview": {
       const states = ["awaiting_activation", "paid", "complimentary", "trialing", "past_due", "inactive"];

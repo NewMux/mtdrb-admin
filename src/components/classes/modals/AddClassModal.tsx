@@ -18,6 +18,7 @@ import { toast } from "react-hot-toast";
 import { SmartButton } from "../../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
+import { useBusinessKind } from "../../../hooks/useBusinessKind";
 
 interface AddClassModalProps {
   isOpen: boolean;
@@ -77,6 +78,14 @@ const AddClassModal: React.FC<AddClassModalProps> = ({
     saveClass,
     createRoom,
   } = useSmartClassModal({ isPro });
+
+  // A personal trainer's own business has one coach: them. Fill it in, as MTDRB Go does.
+  const { isTrainer } = useBusinessKind();
+  useEffect(() => {
+    if (isTrainer && trainers.length === 1 && !formData.trainer_id) {
+      setFormData((prev) => (prev.trainer_id ? prev : { ...prev, trainer_id: trainers[0].id }));
+    }
+  }, [isTrainer, trainers, formData.trainer_id]);
 
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomCapacity, setNewRoomCapacity] = useState(10);

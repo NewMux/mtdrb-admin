@@ -37,6 +37,8 @@ import {
   AssignTrainerModal,
 } from "../components/members/modals";
 import { assignMemberPlan } from "../api/membershipPlans";
+import { ownerTrainerId } from "../api/trainerBusiness";
+import { useBusinessKind } from "../hooks/useBusinessKind";
 import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 
 // Import hooks
@@ -114,6 +116,7 @@ const Members: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = React.useState<MemberFilter>("all");
   const [loading, setLoading] = React.useState(true);
   const { tenantId } = useAuth();
+  const { isTrainer } = useBusinessKind();
   const [stats, setStats] = React.useState({
     total: 0,
     active: 0,
@@ -623,7 +626,11 @@ const Members: React.FC = () => {
           membership_status: memberData.membership_status || "active",
           join_date: memberData.start_date || memberData.join_date || toLocalDateString(new Date()),
           expiry_date: memberData.end_date || memberData.expiry_date || null,
-          trainer_id: memberData.assigned_trainer_id || memberData.trainer_id || null,
+          // A trainer's client is coached by the trainer, as in MTDRB Go.
+          trainer_id:
+            memberData.assigned_trainer_id ||
+            memberData.trainer_id ||
+            (isTrainer ? await ownerTrainerId(tenantId) : null),
           metadata: {
             gender: memberData.gender || "Other",
             fitness_level: memberData.fitness_level || "Beginner",
@@ -696,7 +703,7 @@ const Members: React.FC = () => {
         setModalLoading(false);
       }
     },
-    [tenantId, setModalLoading, showSuccess, showError, handleAddMemberSuccess, t],
+    [tenantId, isTrainer, setModalLoading, showSuccess, showError, handleAddMemberSuccess, t],
   );
 
   // Handle saving an edited member (persists EditMemberModal's form data)

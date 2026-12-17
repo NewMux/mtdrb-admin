@@ -83,6 +83,10 @@ const Settings: React.FC = () => {
       ? requestedTab
       : "general",
   );
+  // A trainer's business has no Team tab: an old link to it opens General instead.
+  useEffect(() => {
+    if (activeTab === "team" && userMetadata?.business_kind === "trainer") setActiveTab("general");
+  }, [activeTab, userMetadata?.business_kind]);
 
 
   // Fetch billing state from the membership-scoped subscription row.
@@ -327,7 +331,10 @@ const Settings: React.FC = () => {
   const tabs = [
     { id: "general", name: t("settings.general"), icon: FiSettings },
     { id: "business", name: t("gymConfig.title"), icon: FiBriefcase },
-    ...(userMetadata?.role === "admin" ? [{ id: "team", name: t("team.title"), icon: FiUsers }] : []),
+    // A trainer's own business has no staff to manage, as in MTDRB Go.
+    ...(userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer"
+      ? [{ id: "team", name: t("team.title"), icon: FiUsers }]
+      : []),
     ...(userMetadata?.role === "admin" ? [{ id: "marketplace", name: t("customers.marketplace.tab"), icon: FiGlobe }] : []),
     { id: "profile", name: t("settings.profile"), icon: FiUser },
     { id: "security", name: t("settings.security"), icon: FiShield },
@@ -527,7 +534,9 @@ const Settings: React.FC = () => {
 
           {activeTab === "business" && <BusinessSettingsTab />}
 
-          {activeTab === "team" && userMetadata?.role === "admin" && <TeamSettingsTab />}
+          {activeTab === "team" && userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer" && (
+            <TeamSettingsTab />
+          )}
 
           {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
 
@@ -954,6 +963,7 @@ const Settings: React.FC = () => {
             <BillingTab
               info={subscriptionInfo}
               isAdmin={userMetadata?.role === "admin"}
+              businessKind={userMetadata?.business_kind}
               resuming={resumingSubscription}
               onUpgrade={() => setShowUpgradeModal(true)}
               onSubscribe={handleUpgradePlan}

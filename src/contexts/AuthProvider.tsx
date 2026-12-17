@@ -10,7 +10,7 @@ import { withTimeout } from "../utils/withTimeout";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
 import { isOAuthConsentPath } from "../utils/oauthConsent";
-import { hasSignupGymName, needsGymSetupRedirect } from "../utils/ensureGym";
+import { hasSignupBusiness, needsGymSetupRedirect } from "../utils/ensureGym";
 import {
   AuthContext,
   type AuthErrorState,
@@ -18,6 +18,8 @@ import {
 } from "./auth-context";
 import { fetchMyStaffAccess } from "../api/staff";
 import { allows } from "../config/staffPermissions";
+import { toBusinessKind, type BusinessKind } from "../types/business";
+import { applyBusinessWording, redrawTranslations } from "../businessWording";
 
 const DEFAULT_ERROR: AuthErrorState = {
   code: "unknown",
@@ -44,6 +46,7 @@ function sameMetadata(a: UserMetadata | null, b: UserMetadata): boolean {
     a.role === b.role &&
     a.subscription_tier === b.subscription_tier &&
     (a.custom_role_name ?? null) === (b.custom_role_name ?? null) &&
+    (a.business_kind ?? "gym") === (b.business_kind ?? "gym") &&
     JSON.stringify(a.permissions ?? null) === JSON.stringify(b.permissions ?? null)
   );
 }
@@ -62,6 +65,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // The user the last SIGNED_IN redirect decision was made for. supabase-js
   // fires SIGNED_IN again on every tab refocus; those must not navigate.
   const signedInUserId = useRef<string | null>(null);
+
+  // Signing out, or a gym, takes a trainer's words off the dashboard again (businessWording.ts).
+  const businessKind = userMetadata?.business_kind ?? "gym";
+  useEffect(() => {
+    applyBusinessWording(businessKind);
+    // A screen drawn just before the words changed may have missed that redraw: its
+    // listener starts after paint, and it has started by the time this effect runs.
+    redrawTranslations();
+  }, [businessKind]);
 
   const handleAuthError = useCallback((error: unknown) => {
     const authError = error as AuthError;
@@ -118,6 +130,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const tId = membership.tenant_id;
     const validatedRole = membership.role;
 
+    // A personal trainer's own business (tenants.kind) gets the dashboard worded and
+    // arranged like MTDRB Go; missing or unreadable means a gym, as before. Asked
+    // alongside the subscription and the staff access below, which don't depend on it.
+    const kindRequest = (async (): Promise<BusinessKind> => {
+      try {
+        const { data: tenantRow } = await withTimeout(
+          Promise.resolve(supabase.from("tenants").select("kind").eq("id", tId).maybeSingle()),
+          8000,
+          "Timed out checking the business",
+        );
+        return toBusinessKind((tenantRow as { kind?: unknown } | null)?.kind);
+      } catch (err) {
+        console.error("Error querying tenants in handleUserMetadata:", err);
+        return "gym";
+      }
+    })();
+    // A custom role's limits. Null (also when the database does not have custom
+    // roles yet, or the call fails) means a built-in role: nothing is hidden, and
+    // the database still decides every write. It never rejects.
+    const accessRequest = fetchMyStaffAccess();
+
     let isPaid = false;
     let tier: UserMetadata["subscription_tier"] = "free";
 
@@ -144,10 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // A custom role's limits. Null (also when the database does not have custom
-    // roles yet, or the call fails) means a built-in role: nothing is hidden, and
-    // the database still decides every write.
-    const access = await fetchMyStaffAccess();
+    const businessKind = await kindRequest;
+    const access = await accessRequest;
 
     const metadata: UserMetadata = {
       tenant_id: tId,
@@ -156,8 +187,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription_tier: tier,
       permissions: access?.permissions ?? null,
       custom_role_name: access?.customRoleName ?? null,
+      business_kind: businessKind,
     };
 
+    // Before the screens draw with this login, so a trainer never sees the gym words first.
+    applyBusinessWording(businessKind);
     setUserMetadata((current) => (sameMetadata(current, metadata) ? current : metadata));
     setTenantId(metadata.tenant_id);
 
@@ -262,12 +296,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser((current) => (sameAuthUser(current, user) ? current : user));
       const metadata = await handleUserMetadata(user);
 
-      // Signed in but no gym yet (they signed up and confirmed their email
-      // somewhere the inline setup never ran): /welcome creates it.
+      // Signed in but no business yet (they signed up as a gym or a personal
+      // trainer and confirmed their email somewhere the inline setup never ran):
+      // /welcome makes it.
       if (
         user &&
         !metadata &&
-        hasSignupGymName(user) &&
+        hasSignupBusiness(user) &&
         needsGymSetupRedirect(location.pathname) &&
         !isPlatformAdminPath(location.pathname)
       ) {
@@ -387,7 +422,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             break;
           }
 
-          if (!metadata && hasSignupGymName(sessionUser) && needsGymSetupRedirect(window.location.pathname)) {
+          if (!metadata && hasSignupBusiness(sessionUser) && needsGymSetupRedirect(window.location.pathname)) {
             navigate("/welcome");
             break;
           }
@@ -398,8 +433,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             navigate("/subscribe");
             break;
           }
+          // The onboarding wizard sets up a gym (branch, staff, branding); a
+          // personal trainer's business was set up by create_trainer_workspace().
           if (
             metadata?.paid &&
+            metadata.business_kind !== "trainer" &&
             !sessionUser.user_metadata?.onboarding_completed
           ) {
             navigate("/onboarding");

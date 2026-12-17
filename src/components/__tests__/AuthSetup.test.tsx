@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const rpc = vi.fn();
 const maybeMembership = vi.fn();
+let userMetadata: Record<string, unknown> = { gym_name: "Test Gym" };
 
 vi.mock("../../supabaseClient", () => {
   const chain = (result: () => unknown) => {
@@ -28,7 +29,7 @@ vi.mock("../../supabaseClient", () => {
           error: null,
         }),
         getUser: async () => ({
-          data: { user: { id: "u1", user_metadata: { gym_name: "Test Gym" } } },
+          data: { user: { id: "u1", user_metadata: userMetadata } },
           error: null,
         }),
         refreshSession: async () => ({ error: null }),
@@ -55,6 +56,7 @@ function renderAt() {
           }
         />
         <Route path="/superadmin" element={<div>owner console</div>} />
+        <Route path="/welcome" element={<div>business setup</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -65,6 +67,7 @@ const rpcCalls = (name: string) => rpc.mock.calls.filter((c) => c[0] === name);
 beforeEach(() => {
   rpc.mockReset();
   maybeMembership.mockReset();
+  userMetadata = { gym_name: "Test Gym" };
 });
 
 describe("AuthSetup platform-owner routing", () => {
@@ -115,5 +118,31 @@ describe("AuthSetup platform-owner routing", () => {
     renderAt();
     await waitFor(() => expect(screen.getByText("gym dashboard")).toBeInTheDocument());
     expect(rpcCalls("platform_admin_status")).toHaveLength(0);
+  });
+});
+
+describe("AuthSetup with accounts that didn't sign up here as a gym", () => {
+  const notAdmin = async (name: string) =>
+    name === "platform_admin_status" ? { data: "not_admin", error: null } : { data: "new-tenant", error: null };
+
+  it.each([
+    ["a customer's MTDRB Go account", { intent: "client", first_name: "Sara" }],
+    ["a personal trainer without a business yet", { intent: "trainer", first_name: "Sara" }],
+    ["an account that says neither", {}],
+  ])("sends %s to /welcome and makes no gym for it", async (_label, metadata) => {
+    userMetadata = metadata;
+    maybeMembership.mockReturnValue(NO_MEMBERSHIP);
+    rpc.mockImplementation(notAdmin);
+    renderAt();
+    expect(await screen.findByText("business setup")).toBeInTheDocument();
+    expect(rpcCalls("create_tenant_with_membership")).toHaveLength(0);
+    expect(rpcCalls("create_trainer_workspace")).toHaveLength(0);
+  });
+
+  it("lets such an account in once it has a business", async () => {
+    userMetadata = { intent: "trainer" };
+    maybeMembership.mockReturnValue(HAS_MEMBERSHIP);
+    renderAt();
+    expect(await screen.findByText("gym dashboard")).toBeInTheDocument();
   });
 });

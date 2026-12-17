@@ -11,6 +11,8 @@ import ColorfulModalUI from "../../ui/ColorfulModalUI";
 import { SmartButton } from "../../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
+import { useBusinessKind } from "../../../hooks/useBusinessKind";
+import { ownerTrainerId } from "../../../api/trainerBusiness";
 
 interface ImportMembersModalProps {
   isOpen: boolean;
@@ -43,6 +45,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  const { isTrainer } = useBusinessKind();
   const [file, setFile] = React.useState<File | null>(null);
   const [importedData, setImportedData] = React.useState<ImportedMember[]>([]);
   const [isUploading, setIsUploading] = React.useState(false);
@@ -143,6 +146,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
       }
 
       const tenantId = membershipData.tenant_id;
+      // A trainer's clients are coached by the trainer, as in MTDRB Go.
+      const coachId = isTrainer ? await ownerTrainerId(tenantId) : null;
 
       // Prepare members for insertion
       const membersToInsert = importedData.map((member) => {
@@ -161,6 +166,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
           status: member.status || "active",
           membership_type: member.membershipType || "Standard",
           membership_status: member.status === "active" ? "active" : "inactive",
+          ...(coachId ? { trainer_id: coachId } : {}),
           metadata: {
             gender: member.gender || "other",
             address: member.address || "",
