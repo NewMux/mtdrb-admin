@@ -12,6 +12,7 @@ import {
   FiMapPin,
   FiMenu,
   FiShoppingCart,
+  FiSmartphone,
   FiUser,
   FiUsers,
   FiX,
@@ -20,10 +21,11 @@ import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "../LanguageSwitcher";
 import { BrandMark } from "../BrandMark";
 import {
+  APP_STORE_URL,
   PLATFORM_CURRENCY,
-  PRO_EXTRA_LOCATION_PRICE,
-  STARTER_EXTRA_LOCATION_PRICE,
   SUBSCRIPTION_PLANS,
+  TRACKER_UNLOCK_PRICE,
+  TRAINER_PRO_PRICE,
 } from "../../config/runtimeConfig";
 import { trackMarketingEvent } from "../../utils/marketingTracking";
 
@@ -61,6 +63,20 @@ const TOUR: { id: TourId; image: string }[] = [
   { id: "pos", image: "/screens/pos.webp" },
 ];
 
+// MTDRB Go on iPhone (public/screens/app-*.webp): the real app with demo data, a
+// 390x844 screen at 2x with the status bar drawn in. Arabic versions end in -ar.
+const PHONE_W = 780;
+const PHONE_H = 1688;
+
+type AppAudience = "team" | "trainer" | "member";
+
+const APP_SHOTS: { id: AppAudience; image: string }[] = [
+  { id: "team", image: "/screens/app-team.webp" },
+  { id: "trainer", image: "/screens/app-trainer.webp" },
+  { id: "member", image: "/screens/app-member.webp" },
+];
+
+const localized = (image: string, isRTL: boolean) => (isRTL ? image.replace(".webp", "-ar.webp") : image);
 
 /**
  * A macOS window around a product screenshot: title bar with the three
@@ -77,6 +93,20 @@ const MacWindow: React.FC<{ title: string; children: React.ReactNode }> = ({ tit
       </span>
     </div>
     {children}
+  </div>
+);
+
+/** An iPhone around an MTDRB Go screenshot (the screenshot carries its own status bar). */
+const PhoneFrame: React.FC<{ src: string; alt: string }> = ({ src, alt }) => (
+  <div className="mx-auto w-full max-w-[250px] rounded-[42px] bg-[#1d1d1f] p-[9px] shadow-[0_0_0_1px_rgba(0,0,0,0.06),0_30px_60px_-24px_rgba(0,0,0,0.4)]">
+    <img
+      src={src}
+      alt={alt}
+      width={PHONE_W}
+      height={PHONE_H}
+      loading="lazy"
+      className="block h-auto w-full rounded-[33px]"
+    />
   </div>
 );
 
@@ -99,6 +129,7 @@ const Home: React.FC = () => {
 
   const navLinks = [
     { id: "#features", label: t("home.nav_features") },
+    { id: "#app", label: t("home.nav_app") },
     { id: "#region", label: t("home.nav_region") },
     { id: "#pricing", label: t("home.nav_pricing") },
     { id: "#newmux", label: t("home.nav_about") },
@@ -116,14 +147,20 @@ const Home: React.FC = () => {
     { icon: FiCheckSquare, title: t("home.f_tasks"), desc: t("home.f_tasks_desc") },
   ];
 
+  // A gym buys Starter or Pro in MTDRB Go, for 1, 2, 3, 5 or 10 locations: the
+  // prices shown are the one-location ones, as "from".
   const plans = [
     {
       id: "starter",
       name: t("landing.starter"),
       desc: t("home.plan_starter_desc"),
       price: starterPlan?.price ?? 0,
-      extra: STARTER_EXTRA_LOCATION_PRICE,
-      features: [t("landing.allCoreFeatures"), t("landing.singleLocation"), t("landing.emailSupport")],
+      features: [
+        t("home.plan_starter_f1"),
+        t("home.plan_starter_f2"),
+        t("home.plan_starter_f3"),
+        t("home.plan_starter_f4"),
+      ],
       featured: false,
     },
     {
@@ -131,13 +168,7 @@ const Home: React.FC = () => {
       name: t("landing.pro"),
       desc: t("home.plan_pro_desc"),
       price: proPlan?.price ?? 0,
-      extra: PRO_EXTRA_LOCATION_PRICE,
-      features: [
-        t("landing.everythingInStarter"),
-        t("landing.unlimitedMembers"),
-        t("landing.advancedAnalytics"),
-        t("landing.prioritySupport"),
-      ],
+      features: [t("home.plan_pro_f1"), t("home.plan_pro_f2"), t("home.plan_pro_f3")],
       featured: true,
     },
   ];
@@ -154,6 +185,27 @@ const Home: React.FC = () => {
 
   const primaryButton =
     "inline-flex items-center justify-center rounded-full bg-blue-600 px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-blue-700";
+
+  // MTDRB Go on the App Store once it is public; until then, say it is coming.
+  const appStore = (placement: string) =>
+    APP_STORE_URL ? (
+      <a
+        href={APP_STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => trackMarketingEvent("app_store_click", { placement })}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-gray-900 px-5 py-2.5 text-[15px] font-medium text-white transition-colors hover:bg-black"
+      >
+        <FiSmartphone className="h-4 w-4" aria-hidden="true" />
+        {t("home.app_store_cta")}
+        <span className="sr-only">{t("billingTab.opensInNewTab")}</span>
+      </a>
+    ) : (
+      <p className="inline-flex items-center gap-2 text-[15px] text-gray-600">
+        <FiSmartphone className="h-4 w-4 text-blue-600" aria-hidden="true" />
+        {t("home.app_store_soon")}
+      </p>
+    );
 
   return (
     <div className="landing-page min-h-screen overflow-x-hidden bg-white text-gray-900 antialiased" dir={direction}>
@@ -233,7 +285,7 @@ const Home: React.FC = () => {
               transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
               className="mx-auto max-w-3xl text-center"
             >
-              <h1 className="text-[44px] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-7xl">
+              <h1 className="text-balance text-[44px] font-semibold leading-[1.05] tracking-[-0.025em] sm:text-6xl lg:text-7xl">
                 {t("home.hero_title")}
               </h1>
               <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-gray-500 sm:text-xl">
@@ -286,7 +338,7 @@ const Home: React.FC = () => {
                   {TOUR.map((item, index) => (
                     <img
                       key={item.id}
-                      src={isRTL ? item.image.replace(".webp", "-ar.webp") : item.image}
+                      src={localized(item.image, isRTL)}
                       alt={t(`home.tour_caption_${item.id}`)}
                       width={SCREEN_W}
                       height={SCREEN_H}
@@ -341,8 +393,33 @@ const Home: React.FC = () => {
           </div>
         </section>
 
+        {/* MTDRB Go: the team, personal trainers and members */}
+        <section id="app" className="scroll-mt-16 bg-[#F5F5F7] py-24 sm:py-32">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-[15px] font-medium text-gray-600">{t("home.app_label")}</p>
+              <h2 className="mt-2 text-balance text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">{t("home.app_title")}</h2>
+              <p className="mt-4 text-lg leading-relaxed text-gray-600">{t("home.app_subtitle")}</p>
+            </div>
+
+            <ul className="mt-16 grid gap-14 md:grid-cols-3 md:gap-8">
+              {APP_SHOTS.map((shot) => (
+                <li key={shot.id} className="text-center">
+                  <PhoneFrame src={localized(shot.image, isRTL)} alt={t(`home.app_shot_${shot.id}`)} />
+                  <h3 className="mt-8 text-xl font-semibold">{t(`home.app_${shot.id}_title`)}</h3>
+                  <p className="mx-auto mt-2 max-w-xs text-[15px] leading-relaxed text-gray-600">
+                    {t(`home.app_${shot.id}_desc`)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-14 flex justify-center">{appStore("app-section")}</div>
+          </div>
+        </section>
+
         {/* Arabic & English */}
-        <section id="region" className="scroll-mt-16 bg-[#F5F5F7] py-24 sm:py-32">
+        <section id="region" className="scroll-mt-16 py-24 sm:py-32">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
               <h2 className="text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">{t("home.region_title")}</h2>
@@ -375,7 +452,7 @@ const Home: React.FC = () => {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="scroll-mt-16 py-24 sm:py-32">
+        <section id="pricing" className="scroll-mt-16 border-t border-black/[0.06] py-24 sm:py-32">
           <div className="mx-auto max-w-4xl px-5 sm:px-8">
             <div className="text-center">
               <h2 className="text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">{t("home.pricing_title")}</h2>
@@ -390,24 +467,17 @@ const Home: React.FC = () => {
                   key={plan.id}
                   className={`flex flex-col p-8 sm:p-10 ${index > 0 ? "border-t border-black/[0.08] md:border-t-0" : ""}`}
                 >
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="text-xl font-semibold">{plan.name}</h3>
-                    {plan.featured && (
-                      <span className="text-[13px] font-medium text-blue-600">{t("landing.most_popular")}</span>
-                    )}
-                  </div>
+                  <h3 className="text-xl font-semibold">{plan.name}</h3>
                   <p className="mt-1 text-[15px] text-gray-500">{plan.desc}</p>
-                  <p className="mt-6 flex items-baseline gap-1.5">
+                  <p className="mt-6 text-[13px] text-gray-500">{t("home.price_from")}</p>
+                  <p className="flex items-baseline gap-1.5">
                     <span className="text-5xl font-semibold tracking-tight tabular-nums">{plan.price}</span>
                     <span className="text-[15px] text-gray-500">
                       {currencyLabel}
                       {t("landing.usdPerMonth")}
                     </span>
                   </p>
-                  <p className="mt-1 text-[13px] text-gray-500">
-                    +{plan.extra} {currencyLabel}
-                    {t("landing.usdPerMonth")} {t("landing.perExtraLocation")}
-                  </p>
+                  <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_locations")}</p>
                   <ul className="mt-7 flex-1 space-y-2.5">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5 text-[15px] text-gray-700">
@@ -426,6 +496,34 @@ const Home: React.FC = () => {
                 </div>
               ))}
             </div>
+
+            <div className="mt-6 grid gap-6 md:grid-cols-2">
+              <div className="rounded-2xl p-8 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] sm:p-10">
+                <h3 className="text-xl font-semibold">{t("home.plan_trainer_name")}</h3>
+                <p className="mt-1 text-[15px] text-gray-500">{t("home.plan_trainer_product")}</p>
+                <p className="mt-6 flex items-baseline gap-1.5">
+                  <span className="text-4xl font-semibold tracking-tight tabular-nums">{TRAINER_PRO_PRICE}</span>
+                  <span className="text-[15px] text-gray-500">
+                    {currencyLabel}
+                    {t("landing.usdPerMonth")}
+                  </span>
+                </p>
+                <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_trainer_desc")}</p>
+              </div>
+              <div className="rounded-2xl p-8 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] sm:p-10">
+                <h3 className="text-xl font-semibold">{t("home.plan_member_name")}</h3>
+                <p className="mt-1 text-[15px] text-gray-500">{t("home.plan_member_product")}</p>
+                <p className="mt-6 text-4xl font-semibold tracking-tight">{t("home.plan_member_price")}</p>
+                <p className="mt-4 text-[15px] leading-relaxed text-gray-700">
+                  {t("home.plan_member_desc", { price: TRACKER_UNLOCK_PRICE, currency: currencyLabel })}
+                </p>
+              </div>
+            </div>
+
+            <p className="mx-auto mt-8 max-w-xl text-center text-[13px] leading-relaxed text-gray-500">
+              {t("home.pricing_note")}
+            </p>
+            <div className="mt-6 flex justify-center">{appStore("pricing")}</div>
           </div>
         </section>
 
@@ -463,8 +561,11 @@ const Home: React.FC = () => {
         <section className="bg-[#F5F5F7] py-24 sm:py-32">
           <div className="mx-auto max-w-2xl px-5 text-center sm:px-8">
             <h2 className="text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">{t("home.cta_title")}</h2>
-            <p className="mt-4 text-lg leading-relaxed text-gray-500">{t("home.cta_subtitle")}</p>
-            <div className="mt-8">{ctaLink("final-cta", primaryButton, t("home.hero_primary"))}</div>
+            <p className="mt-4 text-lg leading-relaxed text-gray-600">{t("home.cta_subtitle")}</p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
+              {ctaLink("final-cta", primaryButton, t("home.hero_primary"))}
+              {APP_STORE_URL ? appStore("final-cta") : null}
+            </div>
           </div>
         </section>
       </main>
@@ -478,6 +579,9 @@ const Home: React.FC = () => {
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             <button onClick={() => scrollTo("#features")} className="hover:text-gray-900">
               {t("home.nav_features")}
+            </button>
+            <button onClick={() => scrollTo("#app")} className="hover:text-gray-900">
+              {t("home.nav_app")}
             </button>
             <button onClick={() => scrollTo("#pricing")} className="hover:text-gray-900">
               {t("home.nav_pricing")}

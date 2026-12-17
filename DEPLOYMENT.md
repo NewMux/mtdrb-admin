@@ -116,9 +116,15 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
   coach membership, and the daily check-in (`portal_checkin`); a check-in or a gym visit
   counts as one workout on a day with nothing logged (`fitness_workout_days`), for streaks,
   weekly goals, XP and community challenges.
-- Prices are set in App Store Connect; the app shows the store's own. The web's plan cards
-  read `VITE_STARTER_PRICE` (default 24.99) and `VITE_PRO_PRICE`; keep them in step with
-  App Store Connect, and set `VITE_APP_STORE_URL` so `/subscribe` links to the app.
+- Prices are set in App Store Connect; the app shows the store's own. The website only
+  displays them: a gym's "from" prices (one location) are `VITE_STARTER_PRICE` (default
+  24.99) and `VITE_PRO_PRICE`, and the landing page also shows a trainer's MTDRB Go Pro,
+  `VITE_TRAINER_PRO_PRICE` (default 9.99), and the tracker unlock,
+  `VITE_TRACKER_UNLOCK_PRICE` (default 19.99). Keep them in step with App Store Connect.
+  Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
+  link to it (until then the landing page says MTDRB Go is coming soon to the App Store).
+  The landing page's phone screenshots (`public/screens/app-*.webp`, `-ar` for Arabic) are
+  the app's web preview with demo data, 390x844 at 2x with a status bar drawn in.
 
 **Setup** (in this order: each step needs the one before it). Steps 1, 3 (the deploys),
 4 and 5 (the deploy) were done on 17 December 2026; what is left there is marked.

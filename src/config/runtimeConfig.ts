@@ -27,6 +27,15 @@ export const PLATFORM_CURRENCY =
 export const STARTER_EXTRA_LOCATION_PRICE = readNumber("VITE_STARTER_EXTRA_LOCATION_PRICE", 25);
 export const PRO_EXTRA_LOCATION_PRICE = readNumber("VITE_PRO_EXTRA_LOCATION_PRICE", 40);
 
+// MTDRB Go (iPhone) on the App Store, where every plan is bought; empty until the
+// app is public, and then the site links to it.
+export const APP_STORE_URL = readEnv("VITE_APP_STORE_URL") || "";
+// Display prices of MTDRB Go's other purchases (the real ones are set in App Store
+// Connect, and the store shows the local price): a personal trainer's MTDRB Go Pro,
+// a month, and a member's one-time tracker unlock.
+export const TRAINER_PRO_PRICE = readNumber("VITE_TRAINER_PRO_PRICE", 9.99);
+export const TRACKER_UNLOCK_PRICE = readNumber("VITE_TRACKER_UNLOCK_PRICE", 19.99);
+
 export type SubscriptionPlan = {
   id: "starter" | "pro";
   name: string;

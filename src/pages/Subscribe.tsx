@@ -5,7 +5,11 @@ import { FiCheck, FiRefreshCw, FiSmartphone } from "react-icons/fi";
 import { supabase } from "../supabaseClient";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { withTimeout } from "../utils/withTimeout";
-import { PLATFORM_CURRENCY, SUBSCRIPTION_PLANS } from "../config/runtimeConfig";
+import {
+  APP_STORE_URL,
+  PLATFORM_CURRENCY,
+  SUBSCRIPTION_PLANS,
+} from "../config/runtimeConfig";
 import {
   contextSubscriptionToEntitlement,
   isSubscriptionEntitled,
@@ -17,9 +21,6 @@ import {
 // dashboard too: apple-subscription-sync records it on the gym. There is no
 // checkout on the web, so this page says how, shows the plans for reference, and
 // moves on to the dashboard as soon as the plan is active.
-
-const APP_STORE_URL =
-  (import.meta.env.VITE_APP_STORE_URL as string | undefined)?.trim() || "";
 
 function getRedirectPath(state: unknown): string {
   if (state && typeof state === "object" && "from" in state) {
