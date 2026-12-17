@@ -85,6 +85,7 @@ CREATE TRIGGER update_invoices_updated_at BEFORE UPDATE ON public.invoices
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 CREATE TRIGGER update_vat_returns_updated_at BEFORE UPDATE ON public.vat_returns
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+ALTER TABLE public.invoices ALTER COLUMN currency SET DEFAULT 'SAR';
 
 DROP TRIGGER expenses_fill_text ON public.expenses;
 
@@ -133,6 +134,11 @@ SELECT test.ok(
 SELECT test.ok(
   NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname IN ('update_invoices_updated_at', 'update_vat_returns_updated_at')),
   'no updated_at trigger on invoices or VAT returns');
+SELECT test.ok(
+  (SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d
+     JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
+    WHERE d.adrelid = 'public.invoices'::regclass AND a.attname = 'currency') = '''AED''::text',
+  'invoices default to AED, as in this repository');
 SELECT test.ok(
   (SELECT count(*) FROM pg_trigger WHERE tgname IN ('update_class_waitlist_updated_at', 'update_classes_updated_at',
      'update_expenses_updated_at', 'update_subscriptions_updated_at', 'update_trainer_schedule_updated_at')) = 5,

@@ -70,6 +70,10 @@ ALTER TABLE public.memberships ALTER COLUMN role SET DEFAULT 'trainer';
 DROP TRIGGER IF EXISTS update_invoices_updated_at ON public.invoices;
 DROP TRIGGER IF EXISTS update_vat_returns_updated_at ON public.vat_returns;
 
+--    And this repository's default invoice currency (live had SAR). Every writer
+--    passes the gym's own currency, so no invoice depends on it.
+ALTER TABLE public.invoices ALTER COLUMN currency SET DEFAULT 'AED';
+
 -- 5. Expenses: the columns the dashboard writes, as live has them.
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS title text;
 ALTER TABLE public.expenses ADD COLUMN IF NOT EXISTS recurring boolean DEFAULT false;
