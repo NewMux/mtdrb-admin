@@ -308,7 +308,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الاسترجاع وإلغاء الاشتراكات" : "Refund & Cancellation Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 24 أكتوبر 2026" : "Last updated: October 24, 2026"}
+                  {isArabic ? "آخر تحديث: 17 ديسمبر 2026" : "Last updated: December 17, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -328,12 +328,12 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
-                    {isArabic ? "2. الترقية وتناسب الرسوم (Proration)" : "2. Plan Upgrades & Downgrades (Proration)"}
+                    {isArabic ? "2. تغيير الباقة" : "2. Changing Your Plan"}
                   </h2>
                   <p>
                     {isArabic
-                      ? "عند الترقية (من Starter إلى Pro أو إلى عدد أكبر من الفروع) في التطبيق، تطبّق Apple التغيير فورًا وتردّ الجزء غير المستخدم من الفترة الحالية. أما الانتقال إلى باقة أقل فيسري من التجديد التالي."
-                      : "When you upgrade in the app (from Starter to Pro, or to more locations), Apple applies the change straight away and refunds the unused part of the current period. Moving to a smaller plan takes effect at the next renewal."}
+                      ? "لكل باقة سعر واحد: باقة النادي تشمل كل الفروع والتحليلات، فلا توجد ترقية. وعندما ينتقل المدرب الشخصي بين اشتراك MTDRB Go Pro الشهري والسنوي في التطبيق، تحدد Apple موعد سريان التغيير وتعرضه عليك قبل التأكيد."
+                      : "Each plan has one price: a gym's plan includes every location and analytics, so there is nothing to upgrade. When a personal trainer moves between monthly and yearly MTDRB Go Pro in the app, Apple decides when the change takes effect and shows it to you before you confirm."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -350,8 +350,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تُرد مشتريات App Store من قِبل Apple وفق قواعدها؛ ولا يمكننا رد مبالغ مشتريات App Store بأنفسنا. يؤدي الاسترداد إلى إنهاء الاشتراك أو فتح المتتبع، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
-                      : "Purchases made in MTDRB Go are refunded by Apple under Apple's rules; we can't issue App Store refunds ourselves. A refund ends the subscription or the tracker unlock, so download your data first from Settings → Data & privacy. This does not affect any rights the law gives you."}
+                      ? "تُرد مشتريات App Store من قِبل Apple وفق قواعدها؛ ولا يمكننا رد مبالغ مشتريات App Store بأنفسنا. يؤدي الاسترداد إلى إنهاء الاشتراك، ومنه اشتراك المتتبع الشخصي، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
+                      : "Purchases made in MTDRB Go are refunded by Apple under Apple's rules; we can't issue App Store refunds ourselves. A refund ends the subscription, including the personal tracker subscription, so download your data first from Settings → Data & privacy. This does not affect any rights the law gives you."}
                   </p>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white pt-2">
                     {isArabic ? "كيف تطلب الاسترداد" : "How to request a refund"}

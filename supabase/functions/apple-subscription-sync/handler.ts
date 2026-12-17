@@ -4,12 +4,13 @@
 //
 // MTDRB Go sells everything through Apple in-app purchase, via RevenueCat, and
 // this function copies what RevenueCat says into the database:
-//   * a personal trainer's "pro" subscription, and a gym's "gym" subscription
-//     (Starter or Pro, for 1, 2, 3, 5 or 10 locations, read from the product
-//     id), into platform_subscriptions, so is_tenant_entitled() - and with it
-//     every RLS write rule - unlocks the workspace and the web dashboard;
-//   * a customer's one-time "tracking" unlock into app_entitlements, which the
-//     fitness_tracking_gate trigger reads.
+//   * a personal trainer's "pro" subscription (monthly or yearly), and a gym's
+//     "gym" subscription (one plan with everything: analytics and every
+//     location, whatever the product id), into platform_subscriptions, so
+//     is_tenant_entitled() - and with it every RLS write rule - unlocks the
+//     workspace and the web dashboard;
+//   * a customer's yearly "tracking" subscription into app_entitlements, with
+//     the end of the paid year, which the fitness_tracking_gate trigger reads.
 //
 // Two callers:
 //   * the app, right after a purchase or restore, with the person's own
@@ -48,9 +49,10 @@ export interface StoredRow {
 /** The columns this function writes (never paddle_event_at). */
 export interface DesiredRow {
   status: "active" | "trialing" | "past_due" | "cancelled" | "expired";
-  plan_tier: "starter" | "pro";
-  /** Locations beyond the one a plan includes: from the gym product, 0 for a trainer. */
-  extra_locations: number;
+  /** Always "pro": a gym's one plan and a trainer's MTDRB Go Pro both include analytics. */
+  plan_tier: "pro";
+  /** Always 0: an App Store plan includes every location (tenant_location_limit() ignores it). */
+  extra_locations: 0;
   payment_provider: "apple";
   payment_reference: string;
   amount: number;
@@ -66,19 +68,21 @@ export type FetchSubscriber = { ok: true; subscriber: unknown } | { ok: false; s
 
 export type WorkspaceKind = "trainer" | "gym";
 
-/** A row of app_entitlements (the one-time tracking unlock). */
+/** A row of app_entitlements (the yearly personal-tracking subscription). */
 export interface TrackingRow {
   status: "active" | "revoked";
   product_id: string;
   store: string;
   sandbox: boolean;
   purchased_at: string | null;
+  /** End of the paid year (or of Apple's billing grace period); null for a purchase that does not expire. */
+  expires_at: string | null;
 }
 
 export interface SyncDeps {
   /** The Authorization value RevenueCat sends; null when the webhook is not set up. */
   webhookAuth: string | null;
-  /** RevenueCat entitlements: a trainer's subscription, a gym's, and the customer unlock. */
+  /** RevenueCat entitlements: a trainer's subscription, a gym's, and the customer's tracking. */
   entitlementId: string;
   gymEntitlementId: string;
   trackingEntitlementId: string;
@@ -119,18 +123,6 @@ export function sameSecret(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < length; i += 1) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return diff === 0;
-}
-
-/**
- * A gym product's plan and locations, from its id: mtdrb_gym_<starter|pro>_<locations>,
- * e.g. mtdrb_gym_pro_5. Anything unreadable is a one-location plan (Pro only if it says so).
- */
-export function gymPlanFromProduct(productId: string): { tier: "starter" | "pro"; locations: number } {
-  const id = productId.toLowerCase();
-  const tier = /starter/.test(id) ? "starter" : /pro/.test(id) ? "pro" : "starter";
-  const match = /(?:starter|pro)[^0-9]*(\d{1,2})(?!\d)/.exec(id);
-  const n = match ? Number(match[1]) : 1;
-  return { tier, locations: Number.isInteger(n) && n >= 1 && n <= 51 ? n : 1 };
 }
 
 /** An annual product is stored as its monthly equivalent, because platform totals read `amount` as monthly. */
@@ -186,10 +178,11 @@ export function desiredSubscription(
   const annual = isAnnualProduct(productId);
   const amount = Math.round((annual ? listPrice / 12 : listPrice) * 1000) / 1000;
 
-  const gym = kind === "gym" ? gymPlanFromProduct(productId) : null;
+  // A gym has one plan with everything (analytics and every location), and a
+  // trainer one MTDRB Go Pro, so the product id only says monthly or yearly.
   const base = {
-    plan_tier: gym ? gym.tier : ("pro" as const),
-    extra_locations: gym ? gym.locations - 1 : 0,
+    plan_tier: "pro" as const,
+    extra_locations: 0 as const,
     payment_provider: "apple" as const,
     payment_reference: `revenuecat:${appUserId}`,
     amount,
@@ -201,7 +194,7 @@ export function desiredSubscription(
       sandbox,
       list_price: listPrice,
       billing_period: annual ? "year" : "month",
-      ...(gym ? { locations: gym.locations } : {}),
+      plan: kind === "gym" ? "gym" : "trainer_pro",
     },
   };
 
@@ -233,27 +226,49 @@ export function desiredSubscription(
 }
 
 /**
- * The customer's one-time tracking unlock as RevenueCat has it, or null when
- * this account never held it. A refunded (or transferred) purchase loses the
- * entitlement or gets an expiry in the past: that reads as "revoked".
+ * The customer's personal tracking as RevenueCat has it, or null when this
+ * account never held it. It is a yearly auto-renewing subscription: it is held
+ * until the end of the paid year, or of Apple's billing grace period after a
+ * failed renewal, and a refund ends it at once. The old one-time unlock (a
+ * non-subscription purchase, only ever bought in the sandbox) is still read: it
+ * does not expire unless it is refunded. Anything not held reads as "revoked".
  */
 export function desiredTracking(subscriberRaw: unknown, entitlementId: string, now: Date): TrackingRow | null {
   const subscriber = record(record(subscriberRaw)?.subscriber ?? subscriberRaw);
   const entitlement = record(record(subscriber?.entitlements)?.[entitlementId]);
   if (!entitlement) return null;
   const productId = text(entitlement.product_identifier) ?? "unknown";
+  const at = now.getTime();
+  const subscription = record(record(subscriber?.subscriptions)?.[productId]);
+
+  if (subscription) {
+    const expires = time(entitlement.expires_date) ?? time(subscription.expires_date);
+    const grace = time(entitlement.grace_period_expires_date) ?? time(subscription.grace_period_expires_date);
+    const refunded = time(subscription.refunded_at) !== null;
+    const end = grace !== null && (expires === null || grace > expires) ? grace : expires;
+    return {
+      status: !refunded && end !== null && end > at ? "active" : "revoked",
+      product_id: productId.slice(0, 120),
+      store: (text(subscription.store) ?? "app_store").slice(0, 40),
+      sandbox: subscription.is_sandbox === true,
+      purchased_at: iso(time(entitlement.purchase_date) ?? time(subscription.purchase_date)),
+      expires_at: iso(end),
+    };
+  }
+
   const purchases = record(subscriber?.non_subscriptions)?.[productId];
   const items = Array.isArray(purchases) ? purchases.map(record).filter((x): x is Record<string, unknown> => x !== null) : [];
   const latest = items[items.length - 1] ?? {};
   const refunded = items.length > 0 && items.every((x) => time(x.refunded_at) !== null);
   const expires = time(entitlement.expires_date);
-  const held = !refunded && (entitlement.expires_date === null || entitlement.expires_date === undefined || (expires !== null && expires > now.getTime()));
+  const held = !refunded && (entitlement.expires_date === null || entitlement.expires_date === undefined || (expires !== null && expires > at));
   return {
     status: held ? "active" : "revoked",
     product_id: productId.slice(0, 120),
     store: (text(latest.store) ?? "app_store").slice(0, 40),
     sandbox: latest.is_sandbox === true,
     purchased_at: iso(time(entitlement.purchase_date) ?? time(latest.purchase_date)),
+    expires_at: iso(expires),
   };
 }
 
@@ -292,13 +307,25 @@ export function eventUserIds(body: unknown): string[] {
   return [...ids].slice(0, 10);
 }
 
-/** Records the tracking unlock; returns whether the account has it now. */
+/** Whether two stored times are the same instant (Postgres and JavaScript write them differently). */
+function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return time(a) === time(b);
+}
+
+/** Records the tracking subscription; returns whether the account has it now. */
 async function syncTracking(userId: string, subscriber: unknown, deps: SyncDeps, now: Date): Promise<boolean> {
   let desired = desiredTracking(subscriber, deps.trackingEntitlementId, now);
   if (desired && desired.sandbox && !deps.acceptSandbox) desired = null;
   const existing = await deps.loadTracking(userId);
   if (desired) {
-    if (!existing || existing.status !== desired.status || existing.product_id !== desired.product_id) {
+    if (
+      !existing ||
+      existing.status !== desired.status ||
+      existing.product_id !== desired.product_id ||
+      existing.sandbox !== desired.sandbox ||
+      sameInstant(existing.expires_at, desired.expires_at) === false
+    ) {
       await deps.writeTracking(userId, desired);
     }
     return desired.status === "active";

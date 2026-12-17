@@ -7,8 +7,8 @@ import { useSubscription } from "../contexts/SubscriptionContext";
 import { withTimeout } from "../utils/withTimeout";
 import {
   APP_STORE_URL,
+  GYM_PLAN_PRICE,
   PLATFORM_CURRENCY,
-  SUBSCRIPTION_PLANS,
   TRAINER_PRO_PRICE,
 } from "../config/runtimeConfig";
 import { useBusinessKind } from "../hooks/useBusinessKind";
@@ -183,43 +183,30 @@ export default function Subscribe() {
               </ul>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {SUBSCRIPTION_PLANS.filter(
-                (plan) => plan.id === "starter" || plan.id === "pro",
-              ).map((plan) => (
-                <div key={plan.id} className="rounded-2xl bg-white p-6 shadow-sm">
-                  <h3 className="text-xl font-semibold text-gray-900">
-                    {plan.name}
-                  </h3>
-                  <p className="mt-1 text-gray-600">
-                    {t("subscribe.fromPrice", {
-                      price: plan.price,
-                      currency: PLATFORM_CURRENCY,
-                    })}
-                  </p>
-                  <ul className="mt-4 space-y-2">
-                    {(
-                      t(
-                        plan.id === "pro"
-                          ? "subscribe.proFeatures"
-                          : "subscribe.starterFeatures",
-                        { returnObjects: true },
-                      ) as string[]
-                    ).map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex items-start gap-2 text-sm text-gray-700"
-                      >
-                        <FiCheck
-                          className="mt-0.5 h-4 w-4 flex-none text-green-700"
-                          aria-hidden="true"
-                        />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <div className="rounded-2xl bg-white p-6 shadow-sm">
+              <h3 className="text-xl font-semibold text-gray-900">
+                {t("subscribe.gymPlanName")}
+              </h3>
+              <p className="mt-1 text-gray-600">
+                {t("subscribe.gymPrice", {
+                  price: GYM_PLAN_PRICE,
+                  currency: PLATFORM_CURRENCY,
+                })}
+              </p>
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {(t("subscribe.gymFeatures", { returnObjects: true }) as string[]).map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2 text-sm text-gray-700"
+                  >
+                    <FiCheck
+                      className="mt-0.5 h-4 w-4 flex-none text-green-700"
+                      aria-hidden="true"
+                    />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <p className="mt-4 text-sm text-gray-600">

@@ -175,7 +175,11 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="font-semibold text-gray-900 dark:text-white">
-                      {isTrainer ? t("billingTab.trainerPlanName") : t("billingTab.planName", { plan: planLabel(info.tier) })}
+                      {isTrainer
+                        ? t("billingTab.trainerPlanName")
+                        : appStore
+                          ? t("billingTab.gymPlanName")
+                          : t("billingTab.planName", { plan: planLabel(info.tier) })}
                     </h4>
                     {statusBadge && (
                       <span
@@ -206,7 +210,9 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
                   )}
                   {(selfService || appStore) && !isTrainer && (
                     <Detail label={t("billingTab.locations")}>
-                      {(info.extraLocations ?? 0) > 0
+                      {appStore
+                        ? t("billingTab.locationsAll")
+                        : (info.extraLocations ?? 0) > 0
                         ? t("billingTab.locationsWithExtra", { count: info.extraLocations })
                         : t("billingTab.locationsOnly")}
                       {canAddLocations && (

@@ -4,7 +4,6 @@ import {
   desiredSubscription,
   desiredTracking,
   eventUserIds,
-  gymPlanFromProduct,
   handleSync,
   rowIsLive,
   sameSecret,
@@ -296,36 +295,56 @@ const unlockSubscriber = (patch: Record<string, unknown> = {}, purchases: Record
   },
 });
 
-describe("gym plans", () => {
-  it("reads the plan and locations from the product id", () => {
-    expect(gymPlanFromProduct("mtdrb_gym_starter_1")).toEqual({ tier: "starter", locations: 1 });
-    expect(gymPlanFromProduct("mtdrb_gym_pro_5")).toEqual({ tier: "pro", locations: 5 });
-    expect(gymPlanFromProduct("mtdrb.gym.pro.10.monthly")).toEqual({ tier: "pro", locations: 10 });
-    expect(gymPlanFromProduct("MTDRB_GYM_STARTER_3")).toEqual({ tier: "starter", locations: 3 });
-    expect(gymPlanFromProduct("something_else")).toEqual({ tier: "starter", locations: 1 });
-    expect(gymPlanFromProduct("mtdrb_gym_pro_99")).toEqual({ tier: "pro", locations: 1 });
+const yearSubscriber = (expiresIn: string | null, patch: Record<string, unknown> = {}, entitlementPatch: Record<string, unknown> = {}) => ({
+  subscriber: {
+    entitlements: { tracking: { product_identifier: "mtdrb_tracking_annual", expires_date: expiresIn, purchase_date: past, ...entitlementPatch } },
+    subscriptions: {
+      mtdrb_tracking_annual: { store: "app_store", period_type: "normal", is_sandbox: false, purchase_date: past, expires_date: expiresIn, ...patch },
+    },
+  },
+});
+
+const yearRow = (patch: Partial<TrackingRow> = {}): TrackingRow => ({
+  status: "active",
+  product_id: "mtdrb_tracking_annual",
+  store: "app_store",
+  sandbox: false,
+  purchased_at: new Date(past).toISOString(),
+  expires_at: new Date(future).toISOString(),
+  ...patch,
+});
+
+describe("the gym plan", () => {
+  it("is one plan with everything, whatever the product id", () => {
+    for (const productId of ["mtdrb_gym_month", "mtdrb_gym_starter_1", "mtdrb_gym_pro_3", "something_else"]) {
+      const row = desiredSubscription(gymSubscriber(productId), "gym", USER, NOW, "gym")!;
+      expect(row).toMatchObject({ status: "active", plan_tier: "pro", extra_locations: 0, payment_provider: "apple" });
+      expect(row.metadata).toMatchObject({ product_id: productId, plan: "gym", billing_period: "month" });
+      expect(row.metadata.locations).toBeUndefined();
+    }
   });
 
-  it("stores a gym subscription with its plan and extra locations", () => {
-    const row = desiredSubscription(gymSubscriber("mtdrb_gym_pro_3"), "gym", USER, NOW, "gym")!;
-    expect(row).toMatchObject({ status: "active", plan_tier: "pro", extra_locations: 2, payment_provider: "apple", amount: 49.99 });
-    expect(row.metadata).toMatchObject({ product_id: "mtdrb_gym_pro_3", locations: 3 });
+  it("stores the monthly price, and a yearly gym product as its monthly equivalent", () => {
+    expect(desiredSubscription(gymSubscriber("mtdrb_gym_month"), "gym", USER, NOW, "gym")!.amount).toBe(49.99);
+    const yearly = desiredSubscription(gymSubscriber("mtdrb_gym_annual"), "gym", USER, NOW, "gym")!;
+    expect(yearly.amount).toBeCloseTo(49.99 / 12, 3);
+    expect(yearly.metadata).toMatchObject({ billing_period: "year", list_price: 49.99 });
   });
 
-  it("a trainer's subscription stays a one-location Pro", () => {
+  it("a trainer's subscription is MTDRB Go Pro, monthly or yearly", () => {
     const row = desiredSubscription(subscriber({ expires_date: future }), "pro", USER, NOW)!;
     expect(row).toMatchObject({ plan_tier: "pro", extra_locations: 0 });
-    expect(row.metadata.locations).toBeUndefined();
+    expect(row.metadata).toMatchObject({ plan: "trainer_pro", billing_period: "month" });
   });
 
   it("syncs a gym admin's purchase onto the gym, from the gym entitlement", async () => {
     const d = deps({
       findWorkspace: vi.fn(async () => ({ tenantId: TENANT, kind: "gym" as const })),
-      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: gymSubscriber("mtdrb_gym_starter_2") })),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: gymSubscriber("mtdrb_gym_month") })),
     });
     const res = await handleSync(post("Bearer good-jwt"), d);
     expect(JSON.parse(res.body!)).toMatchObject({ state: "written", entitled: true });
-    expect(d.written[0]).toMatchObject({ plan_tier: "starter", extra_locations: 1 });
+    expect(d.written[0]).toMatchObject({ plan_tier: "pro", extra_locations: 0 });
   });
 
   it("does not unlock a gym with a trainer's subscription", async () => {
@@ -336,19 +355,40 @@ describe("gym plans", () => {
   });
 });
 
-describe("the tracking unlock", () => {
-  it("records a one-time purchase as active", () => {
+describe("personal tracking, a yearly subscription", () => {
+  it("is held until the end of the paid year, and records that date", () => {
+    expect(desiredTracking(yearSubscriber(future), "tracking", NOW)).toEqual(yearRow());
+    expect(desiredTracking(subscriber(null), "tracking", NOW)).toBeNull();
+  });
+
+  it("ends when the year runs out, and at once on a refund", () => {
+    expect(desiredTracking(yearSubscriber(past), "tracking", NOW)).toEqual(yearRow({ status: "revoked", expires_at: new Date(past).toISOString() }));
+    expect(desiredTracking(yearSubscriber(future, { refunded_at: past }), "tracking", NOW)!.status).toBe("revoked");
+  });
+
+  it("stays open through Apple's billing grace period, until the grace date", () => {
+    const grace = "2026-12-20T12:00:00Z";
+    const row = desiredTracking(
+      yearSubscriber(past, { billing_issues_detected_at: past, grace_period_expires_date: grace }),
+      "tracking",
+      NOW,
+    )!;
+    expect(row).toMatchObject({ status: "active", expires_at: new Date(grace).toISOString() });
+  });
+
+  it("marks a TestFlight or App Review purchase as sandbox", () => {
+    expect(desiredTracking(yearSubscriber(future, { is_sandbox: true }), "tracking", NOW)!.sandbox).toBe(true);
+  });
+
+  it("still reads the old one-time unlock: no expiry unless refunded", () => {
     expect(desiredTracking(unlockSubscriber(), "tracking", NOW)).toEqual({
       status: "active",
       product_id: "mtdrb_tracking_lifetime",
       store: "app_store",
       sandbox: false,
       purchased_at: new Date(past).toISOString(),
+      expires_at: null,
     });
-    expect(desiredTracking(subscriber(null), "tracking", NOW)).toBeNull();
-  });
-
-  it("reads a refund or a past expiry as revoked", () => {
     expect(desiredTracking(unlockSubscriber({}, [{ purchase_date: past, refunded_at: past }]), "tracking", NOW)!.status).toBe("revoked");
     expect(desiredTracking(unlockSubscriber({ expires_date: past }), "tracking", NOW)!.status).toBe("revoked");
   });
@@ -356,28 +396,49 @@ describe("the tracking unlock", () => {
   it("is written for a customer with no business, and reported back", async () => {
     const d = deps({
       findWorkspace: vi.fn(async () => null),
-      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: unlockSubscriber() })),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(future) })),
     });
     const res = await handleSync(post("Bearer good-jwt"), d);
     expect(JSON.parse(res.body!)).toEqual({ ok: true, state: "no_workspace", entitled: false, tracking: true });
-    expect(d.unlocks).toEqual([expect.objectContaining({ status: "active", product_id: "mtdrb_tracking_lifetime" })]);
+    expect(d.unlocks).toEqual([yearRow()]);
+  });
+
+  it("a renewal moves the stored date on", async () => {
+    const nextYear = "2027-12-11T12:00:00Z";
+    const d = deps({
+      findWorkspace: vi.fn(async () => null),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(nextYear) })),
+      loadTracking: vi.fn(async () => yearRow()),
+    });
+    await handleSync(post("rc-secret-value", { event: { type: "RENEWAL", app_user_id: USER } }), d);
+    expect(d.unlocks).toEqual([yearRow({ expires_at: new Date(nextYear).toISOString() })]);
+  });
+
+  it("an expiry webhook locks it", async () => {
+    const d = deps({
+      findWorkspace: vi.fn(async () => null),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(past) })),
+      loadTracking: vi.fn(async () => yearRow()),
+    });
+    await handleSync(post("rc-secret-value", { event: { type: "EXPIRATION", app_user_id: USER } }), d);
+    expect(d.unlocks).toEqual([expect.objectContaining({ status: "revoked", expires_at: new Date(past).toISOString() })]);
   });
 
   it("is revoked when RevenueCat no longer has it for this account", async () => {
     const d = deps({
       findWorkspace: vi.fn(async () => null),
       fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: subscriber(null) })),
-      loadTracking: vi.fn(async () => ({ status: "active" as const, product_id: "mtdrb_tracking_lifetime", store: "app_store", sandbox: false, purchased_at: past })),
+      loadTracking: vi.fn(async () => yearRow()),
     });
     const res = await handleSync(post("rc-secret-value", { event: { type: "TRANSFER", transferred_from: [USER] } }), d);
     expect(res.status).toBe(200);
     expect(d.unlocks).toEqual([expect.objectContaining({ status: "revoked" })]);
   });
 
-  it("is not rewritten when nothing changed, and ignores sandbox purchases when told to", async () => {
+  it("is not rewritten when nothing changed (the database writes times its own way), and ignores sandbox purchases when told to", async () => {
     const same = deps({
-      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: unlockSubscriber() })),
-      loadTracking: vi.fn(async () => ({ status: "active" as const, product_id: "mtdrb_tracking_lifetime", store: "app_store", sandbox: false, purchased_at: past })),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(future) })),
+      loadTracking: vi.fn(async () => yearRow({ expires_at: "2027-01-11T12:00:00+00:00" })),
     });
     await handleSync(post("Bearer good-jwt"), same);
     expect(same.writeTracking).not.toHaveBeenCalled();
@@ -385,7 +446,7 @@ describe("the tracking unlock", () => {
     const sandbox = deps({
       acceptSandbox: false,
       findWorkspace: vi.fn(async () => null),
-      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: unlockSubscriber({}, [{ is_sandbox: true }]) })),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(future, { is_sandbox: true }) })),
     });
     const res = await handleSync(post("Bearer good-jwt"), sandbox);
     expect(JSON.parse(res.body!)).toMatchObject({ tracking: false });

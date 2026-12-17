@@ -52,12 +52,20 @@ describe("landing page", () => {
     expect(screen.queryByText("home.app_store_soon")).toBeNull();
   });
 
-  it("prices a gym's plans for 1 to 10 locations, and trainers and members by their own purchases", async () => {
+  it("prices a gym's one plan, a trainer's MTDRB Go Pro and a member's yearly tracker", async () => {
+    vi.stubEnv("VITE_GYM_PRICE", "24.99");
     vi.stubEnv("VITE_TRAINER_PRO_PRICE", "9.99");
-    vi.stubEnv("VITE_TRACKER_UNLOCK_PRICE", "19.99");
+    vi.stubEnv("VITE_TRACKER_PRICE", "19.99");
     await renderHome();
-    expect(screen.getAllByText("home.plan_locations")).toHaveLength(2);
+    // One gym plan, with every location and analytics: no Starter or Pro, no location counts.
+    expect(screen.getByText("24.99")).toBeInTheDocument();
+    expect(screen.getByText("home.plan_gym_locations")).toBeInTheDocument();
+    expect(screen.getByText("home.plan_gym_f5")).toBeInTheDocument();
+    expect(screen.queryByText("landing.starter")).toBeNull();
+    expect(screen.queryByText("landing.pro")).toBeNull();
+    // Trainers pay monthly or yearly; members' tracking is a year.
     expect(screen.getByText("9.99")).toBeInTheDocument();
+    expect(screen.getByText("home.plan_trainer_yearly")).toBeInTheDocument();
     expect(screen.getByText(/home\.plan_member_desc .*"price":19\.99/)).toBeInTheDocument();
     // The Paddle-era add-on pricing is gone.
     expect(screen.queryByText(/perExtraLocation/)).toBeNull();

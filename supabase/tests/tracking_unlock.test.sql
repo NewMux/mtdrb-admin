@@ -1,5 +1,5 @@
 -- Tests for 20261218090000_tracking_unlock_and_checkins.sql: personal tracking
--- behind the one-time unlock, the free check-in, and gym visits counting.
+-- behind the tracking purchase (now a yearly subscription: see app_store_pricing.test.sql), the free check-in, and gym visits counting.
 -- Same setup as the other files here (shim + schema + ALL migrations), then
 --   psql -X -v ON_ERROR_STOP=1 -f supabase/tests/tracking_unlock.test.sql
 -- Everything runs in one transaction that is rolled back.
@@ -144,12 +144,12 @@ SELECT test.ok((test.status('00000000-0000-0000-0000-0000000000f2') ->> 'unlocke
 -- ==========================================================================
 SELECT test.become('00000000-0000-0000-0000-0000000000f1');
 SELECT test.expect_err($q$SELECT public.portal_workout_save(NULL, current_date, 'Push', '[{"exercise": "Bench press", "reps": 5, "weight_kg": 60}]'::jsonb)$q$,
-                       '42501', 'tracking unlock', 'a free customer cannot log a workout');
-SELECT test.expect_err($q$SELECT public.portal_food_add(current_date, 'lunch', 'Machboos', 650)$q$, '42501', 'tracking unlock', 'nor food');
+                       '42501', 'personal tracker', 'a free customer cannot log a workout');
+SELECT test.expect_err($q$SELECT public.portal_food_add(current_date, 'lunch', 'Machboos', 650)$q$, '42501', 'personal tracker', 'nor food');
 SELECT test.expect_err($q$SELECT public.portal_food_save(NULL, current_date, 'lunch', 'Rice', '[{"name": "Rice", "amount": 150, "kcal": 130}]'::jsonb)$q$,
-                       '42501', 'tracking unlock', 'nor food from ingredients');
+                       '42501', 'personal tracker', 'nor food from ingredients');
 SELECT test.expect_err($q$SELECT public.portal_meal_save(NULL, 'Machboos', 4, '[{"name": "Rice", "amount": 600, "kcal": 130}]'::jsonb)$q$,
-                       '42501', 'tracking unlock', 'nor save a meal');
+                       '42501', 'personal tracker', 'nor save a meal');
 SELECT test.ok(test.hint_of($q$SELECT public.portal_food_add(current_date, 'lunch', 'Machboos', 650)$q$) = 'tracking_locked',
                'the refusal carries the hint the app opens the unlock screen on');
 SELECT test.ok(jsonb_array_length(public.portal_fitness_day(current_date) -> 'food') = 0, 'reading the day still works');
@@ -168,7 +168,7 @@ SELECT test.ok(jsonb_array_length(public.portal_fitness_day(current_date) -> 'fo
 SELECT test.as_service();
 UPDATE public.app_entitlements SET status = 'revoked', updated_at = now() WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
-SELECT test.expect_err($q$SELECT public.portal_food_add(current_date, 'dinner', 'Soup', 200)$q$, '42501', 'tracking unlock', 'after a refund nothing new is logged');
+SELECT test.expect_err($q$SELECT public.portal_food_add(current_date, 'dinner', 'Soup', 200)$q$, '42501', 'personal tracker', 'after a refund nothing new is logged');
 SELECT public.portal_workout_save(test.id('push'), current_date, 'Push (edited)', '[{"exercise": "Bench press", "reps": 6, "weight_kg": 60}]'::jsonb);
 SELECT test.ok((SELECT w ->> 'title' FROM jsonb_array_elements(public.portal_fitness_day(current_date) -> 'workouts') AS w) = 'Push (edited)',
                'but an existing entry can still be corrected');

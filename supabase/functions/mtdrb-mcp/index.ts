@@ -52,7 +52,7 @@ const handler = createMcpHandler({
       firstName:
         typeof first === "string" && first.trim() ? first.trim() : null,
       staff,
-      // Customers need the tracker unlock (handler.ts, LOCKED_REFUSAL).
+      // Customers need personal tracking (handler.ts, LOCKED_REFUSAL).
       locked: (tracking.data as { unlocked?: boolean } | null)?.unlocked !== true,
     };
   },

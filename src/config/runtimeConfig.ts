@@ -30,11 +30,16 @@ export const PRO_EXTRA_LOCATION_PRICE = readNumber("VITE_PRO_EXTRA_LOCATION_PRIC
 // MTDRB Go (iPhone) on the App Store, where every plan is bought; empty until the
 // app is public, and then the site links to it.
 export const APP_STORE_URL = readEnv("VITE_APP_STORE_URL") || "";
-// Display prices of MTDRB Go's other purchases (the real ones are set in App Store
-// Connect, and the store shows the local price): a personal trainer's MTDRB Go Pro,
-// a month, and a member's one-time tracker unlock.
+// Display prices of what MTDRB Go sells (the real ones are set in App Store Connect,
+// and the store shows the local price): a gym's one plan (MTDRB Gym, every location
+// and analytics included), a month; a personal trainer's MTDRB Go Pro, a month (it
+// is also sold yearly); and a member's personal tracker, a year.
+export const GYM_PLAN_PRICE = readNumber("VITE_GYM_PRICE", 24.99);
 export const TRAINER_PRO_PRICE = readNumber("VITE_TRAINER_PRO_PRICE", 9.99);
-export const TRACKER_UNLOCK_PRICE = readNumber("VITE_TRACKER_UNLOCK_PRICE", 19.99);
+export const TRACKER_YEARLY_PRICE = readNumber("VITE_TRACKER_PRICE", readNumber("VITE_TRACKER_UNLOCK_PRICE", 19.99));
+
+// The Paddle-era plans below are only for gyms Paddle still bills (Settings →
+// Billing's Starter → Pro upgrade and extra locations); nothing new is sold on them.
 
 export type SubscriptionPlan = {
   id: "starter" | "pro";

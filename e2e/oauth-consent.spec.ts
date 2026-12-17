@@ -57,13 +57,13 @@ test("cancel sends the person back with a refusal", async ({ page }) => {
   await expect(page).toHaveURL(/demo=denied/);
 });
 
-test("a customer without the tracker unlock is sent to unlock it first", async ({
+test("a customer without the tracker subscription is sent to subscribe first", async ({
   page,
 }) => {
   await as(page, "free");
   await openPage(page, PATH);
   await expect(
-    page.getByRole("heading", { name: "Unlock your tracker first" }),
+    page.getByRole("heading", { name: "Subscribe to your tracker first" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel" }).click();

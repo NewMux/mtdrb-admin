@@ -1,6 +1,6 @@
 // Keeps MTDRB Go's Apple in-app purchases (sold through RevenueCat) in step with
-// the database: a trainer's or a gym's subscription, and a customer's one-time
-// tracking unlock. See handler.ts for the flow,
+// the database: a trainer's or a gym's subscription, and a customer's yearly
+// tracking subscription. See handler.ts for the flow,
 // and DEPLOYMENT.md ("MTDRB Go: trainers, customer app and marketplace") for setup.
 //
 // Deployed with verify_jwt = false (supabase/config.toml): RevenueCat's webhook
@@ -14,7 +14,7 @@
 // Optional:
 //   REVENUECAT_ENTITLEMENT      a trainer's entitlement (default "pro", as in the app)
 //   REVENUECAT_GYM_ENTITLEMENT  a gym's entitlement (default "gym")
-//   REVENUECAT_TRACKING_ENTITLEMENT  the customer unlock (default "tracking")
+//   REVENUECAT_TRACKING_ENTITLEMENT  the customer's personal tracking (default "tracking")
 //   REVENUECAT_ACCEPT_SANDBOX   "false" to ignore sandbox purchases (default "true": App Review
 //                               and TestFlight buy in the sandbox and must be able to unlock)
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
@@ -103,7 +103,7 @@ const deps: SyncDeps = {
   async loadTracking(userId) {
     const { data, error } = await admin
       .from("app_entitlements")
-      .select("status, product_id, store, sandbox, purchased_at")
+      .select("status, product_id, store, sandbox, purchased_at, expires_at")
       .eq("user_id", userId)
       .eq("entitlement", "tracking")
       .maybeSingle();

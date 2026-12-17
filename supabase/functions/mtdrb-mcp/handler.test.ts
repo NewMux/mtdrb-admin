@@ -115,7 +115,7 @@ describe("sign-in discovery", () => {
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 
-  it("refuses a customer without the tracker unlock, and runs nothing for them", async () => {
+  it("refuses a customer without personal tracking, and runs nothing for them", async () => {
     const deps = makeDeps();
     const res = await createMcpHandler(deps)(
       post({ jsonrpc: "2.0", id: 1, method: "initialize" }, "free"),

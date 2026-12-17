@@ -117,6 +117,10 @@ describe("subscription card", () => {
     show({ tier: "pro", paymentProvider: "apple", amount: 7.5, currency: "BHD" });
     expect(screen.getByText(/^app store$/i, { selector: "span" })).toBeInTheDocument();
     expect(screen.getByText(/billed by apple/i)).toBeInTheDocument();
+    // A gym's App Store plan is the one plan, with every location.
+    expect(screen.getByRole("heading", { name: "MTDRB Gym" })).toBeInTheDocument();
+    expect(screen.getByText("Every location included")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /add locations/i })).toBeNull();
     expect(screen.queryByText(/per month/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /^cancel$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /upgrade/i })).toBeNull();

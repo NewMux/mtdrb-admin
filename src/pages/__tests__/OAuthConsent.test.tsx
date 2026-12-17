@@ -30,7 +30,7 @@ vi.mock("../../supabaseClient", () => ({
       signInWithPassword: (...a: unknown[]) => h.signInWithPassword(...a),
       signInWithOtp: vi.fn(),
     },
-    // A personal account with the tracker unlock.
+    // A personal account with the tracker subscription.
     rpc: async (name: string) => ({
       data:
         name === "platform_admin_status"

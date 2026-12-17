@@ -99,17 +99,28 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
 
 | Who | What | Store product(s) | RevenueCat entitlement | Recorded in |
 |---|---|---|---|---|
-| Personal trainer | MTDRB Go Pro, 9.99 a month (and annual) | monthly / annual subscriptions, group "MTDRB Go Pro" | `pro` | `platform_subscriptions` (`apple`, `pro`) |
-| Gym (its admin) | Starter or Pro for 1, 2, 3, 5 or 10 locations; Starter from 24.99 a month | `mtdrb_gym_<starter\|pro>_<1\|2\|3\|5\|10>`, group "MTDRB Gym" | `gym` | `platform_subscriptions` (`apple`, `plan_tier`, `extra_locations` = locations − 1) |
-| Customer | the tracker unlock, 19.99 once | non-consumable `mtdrb_tracking_lifetime` | `tracking` | `app_entitlements` (`tracking`, `active` / `revoked`) |
+| Personal trainer | MTDRB Go Pro, 9.99 a month, or yearly | `mtdrb_go_pro_month` and `mtdrb_go_pro_annual`, group "MTDRB Go Pro" (current offering) | `pro` | `platform_subscriptions` (`apple`, `pro`) |
+| Gym (its admin) | MTDRB Gym, one plan with everything: every location and analytics, 24.99 a month | `mtdrb_gym_month`, group "MTDRB Gym" (offering `gym`) | `gym` | `platform_subscriptions` (`apple`, `pro`, `extra_locations` 0) |
+| Customer | the personal tracker, 19.99 a year, renews automatically | `mtdrb_tracking_annual`, group "MTDRB Go Tracking" (offering `tracking`) | `tracking` | `app_entitlements` (`tracking`, `active` / `revoked`, `expires_at`) |
+
+These are the prices decided on 17 December 2026 (`20261222090000_one_gym_plan_yearly_tracking.sql`).
+They replaced Starter and Pro for 1, 2, 3, 5 or 10 locations (ten `mtdrb_gym_<starter|pro>_<n>`
+products) and a one-time 19.99 tracker unlock (`mtdrb_tracking_lifetime`), which were never
+on sale. `apple-subscription-sync` still reads any product under the `gym` entitlement as the
+one plan, and a one-time unlock bought in the sandbox as a purchase that does not expire.
 
 - A gym's plan is bought in the app and also opens this dashboard (App Store Review
   Guideline 3.1.3(b), multiplatform services). `/subscribe` here only explains that, and
-  Settings → Billing shows an Apple plan without any way to change it; change plan or
-  locations, or cancel, in MTDRB Go (Account → Your gym's plan) or the Apple ID settings.
-  `tenant_location_limit()` reads `extra_locations`, so the branch limit follows the product.
-- The tracker unlock is the database's lock: the `fitness_tracking_gate` trigger refuses new
-  personal food, workout and meal entries without it (`HINT 'tracking_locked'`), staff of a
+  Settings → Billing shows an Apple plan ("MTDRB Gym", every location included) without
+  any way to change it; cancel in MTDRB Go (Account → Your gym's plan) or the Apple ID
+  settings. `tenant_location_limit()` has no limit for an `apple` row, so an App Store gym
+  adds as many branches as it needs; a legacy Paddle gym keeps one location plus the extra
+  locations Paddle bills, and a new gym without a plan has one until it subscribes.
+- Personal tracking is the database's lock: the `fitness_tracking_gate` trigger refuses new
+  personal food, workout and meal entries without it (`HINT 'tracking_locked'`). The yearly
+  subscription counts until `app_entitlements.expires_at` (the end of the paid year, or of
+  Apple's billing grace period), so a lapsed year locks new entries even if RevenueCat's
+  expiry webhook never arrives; every renewal moves the date on. Staff of a
   business with an active plan have it with the plan, and reading, correcting and deleting
   one's own entries never needs it. The AI connector and the `/oauth/consent` page refuse a
   customer without it. Free for everyone: the marketplace, communities, a customer's gym or
@@ -117,21 +128,26 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
   counts as one workout on a day with nothing logged (`fitness_workout_days`), for streaks,
   weekly goals, XP and community challenges.
 - Prices are set in App Store Connect; the app shows the store's own. The website only
-  displays them: a gym's "from" prices (one location) are `VITE_STARTER_PRICE` (default
-  24.99) and `VITE_PRO_PRICE`, and the landing page also shows a trainer's MTDRB Go Pro,
-  `VITE_TRAINER_PRO_PRICE` (default 9.99), and the tracker unlock,
-  `VITE_TRACKER_UNLOCK_PRICE` (default 19.99). Keep them in step with App Store Connect.
+  displays them: a gym's plan is `VITE_GYM_PRICE` (default 24.99, a month), a trainer's
+  MTDRB Go Pro `VITE_TRAINER_PRO_PRICE` (default 9.99, a month; the site says it is also
+  sold yearly without naming that price) and the personal tracker `VITE_TRACKER_PRICE`
+  (default 19.99, a year). Keep them in step with App Store Connect. `VITE_STARTER_PRICE`
+  and `VITE_PRO_PRICE` are now only for legacy Paddle gyms (Settings → Billing).
   Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
   link to it (until then the landing page says MTDRB Go is coming soon to the App Store).
   The landing page's phone screenshots (`public/screens/app-*.webp`, `-ar` for Arabic) are
   the app's web preview with demo data, 390x844 at 2x with a status bar drawn in.
 
 **Setup** (in this order: each step needs the one before it). Steps 1, 3 (the deploys),
-4 and 5 (the deploy) were done on 17 December 2026; what is left there is marked.
+4 and 5 (the deploy) were done on 17 December 2026 for the first prices; what is left
+there is marked.
 
 1. Apply `20261218090000_tracking_unlock_and_checkins.sql`, then
    `20261219090000_align_live_with_repo.sql` (see "Live database drift" below), then
-   `20261220090000_grant_access_app_store_message.sql`. *Done.*
+   `20261220090000_grant_access_app_store_message.sql`. *Done.* Then
+   `20261222090000_one_gym_plan_yearly_tracking.sql` (`supabase db push`). *Still to do:*
+   the new `apple-subscription-sync` writes `app_entitlements.expires_at`, so it fails
+   until this has run.
 2. App Store Connect and RevenueCat: the products, entitlements and offerings in
    `mtdrb-go/release-checklist.md` (sections 2 and 3). Offerings: the current one for the
    trainer, `gym`, and `tracking`. The Paid Applications agreement, tax and banking must be
@@ -141,13 +157,15 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
    (default `tracking`). It reads `app_entitlements` on every sync, so it fails for every
    purchase, a trainer's and a gym's too, until step 1 has run. Point the RevenueCat
    webhook at it. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
-   (it also removes a deleted business's marketplace photos). *Deployed; still to do: the
-   two RevenueCat secrets and the webhook.*
+   (it also removes a deleted business's marketplace photos). *Deployed for the first
+   prices; still to do: redeploy `apple-subscription-sync` and `mtdrb-mcp` for the new
+   ones (after step 1), the two RevenueCat secrets and the webhook.*
 4. Delete the `credimax-checkout` and `credimax-webhook` Edge Functions (Supabase dashboard,
    Edge Functions). They are not in this repository: an old card checkout that could
    write a gym's `platform_subscriptions` row, over an App Store one. *Both now answer
    410 Gone (a stub replaced each); delete them when convenient.*
-5. Vercel: `VITE_APP_STORE_URL`, and the plan prices if they differ from the defaults. The
+5. Vercel: `VITE_APP_STORE_URL`, and the prices (`VITE_GYM_PRICE`, `VITE_TRAINER_PRO_PRICE`,
+   `VITE_TRACKER_PRICE`) if they differ from the defaults. The
    Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
    Deploy the dashboard after step 1: its approval page calls `portal_tracking_status`.
    *Deployed; still to do: `VITE_APP_STORE_URL` once the app is public, then redeploy.*
@@ -1519,7 +1537,7 @@ A Paddle subscription or a manual grant unlocks a trainer workspace exactly as i
 unlocks a gym.
 
 **Gym plans are sold in the app too** (see "Pricing and billing" above). A gym's admin
-buys Starter or Pro for 1, 2, 3, 5 or 10 locations in MTDRB Go (`/setup/subscribe`), and
+buys MTDRB Gym, the one plan with every location and analytics, in MTDRB Go (`/setup/subscribe`), and
 the plan also opens this dashboard (App Store Review Guideline 3.1.3(b), multiplatform
 services). Other staff of a gym without a plan get a neutral screen that sells nothing
 (`/setup/inactive`: check again, use the client side, sign out). A gym still billed by
@@ -1551,7 +1569,9 @@ field defensively). **Confirm with a sandbox purchase before launch.**
    Keep the webhook value: RevenueCat needs the same string.
 3. RevenueCat: add the App Store app (bundle id `com.app.trainercoachios`), import
    the monthly and annual products, attach both to an entitlement named `pro`, put
-   them in the current offering, and add a webhook to
+   them in the current offering (the gym's `mtdrb_gym_month` goes in entitlement `gym`
+   and offering `gym`, the yearly `mtdrb_tracking_annual` in entitlement `tracking` and
+   offering `tracking`), and add a webhook to
    `https://<project-ref>.supabase.co/functions/v1/apple-subscription-sync` with the
    Authorization header set to `REVENUECAT_WEBHOOK_AUTH`.
 4. Supabase Auth:

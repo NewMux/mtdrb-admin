@@ -5,7 +5,7 @@
 // The demo user is a gym admin, whom the page refuses. Setting
 // sessionStorage["mtdrb.demoAccount"] = "customer" makes the demo answer as a
 // personal MTDRB Go account instead (my_staff_access null, not a platform admin)
-// with the tracker unlock; "free" is a personal account without it.
+// with the tracker subscription; "free" is a personal account without it.
 // sessionStorage["mtdrb.demoStaleLogin"] = "1" makes the saved login stale, as when
 // its account was deleted: Supabase answers 403 user_not_found until signing out.
 // Two more accounts without a business try /welcome (demoKind.ts): "trainer_signup",
@@ -113,7 +113,7 @@ export const mockOAuth = {
   revokeGrant: async () => ({ data: {}, error: null }),
 };
 
-/** portal_tracking_status for the demo: a "free" account has no tracker unlock. */
+/** portal_tracking_status for the demo: a "free" account has no tracker subscription. */
 export function mockOAuthRpc(
   name: string,
 ): { data: unknown; error: null } | undefined {

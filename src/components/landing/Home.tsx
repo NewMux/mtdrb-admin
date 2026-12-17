@@ -22,9 +22,9 @@ import LanguageSwitcher from "../LanguageSwitcher";
 import { BrandMark } from "../BrandMark";
 import {
   APP_STORE_URL,
+  GYM_PLAN_PRICE,
   PLATFORM_CURRENCY,
-  SUBSCRIPTION_PLANS,
-  TRACKER_UNLOCK_PRICE,
+  TRACKER_YEARLY_PRICE,
   TRAINER_PRO_PRICE,
 } from "../../config/runtimeConfig";
 import { trackMarketingEvent } from "../../utils/marketingTracking";
@@ -117,9 +117,7 @@ const Home: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tour, setTour] = useState<TourId>("dashboard");
 
-  const starterPlan = SUBSCRIPTION_PLANS.find((plan) => plan.id === "starter");
-  const proPlan = SUBSCRIPTION_PLANS.find((plan) => plan.id === "pro");
-  const currencyCode = (starterPlan?.currency || proPlan?.currency || PLATFORM_CURRENCY).toUpperCase();
+  const currencyCode = PLATFORM_CURRENCY.toUpperCase();
   const currencyLabel = isRTL ? CURRENCY_SHORT_LABELS_AR[currencyCode] || currencyCode : currencyCode;
 
   const scrollTo = (id: string) => {
@@ -147,30 +145,14 @@ const Home: React.FC = () => {
     { icon: FiCheckSquare, title: t("home.f_tasks"), desc: t("home.f_tasks_desc") },
   ];
 
-  // A gym buys Starter or Pro in MTDRB Go, for 1, 2, 3, 5 or 10 locations: the
-  // prices shown are the one-location ones, as "from".
-  const plans = [
-    {
-      id: "starter",
-      name: t("landing.starter"),
-      desc: t("home.plan_starter_desc"),
-      price: starterPlan?.price ?? 0,
-      features: [
-        t("home.plan_starter_f1"),
-        t("home.plan_starter_f2"),
-        t("home.plan_starter_f3"),
-        t("home.plan_starter_f4"),
-      ],
-      featured: false,
-    },
-    {
-      id: "pro",
-      name: t("landing.pro"),
-      desc: t("home.plan_pro_desc"),
-      price: proPlan?.price ?? 0,
-      features: [t("home.plan_pro_f1"), t("home.plan_pro_f2"), t("home.plan_pro_f3")],
-      featured: true,
-    },
+  // A gym buys its one plan in MTDRB Go: everything, analytics included, for every
+  // location, at one monthly price.
+  const gymFeatures = [
+    t("home.plan_gym_f1"),
+    t("home.plan_gym_f2"),
+    t("home.plan_gym_f3"),
+    t("home.plan_gym_f5"),
+    t("home.plan_gym_f4"),
   ];
 
   const ctaLink = (placement: string, className: string, label: string, to = "/signup") => (
@@ -459,42 +441,29 @@ const Home: React.FC = () => {
               <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-gray-500">{t("home.pricing_subtitle")}</p>
             </div>
 
-            <div
-              className="mt-14 grid overflow-hidden rounded-2xl bg-[#F5F5F7] md:grid-cols-2 md:divide-x md:divide-black/[0.08] rtl:md:divide-x-reverse"
-            >
-              {plans.map((plan, index) => (
-                <div
-                  key={plan.id}
-                  className={`flex flex-col p-8 sm:p-10 ${index > 0 ? "border-t border-black/[0.08] md:border-t-0" : ""}`}
-                >
-                  <h3 className="text-xl font-semibold">{plan.name}</h3>
-                  <p className="mt-1 text-[15px] text-gray-500">{plan.desc}</p>
-                  <p className="mt-6 text-[13px] text-gray-500">{t("home.price_from")}</p>
-                  <p className="flex items-baseline gap-1.5">
-                    <span className="text-5xl font-semibold tracking-tight tabular-nums">{plan.price}</span>
-                    <span className="text-[15px] text-gray-500">
-                      {currencyLabel}
-                      {t("landing.usdPerMonth")}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_locations")}</p>
-                  <ul className="mt-7 flex-1 space-y-2.5">
-                    {plan.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2.5 text-[15px] text-gray-700">
-                        <FiCheck className="mt-1 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {ctaLink(
-                    `${plan.id}-pricing`,
-                    plan.featured
-                      ? `${primaryButton} mt-8 w-full`
-                      : "mt-8 inline-flex w-full items-center justify-center rounded-full bg-white px-5 py-2.5 text-[15px] font-medium text-gray-900 shadow-[0_0_0_0.5px_rgba(0,0,0,0.15)] transition-colors hover:bg-gray-50",
-                    t("home.get_started"),
-                  )}
-                </div>
-              ))}
+            <div className="mt-14 grid gap-8 rounded-2xl bg-[#F5F5F7] p-8 sm:p-10 md:grid-cols-2 md:gap-12">
+              <div className="flex flex-col">
+                <h3 className="text-xl font-semibold">{t("home.plan_gym_name")}</h3>
+                <p className="mt-1 text-[15px] text-gray-500">{t("home.plan_gym_product")}</p>
+                <p className="mt-6 flex items-baseline gap-1.5">
+                  <span className="text-5xl font-semibold tracking-tight tabular-nums">{GYM_PLAN_PRICE}</span>
+                  <span className="text-[15px] text-gray-500">
+                    {currencyLabel}
+                    {t("landing.usdPerMonth")}
+                  </span>
+                </p>
+                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_gym_locations")}</p>
+                <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_gym_desc")}</p>
+                {ctaLink("gym-pricing", `${primaryButton} mt-8 w-full sm:w-auto sm:self-start`, t("home.get_started"))}
+              </div>
+              <ul className="space-y-2.5 self-center">
+                {gymFeatures.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2.5 text-[15px] text-gray-700">
+                    <FiCheck className="mt-1 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -508,6 +477,7 @@ const Home: React.FC = () => {
                     {t("landing.usdPerMonth")}
                   </span>
                 </p>
+                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_trainer_yearly")}</p>
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_trainer_desc")}</p>
                 {ctaLink(
                   "trainer-pricing",
@@ -521,7 +491,7 @@ const Home: React.FC = () => {
                 <p className="mt-1 text-[15px] text-gray-500">{t("home.plan_member_product")}</p>
                 <p className="mt-6 text-4xl font-semibold tracking-tight">{t("home.plan_member_price")}</p>
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">
-                  {t("home.plan_member_desc", { price: TRACKER_UNLOCK_PRICE, currency: currencyLabel })}
+                  {t("home.plan_member_desc", { price: TRACKER_YEARLY_PRICE, currency: currencyLabel })}
                 </p>
               </div>
             </div>
