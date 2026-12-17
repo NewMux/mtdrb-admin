@@ -26,6 +26,7 @@ import {
   PLATFORM_CURRENCY,
   TRACKER_YEARLY_PRICE,
   TRAINER_PRO_PRICE,
+  TRAINER_PRO_YEARLY_PRICE,
 } from "../../config/runtimeConfig";
 import { trackMarketingEvent } from "../../utils/marketingTracking";
 
@@ -477,7 +478,7 @@ const Home: React.FC = () => {
                     {t("landing.usdPerMonth")}
                   </span>
                 </p>
-                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_trainer_yearly")}</p>
+                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_trainer_yearly", { price: TRAINER_PRO_YEARLY_PRICE, currency: currencyLabel })}</p>
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_trainer_desc")}</p>
                 {ctaLink(
                   "trainer-pricing",

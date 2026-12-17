@@ -55,6 +55,7 @@ describe("landing page", () => {
   it("prices a gym's one plan, a trainer's MTDRB Go Pro and a member's yearly tracker", async () => {
     vi.stubEnv("VITE_GYM_PRICE", "24.99");
     vi.stubEnv("VITE_TRAINER_PRO_PRICE", "9.99");
+    vi.stubEnv("VITE_TRAINER_PRO_YEARLY_PRICE", "99.99");
     vi.stubEnv("VITE_TRACKER_PRICE", "19.99");
     await renderHome();
     // One gym plan, with every location and analytics: no Starter or Pro, no location counts.
@@ -65,7 +66,7 @@ describe("landing page", () => {
     expect(screen.queryByText("landing.pro")).toBeNull();
     // Trainers pay monthly or yearly; members' tracking is a year.
     expect(screen.getByText("9.99")).toBeInTheDocument();
-    expect(screen.getByText("home.plan_trainer_yearly")).toBeInTheDocument();
+    expect(screen.getByText(/home\.plan_trainer_yearly .*"price":99\.99/)).toBeInTheDocument();
     expect(screen.getByText(/home\.plan_member_desc .*"price":19\.99/)).toBeInTheDocument();
     // The Paddle-era add-on pricing is gone.
     expect(screen.queryByText(/perExtraLocation/)).toBeNull();

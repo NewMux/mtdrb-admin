@@ -10,6 +10,7 @@ import {
   GYM_PLAN_PRICE,
   PLATFORM_CURRENCY,
   TRAINER_PRO_PRICE,
+  TRAINER_PRO_YEARLY_PRICE,
 } from "../config/runtimeConfig";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import {
@@ -164,6 +165,7 @@ export default function Subscribe() {
               <p className="mt-1 text-gray-600">
                 {t("subscribe.trainerPrice", {
                   price: TRAINER_PRO_PRICE,
+                  yearly: TRAINER_PRO_YEARLY_PRICE,
                   currency: PLATFORM_CURRENCY,
                 })}
               </p>

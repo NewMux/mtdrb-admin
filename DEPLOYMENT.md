@@ -99,7 +99,7 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
 
 | Who | What | Store product(s) | RevenueCat entitlement | Recorded in |
 |---|---|---|---|---|
-| Personal trainer | MTDRB Go Pro, 9.99 a month, or yearly | `mtdrb_go_pro_month` and `mtdrb_go_pro_annual`, group "MTDRB Go Pro" (current offering) | `pro` | `platform_subscriptions` (`apple`, `pro`) |
+| Personal trainer | MTDRB Go Pro, 9.99 a month or 99.99 a year | `mtdrb_go_pro_month` and `mtdrb_go_pro_annual`, group "MTDRB Go Pro" (current offering) | `pro` | `platform_subscriptions` (`apple`, `pro`) |
 | Gym (its admin) | MTDRB Gym, one plan with everything: every location and analytics, 24.99 a month | `mtdrb_gym_month`, group "MTDRB Gym" (offering `gym`) | `gym` | `platform_subscriptions` (`apple`, `pro`, `extra_locations` 0) |
 | Customer | the personal tracker, 19.99 a year, renews automatically | `mtdrb_tracking_annual`, group "MTDRB Go Tracking" (offering `tracking`) | `tracking` | `app_entitlements` (`tracking`, `active` / `revoked`, `expires_at`) |
 
@@ -129,8 +129,8 @@ one plan, and a one-time unlock bought in the sandbox as a purchase that does no
   weekly goals, XP and community challenges.
 - Prices are set in App Store Connect; the app shows the store's own. The website only
   displays them: a gym's plan is `VITE_GYM_PRICE` (default 24.99, a month), a trainer's
-  MTDRB Go Pro `VITE_TRAINER_PRO_PRICE` (default 9.99, a month; the site says it is also
-  sold yearly without naming that price) and the personal tracker `VITE_TRACKER_PRICE`
+  MTDRB Go Pro `VITE_TRAINER_PRO_PRICE` (default 9.99, a month) and
+  `VITE_TRAINER_PRO_YEARLY_PRICE` (default 99.99, a year), and the personal tracker `VITE_TRACKER_PRICE`
   (default 19.99, a year). Keep them in step with App Store Connect. `VITE_STARTER_PRICE`
   and `VITE_PRO_PRICE` are now only for legacy Paddle gyms (Settings → Billing).
   Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
@@ -165,7 +165,7 @@ there is marked.
    write a gym's `platform_subscriptions` row, over an App Store one. *Both now answer
    410 Gone (a stub replaced each); delete them when convenient.*
 5. Vercel: `VITE_APP_STORE_URL`, and the prices (`VITE_GYM_PRICE`, `VITE_TRAINER_PRO_PRICE`,
-   `VITE_TRACKER_PRICE`) if they differ from the defaults. The
+   `VITE_TRAINER_PRO_YEARLY_PRICE`, `VITE_TRACKER_PRICE`) if they differ from the defaults. The
    Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
    Deploy the dashboard after step 1: its approval page calls `portal_tracking_status`.
    *Deployed; still to do: `VITE_APP_STORE_URL` once the app is public, then redeploy.*
