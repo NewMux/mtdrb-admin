@@ -39,6 +39,7 @@ import {
 import { AnimatePresence } from "framer-motion";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import type { Branch, Expense, Invoice, Member, PaymentMethodType, InvoiceStatus } from "../../types";
@@ -197,6 +198,7 @@ const FilterBar: React.FC<{
 }> = ({ filters, options, onFilterChange }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  const { isTrainer } = useBusinessKind();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const updateFilter = <Key extends keyof FilterState>(
@@ -247,7 +249,8 @@ const FilterBar: React.FC<{
             className="overflow-hidden"
           >
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-4">
-              {/* Branch Filter */}
+              {/* Branch Filter (a trainer's business has no branches) */}
+              {!isTrainer && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   {t("billing.branch")}
@@ -266,6 +269,7 @@ const FilterBar: React.FC<{
                   ))}
                 </select>
               </div>
+              )}
 
               {/* Date Range Filter */}
               <div>
@@ -482,6 +486,7 @@ export default function FinancialInsightsDashboard({
 }: FinancialInsightsDashboardProps) {
   const { tenantId } = useAuth();
   const { t } = useTranslation();
+  const { isTrainer } = useBusinessKind();
   const { isRTL } = useRTL();
   const [filters, setFilters] = useState<FilterState>({
     branches: [],
@@ -1192,6 +1197,7 @@ export default function FinancialInsightsDashboard({
             </ResponsiveContainer>
           </ChartCard>
 
+          {!isTrainer && (
           <ChartCard title={t("billing.revenueByBranch")}>
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={chartData.revenueByBranch}>
@@ -1208,6 +1214,7 @@ export default function FinancialInsightsDashboard({
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
+          )}
 
           <ChartCard title={t("billing.paymentMethodSplit")}>
             <ResponsiveContainer width="100%" height={300}>

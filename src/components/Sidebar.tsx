@@ -14,6 +14,7 @@ import {
   FiLogOut,
   FiMapPin,
   FiPackage,
+  FiTarget,
 } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
@@ -96,6 +97,8 @@ const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] =
       { name: t("sidebar.billing"), href: "/dashboard/billing", icon: FiDollarSign, permission: ["billing.view", "billing.manage"] },
       { name: t("sidebar.pos"), href: "/dashboard/pos", icon: FiShoppingCart, permission: ["pos.use", "pos.manage"] },
       { name: t("sidebar.analytics"), href: "/dashboard/analytics", icon: FiBarChart2, feature: "analytics" },
+      // Class popularity and trainer performance; it had a page but no link.
+      { name: t("sidebar.insights"), href: "/dashboard/insights", icon: FiTarget, feature: "analytics" },
     ],
   },
   {
@@ -119,6 +122,7 @@ function getActiveSidebarItem(pathname: string): string {
   if (pathname.startsWith("/dashboard/tasks")) return "/dashboard/tasks";
   if (pathname.startsWith("/dashboard/branches")) return "/dashboard/branches";
   if (pathname.startsWith("/dashboard/plans")) return "/dashboard/plans";
+  if (pathname.startsWith("/dashboard/insights")) return "/dashboard/insights";
   if (pathname.startsWith("/dashboard/settings")) return "/dashboard/settings";
   if (pathname.startsWith("/dashboard")) return "/dashboard";
   // Handle reports redirect to analytics

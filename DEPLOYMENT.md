@@ -686,8 +686,28 @@ in the repo and the app cannot check them):
   protects nothing. The CSP in `vercel.json` / `nginx.conf.template` already
   allows `challenges.cloudflare.com`. A production Vercel build without the key
   prints a warning. Also review Authentication → Rate Limits.
-- Authentication → Email Templates → **Confirm signup**: Arabic/English wording
-  and your brand; it should say what happens next (choose a plan).
+- Authentication → Email Templates → **Confirm signup**: one email goes to everyone
+  who signs up: gyms and personal trainers on this site, and customers and trainers
+  in MTDRB Go (whose link opens the app). So it must not say "your gym" or "choose a
+  plan". Suggested wording, English then Arabic, with your brand:
+
+  ```html
+  <h2>Confirm your email</h2>
+  <p>Tap the button to confirm your email and finish setting up your MTDRB account.</p>
+  <p><a href="{{ .ConfirmationURL }}">Confirm my email</a></p>
+  <p>If you signed up in the MTDRB Go app, the link opens the app. If you signed up on
+  mtdrb.net, it takes you back there to finish setting up your gym or coaching business.</p>
+  <hr>
+  <div dir="rtl">
+    <h2>أكّد بريدك الإلكتروني</h2>
+    <p>اضغط الزر لتأكيد بريدك الإلكتروني وإكمال إعداد حسابك في MTDRB.</p>
+    <p><a href="{{ .ConfirmationURL }}">تأكيد بريدي الإلكتروني</a></p>
+    <p>إذا سجّلت في تطبيق MTDRB Go فسيفتح الرابط التطبيق، وإذا سجّلت في mtdrb.net فسيعيدك
+    إليه لإكمال إعداد ناديك أو عملك التدريبي.</p>
+  </div>
+  ```
+
+  Subject: `Confirm your MTDRB account / أكّد حسابك في MTDRB`.
 
 **Not built, and worth knowing before launch**
 
@@ -1545,6 +1565,9 @@ screens the way the app does.
   app (`mtdrb-go/lib/access.ts`: `trainers` and `checkIn` are gym-only), so keep the
   two in step. It is arrangement, not security: RLS and `has_permission()` are the
   same for both kinds.
+- **Analytics and filters.** Branch filters, revenue by branch and the staff
+  productivity charts are hidden for a trainer's business (it has no branches or
+  staff); the rest is worded as clients, sessions and packages.
 - **A client's coach.** A client added or imported on the web gets the business's own
   trainer row (`ownerTrainerId()`: the one `create_trainer_workspace()` made for the
   owner), as MTDRB Go and `join_request_accept()` do, so the client's app shows who

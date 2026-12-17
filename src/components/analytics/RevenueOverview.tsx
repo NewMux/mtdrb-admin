@@ -23,6 +23,16 @@ import {
 } from "react-icons/fi";
 import { SmartButton } from "../ui/DesignSystem";
 import { useRTL } from "../../hooks/useRTL";
+import { useTranslation } from "react-i18next";
+import { useGymConfig } from "../../contexts/gym-config-context";
+import { formatMoney } from "../../utils/formatMoney";
+
+/** Amounts in the business's own currency (they were shown in dollars). */
+function useMoney() {
+  const { i18n } = useTranslation();
+  const { config } = useGymConfig();
+  return (amount: number) => formatMoney(amount, config.currency, i18n.language);
+}
 
 const CHART_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444", "#06B6D4"];
 
@@ -75,6 +85,8 @@ const ChartPlaceholder = ({
   data: ChartPreviewItem[];
   type?: "line" | "bar" | "pie";
 }) => {
+  const { t } = useTranslation();
+  const money = useMoney();
   if (!data || !Array.isArray(data)) {
     return (
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
@@ -83,7 +95,7 @@ const ChartPlaceholder = ({
             <div className=" [&_svg]:w-4 [&_svg]:h-4">{icon}</div>
             <div>
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Loading data...</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.loading")}</p>
             </div>
           </div>
         </div>
@@ -91,11 +103,8 @@ const ChartPlaceholder = ({
         <div className="h-64 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-center">
           <div className="text-center">
             <p className="text-gray-500 dark:text-gray-400 text-sm">
-              {type === "line" && "Line Chart"}
-              {type === "bar" && "Bar Chart"}
-              {type === "pie" && "Pie Chart"}
+              {t("analytics.revenueView.noData")}
             </p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs mt-1">No data available</p>
           </div>
         </div>
       </div>
@@ -115,7 +124,7 @@ const ChartPlaceholder = ({
           <div className=" [&_svg]:w-4 [&_svg]:h-4">{icon}</div>
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{data.length} data points</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.dataPoints", { count: data.length })}</p>
           </div>
         </div>
       </div>
@@ -131,7 +140,7 @@ const ChartPlaceholder = ({
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="label" />
               <YAxis />
-              <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
+              <Tooltip formatter={(value: number) => money(value)} />
               <Line type="monotone" dataKey="value" stroke="#3B82F6" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
@@ -141,7 +150,7 @@ const ChartPlaceholder = ({
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="label" />
               <YAxis />
-              <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
+              <Tooltip formatter={(value: number) => money(value)} />
               <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                 {chartData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
@@ -159,13 +168,13 @@ const ChartPlaceholder = ({
                 outerRadius={80}
                 dataKey="value"
                 nameKey="label"
-                label={({ label, value }: { label: string; value: number }) => `${label}: $${value.toLocaleString()}`}
+                label={({ label, value }: { label: string; value: number }) => `${label}: ${money(value)}`}
               >
                 {chartData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
+              <Tooltip formatter={(value: number) => money(value)} />
             </PieChart>
           </ResponsiveContainer>
         )}
@@ -183,11 +192,11 @@ const ChartPlaceholder = ({
               </span>
               <span className="font-medium text-gray-900 dark:text-white">
                 {typeof item.revenue === "number"
-                  ? `$${item.revenue.toLocaleString()}`
+                  ? money(item.revenue)
                   : typeof item.amount === "number"
-                    ? `$${item.amount.toLocaleString()}`
+                    ? money(item.amount)
                     : typeof item.units === "number"
-                      ? `${item.units} units`
+                      ? t("analytics.revenueView.units", { count: item.units })
                       : ""}
               </span>
             </div>
@@ -204,6 +213,8 @@ const VATSummaryCard = ({
   vatSummary: RevenueOverviewProps["vatSummary"];
 }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const money = useMoney();
   const handleGenerateVATReport = () => {
     navigate("/dashboard/billing");
   };
@@ -215,28 +226,28 @@ const VATSummaryCard = ({
             <FiPieChart className="w-6 h-6 text-green-600 dark:text-green-400" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white">VAT Summary</h3>
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t("analytics.revenueView.vatSummary")}</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Tax breakdown for the period
+              {t("analytics.revenueView.vatSubtitle")}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Total Revenue</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.totalRevenue")}</p>
             <div className="w-20 h-6 bg-gray-200 dark:bg-gray-600 rounded mx-auto mt-2"></div>
           </div>
           <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-            <p className="text-sm text-gray-600 dark:text-gray-400">VAT Collected</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.vatCollected")}</p>
             <div className="w-16 h-6 bg-gray-200 dark:bg-gray-600 rounded mx-auto mt-2"></div>
           </div>
           <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
-            <p className="text-sm text-gray-600 dark:text-gray-400">VAT Refunded</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.vatRefunded")}</p>
             <div className="w-16 h-6 bg-gray-200 dark:bg-gray-600 rounded mx-auto mt-2"></div>
           </div>
           <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Net VAT</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.netVat")}</p>
             <div className="w-16 h-6 bg-gray-200 dark:bg-gray-600 rounded mx-auto mt-2"></div>
           </div>
         </div>
@@ -248,7 +259,7 @@ const VATSummaryCard = ({
             size="sm"
             className="w-full"
           >
-            Generate VAT Report
+            {t("analytics.revenueView.vatReport")}
           </SmartButton>
         </div>
       </div>
@@ -262,34 +273,34 @@ const VATSummaryCard = ({
           <FiPieChart className="w-6 h-6 text-green-600 dark:text-green-400" />
         </div>
         <div>
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white">VAT Summary</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Tax breakdown for the period</p>
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white">{t("analytics.revenueView.vatSummary")}</h3>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.vatSubtitle")}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Total Revenue</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.totalRevenue")}</p>
           <p className="text-xl font-bold text-gray-900 dark:text-white">
-            ${vatSummary.total.toLocaleString()}
+            {money(vatSummary.total)}
           </p>
         </div>
         <div className="text-center p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-          <p className="text-sm text-gray-600 dark:text-gray-400">VAT Collected</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.vatCollected")}</p>
           <p className="text-xl font-bold text-green-600 dark:text-green-400">
-            ${vatSummary.collected.toLocaleString()}
+            {money(vatSummary.collected)}
           </p>
         </div>
         <div className="text-center p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
-          <p className="text-sm text-gray-600 dark:text-gray-400">VAT Refunded</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.vatRefunded")}</p>
           <p className="text-xl font-bold text-red-600 dark:text-red-400">
-            ${vatSummary.refunded.toLocaleString()}
+            {money(vatSummary.refunded)}
           </p>
         </div>
         <div className="text-center p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-          <p className="text-sm text-gray-600 dark:text-gray-400">Net VAT</p>
+          <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.netVat")}</p>
           <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
-            ${vatSummary.net.toLocaleString()}
+            {money(vatSummary.net)}
           </p>
         </div>
       </div>
@@ -301,7 +312,7 @@ const VATSummaryCard = ({
           size="sm"
           className="w-full"
         >
-          Generate VAT Report
+          {t("analytics.revenueView.vatReport")}
         </SmartButton>
       </div>
     </div>
@@ -314,6 +325,8 @@ const TopProductsTable = ({
   products: RevenueOverviewProps["topProducts"];
 }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const money = useMoney();
   const handleViewAll = () => {
     navigate("/dashboard/billing");
   };
@@ -327,13 +340,13 @@ const TopProductsTable = ({
             </div>
             <div>
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                Top Products
+                {t("analytics.revenueView.topProducts")}
               </h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Best performing packages</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.topProductsSubtitle")}</p>
             </div>
           </div>
           <SmartButton onClick={handleViewAll} variant="secondary" size="sm">
-            View All
+            {t("analytics.revenueView.viewAll")}
           </SmartButton>
         </div>
 
@@ -370,13 +383,13 @@ const TopProductsTable = ({
           </div>
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              Top Products
+              {t("analytics.revenueView.topProducts")}
             </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">Best performing packages</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.topProductsSubtitle")}</p>
           </div>
         </div>
         <SmartButton onClick={handleViewAll} variant="secondary" size="sm">
-          View All
+          {t("analytics.revenueView.viewAll")}
         </SmartButton>
       </div>
 
@@ -398,15 +411,15 @@ const TopProductsTable = ({
               <div>
                 <p className="font-medium text-gray-900 dark:text-white">{product.name}</p>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {product.units} units sold
+                  {t("analytics.revenueView.unitsSold", { count: product.units })}
                 </p>
               </div>
             </div>
             <div className="text-right">
               <p className="font-bold text-gray-900 dark:text-white">
-                ${product.revenue.toLocaleString()}
+                {money(product.revenue)}
               </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Revenue</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t("analytics.revenueView.revenue")}</p>
             </div>
           </motion.div>
         ))}
@@ -424,22 +437,23 @@ export default function RevenueOverview({
   vatSummary,
 }: RevenueOverviewProps) {
   const { isRTL } = useRTL();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<ActiveTab>("overview");
 
   const tabs: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     {
       id: "overview",
-      label: "Overview",
+      label: t("analytics.revenueView.tabs.overview"),
       icon: <FiBarChart className="w-4 h-4" />,
     },
     {
       id: "breakdown",
-      label: "Breakdown",
+      label: t("analytics.revenueView.tabs.breakdown"),
       icon: <FiPieChart className="w-4 h-4" />,
     },
     {
       id: "products",
-      label: "Products",
+      label: t("analytics.revenueView.tabs.products"),
       icon: <FiPieChart className="w-4 h-4" />,
     },
   ];
@@ -449,9 +463,9 @@ export default function RevenueOverview({
       {/* Header */}
       <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between`}>
         <div className={isRTL ? 'text-right' : 'text-left'}>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Revenue Overview</h2>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t("analytics.revenueView.title")}</h2>
           <p className="text-gray-600 dark:text-gray-400">
-            Track your financial performance across all channels
+            {t("analytics.revenueView.subtitle")}
           </p>
         </div>
       </div>
@@ -478,7 +492,7 @@ export default function RevenueOverview({
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <ChartPlaceholder
-            title="Revenue Trend"
+            title={t("analytics.revenueView.trend")}
             icon={<FiTrendingUp className="w-6 h-6 text-blue-600 dark:text-blue-400" />}
             data={timeSeriesData}
             type="line"
@@ -490,19 +504,19 @@ export default function RevenueOverview({
       {activeTab === "breakdown" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <ChartPlaceholder
-            title="By Membership Type"
+            title={t("analytics.revenueView.byMembershipType")}
             icon={<FiUsers className="w-6 h-6 text-green-600 dark:text-green-400" />}
             data={membershipRevenue}
             type="pie"
           />
           <ChartPlaceholder
-            title="By Payment Method"
+            title={t("analytics.revenueView.byPaymentMethod")}
             icon={<FiPieChart className="w-6 h-6 text-purple-600" />}
             data={paymentMethodRevenue}
             type="bar"
           />
           <ChartPlaceholder
-            title="By Source"
+            title={t("analytics.revenueView.bySource")}
             icon={<FiPieChart className="w-6 h-6 text-orange-600" />}
             data={sourceRevenue}
             type="pie"
@@ -514,7 +528,7 @@ export default function RevenueOverview({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <TopProductsTable products={topProducts} />
           <ChartPlaceholder
-            title="Product Performance"
+            title={t("analytics.revenueView.productPerformance")}
             icon={<FiPieChart className="w-6 h-6 text-purple-600" />}
             data={topProducts}
             type="bar"

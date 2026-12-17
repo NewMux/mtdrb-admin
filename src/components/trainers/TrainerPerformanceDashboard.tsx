@@ -840,7 +840,7 @@ export default function TrainerPerformanceDashboard({
           earnings was actively misleading, not just imprecise. */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-          {t("trainers.additionalMetrics") || "Additional Metrics"}
+          {t("trainers.additionalMetrics")}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <MetricCard

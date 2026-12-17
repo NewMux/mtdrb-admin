@@ -78,6 +78,10 @@ const isMissingTableError = (error: unknown): boolean => {
   );
 };
 
+
+/** A VAT tip as a translation key and its values, worded when drawn. */
+type VatTip = { key: string; params?: Record<string, string> };
+
 export default function SmartVatDashboard({
   tenantId,
   refreshKey,
@@ -87,10 +91,11 @@ export default function SmartVatDashboard({
   const [dashboardData, setDashboardData] = useState<VatDashboardData | null>(
     null,
   );
+  // Kept as translation keys and drawn in the reader's language (they were English only).
   const [insights, setInsights] = useState<{
-    trends: string[];
-    recommendations: string[];
-    alerts: string[];
+    trends: VatTip[];
+    recommendations: VatTip[];
+    alerts: VatTip[];
   } | null>(null);
   const [taxTotals, setTaxTotals] = useState<TaxTotalLine[]>([]);
   const [vatReturns, setVatReturns] = useState<VatReturn[]>([]);
@@ -353,25 +358,28 @@ export default function SmartVatDashboard({
       });
 
       // Generate insights based on data
-      const trends: string[] = [];
-      const recommendations: string[] = [];
-      const alerts: string[] = [];
+      const trends: VatTip[] = [];
+      const recommendations: VatTip[] = [];
+      const alerts: VatTip[] = [];
 
       if (monthlyBreakdown.length >= 2) {
         const currentMonth = monthlyBreakdown[monthlyBreakdown.length - 1].vatCollected;
         const previousMonth = monthlyBreakdown[monthlyBreakdown.length - 2].vatCollected;
         if (previousMonth > 0) {
           const change = ((currentMonth - previousMonth) / previousMonth) * 100;
-          trends.push(`VAT collection ${change >= 0 ? "increased" : "decreased"} by ${Math.abs(change).toFixed(1)}% this month`);
+          trends.push({
+            key: change >= 0 ? "billing.vatTips.collectionUp" : "billing.vatTips.collectionDown",
+            params: { percent: Math.abs(change).toFixed(1) },
+          });
         }
       }
 
       if (netVatPayable > 0) {
-        alerts.push(`VAT return due: ${netVatPayable.toFixed(2)} ${currency} payable`);
+        alerts.push({ key: "billing.vatTips.returnDue", params: { amount: netVatPayable.toFixed(2), currency } });
       }
 
-      recommendations.push("Consider implementing automated VAT filing");
-      recommendations.push("Review expense categorization for better VAT recovery");
+      recommendations.push({ key: "billing.vatTips.fileOnTime" });
+      recommendations.push({ key: "billing.vatTips.reviewExpenses" });
 
       setInsights({ trends, recommendations, alerts });
 
@@ -778,7 +786,7 @@ export default function SmartVatDashboard({
                   {(insights?.trends || []).map((trend, index) => (
                     <div key={index} className={`flex items-start ${isRTL ? 'flex-row-reverse' : ''}`}>
                       <FiTrendingUp className={`text-blue-500 dark:text-blue-400 ${isRTL ? 'ml-3' : 'mr-3'} mt-1`} />
-                      <span className={`text-sm text-gray-700 dark:text-gray-300 ${isRTL ? 'text-right' : 'text-left'}`}>{trend}</span>
+                      <span className={`text-sm text-gray-700 dark:text-gray-300 ${isRTL ? 'text-right' : 'text-left'}`}>{t(trend.key, trend.params)}</span>
                     </div>
                   ))}
                 </div>
@@ -792,7 +800,7 @@ export default function SmartVatDashboard({
                   {(insights?.recommendations || []).map((rec, index) => (
                     <div key={index} className={`flex items-start ${isRTL ? 'flex-row-reverse' : ''}`}>
                       <FiTarget className={`text-green-500 dark:text-green-400 ${isRTL ? 'ml-3' : 'mr-3'} mt-1`} />
-                      <span className={`text-sm text-gray-700 dark:text-gray-300 ${isRTL ? 'text-right' : 'text-left'}`}>{rec}</span>
+                      <span className={`text-sm text-gray-700 dark:text-gray-300 ${isRTL ? 'text-right' : 'text-left'}`}>{t(rec.key, rec.params)}</span>
                     </div>
                   ))}
                 </div>

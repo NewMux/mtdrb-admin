@@ -193,21 +193,21 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
   const goalOptions = [
-    { value: "weight_loss", label: "Weight Loss" },
-    { value: "muscle_gain", label: "Muscle Gain" },
-    { value: "strength", label: "Strength Training" },
-    { value: "endurance", label: "Endurance" },
-    { value: "flexibility", label: "Flexibility" },
-    { value: "general_fitness", label: "General Fitness" },
+    { value: "weight_loss", label: t("members.goalOptions.weight_loss") },
+    { value: "muscle_gain", label: t("members.goalOptions.muscle_gain") },
+    { value: "strength", label: t("members.goalOptions.strength") },
+    { value: "endurance", label: t("members.goalOptions.endurance") },
+    { value: "flexibility", label: t("members.goalOptions.flexibility") },
+    { value: "general_fitness", label: t("members.goalOptions.general_fitness") },
   ];
 
   const healthConditionOptions = [
-    { value: "asthma", label: "Asthma" },
-    { value: "heart_condition", label: "Heart Condition" },
-    { value: "back_pain", label: "Back Pain" },
-    { value: "knee_injury", label: "Knee Injury" },
-    { value: "diabetes", label: "Diabetes" },
-    { value: "hypertension", label: "Hypertension" },
+    { value: "asthma", label: t("members.conditionOptions.asthma") },
+    { value: "heart_condition", label: t("members.conditionOptions.heart_condition") },
+    { value: "back_pain", label: t("members.conditionOptions.back_pain") },
+    { value: "knee_injury", label: t("members.conditionOptions.knee_injury") },
+    { value: "diabetes", label: t("members.conditionOptions.diabetes") },
+    { value: "hypertension", label: t("members.conditionOptions.hypertension") },
   ];
 
   const validateForm = () => {
@@ -554,12 +554,12 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
           </div>
 
           <AppleInput
-            label="Address"
+            label={t("members.address")}
             name="address"
             value={formData.address}
             onChange={handleInputChange}
-            aria-label="Address"
-            placeholder="Enter full address"
+            aria-label={t("members.address")}
+            placeholder={t("members.addressPlaceholder")}
           />
         </section>
         {/* Membership plan Section */}
@@ -779,18 +779,18 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                Medical Conditions
+                {t("members.medicalConditions")}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  "Asthma",
-                  "Heart Condition",
-                  "Diabetes",
-                  "Hypertension",
-                  "Back Pain",
-                  "Knee Injury",
-                  t("members.none"),
-                ].map((condition) => (
+                  { value: "Asthma", label: t("members.conditionOptions.asthma") },
+                  { value: "Heart Condition", label: t("members.conditionOptions.heart_condition") },
+                  { value: "Diabetes", label: t("members.conditionOptions.diabetes") },
+                  { value: "Hypertension", label: t("members.conditionOptions.hypertension") },
+                  { value: "Back Pain", label: t("members.conditionOptions.back_pain") },
+                  { value: "Knee Injury", label: t("members.conditionOptions.knee_injury") },
+                  { value: "None", label: t("members.none") },
+                ].map(({ value: condition, label: conditionLabel }) => (
                   <label
                     key={condition}
                     className="flex items-center space-x-2 cursor-pointer"
@@ -807,7 +807,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
                       }
                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
-                    <span className="text-xs text-gray-700 dark:text-gray-300">{condition}</span>
+                    <span className="text-xs text-gray-700 dark:text-gray-300">{conditionLabel}</span>
                   </label>
                 ))}
               </div>
@@ -818,14 +818,14 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  "Shoulder",
-                  "Knee",
-                  "Back",
-                  "Ankle",
-                  "Wrist",
-                  "Hip",
-                  t("members.none"),
-                ].map((injury) => (
+                  { value: "Shoulder", label: t("members.injuryOptions.shoulder") },
+                  { value: "Knee", label: t("members.injuryOptions.knee") },
+                  { value: "Back", label: t("members.injuryOptions.back") },
+                  { value: "Ankle", label: t("members.injuryOptions.ankle") },
+                  { value: "Wrist", label: t("members.injuryOptions.wrist") },
+                  { value: "Hip", label: t("members.injuryOptions.hip") },
+                  { value: "None", label: t("members.none") },
+                ].map(({ value: injury, label: injuryLabel }) => (
                   <label
                     key={injury}
                     className="flex items-center space-x-2 cursor-pointer"
@@ -838,7 +838,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
                       }
                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
-                    <span className="text-xs text-gray-700 dark:text-gray-300">{injury}</span>
+                    <span className="text-xs text-gray-700 dark:text-gray-300">{injuryLabel}</span>
                   </label>
                 ))}
               </div>

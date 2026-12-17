@@ -117,7 +117,8 @@ function/table near them:
 - Every `<input>`, `<select>` and icon-only `<button>` needs an accessible name (`aria-label`, or a `<label htmlFor>`; `AppleInput`/`AppleSelect`/`AppleTextarea` link theirs automatically). `AppleSelect` must keep forwarding its ref — react-hook-form's `register()` needs it, and without it Add Invoice and Add Expense cannot be saved.
 - Tables go in an `overflow-x-auto` wrapper, never `overflow-hidden`, so phones can scroll them; row action buttons need at least 24×24 px of hit area. Give the wrapper `relative` when the table contains an `sr-only` element: it is absolutely positioned, escapes the scroller otherwise, and makes the whole page scroll sideways.
 - A flow that needs a database function the demo backend does not imitate gets a stand-in in `src/mocks/` (lazy state, no top-level side effects — `scripts/check-dist-no-mock.mjs` guards the production bundle).
-- User-facing toast text lives in the `toasts` block of `src/i18n.ts` / `src/i18n.ar.ts`; code with no component (hooks, `src/api`, modals) calls `i18n.t("toasts.…")`. Never hard-code English into `toast.*`.
+- User-facing toast text lives in the `toasts` block of `src/i18n.ts` / `src/i18n.ar.ts`; code with no component (hooks, `src/api`, modals) calls `i18n.t("toasts.…")`. Never hard-code English into `toast.*` (or `showSuccess`/`showError`).
+- Every `t("…")` key must exist in both `src/i18n.ts` and `src/i18n.ar.ts`: `src/i18nKeys.test.ts` fails otherwise. Don't lean on a default text in the call (`t("key", "English")`): it shows English on Arabic screens. Text the screens show is never a bare English string; values stored in the database stay in English and only their labels are translated.
 - Build-only packages (Tailwind and its plugins, PostCSS, Vite) stay in `devDependencies`, so `npm audit --omit=dev` reflects what actually ships; it must stay at 0 critical/high.
 
 ## Plan gating
@@ -128,9 +129,9 @@ The Starter plan has no analytics; Pro and above do (`src/utils/planFeatures.ts`
 - Gate by calling `planIncludesAnalytics()` / reading `canUseAnalytics`, never by
   comparing `plan_tier` strings in a component. An unknown or missing tier is allowed;
   only `starter` is blocked, and `canUseAnalytics` is false while the plan loads.
-- The Analytics route is wrapped in `AnalyticsGuard` (upgrade page), and the sidebar
-  item and the Analytics tab on Dashboard, Members, Trainers, Billing and Tasks are
-  hidden. A new analytics surface needs the same treatment and a case in
+- The Analytics and Insights routes are wrapped in `AnalyticsGuard` (upgrade page), and
+  their sidebar items and the Analytics tab on Dashboard, Members, Trainers, Billing and
+  Tasks are hidden. A new analytics surface needs the same treatment and a case in
   `e2e/plans.spec.ts`.
 - This is a UI plan boundary, not a security boundary: the data still sits behind the
   ordinary RLS and `has_permission()` rules.

@@ -250,12 +250,14 @@ const App = () => {
                             </GymOnly>
                           }
                         />
-                        {/* Insights - requires employee or higher */}
+                        {/* Insights - requires employee or higher; an analytics surface, so not on Starter */}
                         <Route 
                           path="insights" 
                           element={
                             <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Insights />
+                              <AnalyticsGuard>
+                                <Insights />
+                              </AnalyticsGuard>
                             </PermissionGuard>
                           } 
                         />

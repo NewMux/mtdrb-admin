@@ -44,6 +44,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
 
   // State for dropdowns and modals
   const [showSettingsModal, setShowSettingsModal] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [showNotifications, setShowNotifications] = React.useState(false);
   const [notifications, setNotifications] = React.useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
@@ -63,6 +64,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
     if (path.includes("/attendance")) return t("sidebar.attendance");
     if (path.includes("/tasks")) return t("tasks.title");
     if (path.includes("/plans")) return t("plans.title");
+    if (path.includes("/insights")) return t("sidebar.insights");
     if (path.includes("/branches")) return t("sidebar.branches");
     if (path.includes("/settings")) return t("settings.title");
     if (path.includes("/profile")) return t("settings.profile");
@@ -201,15 +203,29 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
 
           {/* End Section (Search, Theme & Notifications) */}
           <div className="flex items-center gap-1">
-            <div className="relative w-56 me-2 hidden md:block">
+            {/* Finds members (a trainer's clients) by name, email or phone: Enter opens
+                the list with the results. It used to be a box that did nothing. */}
+            <form
+              role="search"
+              className="relative w-56 me-2 hidden md:block"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const query = searchQuery.trim();
+                if (!query) return;
+                navigate(`/dashboard/members?search=${encodeURIComponent(query)}`);
+              }}
+            >
               <FiSearch className={`absolute ${isRTL ? 'right-2' : 'left-2'} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 w-3.5 h-3.5 pointer-events-none`} />
               <input
                 type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={t("topbar.searchPlaceholder")}
+                aria-label={t("topbar.searchPlaceholder")}
                 className={`mac-search ${isRTL ? 'pr-7 pl-2 text-right' : 'pl-7 pr-2 text-left'}`}
                 dir={isRTL ? "rtl" : "ltr"}
               />
-            </div>
+            </form>
 
             {/* Theme Toggle */}
             <button

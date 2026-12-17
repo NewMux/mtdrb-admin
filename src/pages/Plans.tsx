@@ -8,8 +8,6 @@ import {
   FiSearch,
   FiDollarSign,
   FiUsers,
-  FiTrendingUp,
-  FiZap,
   FiBarChart,
   FiActivity,
 } from "react-icons/fi";
@@ -31,13 +29,7 @@ import {
   SmartLoading,
   EmptyState,
 } from "../components/ui";
-import {
-  QuickNavigation,
-  SmartSuggestions,
-  usePageNavigation,
-} from "../components/ui/SmartNavigation";
 import FilterButton from "../components/ui/FilterButton";
-import { useBusinessKind } from "../hooks/useBusinessKind";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { formatMoney } from "../utils/formatMoney";
 
@@ -87,8 +79,6 @@ export default function Plans() {
   const [savingPlan, setSavingPlan] = useState(false);
   const navigate = useNavigate();
   const { tenantId } = useAuth();
-  const { currentPage } = usePageNavigation();
-  const { isTrainer } = useBusinessKind();
   // Prices in the business's own currency (they were shown in dollars).
   const { config: gymConfig } = useGymConfig();
   const money = (amount: number) => formatMoney(amount, gymConfig.currency, i18n.language);
@@ -347,9 +337,6 @@ export default function Plans() {
         </div>
       }
     >
-      {/* Quick Navigation and suggestions: a gym's links; a trainer has the sidebar */}
-      {!isTrainer && <QuickNavigation currentPage={currentPage} />}
-      {!isTrainer && <SmartSuggestions currentPage={currentPage} />}
 
       {/* KPI Overview */}
       <Section
@@ -619,41 +606,6 @@ export default function Plans() {
             </div>
           </SmartCard>
 
-          {/* Fixed pricing tips, not drawn from the business's own data: not for a trainer's business */}
-          {!isTrainer && (
-            <SmartCard>
-              <div className="p-6">
-                <h3 className="text-base font-semibold text-gray-900 mb-4 dark:text-white">
-                  {t("plans.pricingRecommendations")}
-                </h3>
-                <div className="space-y-4">
-                  <div className="p-4 bg-blue-50 rounded-xl">
-                    <div className="flex items-center mb-2">
-                      <FiTrendingUp className="h-5 w-5 text-blue-600 mr-2" />
-                      <p className="font-medium text-blue-900">
-                        {t("plans.optimizeBasic")}
-                      </p>
-                    </div>
-                    <p className="text-sm text-blue-800">
-                      {t("plans.optimizeBasicDescription")}
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-green-50 rounded-xl">
-                    <div className="flex items-center mb-2">
-                      <FiZap className="h-5 w-5 text-green-600 mr-2" />
-                      <p className="font-medium text-green-900">
-                        {t("plans.familyOpportunity")}
-                      </p>
-                    </div>
-                    <p className="text-sm text-green-800">
-                      {t("plans.familyDescription")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </SmartCard>
-          )}
         </div>
       </Section>
 

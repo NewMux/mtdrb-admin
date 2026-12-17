@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { m as motion } from "framer-motion";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -193,6 +194,8 @@ const emptyTaskAnalyticsData = {
 const AnalyticsFilters: React.FC = () => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  // A trainer's business has no branches.
+  const { isTrainer } = useBusinessKind();
   const { tenantId } = useAuth();
   const [isExpanded, setIsExpanded] = useState(false);
   const [filters, setFilters] = useState({
@@ -262,6 +265,7 @@ const AnalyticsFilters: React.FC = () => {
           >
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 mt-4">
               {/* Branch */}
+              {!isTrainer && (
               <select
                 className="ps-3 pe-9 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100"
                 value={filters.branch}
@@ -277,6 +281,7 @@ const AnalyticsFilters: React.FC = () => {
                   </option>
                 ))}
               </select>
+              )}
 
               {/* Assigned To */}
               <select
@@ -946,6 +951,8 @@ const RiskIndicatorsCards: React.FC<{ data: typeof emptyTaskAnalyticsData }> = (
 const SmartTaskAnalytics: React.FC<SmartTaskAnalyticsProps> = ({
   refreshKey,
 }) => {
+  // A trainer's business has no staff to compare.
+  const { isTrainer } = useBusinessKind();
   const { tenantId } = useAuth();
   const { t } = useTranslation();
   const [analyticsData, setAnalyticsData] = useState(emptyTaskAnalyticsData);
@@ -1410,16 +1417,18 @@ const SmartTaskAnalytics: React.FC<SmartTaskAnalyticsProps> = ({
               <StatusBreakdownChart data={analyticsData} />
               <PriorityDistributionChart data={analyticsData} />
             </div>
-            <StaffProductivityChart data={analyticsData} />
+            {!isTrainer && <StaffProductivityChart data={analyticsData} />}
           </div>
 
           {/* Team & Individual Insights */}
-          <div className="space-y-6">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t("tasks.teamInsights")}
-            </h2>
-            <TeamInsightsCards data={analyticsData} />
-          </div>
+          {!isTrainer && (
+            <div className="space-y-6">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+                {t("tasks.teamInsights")}
+              </h2>
+              <TeamInsightsCards data={analyticsData} />
+            </div>
+          )}
 
           {/* Risk & Bottleneck Indicators */}
           <div className="space-y-6">

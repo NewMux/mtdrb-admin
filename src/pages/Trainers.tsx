@@ -263,7 +263,7 @@ const Trainers: React.FC = () => {
     {
       name: t("trainers.classesThisWeek"),
       value: String(classesThisWeek),
-      change: "This week",
+      change: t("dashboard.thisWeek"),
       icon: FiClock,
       color: "bg-green-500",
     },

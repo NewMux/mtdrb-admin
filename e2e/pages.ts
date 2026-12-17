@@ -9,6 +9,7 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard/billing", name: "Billing" },
   { path: "/dashboard/pos", name: "Point of sale" },
   { path: "/dashboard/analytics", name: "Analytics" },
+  { path: "/dashboard/insights", name: "Insights" },
   { path: "/dashboard/plans", name: "Plans" },
   { path: "/dashboard/tasks", name: "Tasks" },
   { path: "/dashboard/branches", name: "Branches" },

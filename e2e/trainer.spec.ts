@@ -71,6 +71,28 @@ test.describe("a personal trainer's business", () => {
     await expect(page.getByRole("main")).not.toContainText("$");
   });
 
+  test("searches clients from the top bar", async ({ page }) => {
+    await openPage(page, "/dashboard");
+    const search = page.getByRole("searchbox", { name: "Find a client..." });
+    await search.fill("Emily");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/dashboard\/members\?search=Emily$/);
+    await expect(page.getByRole("main")).toContainText("Emily Chen");
+    await expect(page.getByRole("main")).not.toContainText("Aisha Rahman");
+  });
+
+  test("words analytics as clients and sessions, with no branch or staff widgets", async ({ page }) => {
+    await openPage(page, "/dashboard/analytics");
+    await expect(page.getByRole("main")).toContainText("Active Clients");
+    await expect(page.getByRole("main")).not.toContainText("All Branches");
+    await page.getByRole("tab", { name: "Sessions" }).click();
+    await expect(page.getByRole("main")).not.toContainText("will be displayed here");
+    await openPage(page, "/dashboard/tasks");
+    await page.getByRole("tab", { name: /analytics/i }).click();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("main")).not.toContainText("Staff Productivity");
+  });
+
   test("reads in Arabic too", async ({ page }) => {
     await useAppearance(page, "light", "ar");
     await openPage(page, "/dashboard/members");

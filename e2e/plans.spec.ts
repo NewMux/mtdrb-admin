@@ -9,10 +9,16 @@ test.describe("Starter plan", () => {
     await useDemoPlan(page, "starter");
   });
 
-  test("has no Analytics item in the sidebar", async ({ page }) => {
+  test("has no Analytics or Insights item in the sidebar", async ({ page }) => {
     await openPage(page, "/dashboard");
     await expect(page.getByRole("navigation").getByRole("link", { name: /^members$/i })).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link", { name: /analytics/i })).toHaveCount(0);
+    await expect(page.getByRole("navigation").getByRole("link", { name: /^insights$/i })).toHaveCount(0);
+  });
+
+  test("sees the upgrade explanation instead of the Insights screen too", async ({ page }) => {
+    await openPage(page, "/dashboard/insights");
+    await expect(page.getByRole("heading", { name: /analytics is part of the pro plan/i })).toBeVisible();
   });
 
   test("sees an upgrade explanation instead of the Analytics screen", async ({ page }) => {
@@ -40,6 +46,13 @@ test.describe("Pro plan", () => {
     await openPage(page, "/dashboard/analytics");
     await expect(page.getByRole("heading", { name: /analytics is part of the pro plan/i })).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("link", { name: /analytics/i })).toBeVisible();
+  });
+
+  test("links the Insights screen from the sidebar", async ({ page }) => {
+    await openPage(page, "/dashboard");
+    await page.getByRole("navigation").getByRole("link", { name: /^insights$/i }).click();
+    await expect(page).toHaveURL(/\/dashboard\/insights$/);
+    await expect(page.getByRole("heading", { name: /analytics is part of the pro plan/i })).toHaveCount(0);
   });
 
   test("keeps the Analytics tab on the members screen", async ({ page }) => {
