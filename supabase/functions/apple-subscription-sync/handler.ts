@@ -258,16 +258,22 @@ export function desiredTracking(subscriberRaw: unknown, entitlementId: string, n
 }
 
 /**
- * Whether to write. A live row from another provider (a Paddle subscription or
- * the platform owner's manual grant) is never overwritten; a lapsed one may be
- * taken over by a live Apple subscription.
+ * Whether to write. A live Paddle subscription (or any other paid provider's) is
+ * never overwritten: that business is billed twice until a person cancels one. A
+ * live manual grant is free access from the platform owner, so a live Apple
+ * subscription replaces it: the row then says Apple bills this business, and the
+ * owner console stops offering a grant over it (Apple keeps charging whoever
+ * subscribed). Any lapsed row may be taken over by a live Apple subscription.
  */
 export function decideWrite(existing: StoredRow | null, desired: DesiredRow | null, now: Date): "write" | "unchanged" | "other_provider" {
   if (!desired) return "unchanged";
   if (!existing) return "write";
   if (existing.payment_provider === "apple") return "write";
-  if (rowIsLive(existing, now)) return "other_provider";
-  return rowIsLive(desired, now) ? "write" : "unchanged";
+  const desiredLive = rowIsLive(desired, now);
+  if (rowIsLive(existing, now)) {
+    return existing.payment_provider === "manual" && desiredLive ? "write" : "other_provider";
+  }
+  return desiredLive ? "write" : "unchanged";
 }
 
 /** RevenueCat user ids on a webhook event that can be ours (Supabase user ids). */

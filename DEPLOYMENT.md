@@ -123,7 +123,8 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
 **Setup** (in this order: each step needs the one before it)
 
 1. Apply `20261218090000_tracking_unlock_and_checkins.sql`, then
-   `20261219090000_align_live_with_repo.sql` (see "Live database drift" below). The
+   `20261219090000_align_live_with_repo.sql` (see "Live database drift" below), then
+   `20261220090000_grant_access_app_store_message.sql`. The
    versions `20261017*` are already recorded on live: they were applied there before
    they were committed, so `supabase db push` skips them.
 2. App Store Connect and RevenueCat: the products, entitlements and offerings in
@@ -1421,9 +1422,10 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   hour, 10 join requests per customer per day, 60 bookings per hour, 20 change
   requests per day (`check_rate_limit`).
 - The owner console refuses a manual grant over a **live App Store subscription**,
-  as it already did for Paddle (only the subscriber can cancel an App Store
-  subscription, so Apple would keep charging them). Deleting such a trainer from the
-  console does not stop Apple billing; the console says so.
+  as it already did for Paddle (only the person who subscribed, a trainer or a gym's
+  admin, can cancel an App Store subscription, so Apple would keep charging them).
+  Deleting such a business from the console does not stop Apple billing; the console
+  says so.
 
 **Trainer billing (App Store, through RevenueCat)**
 
@@ -1447,18 +1449,21 @@ REST API (`GET /v1/subscribers/{app_user_id}`) instead of trusting the request:
   refund and transfer, authenticated by the Authorization value you configure in
   RevenueCat. A RevenueCat outage returns 502 so RevenueCat retries.
 
-It only writes to a tenant whose oldest membership for that user is `admin` of a
-`trainer` tenant, and never overwrites a live Paddle or manual row: a trainer who
-pays on the web or was granted access keeps that. A Paddle subscription or a
-manual grant unlocks a trainer workspace exactly as it unlocks a gym.
+It only writes to the business whose oldest membership for that user is `admin` (a
+trainer's workspace or a gym), and never overwrites a live Paddle row: a gym still
+billed by Paddle keeps that subscription until a person cancels one of the two. A live
+manual grant from the owner console is replaced by a live App Store subscription,
+because Apple now bills that business (a lapsed purchase never replaces a live grant).
+A Paddle subscription or a manual grant unlocks a trainer workspace exactly as it
+unlocks a gym.
 
-**Gym plans are not sold in the app.** A gym keeps paying for MTDRB through Paddle
-on the web. The app shows gym staff no price, purchase button or link for it; when
-a gym is not entitled they get a neutral "Gym paused" screen (check again, use the
-client side, sign out). This relies on App Store Review Guideline 3.1.3(c)
-(Enterprise Services: an app sold to organisations for their staff may unlock a
-plan bought outside the app); a single person's purchase, like a personal
-trainer's, must use in-app purchase. Re-read 3.1.3 before each submission.
+**Gym plans are sold in the app too** (see "Pricing and billing" above). A gym's admin
+buys Starter or Pro for 1, 2, 3, 5 or 10 locations in MTDRB Go (`/setup/subscribe`), and
+the plan also opens this dashboard (App Store Review Guideline 3.1.3(b), multiplatform
+services). Other staff of a gym without a plan get a neutral screen that sells nothing
+(`/setup/inactive`: check again, use the client side, sign out). A gym still billed by
+Paddle keeps that subscription until it is cancelled. Re-read 3.1.3 before each
+submission.
 
 The RevenueCat request and response shapes were written from RevenueCat's
 long-stable v1 API without access to its documentation (`handler.ts` reads every

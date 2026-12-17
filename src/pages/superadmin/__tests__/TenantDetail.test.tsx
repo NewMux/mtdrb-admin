@@ -139,6 +139,24 @@ describe("TenantDetail gym controls", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete gym" }));
     expect(screen.getByText(/cancel its subscription there first/i)).toBeInTheDocument();
   });
+
+  it("says an App Store-billed gym is cancelled by whoever subscribed, not by the gym's trainer", async () => {
+    api.fetchTenantDetail.mockResolvedValue(
+      detail({
+        access_state: "paid",
+        subscription: {
+          status: "active", plan_tier: "pro", payment_provider: "apple", payment_reference: "rc_1",
+          amount: 0, currency: "USD", trial_end: null, current_period_end: "2099-01-01T00:00:00Z",
+        },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(/This business pays through the App Store \(MTDRB Go\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/This trainer pays/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Grant access" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete gym" }));
+    expect(screen.getByText(/ask the person who\s+subscribed to cancel/i)).toBeInTheDocument();
+  });
 });
 
 describe("TenantDetail staff controls", () => {

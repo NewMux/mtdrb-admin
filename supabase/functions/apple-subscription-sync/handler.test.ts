@@ -160,9 +160,16 @@ describe("decideWrite", () => {
     expect(decideWrite(row({}), lapsed, NOW)).toBe("write");
   });
 
-  it("never overwrites a live Paddle subscription or manual grant", () => {
+  it("never overwrites a live Paddle subscription, or another paid provider's", () => {
     expect(decideWrite(row({ payment_provider: "paddle" }), live, NOW)).toBe("other_provider");
-    expect(decideWrite(row({ payment_provider: "manual", current_period_end: null }), live, NOW)).toBe("other_provider");
+    expect(decideWrite(row({ payment_provider: "paddle", status: "trialing", trial_end: future }), live, NOW)).toBe("other_provider");
+    expect(decideWrite(row({ payment_provider: "credimax" }), live, NOW)).toBe("other_provider");
+  });
+
+  it("replaces a live manual grant once Apple bills the business, but not with a lapsed purchase", () => {
+    expect(decideWrite(row({ payment_provider: "manual", current_period_end: null }), live, NOW)).toBe("write");
+    expect(decideWrite(row({ payment_provider: "manual", status: "trialing", trial_end: future }), live, NOW)).toBe("write");
+    expect(decideWrite(row({ payment_provider: "manual", current_period_end: null }), lapsed, NOW)).toBe("other_provider");
   });
 
   it("lets a live Apple subscription take over a lapsed row from another provider", () => {

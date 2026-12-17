@@ -169,7 +169,7 @@ export default function TenantDetail() {
         )}
         {appStoreManaged && (
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
-            This trainer pays through the App Store (MTDRB Go), so access can’t be changed here. Only they can cancel it, in their Apple ID settings; refunds go through Apple.
+            This business pays through the App Store (MTDRB Go), so access can’t be changed here. Only the person who subscribed can cancel it, in their Apple ID settings; refunds go through Apple.
           </p>
         )}
         {error && (
@@ -376,8 +376,8 @@ export default function TenantDetail() {
               )}
               {appStoreManaged && (
                 <p>
-                  This trainer pays through the App Store. Deleting does not stop Apple billing them: ask them to cancel in
-                  their Apple ID settings first.
+                  This business pays through the App Store. Deleting does not stop Apple billing it: ask the person who
+                  subscribed to cancel in their Apple ID settings first.
                 </p>
               )}
             </div>

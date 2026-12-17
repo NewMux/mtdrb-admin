@@ -495,8 +495,8 @@ FROM unnest(ARRAY[
 
 -- --------------------------------------------------------------------------
 -- Owner console: a live App Store subscription (MTDRB Go) cannot be replaced
--- by a manual grant, because Apple would keep charging the trainer. A lapsed
--- one can.
+-- by a manual grant, because Apple would keep charging whoever subscribed (a
+-- trainer, or a gym's admin). A lapsed one can.
 -- --------------------------------------------------------------------------
 RESET ROLE;
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000000f1', 'owner@platform.dev');
@@ -508,13 +508,18 @@ INSERT INTO public.platform_subscriptions (tenant_id, status, plan_tier, amount,
 VALUES (test.get('pt_tenant')::uuid, 'active', 'pro', 9.99, 'USD', 'apple', 'revenuecat:00000000-0000-0000-0000-0000000000d1', now() + interval '20 days')
 ON CONFLICT (tenant_id) DO UPDATE SET status = 'active', payment_provider = 'apple', payment_reference = EXCLUDED.payment_reference,
   current_period_end = EXCLUDED.current_period_end, trial_end = NULL;
+-- A gym that bought its plan in MTDRB Go (Bravo Gym had no plan).
+INSERT INTO public.platform_subscriptions (tenant_id, status, plan_tier, amount, currency, payment_provider, payment_reference, current_period_end)
+VALUES ('aaaaaaaa-0000-0000-0000-000000000002', 'active', 'starter', 0, 'USD', 'apple', 'revenuecat:00000000-0000-0000-0000-0000000000a9', now() + interval '20 days');
 RESET ROLE;
 SELECT set_config('request.jwt.claims', jsonb_build_object(
   'sub', '00000000-0000-0000-0000-0000000000f1', 'role', 'authenticated', 'aal', 'aal2',
   'session_id', 'f1f1f1f1-0000-0000-0000-000000000001', 'email', 'owner@platform.dev')::text, true);
 SET LOCAL ROLE authenticated;
 SELECT test.expect_err(format('SELECT public.platform_grant_access(%L, ''pro'', NULL, ''comp the coach'')', test.get('pt_tenant')),
-  '55000', 'App Store', 'console: live App Store subscription cannot be replaced by a grant');
+  '55000', 'This business pays through the App Store', 'console: live App Store subscription cannot be replaced by a grant');
+SELECT test.expect_err('SELECT public.platform_grant_access(''aaaaaaaa-0000-0000-0000-000000000002'', ''pro'', NULL, ''comp the gym'')',
+  '55000', 'Only the person who subscribed can cancel it', 'console: nor can a gym''s App Store plan, and the refusal does not call the gym a trainer');
 SELECT test.expect_err('SELECT public.platform_grant_access(''aaaaaaaa-0000-0000-0000-000000000001'', ''pro'', NULL, ''comp the gym'')',
   '55000', 'Paddle', 'console: live Paddle subscription still protected');
 SELECT test.as_service();
