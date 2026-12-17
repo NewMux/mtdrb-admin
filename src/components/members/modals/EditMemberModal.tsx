@@ -37,7 +37,7 @@ type EditMemberForm = {
 const schema = z.object({
   name: z.string().min(1, "Full Name is required"),
   age: z.coerce
-    .number()
+    .number<number>()
     .min(16, "Must be at least 16 years old")
     .max(100, "Invalid age"),
   gender: z.enum(["Male", "Female", "Other"]),

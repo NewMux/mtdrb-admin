@@ -75,7 +75,7 @@ const expenseSchema = z.object({
     .string()
     .min(1, "Title is required")
     .max(100, "Title must be less than 100 characters"),
-  amount: z.coerce.number().min(0.01, "Amount must be greater than 0"),
+  amount: z.coerce.number<number>().min(0.01, "Amount must be greater than 0"),
   date: z.string().min(1, "Date is required"),
   category: z.string().min(1, "Category is required"),
   payment_method: z.string().min(1, "Payment method is required"),
@@ -85,7 +85,7 @@ const expenseSchema = z.object({
   recurring: z.boolean().default(false),
   recurring_frequency: z.string().optional(),
   vat_included: z.boolean().default(false),
-  vat_rate: z.coerce.number().min(0).max(100).optional(),
+  vat_rate: z.coerce.number<number>().min(0).max(100).optional(),
   internal_notes: z.string().optional(),
   public_notes: z.string().optional(),
   receipt_file: z.any().optional(),
