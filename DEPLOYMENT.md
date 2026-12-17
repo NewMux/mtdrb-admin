@@ -120,13 +120,12 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
   read `VITE_STARTER_PRICE` (default 24.99) and `VITE_PRO_PRICE`; keep them in step with
   App Store Connect, and set `VITE_APP_STORE_URL` so `/subscribe` links to the app.
 
-**Setup** (in this order: each step needs the one before it)
+**Setup** (in this order: each step needs the one before it). Steps 1, 3 (the deploys),
+4 and 5 (the deploy) were done on 17 December 2026; what is left there is marked.
 
 1. Apply `20261218090000_tracking_unlock_and_checkins.sql`, then
    `20261219090000_align_live_with_repo.sql` (see "Live database drift" below), then
-   `20261220090000_grant_access_app_store_message.sql`. The
-   versions `20261017*` are already recorded on live: they were applied there before
-   they were committed, so `supabase db push` skips them.
+   `20261220090000_grant_access_app_store_message.sql`. *Done.*
 2. App Store Connect and RevenueCat: the products, entitlements and offerings in
    `mtdrb-go/release-checklist.md` (sections 2 and 3). Offerings: the current one for the
    trainer, `gym`, and `tracking`. The Paid Applications agreement, tax and banking must be
@@ -136,13 +135,16 @@ no checkout. `apple-subscription-sync` reads what RevenueCat says and records it
    (default `tracking`). It reads `app_entitlements` on every sync, so it fails for every
    purchase, a trainer's and a gym's too, until step 1 has run. Point the RevenueCat
    webhook at it. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
-   (it also removes a deleted business's marketplace photos).
+   (it also removes a deleted business's marketplace photos). *Deployed; still to do: the
+   two RevenueCat secrets and the webhook.*
 4. Delete the `credimax-checkout` and `credimax-webhook` Edge Functions (Supabase dashboard,
-   Edge Functions). They are not in this repository: an old card checkout that can still
-   write a gym's `platform_subscriptions` row, over an App Store one.
+   Edge Functions). They are not in this repository: an old card checkout that could
+   write a gym's `platform_subscriptions` row, over an App Store one. *Both now answer
+   410 Gone (a stub replaced each); delete them when convenient.*
 5. Vercel: `VITE_APP_STORE_URL`, and the plan prices if they differ from the defaults. The
    Paddle variables are no longer needed; `scripts/check-env.mjs` no longer asks for them.
    Deploy the dashboard after step 1: its approval page calls `portal_tracking_status`.
+   *Deployed; still to do: `VITE_APP_STORE_URL` once the app is public, then redeploy.*
 6. EAS: `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` (RevenueCat's public App Store key,
    `appl_…`) for the production build environment, then a new MTDRB Go build. Without it
    the app shows "In-app purchase isn't set up in this build" and sells nothing.
@@ -170,6 +172,18 @@ database with one built from these migrations found that live had drifted:
 database that never drifted; `supabase/tests/live_alignment.test.sql` recreates the drift
 and checks the repair. Change the live database only through migration files committed
 here, applied in filename order.
+
+The migration history had drifted too: 20 migrations (`20261019090000` to `20261027090000`)
+had been run on live without being recorded, and 21 were recorded under the time they were
+applied instead of their file's version, so `supabase db push` would have refused to run
+(and its suggested `migration repair` would have re-run them). On 17 December 2026, after
+the three migrations above, `supabase_migrations.schema_migrations` was set to exactly this
+repository's 68 files, by version and name (the 20 unrecorded ones with no statements,
+since what ran is unknown). The schema itself was then compared again: every column,
+constraint, function (with its grants), index, policy and trigger matches a database built
+from these files. So `supabase db push` now applies only files added after
+`20261220090000`. If a migration is ever applied another way (the Supabase MCP server's
+`apply_migration` records the time it ran), record it under its file's version.
 
 ## Payment gateway (Paddle) and Edge Functions (retired)
 

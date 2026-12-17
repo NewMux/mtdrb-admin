@@ -20,6 +20,10 @@ reopened plans and subscriptions to every staff role and broke invoice updates.
   filename order. Never run DDL in the SQL editor, and never apply SQL that is not in a file.
 - `supabase/tests/live_alignment.test.sql` recreates that drift and checks the repair;
   keep it passing.
+- Live's migration history (`supabase_migrations.schema_migrations`) lists exactly these
+  files, by the version in each filename, so `supabase db push` works. The Supabase MCP
+  server's `apply_migration` records the time it ran instead: after using it, set that
+  row's version to the file's version.
 
 ## Paddle integration (retired)
 
