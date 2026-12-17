@@ -196,10 +196,11 @@ is the seller of record and handles VAT/sales tax compliance itself). This
 replaced an earlier CrediMax integration whose CORS configuration could
 not be gotten working reliably; see git history for that attempt.
 
-- The checkout itself is entirely client-side: `Subscribe.tsx` loads
-  `https://cdn.paddle.com/paddle/v2/paddle.js` and calls
-  `Paddle.Checkout.open()` directly with a price ID — no Edge Function
-  round-trip to start a purchase, unlike the CrediMax flow this replaced.
+- The checkout was entirely client-side: `Subscribe.tsx` loaded
+  `https://cdn.paddle.com/paddle/v2/paddle.js` and called
+  `Paddle.Checkout.open()` directly with a price ID. It was removed in December
+  2026 (the web has no checkout), and the CSP in `vercel.json` /
+  `nginx.conf.template` no longer allows Paddle's scripts or frames.
 - `paddle-webhook` — public; receives Paddle's subscription event
   notifications, verifies Paddle's HMAC webhook signature (`Paddle-Signature`
   header). Only server-side code (this webhook and the `paddle-*` Edge
