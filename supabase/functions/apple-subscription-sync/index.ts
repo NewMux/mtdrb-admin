@@ -2,6 +2,9 @@
 // the database: a trainer's or a gym's subscription, and a customer's yearly
 // tracking subscription. See handler.ts for the flow,
 // and DEPLOYMENT.md ("MTDRB Go: trainers, customer app and marketplace") for setup.
+// Every webhook event is also stored with platform_record_billing_event (the
+// owner console's Money page), and every error logged here is recorded in
+// platform_function_errors (_shared/report-error.ts) for Needs you.
 //
 // Deployed with verify_jwt = false (supabase/config.toml): RevenueCat's webhook
 // has no Supabase JWT. It authenticates with the Authorization value configured
@@ -20,6 +23,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
 import { handleSync, type DesiredRow, type StoredRow, type SyncDeps, type TrackingRow } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -37,6 +41,8 @@ if (!REVENUECAT_WEBHOOK_AUTH) console.warn("apple-subscription-sync: REVENUECAT_
 const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+const errorSink = supabaseErrorSink(admin);
+const FUNCTION_NAME = "apple-subscription-sync";
 
 const deps: SyncDeps = {
   webhookAuth: REVENUECAT_WEBHOOK_AUTH,
@@ -53,6 +59,7 @@ const deps: SyncDeps = {
     const { data, error } = await admin.rpc("check_rate_limit", { p_key: key, p_max_count: 30, p_window_seconds: 3600 });
     if (error) {
       console.error("apple-subscription-sync: rate limit check failed", error);
+      reportSoon(errorSink, FUNCTION_NAME, "rate limit check failed", error);
       return true;
     }
     return data !== false;
@@ -116,8 +123,17 @@ const deps: SyncDeps = {
       .upsert({ user_id: userId, entitlement: "tracking", ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id,entitlement" });
     if (error) throw error;
   },
+  async recordEvent(row) {
+    // A repeated event id (RevenueCat retries with the same id) is ignored by the
+    // database. The timeout keeps a slow insert from holding up RevenueCat's answer.
+    const { error } = await admin
+      .rpc("platform_record_billing_event", { p_event: row })
+      .abortSignal(AbortSignal.timeout(5_000));
+    if (error) throw error;
+  },
   log(message, detail) {
     console.error(`apple-subscription-sync: ${message}`, detail ?? "");
+    reportSoon(errorSink, FUNCTION_NAME, message, detail);
   },
   now: () => new Date(),
 };

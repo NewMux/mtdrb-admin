@@ -82,3 +82,11 @@ verify_jwt = false
 # access token itself with auth.getUser(token) and runs only portal_* functions
 # as that person; staff and platform-owner logins are refused.
 verify_jwt = false
+
+[functions.platform-alerts]
+# The owner console's alert job (site and setup checks, the daily snapshot, the
+# urgent and morning emails). pg_cron calls it every 15 minutes through pg_net and
+# sends no user session, so verify_jwt is off; the function refuses any call
+# without the x-cron-secret header matching PLATFORM_ALERTS_CRON_SECRET (compared
+# in constant time; 503 while that secret isn't set).
+verify_jwt = false

@@ -52,6 +52,10 @@ CREATE TABLE auth.users (
   last_sign_in_at timestamptz,
   banned_until timestamptz,
   invited_at timestamptz,
+  -- as in Supabase: the owner console's sign-up funnels and Needs you read these
+  -- (raw_app_meta_data ->> 'provider' is 'email', 'apple', ...)
+  email_confirmed_at timestamptz,
+  raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   -- as in Supabase: the owner console's customer count leaves these out
   deleted_at timestamptz,
   is_anonymous boolean NOT NULL DEFAULT false

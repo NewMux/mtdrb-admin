@@ -271,7 +271,10 @@ DECLARE
     -- 20261225090000_owner_console_customers.sql
     'platform_list_customers', 'platform_customer_detail', 'platform_grant_tracking', 'platform_revoke_tracking',
     -- 20261024180000_platform_gyms_by_country.sql
-    'platform_gyms_by_country'
+    'platform_gyms_by_country',
+    -- 20261226090000_owner_console_dashboard.sql
+    'platform_save_cost', 'platform_delete_cost', 'platform_hide_today_item', 'platform_unhide_today_item',
+    'platform_money', 'platform_growth', 'platform_today'
   ];
   seen integer := 0;
 BEGIN

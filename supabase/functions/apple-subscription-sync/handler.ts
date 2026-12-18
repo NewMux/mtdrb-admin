@@ -28,8 +28,15 @@
 // v1 API. Its documentation could not be fetched when this was written, so
 // every field is read defensively; confirm against a sandbox purchase before
 // relying on it.
+//
+// Each webhook event is also stored in platform_billing_events (billingEventRow:
+// the money facts only, never the body) for the owner console's Money page.
+// Storing is best effort: a failure is logged and never changes the answer.
 
+import { isAnnualProduct, planForProduct } from "../_shared/billing-plan.ts";
 import { bearerToken, reply, type HttpResponse } from "../_shared/http.ts";
+
+export { isAnnualProduct };
 
 export interface SyncRequest {
   method: string;
@@ -97,6 +104,8 @@ export interface SyncDeps {
   writeRow(tenantId: string, row: DesiredRow): Promise<void>;
   loadTracking(userId: string): Promise<TrackingRow | null>;
   writeTracking(userId: string, row: TrackingRow): Promise<void>;
+  /** Stores a webhook event (platform_record_billing_event; a repeated event id is ignored). */
+  recordEvent?: (row: Record<string, unknown>) => Promise<void>;
   log(message: string, detail?: unknown): void;
   now(): Date;
 }
@@ -125,10 +134,8 @@ export function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** An annual product is stored as its monthly equivalent, because platform totals read `amount` as monthly. */
-export function isAnnualProduct(productId: string): boolean {
-  return /annual|year|yearly|12m|1y/i.test(productId);
-}
+// isAnnualProduct (from _shared/billing-plan.ts): an annual product is stored as
+// its monthly equivalent, because platform totals read `amount` as monthly.
 
 /** Mirrors is_tenant_entitled() for a row that exists. */
 export function rowIsLive(row: StoredRow | DesiredRow, now: Date): boolean {
@@ -307,6 +314,65 @@ export function eventUserIds(body: unknown): string[] {
   return [...ids].slice(0, 10);
 }
 
+const MAX_MS = 8.64e15; // the largest time a Date can hold
+const msTime = (value: unknown): string | null => {
+  const ms = typeof value === "number" ? value : typeof value === "string" && /^\d{1,16}$/.test(value.trim()) ? Number(value) : NaN;
+  return Number.isFinite(ms) && ms > 0 && ms <= MAX_MS ? new Date(ms).toISOString() : null;
+};
+const finite = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const fraction = (value: unknown): number | null => {
+  const n = finite(value);
+  return n !== null && n >= 0 && n <= 1 ? n : null;
+};
+const short = (value: unknown, max = 200): string | null => text(value)?.slice(0, max) ?? null;
+
+/**
+ * The platform_billing_events row for a RevenueCat webhook event (the payload's
+ * `event` object), or null for a test event or one without an id or a type.
+ * Only the money facts are kept: never subscriber attributes, aliases or the body.
+ * Anything but environment PRODUCTION is stored as SANDBOX, so it never counts
+ * as money. `now` places an event that carries no time at all.
+ */
+export function billingEventRow(eventRaw: unknown, now: Date = new Date()): Record<string, unknown> | null {
+  const event = record(eventRaw);
+  if (!event) return null;
+  const id = text(event.id);
+  const type = text(event.type);
+  if (!id || id.length > 200 || !type || type === "TEST") return null;
+
+  const userId = [event.app_user_id, event.original_app_user_id].map(text).find((value) => value !== null && UUID.test(value));
+  const productId = short(event.product_id);
+  const { plan, billing_period } = planForProduct(productId);
+  const country = text(event.country_code)?.toUpperCase() ?? null;
+  const currency = text(event.currency)?.toUpperCase() ?? null;
+  const purchasedAt = msTime(event.purchased_at_ms);
+
+  return {
+    event_id: id,
+    type: type.slice(0, 60),
+    environment: text(event.environment)?.toUpperCase() === "PRODUCTION" ? "PRODUCTION" : "SANDBOX",
+    user_id: userId ? userId.toLowerCase() : null,
+    plan,
+    billing_period: plan ? billing_period : null,
+    original_transaction_id: short(event.original_transaction_id),
+    product_id: productId,
+    new_product_id: short(event.new_product_id),
+    store: short(event.store, 40),
+    country_code: country && /^[A-Z]{2}$/.test(country) ? country : null,
+    currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : null,
+    price: finite(event.price),
+    price_in_purchased_currency: finite(event.price_in_purchased_currency),
+    tax_percentage: fraction(event.tax_percentage),
+    commission_percentage: fraction(event.commission_percentage),
+    cancel_reason: short(event.cancel_reason, 60),
+    expiration_reason: short(event.expiration_reason, 60),
+    period_type: short(event.period_type, 40),
+    purchased_at: purchasedAt,
+    expiration_at: msTime(event.expiration_at_ms),
+    event_at: msTime(event.event_timestamp_ms) ?? purchasedAt ?? now.toISOString(),
+  };
+}
+
 /** Whether two stored times are the same instant (Postgres and JavaScript write them differently). */
 function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return !a && !b;
@@ -380,6 +446,16 @@ export async function handleSync(req: SyncRequest, deps: SyncDeps): Promise<Http
       return reply(400, {}, { error: "Send a JSON object." });
     }
     if (text(record(record(body)?.event)?.type) === "TEST") return reply(200, {}, { ok: true, synced: 0 });
+
+    // For the owner console's money figures. Best effort: it never changes the answer.
+    const row = billingEventRow(record(body)?.event, deps.now());
+    if (row && deps.recordEvent) {
+      try {
+        await deps.recordEvent(row);
+      } catch (err) {
+        deps.log("could not store the billing event", err);
+      }
+    }
 
     let synced = 0;
     for (const userId of eventUserIds(body)) {

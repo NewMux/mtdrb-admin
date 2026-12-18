@@ -9,13 +9,32 @@
 //
 // Needs the Supabase Auth OAuth 2.1 server switched on, with its authorization
 // path set to /oauth/consent on mtdrb.net (DEPLOYMENT.md, "AI connector").
-// SUPABASE_URL and SUPABASE_ANON_KEY are provided by Supabase automatically.
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by
+// Supabase automatically.
+//
+// A failed account check and a request that crashes are recorded in
+// platform_function_errors for the owner console (_shared/report-error.ts): the
+// message only, never the request or the token. The service-role client is used
+// for that insert and nothing else; every tool still runs as the token's owner.
+// A tool's own refusals (bad input, no tracking) are answers, not faults, and
+// are not recorded.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { reportSoon, supabaseErrorSink, type ErrorSink } from "../_shared/report-error.ts";
 import { createMcpHandler, gulfToday } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const FUNCTION_NAME = "mtdrb-mcp";
+
+const errorSink: ErrorSink | null = SUPABASE_SERVICE_ROLE_KEY
+  ? supabaseErrorSink(
+      createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }),
+    )
+  : null;
 
 // A client that acts as the token's owner, so Postgres applies their identity.
 const asUser = (token: string) =>
@@ -42,8 +61,15 @@ const handler = createMcpHandler({
       me.rpc("platform_admin_status"),
       me.rpc("portal_tracking_status", { p_today: gulfToday() }),
     ]);
-    if (access.error || platform.error || tracking.error)
+    if (access.error || platform.error || tracking.error) {
+      reportSoon(
+        errorSink,
+        FUNCTION_NAME,
+        "could not check the account",
+        access.error ?? platform.error ?? tracking.error,
+      );
       throw new Error("Could not check the account");
+    }
     const staff =
       access.data !== null ||
       (platform.data !== null && platform.data !== "not_admin");
@@ -66,4 +92,12 @@ const handler = createMcpHandler({
   today: () => gulfToday(),
 });
 
-Deno.serve(handler);
+Deno.serve(async (req) => {
+  try {
+    return await handler(req);
+  } catch (err) {
+    // Recorded, then left to the runtime's own 500 as before.
+    reportSoon(errorSink, FUNCTION_NAME, "request failed", err);
+    throw err;
+  }
+});

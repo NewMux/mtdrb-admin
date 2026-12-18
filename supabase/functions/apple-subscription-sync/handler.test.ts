@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  billingEventRow,
   decideWrite,
   desiredSubscription,
   desiredTracking,
@@ -451,5 +452,173 @@ describe("personal tracking, a yearly subscription", () => {
     const res = await handleSync(post("Bearer good-jwt"), sandbox);
     expect(JSON.parse(res.body!)).toMatchObject({ tracking: false });
     expect(sandbox.writeTracking).not.toHaveBeenCalled();
+  });
+});
+
+// A RENEWAL as RevenueCat's webhook documentation describes it.
+const renewal = {
+  id: "CD489E0E-5D52-4B0C-A9A4-3C3B5B6C7D8E",
+  type: "RENEWAL",
+  environment: "PRODUCTION",
+  app_user_id: USER.toUpperCase(),
+  original_app_user_id: "$RCAnonymousID:abc",
+  aliases: [USER],
+  product_id: "mtdrb_tracking_annual",
+  new_product_id: null,
+  period_type: "NORMAL",
+  purchased_at_ms: Date.parse("2026-12-11T12:00:00Z"),
+  expiration_at_ms: Date.parse("2027-12-11T12:00:00Z"),
+  event_timestamp_ms: Date.parse("2026-12-11T12:00:05Z"),
+  store: "APP_STORE",
+  country_code: "ae",
+  currency: "AED",
+  price: 19.99,
+  price_in_purchased_currency: 73.99,
+  tax_percentage: 0.0476,
+  commission_percentage: 0.15,
+  transaction_id: "2000000123456789",
+  original_transaction_id: "2000000000000001",
+  cancel_reason: null,
+  expiration_reason: null,
+  is_family_share: false,
+  subscriber_attributes: { $email: { value: "someone@example.com", updated_at_ms: 0 } },
+};
+
+describe("billingEventRow", () => {
+  it("maps a RevenueCat event to the columns of platform_billing_events", () => {
+    expect(billingEventRow(renewal)).toEqual({
+      event_id: renewal.id,
+      type: "RENEWAL",
+      environment: "PRODUCTION",
+      user_id: USER,
+      plan: "tracking",
+      billing_period: "year",
+      original_transaction_id: "2000000000000001",
+      product_id: "mtdrb_tracking_annual",
+      new_product_id: null,
+      store: "APP_STORE",
+      country_code: "AE",
+      currency: "AED",
+      price: 19.99,
+      price_in_purchased_currency: 73.99,
+      tax_percentage: 0.0476,
+      commission_percentage: 0.15,
+      cancel_reason: null,
+      expiration_reason: null,
+      period_type: "NORMAL",
+      purchased_at: "2026-12-11T12:00:00.000Z",
+      expiration_at: "2027-12-11T12:00:00.000Z",
+      event_at: "2026-12-11T12:00:05.000Z",
+    });
+  });
+
+  it("never copies anything that is not a column (no subscriber attributes, emails or aliases)", () => {
+    const row = billingEventRow(renewal)!;
+    expect(JSON.stringify(row)).not.toContain("someone@example.com");
+    expect(Object.keys(row)).not.toContain("subscriber_attributes");
+    expect(Object.keys(row)).not.toContain("transaction_id");
+  });
+
+  it("stores nothing for a test event or an event without an id or a type", () => {
+    expect(billingEventRow({ ...renewal, type: "TEST" })).toBeNull();
+    expect(billingEventRow({ ...renewal, id: undefined })).toBeNull();
+    expect(billingEventRow({ ...renewal, id: "  " })).toBeNull();
+    expect(billingEventRow({ ...renewal, type: null })).toBeNull();
+    expect(billingEventRow({ ...renewal, id: "x".repeat(201) })).toBeNull();
+    expect(billingEventRow(null)).toBeNull();
+    expect(billingEventRow("RENEWAL")).toBeNull();
+  });
+
+  it("keeps a refund's negative price, and a sandbox event marked as such", () => {
+    const refund = billingEventRow({ ...renewal, type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -19.99 })!;
+    expect(refund).toMatchObject({ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -19.99 });
+    expect(billingEventRow({ ...renewal, environment: "SANDBOX" })!.environment).toBe("SANDBOX");
+    // Anything but PRODUCTION is stored as SANDBOX, so it can never count as money.
+    expect(billingEventRow({ ...renewal, environment: undefined })!.environment).toBe("SANDBOX");
+    expect(billingEventRow({ ...renewal, environment: "production" })!.environment).toBe("PRODUCTION");
+  });
+
+  it("keeps only a two-letter country, a Supabase user id, real numbers and fractions", () => {
+    const row = billingEventRow({
+      ...renewal,
+      country_code: "UAE",
+      app_user_id: "$RCAnonymousID:123",
+      original_app_user_id: "$RCAnonymousID:456",
+      price: "19.99",
+      tax_percentage: 1.5,
+      commission_percentage: Number.NaN,
+      currency: "dollars",
+    })!;
+    expect(row).toMatchObject({
+      country_code: null,
+      user_id: null,
+      price: null,
+      tax_percentage: null,
+      commission_percentage: null,
+      currency: null,
+    });
+    expect(billingEventRow({ ...renewal, app_user_id: "$RCAnonymousID:1", original_app_user_id: USER })!.user_id).toBe(USER);
+  });
+
+  it("reads the plan from product_id, and has no period without a plan", () => {
+    expect(billingEventRow({ ...renewal, product_id: "mtdrb_gym_month" })).toMatchObject({ plan: "gym", billing_period: "month" });
+    expect(billingEventRow({ ...renewal, product_id: "mtdrb_go_pro_annual" })).toMatchObject({ plan: "trainer_pro", billing_period: "year" });
+    expect(billingEventRow({ ...renewal, type: "TRANSFER", product_id: undefined })).toMatchObject({ plan: null, billing_period: null });
+  });
+
+  it("places an event without event_timestamp_ms at its purchase, else at the time given", () => {
+    expect(billingEventRow({ ...renewal, event_timestamp_ms: undefined })!.event_at).toBe("2026-12-11T12:00:00.000Z");
+    const bare = { id: "evt-1", type: "TRANSFER" };
+    expect(billingEventRow(bare, NOW)!.event_at).toBe(NOW.toISOString());
+    expect(billingEventRow({ ...bare, event_timestamp_ms: 9e20 }, NOW)!.event_at).toBe(NOW.toISOString());
+  });
+});
+
+describe("storing App Store events", () => {
+  const webhook = (event: Record<string, unknown>) => post("rc-secret-value", { api_version: "1.0", event });
+
+  it("stores each webhook event once, before syncing, with the plan and period", async () => {
+    const recordEvent = vi.fn(async () => undefined);
+    const d = deps({ recordEvent });
+    const res = await handleSync(webhook(renewal), d);
+    expect(res.status).toBe(200);
+    expect(recordEvent).toHaveBeenCalledTimes(1);
+    expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ event_id: renewal.id, plan: "tracking", billing_period: "year" }));
+  });
+
+  it("stores nothing for a test event, or on the app path", async () => {
+    const recordEvent = vi.fn(async () => undefined);
+    const d = deps({ recordEvent });
+    await handleSync(webhook({ ...renewal, type: "TEST" }), d);
+    await handleSync(post("Bearer good-jwt", { event: renewal }), d);
+    expect(recordEvent).not.toHaveBeenCalled();
+  });
+
+  it("answers exactly as before when storing fails", async () => {
+    const plain = await handleSync(webhook(renewal), deps());
+    const d = deps({ recordEvent: vi.fn(async () => Promise.reject(new Error("db down"))) });
+    const failed = await handleSync(webhook(renewal), d);
+    expect(failed).toEqual(plain);
+    expect(failed.status).toBe(200);
+    expect(d.log).toHaveBeenCalledWith("could not store the billing event", expect.any(Error));
+    expect(d.fetchSubscriber).toHaveBeenCalledWith(USER);
+  });
+
+  it("still asks RevenueCat to retry when the sync fails, and a retry stores the same event id again", async () => {
+    const recordEvent = vi.fn(async () => undefined);
+    const d = deps({ recordEvent, fetchSubscriber: vi.fn(async () => ({ ok: false as const, status: 503 })) });
+    expect((await handleSync(webhook(renewal), d)).status).toBe(502);
+    expect((await handleSync(webhook(renewal), d)).status).toBe(502);
+    expect(recordEvent.mock.calls.map((call) => (call as unknown[])[0])).toEqual([
+      expect.objectContaining({ event_id: renewal.id }),
+      expect.objectContaining({ event_id: renewal.id }),
+    ]);
+  });
+
+  it("stores nothing for a caller without the webhook secret", async () => {
+    const recordEvent = vi.fn(async () => undefined);
+    const d = deps({ recordEvent });
+    expect((await handleSync(post("wrong-secret", { event: renewal }), d)).status).toBe(401);
+    expect(recordEvent).not.toHaveBeenCalled();
   });
 });

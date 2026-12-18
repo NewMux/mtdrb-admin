@@ -15,8 +15,12 @@
 //                        browser (falls back to PLATFORM_ALLOWED_ORIGINS)
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by
 // Supabase automatically.
+//
+// Errors logged here are also recorded in platform_function_errors for the owner
+// console (_shared/report-error.ts): the message only, never the request.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
 import { removeTenantFiles, type StorageApi } from "../_shared/tenant-storage.ts";
 import {
   handleDeleteAccount,
@@ -46,6 +50,8 @@ if (allowedOrigins.length === 0) {
 const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+const errorSink = supabaseErrorSink(adminClient);
+const FUNCTION_NAME = "delete-account";
 
 // A client that acts as the caller (their JWT), so Postgres sees their identity.
 const callerClient = (token: string) =>
@@ -165,12 +171,17 @@ const deps: DeleteDeps = {
     const result = await removeTenantFiles(adminClient.storage as unknown as StorageApi, tenantId);
     if (result.failures.length > 0) {
       console.error("delete-account: some uploaded files could not be removed", result.failures);
+      reportSoon(errorSink, FUNCTION_NAME, `${result.failures.length} uploaded file(s) could not be removed`);
       return false;
     }
     return true;
   },
 
-  log: (message, detail) => console.error(`delete-account: ${message}`, detail ?? ""),
+  log: (message, detail) => {
+    console.error(`delete-account: ${message}`, detail ?? "");
+    // A refusal the person can act on (a wrong name, the only admin) is not a fault.
+    if (message !== "the database refused the delete") reportSoon(errorSink, FUNCTION_NAME, message, detail);
+  },
 };
 
 Deno.serve(async (req) => {

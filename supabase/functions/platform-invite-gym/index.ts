@@ -18,8 +18,12 @@
 //                             <PLATFORM_APP_URL>/reset-password
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by
 // Supabase automatically.
+//
+// Errors logged here are also recorded in platform_function_errors for the owner
+// console (_shared/report-error.ts): the message only, never the request.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
 import { handleInvite, type InviteDeps, type InviteResult, type ProvisionResult } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -39,6 +43,8 @@ if (allowedOrigins.length === 0) {
 const adminClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+const errorSink = supabaseErrorSink(adminClient);
+const FUNCTION_NAME = "platform-invite-gym";
 
 // A client that acts as the caller (their JWT), so Postgres sees their identity.
 const callerClient = (token: string) =>
@@ -84,6 +90,7 @@ const deps: InviteDeps = {
         return { ok: false, code: "already_registered" };
       }
       console.error("platform-invite-gym: invite failed", error.message);
+      reportSoon(errorSink, FUNCTION_NAME, "invite failed", error.message);
       return { ok: false, code: "failed" };
     }
     if (!data.user?.id) return { ok: false, code: "failed" };
@@ -119,7 +126,10 @@ const deps: InviteDeps = {
     if (error) throw error;
   },
 
-  log: (message, detail) => console.error(`platform-invite-gym: ${message}`, detail ?? ""),
+  log: (message, detail) => {
+    console.error(`platform-invite-gym: ${message}`, detail ?? "");
+    reportSoon(errorSink, FUNCTION_NAME, message, detail);
+  },
 };
 
 Deno.serve(async (req) => {
