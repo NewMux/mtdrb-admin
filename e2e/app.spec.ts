@@ -85,7 +85,7 @@ test.describe("navigation", () => {
 });
 
 test.describe("owner console", () => {
-  test("lists the gyms", async ({ page }) => {
+  test("lists the businesses", async ({ page }) => {
     await openPage(page, "/superadmin/tenants");
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.locator("tbody tr").first()).toBeVisible();

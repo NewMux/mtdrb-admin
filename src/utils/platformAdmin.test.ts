@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   ACCESS_STATE_LABEL,
   ACCESS_STATE_TONE,
+  KIND_LABEL,
+  businessKind,
+  businessNoun,
   computeGrantUntil,
+  estimateMonthlyRevenue,
   describeAuditEntry,
   formatRelativeDays,
   describeSource,
@@ -13,6 +17,9 @@ import {
   isProTier,
   parsePlatformAdminStatus,
   parseTenantListQuery,
+  planLabel,
+  planName,
+  renewalLabel,
   serializeTenantListQuery,
   TENANT_FILTERS,
   validateGrantInput,
@@ -191,6 +198,7 @@ describe("tenant list query <-> URL", () => {
       filter: "all",
       sort: "created_desc",
       country: "",
+      kind: "",
       page: 1,
     });
     const hostile = parseTenantListQuery(
@@ -201,14 +209,24 @@ describe("tenant list query <-> URL", () => {
     expect(hostile.page).toBe(1);
     expect(hostile.q).toHaveLength(100);
     expect(parseTenantListQuery(new URLSearchParams("country=bahrain; drop")).country).toBe("");
+    expect(parseTenantListQuery(new URLSearchParams("type=studio")).kind).toBe("");
   });
 
   it("round-trips, omitting defaults", () => {
-    const query = { q: "iron", filter: "awaiting_activation", sort: "name_asc", country: "BH", page: 3 } as const;
+    const query = {
+      q: "iron", filter: "awaiting_activation", sort: "name_asc", country: "BH", kind: "trainer", page: 3,
+    } as const;
     const params = serializeTenantListQuery(query);
-    expect(params.toString()).toBe("q=iron&filter=awaiting_activation&sort=name_asc&country=BH&page=3");
+    expect(params.toString()).toBe("q=iron&filter=awaiting_activation&sort=name_asc&country=BH&type=trainer&page=3");
     expect(parseTenantListQuery(params)).toEqual(query);
-    expect(serializeTenantListQuery({ q: "", filter: "all", sort: "created_desc", country: "", page: 1 }).toString()).toBe("");
+    expect(
+      serializeTenantListQuery({ q: "", filter: "all", sort: "created_desc", country: "", kind: "", page: 1 }).toString(),
+    ).toBe("");
+  });
+
+  it("reads the business type case-blind", () => {
+    expect(parseTenantListQuery(new URLSearchParams("type=GYM")).kind).toBe("gym");
+    expect(parseTenantListQuery(new URLSearchParams("type= trainer ")).kind).toBe("trainer");
   });
 
   it("normalises the country: lower case is upper-cased, 'none' is kept", () => {
@@ -232,7 +250,7 @@ describe("describeAuditEntry", () => {
       action: "grant_access",
       details: { reason: "Pilot", after: { plan_tier: "pro", current_period_end: "2026-12-01T12:00:00.000Z" } },
     });
-    expect(limited.title).toMatch(/^Granted Pro access until /);
+    expect(limited.title).toMatch(/^Gave free access until /);
     expect(limited.detail).toBe("Pilot");
 
     const forever = describeAuditEntry({
@@ -240,12 +258,21 @@ describe("describeAuditEntry", () => {
       action: "grant_access",
       details: { reason: "Partner", after: { plan_tier: "enterprise", current_period_end: null } },
     });
-    expect(forever.title).toBe("Granted Enterprise access with no expiry");
+    expect(forever.title).toBe("Gave free access with no end date");
+  });
+
+  it("names an older grant's limited tier", () => {
+    const starter = describeAuditEntry({
+      ...base,
+      action: "grant_access",
+      details: { reason: "Trial", after: { plan_tier: "starter", current_period_end: null } },
+    });
+    expect(starter.title).toBe("Gave free access (Starter) with no end date");
   });
 
   it("summarises revokes and notes", () => {
     expect(describeAuditEntry({ ...base, action: "revoke_access", details: { reason: "Pilot over" } })).toEqual({
-      title: "Revoked manual access",
+      title: "Ended free access",
       detail: "Pilot over",
     });
     expect(describeAuditEntry({ ...base, action: "note", details: { note: "Called them" } })).toEqual({
@@ -253,23 +280,25 @@ describe("describeAuditEntry", () => {
       detail: "Called them",
     });
   });
-  it("summarises gym actions", () => {
+  it("summarises actions on a business (gym or trainer)", () => {
     expect(describeAuditEntry({ ...base, action: "suspend_gym", details: { reason: "Chargeback", banned_users: 2 } })).toEqual({
-      title: "Suspended gym (2 sign-ins blocked)",
+      title: "Suspended (2 sign-ins blocked)",
       detail: "Chargeback",
     });
     expect(describeAuditEntry({ ...base, action: "suspend_gym", details: { banned_users: 1 } }).title).toBe(
-      "Suspended gym (1 sign-in blocked)",
+      "Suspended (1 sign-in blocked)",
     );
     expect(describeAuditEntry({ ...base, action: "unsuspend_gym", details: { unbanned_users: 2, reason: "Paid" } })).toEqual({
       title: "Lifted suspension (2 sign-ins restored)",
       detail: "Paid",
     });
     expect(describeAuditEntry({ ...base, action: "delete_gym", details: { deleted_users: ["a@x.dev", "b@x.dev"], reason: "Closing" } })).toEqual({
-      title: "Deleted gym and 2 accounts",
+      title: "Deleted the business and 2 accounts",
       detail: "Closing",
     });
-    expect(describeAuditEntry({ ...base, action: "delete_gym", details: { deleted_users: [] } }).title).toBe("Deleted gym");
+    expect(describeAuditEntry({ ...base, action: "delete_gym", details: { deleted_users: [] } }).title).toBe(
+      "Deleted the business",
+    );
   });
 
   it("summarises user actions", () => {
@@ -313,7 +342,7 @@ describe("suspended filter", () => {
   });
 });
 
-describe("the past_due (payment failed) access state", () => {
+describe("the past_due (payment issue) access state", () => {
   const paddle = { payment_provider: "paddle" } as Parameters<typeof isPaddleManaged>[0];
   const manual = { payment_provider: "manual" } as Parameters<typeof isPaddleManaged>[0];
 
@@ -323,7 +352,7 @@ describe("the past_due (payment failed) access state", () => {
   });
 
   it("has a label, a colour and a list filter like every other state", () => {
-    expect(ACCESS_STATE_LABEL.past_due).toBe("Payment failed");
+    expect(ACCESS_STATE_LABEL.past_due).toBe("Payment issue");
     expect(ACCESS_STATE_TONE.past_due).toContain("amber");
     expect(TENANT_FILTERS.map((f) => f.value)).toContain("past_due");
   });
@@ -337,3 +366,98 @@ describe("the past_due (payment failed) access state", () => {
   });
 });
 
+
+describe("labels for how MTDRB works now", () => {
+  it("names each access state the way the console shows it", () => {
+    expect(ACCESS_STATE_LABEL).toEqual({
+      awaiting_activation: "Not subscribed",
+      paid: "Paying",
+      complimentary: "Free access",
+      trialing: "Free trial",
+      past_due: "Payment issue",
+      inactive: "No access",
+    });
+  });
+
+  it("reads a business's kind defensively", () => {
+    expect(businessKind("trainer")).toBe("trainer");
+    expect(businessKind("gym")).toBe("gym");
+    expect(businessKind(undefined)).toBe("gym");
+    expect(KIND_LABEL.trainer).toBe("Personal trainer");
+    expect(businessNoun("trainer")).toBe("business");
+    expect(businessNoun("gym")).toBe("gym");
+    expect(planName("trainer")).toBe("MTDRB Go Pro");
+    expect(planName("gym")).toBe("MTDRB Gym");
+  });
+
+  it("says who pays: App Store, legacy Paddle or free access", () => {
+    expect(describeSource("apple")).toBe("App Store");
+    expect(describeSource("paddle")).toBe("Paddle (legacy)");
+    expect(describeSource("manual")).toBe("Free access");
+    expect(describeSource(null)).toBe("—");
+  });
+});
+
+describe("planLabel", () => {
+  const sub = (patch: Record<string, unknown>) =>
+    ({ status: "active", plan_tier: "pro", trial_end: null, current_period_end: null, ...patch }) as Parameters<
+      typeof planLabel
+    >[0];
+
+  it("names App Store plans with their billing period", () => {
+    expect(planLabel(sub({ payment_provider: "apple", app_plan: "gym", billing_period: "month" }), "gym")).toBe(
+      "MTDRB Gym · monthly",
+    );
+    expect(planLabel(sub({ payment_provider: "apple", app_plan: "trainer_pro", billing_period: "year" }), "trainer")).toBe(
+      "MTDRB Go Pro · yearly",
+    );
+    // an older row without the plan in its metadata: the business's kind decides
+    expect(planLabel(sub({ payment_provider: "apple" }), "trainer")).toBe("MTDRB Go Pro · monthly");
+  });
+
+  it("names free access and legacy Paddle plans", () => {
+    expect(planLabel(sub({ payment_provider: "manual" }), "gym")).toBe("Free MTDRB Gym");
+    expect(planLabel(sub({ payment_provider: "manual" }), "trainer")).toBe("Free MTDRB Go Pro");
+    expect(planLabel(sub({ payment_provider: "paddle", plan_tier: "starter" }), "gym")).toBe("Starter (Paddle)");
+    expect(planLabel(null, "gym")).toBe("—");
+  });
+});
+
+describe("renewalLabel", () => {
+  const sub = (patch: Record<string, unknown>) =>
+    ({ status: "active", plan_tier: "pro", trial_end: null, current_period_end: "2027-01-03T12:00:00.000Z", ...patch }) as Parameters<
+      typeof renewalLabel
+    >[0];
+
+  it("renews an App Store plan, and ends one whose renewal was turned off", () => {
+    expect(renewalLabel(sub({ payment_provider: "apple" }), "paid")).toMatch(/^Renews /);
+    expect(
+      renewalLabel(sub({ payment_provider: "apple", cancel_at: "2027-01-03T12:00:00.000Z", ends_at: "2027-01-03T12:00:00.000Z" }), "paid"),
+    ).toMatch(/^Ends /);
+    expect(renewalLabel(sub({ payment_provider: "apple" }), "past_due")).toBe("Renewal failed");
+  });
+
+  it("ends free access on its date, or never", () => {
+    expect(renewalLabel(sub({ payment_provider: "manual" }), "complimentary")).toMatch(/^Ends /);
+    expect(renewalLabel(sub({ payment_provider: "manual", current_period_end: null }), "complimentary")).toBe("No end date");
+  });
+
+  it("says nothing for a business without access", () => {
+    expect(renewalLabel(sub({ payment_provider: "apple" }), "inactive")).toBe("—");
+    expect(renewalLabel(null, "awaiting_activation")).toBe("—");
+  });
+});
+
+describe("estimateMonthlyRevenue", () => {
+  const prices = { gymMonthly: 24.99, trainerMonthly: 9.99, trainerYearly: 99.99, trackerYearly: 19.99 };
+  const store = { gym_month: 2, gym_year: 0, trainer_month: 3, trainer_year: 1, payment_issue: 0, turning_off: 0, test: 5 };
+
+  it("adds monthly plans at their price and yearly ones at a twelfth, test purchases aside", () => {
+    // 2 × 24.99 + 3 × 9.99 + 99.99 / 12 + 12 × 19.99 / 12
+    expect(estimateMonthlyRevenue(store, 12, prices)).toBeCloseTo(49.98 + 29.97 + 8.3325 + 19.99, 2);
+  });
+
+  it("is zero with nothing sold", () => {
+    expect(estimateMonthlyRevenue(undefined, 0, prices)).toBe(0);
+  });
+});

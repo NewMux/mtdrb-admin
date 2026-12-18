@@ -2,17 +2,17 @@ import React, { useEffect, useId, useState } from "react";
 import { toast } from "react-hot-toast";
 import { SmartButton, UnifiedModal } from "../ui";
 import { inviteGym } from "../../api/platformAdmin";
-import type { InviteGymResult, PlanTier } from "../../types/platformAdmin";
+import type { InviteGymResult } from "../../types/platformAdmin";
 import {
   GRANT_DURATIONS,
-  PLAN_TIER_OPTIONS,
+  GRANT_PLAN_TIER,
   computeGrantUntil,
   formatDate,
   type GrantDurationKey,
 } from "../../utils/platformAdmin";
 
-// A new gym's free access is always time-limited here; "no expiry" and custom
-// dates stay on the gym's own Grant access dialog.
+// A new gym's free access is always time-limited here; "no end date" and custom
+// dates stay on the gym's own Give free access dialog.
 const DURATIONS = GRANT_DURATIONS.filter((d) => d.key !== "custom" && d.key !== "none");
 
 interface InviteGymModalProps {
@@ -25,15 +25,15 @@ const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
 
 /**
- * Creates a gym and emails its admin an invitation. The gym starts with free
- * (complimentary) access for the chosen plan and length; the invited person
- * sets their own password from the email link.
+ * Creates a gym and emails its admin an invitation, for gyms the owner signs up
+ * in person. The gym starts with MTDRB Gym free for the chosen length (stored as
+ * "pro", like an App Store gym); after that its admin subscribes in MTDRB Go. The
+ * invited person sets their own password from the email link.
  */
 export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymModalProps) {
   const id = useId();
   const [gymName, setGymName] = useState("");
   const [email, setEmail] = useState("");
-  const [tier, setTier] = useState<PlanTier>("pro");
   const [durationKey, setDurationKey] = useState<GrantDurationKey>("30d");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +43,6 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
     if (!isOpen) return;
     setGymName("");
     setEmail("");
-    setTier("pro");
     setDurationKey("30d");
     setReason("");
     setError(null);
@@ -59,7 +58,7 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
     setSaving(true);
     setError(null);
     try {
-      const result = await inviteGym({ gymName, adminEmail: email, planTier: tier, until, reason });
+      const result = await inviteGym({ gymName, adminEmail: email, planTier: GRANT_PLAN_TIER, until, reason });
       toast.success(`Invitation sent to ${result.email}`);
       onDone(result);
     } catch (err) {
@@ -74,7 +73,7 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
       isOpen={isOpen}
       onClose={onClose}
       title="Invite a gym"
-      subtitle="Creates the gym and emails its admin"
+      subtitle="Creates the gym with MTDRB Gym free for a while, and emails its admin"
       slideFrom="center"
       maxWidth="md"
       footer={
@@ -121,45 +120,32 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor={`${id}-tier`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Plan
-            </label>
-            <select id={`${id}-tier`} value={tier} onChange={(e) => setTier(e.target.value as PlanTier)} className={inputClass}>
-              {PLAN_TIER_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                  {o.proFeatures ? "" : " (no Pro features)"}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor={`${id}-duration`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Free access for
-            </label>
-            <select
-              id={`${id}-duration`}
-              value={durationKey}
-              onChange={(e) => setDurationKey(e.target.value as GrantDurationKey)}
-              className={inputClass}
-            >
-              {DURATIONS.map((d) => (
-                <option key={d.key} value={d.key}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label htmlFor={`${id}-duration`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            MTDRB Gym free for
+          </label>
+          <select
+            id={`${id}-duration`}
+            value={durationKey}
+            onChange={(e) => setDurationKey(e.target.value as GrantDurationKey)}
+            className={inputClass}
+          >
+            {DURATIONS.map((d) => (
+              <option key={d.key} value={d.key}>
+                {d.label}
+              </option>
+            ))}
+          </select>
         </div>
         {until && (
-          <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">Free access ends {formatDate(until)}.</p>
+          <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+            Free access ends {formatDate(until)}. After that, the gym’s admin subscribes in MTDRB Go.
+          </p>
         )}
 
         <div>
           <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea
             id={`${id}-reason`}

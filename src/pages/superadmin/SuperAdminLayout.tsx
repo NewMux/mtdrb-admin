@@ -39,7 +39,7 @@ export default function SuperAdminLayout() {
                 Overview
               </NavLink>
               <NavLink to="/superadmin/tenants" className={navClass}>
-                Gyms
+                Businesses
               </NavLink>
             </nav>
           </div>

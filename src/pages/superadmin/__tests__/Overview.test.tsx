@@ -25,6 +25,18 @@ const overview = (awaiting: unknown[]) => ({
 });
 const queued = { id: "t1", name: "Iron Temple", created_at: new Date().toISOString(), admin_email: "sara@x.dev", admin_last_sign_in: null, members: 3 };
 
+/** What platform_overview returns since 20261223090000. */
+const now = (awaiting: unknown[]) => ({
+  ...overview(awaiting),
+  totals: { tenants: 5, gyms: 3, trainers: 2, new_7d: 2, new_30d: 3 },
+  by_state: { awaiting_activation: awaiting.length, paid: 4, complimentary: 1, trialing: 0, past_due: 0, inactive: 0 },
+  app_store: { gym_month: 2, gym_year: 0, trainer_month: 1, trainer_year: 1, payment_issue: 0, turning_off: 1, test: 2 },
+  paddle_live: 1,
+  customers: { accounts: 40, new_7d: 4, new_30d: 12, linked: 9 },
+  tracking: { active: 12, test: 1, lapsed: 2 },
+  communities: { total: 3, open_reports: 1, oldest_open_report_at: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+});
+
 const renderPage = () => render(<MemoryRouter><Overview /></MemoryRouter>);
 
 beforeEach(() => {
@@ -42,23 +54,37 @@ beforeEach(() => {
 });
 
 describe("Overview", () => {
-  it("lists the awaiting-activation queue with an Activate action that opens the dialog", async () => {
+  it("lists businesses not subscribed yet, with free access as the exception", async () => {
     fetchOverview.mockResolvedValue(overview([queued]));
     renderPage();
     expect(await screen.findByText("Iron Temple")).toBeInTheDocument();
     expect(screen.getByText("sara@x.dev")).toBeInTheDocument();
     expect(screen.getByText(/never signed in/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
-    expect(await screen.findByText("Activate gym")).toBeInTheDocument();
+    expect(screen.getByText(/subscribe themselves in MTDRB Go/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activate" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Give free access" }));
+    expect(await screen.findByRole("dialog", { name: /give free access/i })).toBeInTheDocument();
+  });
+
+  it("says clients, not members, for a trainer not subscribed yet", async () => {
+    fetchOverview.mockResolvedValue(overview([{ ...queued, name: "Coach Yousef", kind: "trainer", members: 2 }]));
+    renderPage();
+    expect(await screen.findByText("Coach Yousef")).toBeInTheDocument();
+    expect(screen.getByText("Personal trainer")).toBeInTheDocument();
+    expect(screen.getByText(/2 clients/)).toBeInTheDocument();
   });
 
   it("deep-links the stat tiles into filtered lists", async () => {
     fetchOverview.mockResolvedValue(overview([queued]));
     renderPage();
     await screen.findByText("Iron Temple");
-    const tile = screen.getByText("Awaiting activation", { selector: "p" }).closest("a");
+    const tile = screen.getByText("Not subscribed", { selector: "p" }).closest("a");
     expect(tile).toHaveAttribute("href", "/superadmin/tenants?filter=awaiting_activation");
-    expect(screen.getByText("1 with no expiry")).toBeInTheDocument();
+    expect(screen.getByText("Paying", { selector: "p" }).closest("a")).toHaveAttribute(
+      "href",
+      "/superadmin/tenants?filter=paid",
+    );
+    expect(screen.getByText("1 with no end date")).toBeInTheDocument();
   });
 
   it("celebrates an empty queue", async () => {
@@ -80,7 +106,7 @@ describe("Overview", () => {
     renderPage();
     expect(await screen.findByText("Bahrain")).toBeInTheDocument();
     expect(screen.getByText("Germany")).toBeInTheDocument();
-    expect(screen.getByText(/2 countries · 3 gyms/)).toBeInTheDocument();
+    expect(screen.getByText(/2 countries · 3 businesses/)).toBeInTheDocument();
   });
 
   it("labels gyms without a country as not set yet", async () => {
@@ -97,8 +123,57 @@ describe("Overview", () => {
     fetchOverview.mockResolvedValue(overview([]));
     fetchGymsByCountry.mockRejectedValue(new Error("boom"));
     renderPage();
-    expect(await screen.findByText("Gyms by country")).toBeInTheDocument();
-    expect(await screen.findByText(/boom|could not load gyms by country/i)).toBeInTheDocument();
+    expect(await screen.findByText("Businesses by country")).toBeInTheDocument();
+    expect(await screen.findByText(/boom|could not load businesses by country/i)).toBeInTheDocument();
     expect(screen.getByText("Overview")).toBeInTheDocument();
+  });
+
+  it("shows App Store subscriptions by plan, test purchases apart, and a revenue estimate", async () => {
+    fetchOverview.mockResolvedValue(now([]));
+    renderPage();
+    expect(await screen.findByText("App Store")).toBeInTheDocument();
+    expect(screen.getByText("MTDRB Gym · monthly")).toBeInTheDocument();
+    expect(screen.getByText("MTDRB Go Pro · yearly")).toBeInTheDocument();
+    expect(screen.getByText("Personal tracker · yearly")).toBeInTheDocument();
+    // 2 × 24.99 + 1 × 9.99 + 99.99 / 12 + 12 × 19.99 / 12 = 88.29
+    expect(screen.getByText("$88.29")).toBeInTheDocument();
+    expect(screen.getByText(/3 test purchases/)).toBeInTheDocument();
+    expect(screen.getByText(/1 subscription set not to renew/)).toBeInTheDocument();
+    expect(screen.getByText(/1 gym still billed by Paddle/)).toBeInTheDocument();
+    expect(screen.getByText("incl. 2 test purchases")).toBeInTheDocument();
+  });
+
+  it("counts gyms and trainers, MTDRB Go customers and communities", async () => {
+    fetchOverview.mockResolvedValue(now([]));
+    renderPage();
+    expect(await screen.findByText(/3 gyms · 2 trainers/)).toBeInTheDocument();
+    expect(screen.getByText("MTDRB Go customers")).toBeInTheDocument();
+    expect(screen.getByText("Linked to a gym or coach")).toBeInTheDocument();
+    expect(screen.getByText("Communities", { selector: "h2" })).toBeInTheDocument();
+    expect(screen.getByText("Open reports")).toBeInTheDocument();
+    expect(screen.getByText(/no names or content/i)).toBeInTheDocument();
+  });
+
+  it("lists access that will end: free access running out and renewals turned off", async () => {
+    fetchOverview.mockResolvedValue({
+      ...now([]),
+      ending_soon: [{
+        id: "t9", name: "Coach Hamad", kind: "trainer", plan_tier: "pro", payment_provider: "apple",
+        access_state: "paid", app_plan: "trainer_pro", billing_period: "year", is_test: false,
+        current_period_end: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+        ends_at: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+      }],
+    });
+    renderPage();
+    expect(await screen.findByText("Coach Hamad")).toBeInTheDocument();
+    expect(screen.getByText(/MTDRB Go Pro · yearly · ends /)).toBeInTheDocument();
+  });
+
+  it("leaves out the new sections against a database from before them", async () => {
+    fetchOverview.mockResolvedValue(overview([]));
+    renderPage();
+    expect(await screen.findByText("All caught up")).toBeInTheDocument();
+    expect(screen.queryByText("App Store")).toBeNull();
+    expect(screen.queryByText("MTDRB Go customers")).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
 import type {
   AccessState,
+  AppStoreSummary,
+  BusinessKind,
   PlanTier,
   PlatformAdminStatus,
   PlatformAuditEntry,
@@ -34,12 +36,18 @@ export function parsePlatformAdminStatus(raw: unknown): PlatformAdminStatus {
   return "not_admin";
 }
 
+/**
+ * How a business has access now. Businesses subscribe themselves in MTDRB Go
+ * (App Store); a few gyms are still billed by Paddle; the owner can give free
+ * access. A business with no plan yet is "Not subscribed" (the state's stored
+ * name, awaiting_activation, dates from manual activation).
+ */
 export const ACCESS_STATE_LABEL: Record<AccessState, string> = {
-  awaiting_activation: "Awaiting activation",
-  paid: "Paid (Paddle)",
-  complimentary: "Complimentary",
-  trialing: "Trial",
-  past_due: "Payment failed",
+  awaiting_activation: "Not subscribed",
+  paid: "Paying",
+  complimentary: "Free access",
+  trialing: "Free trial",
+  past_due: "Payment issue",
   inactive: "No access",
 };
 
@@ -55,11 +63,11 @@ export const ACCESS_STATE_TONE: Record<AccessState, string> = {
 
 export const TENANT_FILTERS: Array<{ value: TenantFilter; label: string }> = [
   { value: "all", label: "All" },
-  { value: "awaiting_activation", label: "Awaiting activation" },
-  { value: "paid", label: "Paid" },
-  { value: "complimentary", label: "Complimentary" },
-  { value: "trialing", label: "Trial" },
-  { value: "past_due", label: "Payment failed" },
+  { value: "paid", label: "Paying" },
+  { value: "awaiting_activation", label: "Not subscribed" },
+  { value: "complimentary", label: "Free access" },
+  { value: "trialing", label: "Free trial" },
+  { value: "past_due", label: "Payment issue" },
   { value: "inactive", label: "No access" },
   { value: "ending_soon", label: "Ending soon" },
   { value: "suspended", label: "Suspended" },
@@ -69,23 +77,114 @@ export const TENANT_SORTS: Array<{ value: TenantSort; label: string }> = [
   { value: "created_desc", label: "Newest first" },
   { value: "created_asc", label: "Oldest first" },
   { value: "name_asc", label: "Name A-Z" },
-  { value: "period_end_asc", label: "Access ends soonest" },
+  { value: "period_end_asc", label: "Renews or ends soonest" },
 ];
 
-export const PLAN_TIER_OPTIONS: Array<{
-  value: PlanTier;
-  label: string;
-  proFeatures: boolean;
-}> = [
-  { value: "pro", label: "Pro", proFeatures: true },
-  { value: "enterprise", label: "Enterprise", proFeatures: true },
-  { value: "starter", label: "Starter", proFeatures: false },
-  { value: "demo", label: "Demo", proFeatures: false },
+/** tenants.kind, read defensively: anything but "trainer" is a gym. */
+export function businessKind(kind: string | null | undefined): BusinessKind {
+  return kind === "trainer" ? "trainer" : "gym";
+}
+
+export const KIND_LABEL: Record<BusinessKind, string> = {
+  gym: "Gym",
+  trainer: "Personal trainer",
+};
+
+export const KIND_FILTERS: Array<{ value: BusinessKind | ""; label: string }> = [
+  { value: "", label: "Gyms and trainers" },
+  { value: "gym", label: "Gyms" },
+  { value: "trainer", label: "Personal trainers" },
 ];
+
+/** The word for one business in a sentence: "gym", or "business" for a trainer's. */
+export function businessNoun(kind: string | null | undefined): string {
+  return businessKind(kind) === "trainer" ? "business" : "gym";
+}
+
+/** The one plan each kind of business has: MTDRB Gym, or MTDRB Go Pro for a trainer. */
+export function planName(kind: string | null | undefined): string {
+  return businessKind(kind) === "trainer" ? "MTDRB Go Pro" : "MTDRB Gym";
+}
+
+/**
+ * Free access from the console is the business's full plan. It is stored as
+ * "pro" (analytics included; an App Store gym is written the same way).
+ */
+export const GRANT_PLAN_TIER: PlanTier = "pro";
 
 /** Only pro and enterprise unlock the app's Pro features (SubscriptionContext). */
 export function isProTier(tier: string | null | undefined): boolean {
   return tier === "pro" || tier === "enterprise";
+}
+
+/**
+ * The plan in words: "MTDRB Gym · monthly", "MTDRB Go Pro · yearly", "Free MTDRB Gym",
+ * or a legacy Paddle gym's "Pro (Paddle)".
+ */
+export function planLabel(
+  subscription: SubscriptionSummary | null | undefined,
+  kind: string | null | undefined,
+): string {
+  if (!subscription) return "—";
+  const provider = subscription.payment_provider;
+  if (provider === "apple") {
+    const name =
+      subscription.app_plan === "trainer_pro"
+        ? "MTDRB Go Pro"
+        : subscription.app_plan === "gym"
+          ? "MTDRB Gym"
+          : planName(kind);
+    const period = subscription.billing_period === "year" ? "yearly" : "monthly";
+    return `${name} · ${period}`;
+  }
+  if (provider === "manual") return `Free ${planName(kind)}`;
+  if (provider === "paddle") return `${tierLabel(subscription.plan_tier)} (Paddle)`;
+  return tierLabel(subscription.plan_tier);
+}
+
+/**
+ * When the current access renews or ends: "Renews 3 Jan 2027", "Ends 3 Jan 2027",
+ * "No end date" for open-ended free access, or "—".
+ */
+export function renewalLabel(
+  subscription: SubscriptionSummary | null | undefined,
+  state: AccessState,
+): string {
+  if (!subscription) return "—";
+  const live = state === "paid" || state === "trialing" || state === "past_due" || state === "complimentary";
+  if (!live) return "—";
+  if (subscription.payment_provider === "manual") {
+    return subscription.current_period_end ? `Ends ${formatDate(subscription.current_period_end)}` : "No end date";
+  }
+  const end = subscription.ends_at ?? subscription.cancel_at ?? null;
+  if (end) return `Ends ${formatDate(end)}`;
+  if (state === "past_due") return "Renewal failed";
+  return subscription.current_period_end ? `Renews ${formatDate(subscription.current_period_end)}` : "—";
+}
+
+export interface PlanPrices {
+  gymMonthly: number;
+  trainerMonthly: number;
+  trainerYearly: number;
+  trackerYearly: number;
+}
+
+/**
+ * Monthly revenue at list prices from live, real App Store subscriptions (test
+ * purchases are not in these counts): yearly plans count a twelfth. Before
+ * Apple's commission; Apple sets the price in each storefront's currency.
+ */
+export function estimateMonthlyRevenue(
+  appStore: AppStoreSummary | null | undefined,
+  trackerSubscriptions: number,
+  prices: PlanPrices,
+): number {
+  // There is no yearly gym plan today; one that appears counts at the monthly price.
+  const gyms = ((appStore?.gym_month ?? 0) + (appStore?.gym_year ?? 0)) * prices.gymMonthly;
+  const trainers =
+    (appStore?.trainer_month ?? 0) * prices.trainerMonthly + (appStore?.trainer_year ?? 0) * (prices.trainerYearly / 12);
+  const trackers = trackerSubscriptions * (prices.trackerYearly / 12);
+  return Math.round((gyms + trainers + trackers) * 100) / 100;
 }
 
 export const GRANT_DURATIONS = [
@@ -94,7 +193,7 @@ export const GRANT_DURATIONS = [
   { key: "90d", label: "90 days", days: 90 },
   { key: "1y", label: "1 year", days: 365 },
   { key: "custom", label: "Until a date…", days: null },
-  { key: "none", label: "No expiry", days: null },
+  { key: "none", label: "No end date", days: null },
 ] as const;
 
 export type GrantDurationKey = (typeof GRANT_DURATIONS)[number]["key"];
@@ -107,7 +206,7 @@ export interface GrantInput {
   /** yyyy-mm-dd, used when durationKey is "custom". */
   customDate: string;
   reason: string;
-  /** Typed confirmation, required for "No expiry". */
+  /** Typed confirmation, required for "No end date". */
   confirmName: string;
   tenantName: string;
 }
@@ -142,7 +241,7 @@ export function computeGrantUntil(
     if (end.getTime() - now.getTime() > MAX_GRANT_DAYS * DAY_MS) {
       return {
         until: null,
-        error: "The end date must be within 5 years. Use “No expiry” instead.",
+        error: "The end date must be within 5 years. Use “No end date” instead.",
       };
     }
     return { until: end.toISOString() };
@@ -170,24 +269,25 @@ export function validateGrantInput(
     input.durationKey === "none" &&
     input.confirmName.trim().toLowerCase() !== input.tenantName.trim().toLowerCase()
   ) {
-    errors.confirmName = "Type the gym name to confirm access with no end date.";
+    errors.confirmName = "Type the business name to confirm access with no end date.";
   }
 
   return errors;
 }
 
-/** "Paddle", "Manual", or the raw provider name. */
+/** Who pays: "App Store", "Paddle (legacy)", "Free access" (from this console), or the raw name. */
 export function describeSource(provider: string | null | undefined): string {
   if (!provider) return "—";
-  if (provider === "paddle") return "Paddle";
-  if (provider === "manual") return "Manual";
   if (provider === "apple") return "App Store";
+  if (provider === "paddle") return "Paddle (legacy)";
+  if (provider === "manual") return "Free access";
   return provider;
 }
 
 /**
- * A gym whose access is currently provided by Paddle. The console must not
- * override it - the owner changes or cancels it in Paddle instead.
+ * A gym whose access is currently provided by Paddle (only gyms it billed before
+ * the App Store). The console must not override it - the owner changes or
+ * cancels it in Paddle instead.
  */
 export function isPaddleManaged(
   subscription: SubscriptionSummary | null | undefined,
@@ -200,9 +300,9 @@ export function isPaddleManaged(
 }
 
 /**
- * A trainer whose access is currently paid through the App Store (MTDRB Go).
- * Only the subscriber can cancel it, in their Apple ID settings, so the console
- * must not replace it with a grant while it is live.
+ * A gym or trainer whose access is currently paid through the App Store (MTDRB
+ * Go). Only the subscriber can cancel it, in their Apple ID settings, so the
+ * console must not replace it with a grant while it is live.
  */
 export function isAppStoreManaged(
   subscription: SubscriptionSummary | null | undefined,
@@ -278,6 +378,8 @@ export interface TenantListQuery {
   sort: TenantSort;
   /** "" = every country, "none" = no country set, else an ISO code. */
   country: string;
+  /** "" = gyms and trainers, else one kind. */
+  kind: BusinessKind | "";
   page: number;
 }
 
@@ -290,11 +392,13 @@ export function parseTenantListQuery(search: URLSearchParams): TenantListQuery {
   const sort = search.get("sort") as TenantSort | null;
   const page = Number.parseInt(search.get("page") ?? "1", 10);
   const country = (search.get("country") ?? "").trim().toUpperCase();
+  const kind = (search.get("type") ?? "").trim().toLowerCase();
   return {
     q: (search.get("q") ?? "").slice(0, 100),
     filter: filter && FILTER_VALUES.includes(filter) ? filter : "all",
     sort: sort && SORT_VALUES.includes(sort) ? sort : "created_desc",
     country: country === "NONE" ? "none" : /^[A-Z]{2}$/.test(country) ? country : "",
+    kind: kind === "gym" || kind === "trainer" ? kind : "",
     page: Number.isFinite(page) && page >= 1 ? page : 1,
   };
 }
@@ -306,6 +410,7 @@ export function serializeTenantListQuery(query: TenantListQuery): URLSearchParam
   if (query.filter !== "all") params.set("filter", query.filter);
   if (query.sort !== "created_desc") params.set("sort", query.sort);
   if (query.country) params.set("country", query.country);
+  if (query.kind) params.set("type", query.kind);
   if (query.page > 1) params.set("page", String(query.page));
   return params;
 }
@@ -330,22 +435,24 @@ export function describeAuditEntry(entry: PlatformAuditEntry): {
   const details = entry.details ?? {};
   switch (entry.action) {
     case "grant_access": {
-      const tier = tierLabel(details.after?.plan_tier);
       const end = details.after?.current_period_end;
+      // Older grants recorded a tier choice; say which when it wasn't the full plan.
+      const tier = details.after?.plan_tier;
+      const limited = tier && !isProTier(tier) ? ` (${tierLabel(tier)})` : "";
       return {
         title: end
-          ? `Granted ${tier} access until ${formatDate(end)}`
-          : `Granted ${tier} access with no expiry`,
+          ? `Gave free access${limited} until ${formatDate(end)}`
+          : `Gave free access${limited} with no end date`,
         detail: details.reason ?? null,
       };
     }
     case "revoke_access":
-      return { title: "Revoked manual access", detail: details.reason ?? null };
+      return { title: "Ended free access", detail: details.reason ?? null };
     case "note":
       return { title: "Note", detail: details.note ?? null };
     case "suspend_gym":
       return {
-        title: `Suspended gym (${details.banned_users ?? 0} sign-in${details.banned_users === 1 ? "" : "s"} blocked)`,
+        title: `Suspended (${details.banned_users ?? 0} sign-in${details.banned_users === 1 ? "" : "s"} blocked)`,
         detail: details.reason ?? null,
       };
     case "unsuspend_gym":
@@ -356,7 +463,10 @@ export function describeAuditEntry(entry: PlatformAuditEntry): {
     case "delete_gym": {
       const deleted = details.deleted_users?.length ?? 0;
       return {
-        title: deleted > 0 ? `Deleted gym and ${deleted} account${deleted === 1 ? "" : "s"}` : "Deleted gym",
+        title:
+          deleted > 0
+            ? `Deleted the business and ${deleted} account${deleted === 1 ? "" : "s"}`
+            : "Deleted the business",
         detail: details.reason ?? null,
       };
     }

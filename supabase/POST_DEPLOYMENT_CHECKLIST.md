@@ -350,8 +350,9 @@ select pg_get_functiondef('public.enforce_platform_subscription_self_service'::r
 ```
 
 Manual pass: sign in as the owner → enrol TOTP → console loads; sign in as an
-ordinary gym admin and open `/superadmin` → normal 404 page; activate a test
-gym and confirm it appears under *Recent changes* and the gym can enter the app.
+ordinary gym admin and open `/superadmin` → normal 404 page; give a test gym
+free access and confirm it appears under *Recent changes* and the gym can enter
+the app.
 If the console shows "Could not check your access", re-run query 1.
 
 ### Gym and user controls (`20261021150000_platform_admin_gym_and_user_controls.sql`)
@@ -384,11 +385,11 @@ select pg_get_constraintdef(oid) from pg_constraint where conname = 'platform_au
 ```
 
 Invite flow (after deploying `platform-invite-gym` and setting its secrets; see
-`DEPLOYMENT.md`, "Create a gym and invite its admin"): from *Gyms → Invite a gym*,
-invite a mailbox you control. You should be taken to the new gym's page showing
-*Complimentary* access; the email arrives; its link opens `/reset-password`; after
+`DEPLOYMENT.md`, "Create a gym and invite its admin"): from *Businesses → Invite a
+gym*, invite a mailbox you control. You should be taken to the new gym's page
+showing *Free access*; the email arrives; its link opens `/reset-password`; after
 setting a password you reach the dashboard. *Recent changes* shows both
-"Granted … access" and "Created gym and invited …". Inviting the same email again
+"Gave free access until …" and "Created gym and invited …". Inviting the same email again
 must be refused with "already has an account", and a non-owner calling the
 function (or the RPC) must get a generic "You do not have access to this."
 
@@ -400,6 +401,30 @@ Expected `get_advisors` output: `authenticated_security_definer_function_executa
 on the `platform_*` RPCs and "RLS enabled, no policy" on `platform_admins` and
 `platform_audit_log` are **intentional** (the functions gate themselves; the tables
 are reachable only through them).
+
+### Current model: gyms, trainers and the App Store (`20261223090000_owner_console_current_model.sql`)
+
+Run after applying it (see `DEPLOYMENT.md`, "What it shows"). It adds one internal
+helper and changes no privileges of the client RPCs.
+
+```sql
+-- the new helper is internal: expect false, false
+select has_function_privilege('anon', 'public.platform_tenant_facts()', 'execute')          as anon,
+       has_function_privilege('authenticated', 'public.platform_tenant_facts()', 'execute') as authenticated;
+
+-- exactly one platform_list_tenants, now with p_kind (7 arguments), callable by authenticated only
+select p.oid::regprocedure,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname = 'platform_list_tenants';
+```
+
+Manual pass as the owner: the Overview shows the *App Store*, *MTDRB Go customers*
+and *Communities* cards; *Businesses* → Type → *Personal trainer* lists only
+trainers; a business that pays through the App Store shows its plan (MTDRB Gym or
+MTDRB Go Pro, monthly or yearly) and offers no *Give free access*; a TestFlight
+purchase is labelled *Test purchase* and left out of the App Store card's counts.
 
 ---
 

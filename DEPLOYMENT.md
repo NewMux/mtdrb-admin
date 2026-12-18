@@ -1172,12 +1172,14 @@ scanning in the kiosk; blocking entry for unpaid invoices.
 
 ## Platform owner console (`/superadmin`)
 
-The owner-only console for seeing every gym and activating / comping /
-revoking access. It is **authorised in Postgres, not in the UI**: every
+The owner-only console for seeing every business on the platform (gyms and
+personal trainers), what each one pays and through what, and giving free
+access as an exception. It is **authorised in Postgres, not in the UI**: every
 `platform_*` RPC (`supabase/migrations/20261019090000_create_platform_admin_console.sql`)
 requires an allowlist row in `platform_admins` **and** a live MFA (aal2)
-session with a verified TOTP factor. It shows account-level data only (gym
-name, admin emails, access state, usage counts) — never member records.
+session with a verified TOTP factor. It shows account-level data only (business
+name, admin emails, access state, usage counts) — never member records, food or
+workout logs, or community posts.
 
 **One-time setup**
 
@@ -1202,22 +1204,63 @@ name, admin emails, access state, usage counts) — never member records.
 6. Run the checks in `supabase/POST_DEPLOYMENT_CHECKLIST.md` ("Platform owner
    console").
 
-**Gym and user controls** (`supabase/migrations/20261021150000_platform_admin_gym_and_user_controls.sql`)
+**What it shows** (`supabase/migrations/20261223090000_owner_console_current_model.sql`)
+
+Businesses sign up and pay by themselves (`CLAUDE.md`, "Billing"), so the console
+is for watching, not for switching gyms on:
+
+- **Access**, worked out by `platform_access_state()`: *Paying* (a live App Store
+  or Paddle subscription), *Free access* (a grant from this console), *Free trial*,
+  *Not subscribed* (signed up, never subscribed), *Payment issue* (a renewal Apple
+  or Paddle couldn't charge) and *No access* (lapsed, cancelled or ended).
+- **Businesses** lists gyms and personal trainers (`tenants.kind`), with a type
+  filter (`?type=gym` or `?type=trainer`), the plan (MTDRB Gym or MTDRB Go Pro,
+  monthly or yearly) and when it renews or ends.
+- **App Store** on the Overview: live subscriptions by plan and billing period,
+  those set not to renew, renewals Apple couldn't charge, and a rough monthly
+  figure at the list prices in the site's settings (`GYM_PLAN_PRICE`,
+  `TRAINER_PRO_PRICE`, `TRAINER_PRO_YEARLY_PRICE`, `TRACKER_YEARLY_PRICE`), before
+  Apple's commission and tax. App Store Connect has the real revenue.
+  TestFlight and App Review purchases (Apple's sandbox, `metadata.sandbox`) are
+  labelled *Test purchase*: the App Store card, its estimate and the paying
+  column of the country table leave them out, and the *Paying* tile says how
+  many of its businesses are test purchases.
+- **MTDRB Go customers**: accounts with no staff membership, new ones in the last
+  7 and 30 days, how many are linked to a gym or coach, and yearly tracking
+  subscriptions (`app_entitlements`: active, test, lapsed).
+- **Communities**: how many there are and how many reports are still open, with
+  the age of the oldest. Counts only; reports are handled in the app.
+- **Ending in the next 14 days**: subscriptions set not to renew and free access
+  about to end.
+- A business's page adds the plan's dates, a grace period, the App Store product
+  and the RevenueCat customer id (or the Paddle subscription id, for a legacy gym).
+
+The migration adds `platform_tenant_facts()` (internal: no client role can call
+it) and replaces `platform_overview`, `platform_list_tenants` (one optional
+argument more, `p_kind`), `platform_tenant_detail` and `platform_gyms_by_country`
+with versions that return more fields; nothing is removed, so an older page keeps
+working against it. Apply it before the frontend.
+`supabase/tests/owner_console_current_model.test.sql` covers it.
+
+**Business and user controls** (`supabase/migrations/20261021150000_platform_admin_gym_and_user_controls.sql`)
 
 Apply this after the console migration above (same way: `supabase db push`, or
 paste it in the SQL editor and then record it in the migrations history). It
-adds, on a gym's page in the console:
+adds, on a business's page in the console:
 
-- **Suspend / unsuspend a gym.** Everyone who belongs *only* to that gym is
-  banned and signed out; people who also belong to another gym are not touched,
-  and unsuspending lifts only the bans the suspension placed. Limit: a ban
-  stops sign-in and refresh at once, but an access token already issued stays
-  valid until it expires (Supabase default: 1 hour).
-- **Delete a gym.** Permanent; you type the gym's exact name. Optionally also
-  deletes the accounts of people who belong only to that gym. Refused while a
-  Paddle subscription is live (cancel it in Paddle first) and for any gym that
-  contains a platform admin. **Files in Storage (receipts, invoice files,
+- **Suspend / unsuspend a business.** Everyone who belongs *only* to that
+  business is banned and signed out; people who also belong to another business
+  are not touched, and unsuspending lifts only the bans the suspension placed.
+  Limit: a ban stops sign-in and refresh at once, but an access token already
+  issued stays valid until it expires (Supabase default: 1 hour).
+- **Delete a business.** Permanent; you type its exact name. Optionally also
+  deletes the accounts of people who belong only to that business. Refused while
+  a Paddle subscription is live (cancel it in Paddle first) and for any business
+  that contains a platform admin. **Files in Storage (receipts, invoice files,
   logos) are not removed.**
+- Neither suspending nor deleting stops an **App Store** subscription: only the
+  person who subscribed can cancel it, in their Apple ID settings. The dialogs
+  say so for a business that pays through the App Store.
 - **Ban / unban, reset MFA, change role, delete a user.** Deleting needs the
   user's email typed, and hands their POS records, tasks and stock movements to
   the gym's longest-standing *other* admin (those columns would otherwise block
@@ -1237,11 +1280,11 @@ local stack before applying it to production.
 
 **Create a gym and invite its admin** (`supabase/migrations/20261021170000_platform_admin_provision_gym.sql` + the `platform-invite-gym` Edge Function)
 
-*Gyms → Invite a gym* creates a gym, emails its admin an invitation, and gives
-the gym free (complimentary) access for the plan and length you choose (14 days
-to 1 year; "no expiry" stays on the gym's own *Grant access* dialog). The
-invited person clicks the link, sets a password on the existing
-`/reset-password` page, and lands in their gym.
+*Businesses → Invite a gym* creates a gym, emails its admin an invitation, and
+gives the gym MTDRB Gym free for the length you choose (14 days to 1 year; "No
+end date" stays on the business's own *Give free access* dialog). After that,
+the gym's admin subscribes in MTDRB Go. The invited person clicks the link, sets
+a password on the existing `/reset-password` page, and lands in their gym.
 
 How it is built, and why: the invitation email can only be sent with the Auth
 admin API, so a small Edge Function sends it. Everything that matters is
@@ -1296,31 +1339,37 @@ says "reset password" for an invited admin.
 - Break-glass: the SQL editor / service role can still write
   `platform_subscriptions` directly, as before.
 
-**How manual access interacts with Paddle**
+**How free access interacts with the App Store and Paddle**
 
-A grant writes `platform_subscriptions` with `payment_provider = 'manual'`,
-`amount = 0`. Gyms billed through Paddle (active/trialing) are read-only in the
-console — change or cancel those in Paddle. If a gym *ever* had a Paddle
-subscription, cancel it in Paddle before granting: the webhook upserts on every
-event, so a late or retried event can overwrite a manual grant (and a real new
-Paddle subscription replaces it, by design). Superadmin state is deliberately
-never stored in `platform_subscriptions.metadata`, which the webhook overwrites.
-Grants use `payment_provider = 'manual'`; only `pro`/`enterprise` unlock Pro
-features, and "no expiry" is entitled forever until revoked.
+*Give free access* is for exceptions (a partner gym, App Review, a support
+case). It writes `platform_subscriptions` with `payment_provider = 'manual'`,
+`amount = 0` and always the full plan (`plan_tier = 'pro'`: every location and
+analytics for a gym, MTDRB Go Pro for a trainer); "No end date" lasts until you
+end it. A business with a live App Store or Paddle subscription is read-only in
+the console (`platform_grant_access` refuses it): Apple subscriptions are
+cancelled by the subscriber in their Apple ID settings, Paddle ones in Paddle.
+When a business with free access later subscribes in MTDRB Go,
+`apple-subscription-sync` replaces the free access with its App Store row
+(`decideWrite`), and the console then shows it as paying. If a gym *ever* had a
+Paddle subscription, cancel it in Paddle before giving free access: the webhook
+upserts on every event, so a late or retried event can overwrite the grant.
+Owner state is deliberately never stored in `platform_subscriptions.metadata`,
+which the webhooks overwrite.
 
 **Tests**: `supabase/tests/` holds a Supabase shim and a SQL suite that runs on a
 plain Postgres 16 (see the header of `platform_admin_console.test.sql`).
 
-**Where are the gyms? ("Gyms by country")** The Overview page has a
-"Gyms by country" table (gyms, paid, trial and members per country), served by
-`platform_gyms_by_country()` (`20261024180000_platform_gyms_by_country.sql`;
-apply it before the frontend). A gym's country is the one it picked in its own
-setup; gyms that haven't chosen one yet are listed as "Not set yet". It counts
-gyms, not visitors — for paying customers' billing countries use the Paddle
-dashboard, and for site visitors Vercel Analytics.
+**Where are the businesses? ("Businesses by country")** The Overview page has a
+"Businesses by country" table (businesses, gyms, trainers, paying and members or
+clients per country), served by `platform_gyms_by_country()`
+(`20261024180000_platform_gyms_by_country.sql`, extended by
+`20261223090000_owner_console_current_model.sql`). A business's country is the
+one it picked in its own setup; those that haven't chosen one yet are listed as
+"Not set yet". It counts businesses, not visitors: for buyers' countries use App
+Store Connect, and for site visitors Vercel Analytics.
 
-The Gyms list also shows each gym's country and has a country filter
-(`?country=BH`, or `?country=none` for gyms that haven't chosen one); the
+The Businesses list also shows each business's country and has a country filter
+(`?country=BH`, or `?country=none` for businesses that haven't chosen one); the
 country names in the Overview table link to it. That needs
 `20261024210000_gyms_list_country_filter.sql`, which replaces
 `platform_list_tenants` with a version that has one extra optional argument —

@@ -22,6 +22,12 @@ export type AccessState =
 
 export type PlanTier = "starter" | "pro" | "enterprise" | "demo";
 
+/** tenants.kind: a gym, or a personal trainer's business (MTDRB Go). */
+export type BusinessKind = "gym" | "trainer";
+
+/** The App Store plan behind an `apple` row (apple-subscription-sync's metadata.plan). */
+export type AppStorePlan = "gym" | "trainer_pro";
+
 export type TenantFilter = "all" | AccessState | "ending_soon" | "suspended";
 
 export type TenantSort =
@@ -36,15 +42,29 @@ export interface SubscriptionSummary {
   payment_provider: string;
   trial_end: string | null;
   current_period_end: string | null;
+  /** App Store rows only: MTDRB Gym or MTDRB Go Pro, billed monthly or yearly. */
+  app_plan?: AppStorePlan | null;
+  billing_period?: "month" | "year" | null;
+  /** Bought in Apple's sandbox (TestFlight, App Review): no real money. */
+  is_test?: boolean;
+  /** Set when the subscriber turned renewal off. */
+  cancel_at?: string | null;
+  /** When access ends unless someone acts: a grant's end, or a cancelled subscription's. */
+  ends_at?: string | null;
   /** Detail view only. */
   payment_reference?: string | null;
   amount?: number | null;
   currency?: string | null;
+  grace_until?: string | null;
+  extra_locations?: number | null;
+  product_id?: string | null;
 }
 
 export interface PlatformTenantRow {
   id: string;
   name: string;
+  /** Missing only from a database that predates 20261223090000: treat as a gym. */
+  kind?: BusinessKind;
   created_at: string;
   admin_email: string | null;
   admin_last_sign_in: string | null;
@@ -135,52 +155,92 @@ export interface PlatformAuditList {
   rows: PlatformAuditEntry[];
 }
 
+/** A business that signed up but has no plan yet (state awaiting_activation). */
 export interface AwaitingTenant {
   id: string;
   name: string;
+  kind?: BusinessKind;
   created_at: string;
   admin_email: string | null;
   admin_last_sign_in: string | null;
   members: number;
 }
 
+/** Access that ends unless someone acts: free access running out, or renewal turned off. */
 export interface EndingSoonTenant {
   id: string;
   name: string;
+  kind?: BusinessKind;
   plan_tier: string | null;
+  payment_provider?: string | null;
   access_state: AccessState;
-  current_period_end: string;
+  app_plan?: AppStorePlan | null;
+  billing_period?: "month" | "year" | null;
+  is_test?: boolean;
+  current_period_end: string | null;
+  ends_at?: string | null;
+}
+
+/** Live App Store subscriptions; the plan counts leave test (sandbox) purchases out. */
+export interface AppStoreSummary {
+  gym_month: number;
+  gym_year: number;
+  trainer_month: number;
+  trainer_year: number;
+  /** Apple could not take a renewal; access continues in the grace period. */
+  payment_issue: number;
+  /** Renewal turned off: access ends at the end of the paid period. */
+  turning_off: number;
+  /** Bought in Apple's sandbox (TestFlight, App Review). */
+  test: number;
 }
 
 export interface PlatformOverview {
   generated_at: string;
-  totals: { tenants: number; new_7d: number; new_30d: number };
+  totals: { tenants: number; gyms?: number; trainers?: number; new_7d: number; new_30d: number };
   by_state: Record<AccessState, number>;
   no_expiry_comps: number;
+  /** The sections below are missing from a database that predates 20261223090000. */
+  app_store?: AppStoreSummary;
+  /** Legacy Paddle subscriptions still billing. */
+  paddle_live?: number;
+  /** MTDRB Go accounts with no business (not staff, not the owner). */
+  customers?: { accounts: number; new_7d: number; new_30d: number; linked: number };
+  /** Customers' yearly personal tracker subscriptions. */
+  tracking?: { active: number; test: number; lapsed: number };
+  /** Counts only: never names or report content. */
+  communities?: { total: number; open_reports: number; oldest_open_report_at: string | null };
   awaiting_activation: AwaitingTenant[];
   ending_soon: EndingSoonTenant[];
   recent_changes: PlatformAuditEntry[];
 }
 
 export interface GymsByCountryRow {
-  /** ISO 3166-1 alpha-2, or null for gyms that have not chosen one yet. */
+  /** ISO 3166-1 alpha-2, or null for businesses that have not chosen one yet. */
   country: string | null;
+  /** Gyms and personal trainers together (missing from an older database: use gyms). */
+  businesses?: number;
   gyms: number;
+  trainers?: number;
+  /** Paying businesses, test purchases left out. */
   paid: number;
   trialing: number;
+  /** Members of gyms and clients of trainers. */
   members: number;
 }
 
 export interface PlatformGymsByCountry {
   generated_at: string;
   total: number;
+  gyms?: number;
+  trainers?: number;
   /** Distinct real countries (the "unknown" group is not counted). */
   countries: number;
   rows: GymsByCountryRow[];
 }
 
 export interface PlatformTenantDetail {
-  tenant: { id: string; name: string; created_at: string };
+  tenant: { id: string; name: string; created_at: string; kind?: BusinessKind };
   access_state: AccessState;
   /** Null unless the gym is suspended. */
   suspension: { suspended_at: string; reason: string } | null;
@@ -201,8 +261,10 @@ export interface ListTenantsParams {
   search?: string;
   filter?: TenantFilter;
   sort?: TenantSort;
-  /** ISO code, or "none" for gyms without a country; omit for all. */
+  /** ISO code, or "none" for businesses without a country; omit for all. */
   country?: string;
+  /** Only gyms or only personal trainers; omit for both. */
+  kind?: BusinessKind | "";
   limit?: number;
   offset?: number;
 }

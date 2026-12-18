@@ -51,7 +51,10 @@ CREATE TABLE auth.users (
   created_at timestamptz DEFAULT now(),
   last_sign_in_at timestamptz,
   banned_until timestamptz,
-  invited_at timestamptz
+  invited_at timestamptz,
+  -- as in Supabase: the owner console's customer count leaves these out
+  deleted_at timestamptz,
+  is_anonymous boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE auth.sessions (

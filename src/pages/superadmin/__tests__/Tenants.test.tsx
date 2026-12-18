@@ -40,27 +40,29 @@ describe("Tenants", () => {
     renderAt("/?q=iron&filter=awaiting_activation&sort=name_asc&page=2");
     await waitFor(() => expect(listTenants).toHaveBeenCalled());
     expect(listTenants).toHaveBeenLastCalledWith({
-      search: "iron", filter: "awaiting_activation", sort: "name_asc", country: "", limit: 25, offset: 25,
+      search: "iron", filter: "awaiting_activation", sort: "name_asc", country: "", kind: "", limit: 25, offset: 25,
     });
   });
 
   it("ignores hostile query values", async () => {
     renderAt("/?filter=drop&sort=x;--&page=-9");
     await waitFor(() => expect(listTenants).toHaveBeenCalled());
-    expect(listTenants).toHaveBeenLastCalledWith({ search: "", filter: "all", sort: "created_desc", country: "", limit: 25, offset: 0 });
+    expect(listTenants).toHaveBeenLastCalledWith({
+      search: "", filter: "all", sort: "created_desc", country: "", kind: "", limit: 25, offset: 0,
+    });
   });
 
   it("refetches with the new filter and resets to page 1", async () => {
     renderAt("/?page=2");
     await waitFor(() => expect(listTenants).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Paid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paying" }));
     await waitFor(() => expect(listTenants).toHaveBeenLastCalledWith(expect.objectContaining({ filter: "paid", offset: 0 })));
   });
 
   it("debounces typing into a single search", async () => {
     renderAt("/");
     await waitFor(() => expect(listTenants).toHaveBeenCalledTimes(1));
-    const box = screen.getByLabelText(/search gyms/i);
+    const box = screen.getByLabelText(/search businesses/i);
     fireEvent.change(box, { target: { value: "i" } });
     fireEvent.change(box, { target: { value: "ir" } });
     fireEvent.change(box, { target: { value: "iron" } });
@@ -79,7 +81,7 @@ describe("Tenants", () => {
   it("explains an empty result and offers to clear filters", async () => {
     listTenants.mockResolvedValue({ total: 0, rows: [] });
     renderAt("/?filter=paid");
-    expect(await screen.findByText("No gyms match")).toBeInTheDocument();
+    expect(await screen.findByText("No businesses match")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /clear filters/i })).toBeInTheDocument();
   });
 
@@ -120,5 +122,32 @@ describe("Tenants", () => {
     listTenants.mockResolvedValue({ total: 1, rows: [{ ...row(1), country: "BH" }] });
     renderAt("/");
     expect((await screen.findAllByText("Bahrain")).length).toBeGreaterThan(0);
+  });
+
+  it("filters by type of business, from the URL and the picker", async () => {
+    renderAt("/?type=trainer");
+    await waitFor(() => expect(listTenants).toHaveBeenCalledWith(expect.objectContaining({ kind: "trainer" })));
+    fireEvent.change(screen.getByLabelText("Type of business"), { target: { value: "gym" } });
+    await waitFor(() => expect(listTenants).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "gym", offset: 0 })));
+  });
+
+  it("shows a trainer's business, its App Store plan and a test purchase", async () => {
+    listTenants.mockResolvedValue({
+      total: 1,
+      rows: [{
+        ...row(1), name: "Coach Hamad", kind: "trainer", access_state: "paid",
+        subscription: {
+          status: "active", plan_tier: "pro", payment_provider: "apple", trial_end: null,
+          current_period_end: "2027-01-03T12:00:00.000Z", app_plan: "trainer_pro", billing_period: "year",
+          is_test: true, cancel_at: null, ends_at: null,
+        },
+      }],
+    });
+    renderAt("/");
+    expect((await screen.findAllByText("Coach Hamad")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Personal trainer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/MTDRB Go Pro · yearly/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Test purchase").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Renews /).length).toBeGreaterThan(0);
   });
 });

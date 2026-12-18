@@ -63,6 +63,25 @@ test.describe("accessibility: dialogs and menus", () => {
     expect(await scan(page)).toEqual([]);
   });
 
+  test("the owner console's dialogs are accessible", async ({ page }) => {
+    const check = async (path: string, opener: RegExp) => {
+      await openPage(page, path);
+      await page.getByRole("button", { name: opener }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAccessibleName(/.+/);
+      await page.waitForTimeout(600);
+      expect(await scan(page), String(opener)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    };
+    await check("/superadmin/tenants", /^invite a gym$/i);
+    // A personal trainer's business with no plan: free access, suspend and delete.
+    await check("/superadmin/tenants/demo-t-11", /^give free access$/i);
+    await check("/superadmin/tenants/demo-t-11", /^suspend business$/i);
+    await check("/superadmin/tenants/demo-t-11", /^delete business$/i);
+  });
+
   test("the whole app can be reached with the keyboard from a fresh page load", async ({ page }) => {
     await openPage(page, "/dashboard");
     // The first Tab stop is a link that skips straight to the page content.

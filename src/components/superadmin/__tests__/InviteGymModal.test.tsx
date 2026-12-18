@@ -40,28 +40,28 @@ describe("InviteGymModal", () => {
     expect(send()).toBeDisabled();
   });
 
-  it("defaults to Pro for 30 days and says when free access ends", () => {
+  it("gives MTDRB Gym free for 30 days by default, with no plan to pick, and says what happens after", () => {
     open();
-    expect(screen.getByLabelText(/^plan$/i)).toHaveValue("pro");
-    expect(screen.getByLabelText(/free access for/i)).toHaveValue("30d");
-    expect(screen.getByText(/free access ends/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^plan$/i)).toBeNull();
+    expect(screen.getByLabelText(/MTDRB Gym free for/i)).toHaveValue("30d");
+    expect(screen.getByText(/free access ends/i)).toHaveTextContent(/subscribes in MTDRB Go/);
   });
 
-  it("offers time-limited access only (no expiry stays on the gym's own dialog)", () => {
+  it("offers time-limited access only (no end date stays on the gym's own dialog)", () => {
     open();
-    const options = Array.from(screen.getByLabelText(/free access for/i).querySelectorAll("option")).map((o) => o.textContent);
+    const options = Array.from(screen.getByLabelText(/MTDRB Gym free for/i).querySelectorAll("option")).map((o) => o.textContent);
     expect(options).toEqual(["14 days", "30 days", "90 days", "1 year"]);
   });
 
   it("sends the invitation with a computed end date, then reports the new gym", async () => {
     const { onDone } = open();
     fillAll();
-    fill(/^plan$/i, "starter");
-    fill(/free access for/i, "90d");
+    fill(/MTDRB Gym free for/i, "90d");
     fireEvent.click(send());
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ tenantId: "t9", userId: "u9", email: "sara@iron.dev" }));
     const args = inviteGym.mock.calls[0][0];
-    expect(args).toMatchObject({ gymName: "Iron Temple", adminEmail: "sara@iron.dev", planTier: "starter", reason: "Founding customer" });
+    // always the full plan, stored as "pro" like an App Store gym
+    expect(args).toMatchObject({ gymName: "Iron Temple", adminEmail: "sara@iron.dev", planTier: "pro", reason: "Founding customer" });
     const days = (Date.parse(args.until) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(89.9);
     expect(days).toBeLessThan(90.1);

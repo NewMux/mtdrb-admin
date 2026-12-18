@@ -95,14 +95,18 @@ export async function fetchGymsByCountry(): Promise<PlatformGymsByCountry> {
 export async function listTenants(
   params: ListTenantsParams = {},
 ): Promise<PlatformTenantList> {
-  const data = await call("platform_list_tenants", {
+  const args: Record<string, unknown> = {
     p_search: params.search?.trim() || null,
     p_filter: params.filter ?? "all",
     p_sort: params.sort ?? "created_desc",
     p_limit: params.limit ?? 25,
     p_offset: params.offset ?? 0,
     p_country: params.country || null,
-  });
+  };
+  // Sent only when chosen, so the list still loads against a database from
+  // before 20261223090000 (which has no p_kind).
+  if (params.kind) args.p_kind = params.kind;
+  const data = await call("platform_list_tenants", args);
   const list = expectObject<PlatformTenantList>(data, "tenant list", ["total", "rows"]);
   if (!Array.isArray(list.rows)) {
     throw new PlatformAdminError("Unexpected response from the server (tenant list).");

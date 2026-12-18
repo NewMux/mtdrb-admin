@@ -180,7 +180,8 @@ export const SmartButton: React.FC<SmartButtonProps> = ({
     secondary:
       "bg-white dark:bg-white/10 hover:bg-gray-50 dark:hover:bg-white/15 border border-black/10 dark:border-white/10 text-gray-900 dark:text-gray-100 shadow-sm",
     success: "bg-green-500 hover:bg-green-600 text-white shadow-sm",
-    warning: "bg-orange-500 hover:bg-orange-600 text-white shadow-sm",
+    // orange-700: white text on orange-500 is only 2.8:1, below WCAG AA's 4.5:1.
+    warning: "bg-orange-700 hover:bg-orange-800 text-white shadow-sm",
     danger: "bg-red-600 hover:bg-red-700 text-white shadow-sm",
     ghost:
       "bg-transparent hover:bg-black/5 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300",

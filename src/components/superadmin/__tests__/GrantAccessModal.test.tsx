@@ -15,7 +15,7 @@ function open(tenant = awaiting) {
   render(<GrantAccessModal isOpen tenant={tenant} onClose={onClose} onDone={onDone} />);
   return { onDone, onClose };
 }
-const submit = () => fireEvent.click(screen.getByRole("button", { name: /grant access|save access/i }));
+const submit = () => fireEvent.click(screen.getByRole("button", { name: /^(give free access|save)$/i }));
 const reason = (v: string) => fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: v } });
 
 beforeEach(() => {
@@ -24,18 +24,34 @@ beforeEach(() => {
 });
 
 describe("GrantAccessModal", () => {
-  it("defaults to Pro for 30 days and requires a reason", async () => {
+  it("defaults to 30 days and requires a reason", async () => {
     open();
-    expect(screen.getByLabelText(/^Pro/)).toBeChecked();
+    expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
     submit();
     expect(await screen.findByText(/short reason/i)).toBeInTheDocument();
     expect(grantAccess).not.toHaveBeenCalled();
   });
 
-  it("labels tiers honestly: Starter and Demo have no Pro features", () => {
+  it("gives the business's whole plan, with no tier to pick", () => {
     open();
-    expect(screen.getAllByText("Active, but no Pro features")).toHaveLength(2);
-    expect(screen.getAllByText("Includes Pro features")).toHaveLength(2);
+    expect(screen.getByRole("dialog", { name: /give free access/i })).toBeInTheDocument();
+    expect(screen.getByText("MTDRB Gym, free")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("names MTDRB Go Pro for a personal trainer", () => {
+    open({ ...awaiting, kind: "trainer" as const });
+    expect(screen.getByText("MTDRB Go Pro, free")).toBeInTheDocument();
+  });
+
+  it("is a change, not a new grant, for a business that already has free access", () => {
+    open({
+      ...awaiting,
+      accessState: "complimentary" as never,
+      subscription: { status: "active", plan_tier: "pro", payment_provider: "manual", trial_end: null, current_period_end: null },
+    });
+    expect(screen.getByRole("dialog", { name: /change free access/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeInTheDocument();
   });
 
   it("grants with a computed end date and the reason, then reports done", async () => {
@@ -50,12 +66,12 @@ describe("GrantAccessModal", () => {
     expect(days).toBeLessThan(30.1);
   });
 
-  it("makes no-expiry deliberate: the gym name must be typed", async () => {
+  it("makes no end date deliberate: the business name must be typed", async () => {
     const { onDone } = open();
-    fireEvent.click(screen.getByRole("button", { name: "No expiry" }));
+    fireEvent.click(screen.getByRole("button", { name: "No end date" }));
     reason("Partner");
     submit();
-    expect(await screen.findByText(/type the gym name to confirm access/i)).toBeInTheDocument();
+    expect(await screen.findByText(/type the business name to confirm access/i)).toBeInTheDocument();
     expect(grantAccess).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByPlaceholderText("Iron Temple"), { target: { value: "iron temple" } });
@@ -90,5 +106,15 @@ describe("GrantAccessModal", () => {
       subscription: { status: "cancelled", plan_tier: "pro", payment_provider: "paddle", trial_end: null, current_period_end: null },
     });
     expect(screen.getByText(/cancelled in Paddle first/i)).toBeInTheDocument();
+  });
+
+  it("says a lapsed App Store business that subscribes again takes over from free access", () => {
+    open({
+      ...awaiting,
+      kind: "trainer" as const,
+      accessState: "inactive" as never,
+      subscription: { status: "expired", plan_tier: "pro", payment_provider: "apple", trial_end: null, current_period_end: null },
+    });
+    expect(screen.getByText(/App Store plan takes over from this free access/i)).toBeInTheDocument();
   });
 });

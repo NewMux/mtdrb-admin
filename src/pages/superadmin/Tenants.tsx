@@ -4,34 +4,28 @@ import { FiSearch, FiUsers } from "react-icons/fi";
 import { EmptyState, SmartButton, SmartLoading } from "../../components/ui";
 import AccessStateBadge from "../../components/superadmin/AccessStateBadge";
 import InviteGymModal from "../../components/superadmin/InviteGymModal";
+import KindBadge, { TestPurchaseBadge } from "../../components/superadmin/KindBadge";
 import { fetchGymsByCountry, listTenants } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import type { PlatformTenantRow } from "../../types/platformAdmin";
 import {
+  KIND_FILTERS,
   TENANT_FILTERS,
   TENANT_PAGE_SIZE,
   TENANT_SORTS,
-  describeSource,
   formatDate,
   countryName,
-  formatRelativeDays,
   parseTenantListQuery,
+  planLabel,
+  renewalLabel,
   serializeTenantListQuery,
-  tierLabel,
   type TenantListQuery,
 } from "../../utils/platformAdmin";
 
-function planAndSource(row: PlatformTenantRow): string {
-  if (!row.subscription) return "—";
-  return `${tierLabel(row.subscription.plan_tier)} · ${describeSource(row.subscription.payment_provider)}`;
-}
-
-function accessEnds(row: PlatformTenantRow): string {
-  const end = row.subscription?.current_period_end;
-  if (!row.subscription) return "—";
-  if (!end) return row.access_state === "complimentary" ? "No expiry" : "—";
-  return `${formatDate(end)} (${formatRelativeDays(end)})`;
-}
+const plan = (row: PlatformTenantRow) => planLabel(row.subscription, row.kind);
+const renewal = (row: PlatformTenantRow) => renewalLabel(row.subscription, row.access_state);
+const people = (row: PlatformTenantRow) =>
+  `${row.members} ${row.kind === "trainer" ? (row.members === 1 ? "client" : "clients") : row.members === 1 ? "member" : "members"}`;
 
 export default function Tenants() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -62,10 +56,11 @@ export default function Tenants() {
         filter: query.filter,
         sort: query.sort,
         country: query.country,
+        kind: query.kind,
         limit: TENANT_PAGE_SIZE,
         offset: (query.page - 1) * TENANT_PAGE_SIZE,
       }),
-    [query.q, query.filter, query.sort, query.country, query.page],
+    [query.q, query.filter, query.sort, query.country, query.kind, query.page],
   );
 
   // The country choices come from the report; if it fails the filter simply
@@ -86,8 +81,10 @@ export default function Tenants() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="text-start">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Gyms</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">Every gym on the platform and its access.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Businesses</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Every gym and personal trainer on MTDRB, and how each one has access.
+          </p>
         </div>
         <SmartButton size="sm" onClick={() => setInviteOpen(true)}>
           Invite a gym
@@ -99,7 +96,7 @@ export default function Tenants() {
           <div className="relative flex-1">
             <FiSearch className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" aria-hidden="true" />
             <label htmlFor="tenant-search" className="sr-only">
-              Search gyms or admin emails
+              Search businesses or admin emails
             </label>
             <input
               id="tenant-search"
@@ -107,10 +104,25 @@ export default function Tenants() {
               value={searchInput}
               maxLength={100}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by gym name or admin email"
+              placeholder="Search by business name or admin email"
               className="w-full rounded-lg border border-gray-300 bg-white py-2 ps-9 pe-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
             />
           </div>
+          <label htmlFor="tenant-kind" className="sr-only">
+            Type of business
+          </label>
+          <select
+            id="tenant-kind"
+            value={query.kind}
+            onChange={(e) => update({ kind: e.target.value as TenantListQuery["kind"], page: 1 })}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+          >
+            {KIND_FILTERS.map((k) => (
+              <option key={k.value || "all"} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
           <label htmlFor="tenant-country" className="sr-only">
             Country
           </label>
@@ -173,15 +185,15 @@ export default function Tenants() {
       )}
 
       {!data && loading ? (
-        <SmartLoading message="Loading gyms…" />
+        <SmartLoading message="Loading businesses…" />
       ) : rows.length === 0 && !error ? (
         <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
           <EmptyState
             icon={<FiUsers />}
-            title="No gyms match"
+            title="No businesses match"
             description={query.page > 1 ? "There is nothing on this page." : "Try a different search or filter."}
             action={
-              <SmartButton variant="secondary" size="sm" onClick={() => update({ q: "", filter: "all", country: "", page: 1 })}>
+              <SmartButton variant="secondary" size="sm" onClick={() => update({ q: "", filter: "all", country: "", kind: "", page: 1 })}>
                 Clear filters
               </SmartButton>
             }
@@ -194,12 +206,13 @@ export default function Tenants() {
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">Gym</th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">Business</th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">Type</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">Country</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">Access</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">Plan · source</th>
-                  <th scope="col" className="px-4 py-3 text-start font-medium">Access ends</th>
-                  <th scope="col" className="px-4 py-3 text-end font-medium">Members</th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">Plan</th>
+                  <th scope="col" className="px-4 py-3 text-start font-medium">Renews or ends</th>
+                  <th scope="col" className="px-4 py-3 text-end font-medium">Members or clients</th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">Signed up</th>
                 </tr>
               </thead>
@@ -214,19 +227,25 @@ export default function Tenants() {
                         {row.admin_email ?? "no admin email"}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      <KindBadge kind={row.kind} />
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">
                       {row.country ? countryName(row.country) : "—"}
                     </td>
                     <td className="px-4 py-3">
-                      <AccessStateBadge state={row.access_state} />
-                      {row.suspended && (
-                        <span className="ms-2 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-300">
-                          Suspended
-                        </span>
-                      )}
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <AccessStateBadge state={row.access_state} />
+                        {row.subscription?.is_test && <TestPurchaseBadge />}
+                        {row.suspended && (
+                          <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-300">
+                            Suspended
+                          </span>
+                        )}
+                      </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{planAndSource(row)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{accessEnds(row)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{plan(row)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{renewal(row)}</td>
                     <td className="px-4 py-3 text-end tabular-nums text-gray-700 dark:text-gray-300">{row.members}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{formatDate(row.created_at)}</td>
                   </tr>
@@ -243,21 +262,25 @@ export default function Tenants() {
                   <Link to={`/superadmin/tenants/${row.id}`} className="min-w-0 truncate font-medium text-gray-900 dark:text-gray-100">
                     {row.name}
                   </Link>
-                  <span className="flex flex-shrink-0 items-center">
+                  <span className="flex flex-shrink-0 items-center gap-1.5">
                     <AccessStateBadge state={row.access_state} />
                     {row.suspended && (
-                      <span className="ms-2 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-300">
-                          Suspended
-                        </span>
+                      <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-300">
+                        Suspended
+                      </span>
                     )}
                   </span>
                 </div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <KindBadge kind={row.kind} />
+                  {row.subscription?.is_test && <TestPurchaseBadge />}
+                </div>
                 <p className="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
                   {row.admin_email ?? "no admin email"}
-                  {row.country ? ` · ${countryName(row.country)}` : ""}
+                  {row.country ? ` · ${countryName(row.country)}` : ""} · {people(row)}
                 </p>
                 <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
-                  {row.subscription ? `${planAndSource(row)} · ${accessEnds(row)}` : "No subscription yet"}
+                  {row.subscription ? `${plan(row)} · ${renewal(row)}` : "No plan yet"}
                 </p>
               </li>
             ))}

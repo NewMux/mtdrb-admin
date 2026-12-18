@@ -2,13 +2,16 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { SmartButton, UnifiedModal } from "../ui";
 import { grantAccess } from "../../api/platformAdmin";
-import type { AccessState, PlanTier, SubscriptionSummary } from "../../types/platformAdmin";
+import type { AccessState, BusinessKind, SubscriptionSummary } from "../../types/platformAdmin";
 import {
   GRANT_DURATIONS,
-  PLAN_TIER_OPTIONS,
+  GRANT_PLAN_TIER,
+  businessKind,
+  businessNoun,
   computeGrantUntil,
   formatDate,
   hasPaddleHistory,
+  planName,
   validateGrantInput,
   type GrantDurationKey,
   type GrantErrors,
@@ -17,6 +20,8 @@ import {
 export interface GrantTarget {
   id: string;
   name: string;
+  /** Gym or personal trainer; missing from an older database (a gym). */
+  kind?: BusinessKind;
   subscription: SubscriptionSummary | null;
   accessState: AccessState;
 }
@@ -33,14 +38,18 @@ const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
 
 /**
- * Grants complimentary access (a manual subscription row). The database does
- * the real checking - this dialog only helps the owner choose deliberately:
- * only Pro/Enterprise unlock Pro features, "no expiry" needs a typed
- * confirmation, and a gym with Paddle history gets a warning.
+ * Gives a business free access: its full plan (MTDRB Gym, or MTDRB Go Pro for a
+ * trainer) as a manual subscription row, until a date or with no end date.
+ * Businesses normally subscribe themselves in MTDRB Go; this is the exception
+ * (a launch partner, a demo account for App Review). The database does the real
+ * checking - it refuses a business that is paying through the App Store or
+ * Paddle - and this dialog helps the owner choose deliberately: "no end date"
+ * needs the name typed, and a business with Paddle history gets a warning.
  */
 export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: GrantAccessModalProps) {
   const isChange = tenant.accessState === "complimentary";
-  const [tier, setTier] = useState<PlanTier>("pro");
+  const kind = businessKind(tenant.kind);
+  const noun = businessNoun(kind);
   const [durationKey, setDurationKey] = useState<GrantDurationKey>("30d");
   const [customDate, setCustomDate] = useState("");
   const [reason, setReason] = useState("");
@@ -51,15 +60,13 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
 
   useEffect(() => {
     if (!isOpen) return;
-    const current = tenant.subscription?.plan_tier;
-    setTier(isChange && PLAN_TIER_OPTIONS.some((o) => o.value === current) ? (current as PlanTier) : "pro");
     setDurationKey("30d");
     setCustomDate("");
     setReason("");
     setConfirmName("");
     setErrors({});
     setServerError(null);
-  }, [isOpen, tenant.id, tenant.subscription?.plan_tier, isChange]);
+  }, [isOpen, tenant.id]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -77,13 +84,15 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
     setSaving(true);
     setServerError(null);
     try {
-      await grantAccess({ tenantId: tenant.id, planTier: tier, until, reason });
+      await grantAccess({ tenantId: tenant.id, planTier: GRANT_PLAN_TIER, until, reason });
       toast.success(
-        until ? `${tenant.name} now has access until ${formatDate(until)}` : `${tenant.name} now has access with no expiry`,
+        until
+          ? `${tenant.name} has free access until ${formatDate(until)}`
+          : `${tenant.name} has free access with no end date`,
       );
       onDone();
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : "Could not grant access.");
+      setServerError(err instanceof Error ? err.message : "Could not give free access.");
     } finally {
       setSaving(false);
     }
@@ -93,7 +102,7 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
     <UnifiedModal
       isOpen={isOpen}
       onClose={onClose}
-      title={isChange ? "Change complimentary access" : "Activate gym"}
+      title={isChange ? "Change free access" : "Give free access"}
       subtitle={tenant.name}
       slideFrom="center"
       maxWidth="lg"
@@ -103,52 +112,38 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
             Cancel
           </SmartButton>
           <SmartButton type="submit" form="grant-access-form" loading={saving}>
-            {isChange ? "Save access" : "Grant access"}
+            {isChange ? "Save" : "Give free access"}
           </SmartButton>
         </div>
       }
     >
       <form id="grant-access-form" onSubmit={submit} noValidate className="space-y-5 text-start">
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+          <p className="font-medium text-gray-900 dark:text-gray-100">{planName(kind)}, free</p>
+          <p className="mt-1">
+            {kind === "trainer"
+              ? "Everything MTDRB Go Pro includes: clients, sessions, packages, payments and the marketplace listing."
+              : "Everything MTDRB Gym includes: every location and analytics."}{" "}
+            Nothing is charged, and it is not an App Store subscription. Businesses normally subscribe themselves in
+            MTDRB Go; use this for exceptions, such as a launch partner or a demo account for App Review.
+          </p>
+        </div>
+
         {hasPaddleHistory(tenant.subscription) && (
           <p className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-200">
-            This gym has a Paddle subscription on record. Make sure it is cancelled in Paddle first — a
-            late or retried Paddle event can overwrite a manual grant.
+            This gym has a Paddle subscription on record (from before the App Store). Make sure it is cancelled in
+            Paddle first: a late or retried Paddle event can overwrite free access.
+          </p>
+        )}
+        {tenant.subscription?.payment_provider === "apple" && (
+          <p className="rounded-lg bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800 p-3 text-sm text-sky-800 dark:text-sky-200">
+            This {noun} had an App Store subscription. If they subscribe again in MTDRB Go, the App Store plan takes
+            over from this free access.
           </p>
         )}
 
         <fieldset>
-          <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">Plan</legend>
-          <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {PLAN_TIER_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${
-                  tier === option.value
-                    ? "border-sky-500 bg-sky-50 dark:bg-sky-900/20"
-                    : "border-gray-200 dark:border-gray-700"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="plan-tier"
-                  value={option.value}
-                  checked={tier === option.value}
-                  onChange={() => setTier(option.value)}
-                  className="mt-1"
-                />
-                <span>
-                  <span className="block font-medium text-gray-900 dark:text-gray-100">{option.label}</span>
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    {option.proFeatures ? "Includes Pro features" : "Active, but no Pro features"}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">Access lasts</legend>
+          <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">Free access lasts</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {GRANT_DURATIONS.map((d) => (
               <button
@@ -183,10 +178,10 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
           {durationKey === "none" && (
             <div className="mt-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3">
               <p className="text-sm text-red-800 dark:text-red-200">
-                This gym keeps access until you revoke it. Type the gym name to confirm.
+                This {noun} keeps free access until you end it. Type its name to confirm.
               </p>
               <label htmlFor="grant-confirm-name" className="sr-only">
-                Gym name
+                Business name
               </label>
               <input
                 id="grant-confirm-name"
@@ -212,7 +207,7 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
 
         <div>
           <label htmlFor="grant-reason" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea
             id="grant-reason"
@@ -220,7 +215,7 @@ export default function GrantAccessModal({ isOpen, onClose, onDone, tenant }: Gr
             onChange={(e) => setReason(e.target.value)}
             rows={2}
             maxLength={500}
-            placeholder="e.g. Founding customer — free for 90 days"
+            placeholder="e.g. Launch partner: free for 90 days"
             className={inputClass}
           />
           {errors.reason && (

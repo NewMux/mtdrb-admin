@@ -18,7 +18,10 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard/settings?tab=team", name: "Settings: team" },
   { path: "/dashboard/settings?tab=marketplace", name: "Settings: marketplace" },
   { path: "/superadmin", name: "Owner console" },
-  { path: "/superadmin/tenants", name: "Owner console: gyms" },
+  { path: "/superadmin/tenants", name: "Owner console: businesses" },
+  { path: "/superadmin/tenants/demo-t-8", name: "Owner console: App Store gym" },
+  { path: "/superadmin/tenants/demo-t-9", name: "Owner console: personal trainer" },
+  { path: "/superadmin/tenants/demo-t-4", name: "Owner console: Paddle gym" },
 ];
 
 export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [

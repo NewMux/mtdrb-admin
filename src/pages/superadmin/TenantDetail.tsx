@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { FiArrowLeft, FiCopy } from "react-icons/fi";
 import { SmartButton, SmartLoading } from "../../components/ui";
 import AccessStateBadge from "../../components/superadmin/AccessStateBadge";
+import KindBadge, { TestPurchaseBadge } from "../../components/superadmin/KindBadge";
 import AddNoteForm from "../../components/superadmin/AddNoteForm";
 import AuditList from "../../components/superadmin/AuditList";
 import ChangeRoleModal from "../../components/superadmin/ChangeRoleModal";
@@ -23,6 +24,8 @@ import {
 import type { PlatformStaffMember } from "../../types/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import {
+  businessKind,
+  businessNoun,
   describeSource,
   formatDate,
   formatDateTime,
@@ -30,7 +33,8 @@ import {
   isAppStoreManaged,
   isPaddleManaged,
   isProTier,
-  tierLabel,
+  planLabel,
+  renewalLabel,
 } from "../../utils/platformAdmin";
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -67,26 +71,47 @@ export default function TenantDetail() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   const stale = data && data.tenant.id !== tenantId;
-  if ((!data || stale) && loading) return <SmartLoading message="Loading gym…" />;
+  if ((!data || stale) && loading) return <SmartLoading message="Loading business…" />;
 
   if (!data || stale) {
     return (
       <div className="space-y-3 text-start">
         <Link to="/superadmin/tenants" className="text-sm text-sky-600 hover:underline dark:text-sky-400">
-          ← Back to gyms
+          ← Back to businesses
         </Link>
         <p className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" role="alert">
-          {error ?? "Gym not found."}
+          {error ?? "Business not found."}
         </p>
       </div>
     );
   }
 
   const { tenant, subscription, access_state: state, usage } = data;
+  const kind = businessKind(tenant.kind);
+  const noun = businessNoun(kind);
+  const isTrainer = kind === "trainer";
   const paddleManaged = isPaddleManaged(subscription, state);
   const appStoreManaged = isAppStoreManaged(subscription, state);
   const hasAccess = state === "paid" || state === "complimentary" || state === "trialing" || state === "past_due";
-  const target = { id: tenant.id, name: tenant.name, subscription, accessState: state };
+  const target = { id: tenant.id, name: tenant.name, kind, subscription, accessState: state };
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const people = isTrainer ? count(usage.members, "client", "clients") : count(usage.members, "member", "members");
+  const sessions = isTrainer ? count(usage.classes, "session", "sessions") : count(usage.classes, "class", "classes");
+  const referenceLabel =
+    subscription?.payment_provider === "apple"
+      ? "RevenueCat customer"
+      : subscription?.payment_provider === "paddle"
+        ? "Paddle subscription"
+        : "Reference";
+  const renewalText = renewalLabel(subscription, state);
+  const renewalDate =
+    subscription?.payment_provider === "manual"
+      ? subscription.current_period_end
+      : (subscription?.ends_at ?? subscription?.cancel_at ?? subscription?.current_period_end ?? null);
+  const renewal =
+    renewalDate && (renewalText.startsWith("Renews") || renewalText.startsWith("Ends"))
+      ? `${renewalText} (${formatRelativeDays(renewalDate)})`
+      : renewalText;
   const suspension = data.suspension;
   const hasPlatformAdmin = data.staff.some((s) => s.is_platform_admin);
 
@@ -110,11 +135,14 @@ export default function TenantDetail() {
     <div className="space-y-6">
       <div className="text-start">
         <Link to="/superadmin/tenants" className="inline-flex items-center gap-1 text-sm text-sky-600 hover:underline dark:text-sky-400">
-          <FiArrowLeft className="h-4 w-4" aria-hidden="true" /> Gyms
+          <FiArrowLeft className="h-4 w-4" aria-hidden="true" /> Businesses
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-bold text-gray-900 dark:text-white">{tenant.name}</h1>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-2xl font-bold text-gray-900 dark:text-white">{tenant.name}</h1>
+              <KindBadge kind={kind} />
+            </div>
             <p className="text-sm text-gray-500 dark:text-gray-400">Signed up {formatDate(tenant.created_at)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -124,30 +152,31 @@ export default function TenantDetail() {
               </span>
             )}
             <AccessStateBadge state={state} />
+            {subscription?.is_test && <TestPurchaseBadge />}
             {!paddleManaged && !appStoreManaged && (
               <SmartButton size="sm" onClick={() => setDialog({ kind: "grant" })}>
-                {state === "complimentary" ? "Change access" : state === "awaiting_activation" ? "Activate" : "Grant access"}
+                {state === "complimentary" ? "Change free access" : "Give free access"}
               </SmartButton>
             )}
             {state === "complimentary" && (
               <SmartButton size="sm" variant="danger" onClick={() => setDialog({ kind: "revoke" })}>
-                Revoke access
+                End free access
               </SmartButton>
             )}
             {suspension ? (
               <SmartButton size="sm" variant="secondary" onClick={() => setDialog({ kind: "unsuspend" })}>
-                Unsuspend gym
+                Unsuspend {noun}
               </SmartButton>
             ) : (
               !hasPlatformAdmin && (
                 <SmartButton size="sm" variant="warning" onClick={() => setDialog({ kind: "suspend" })}>
-                  Suspend gym
+                  Suspend {noun}
                 </SmartButton>
               )
             )}
             {!hasPlatformAdmin && (
               <SmartButton size="sm" variant="danger" onClick={() => setDialog({ kind: "deleteGym" })}>
-                Delete gym
+                Delete {noun}
               </SmartButton>
             )}
           </div>
@@ -159,17 +188,20 @@ export default function TenantDetail() {
         )}
         {hasPlatformAdmin && (
           <p className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-            This gym includes a platform admin, so it can’t be suspended or deleted here.
+            This {noun} includes a platform admin, so it can’t be suspended or deleted here.
           </p>
         )}
         {paddleManaged && (
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
-            This gym is billed through Paddle, so access can’t be changed here. Change or cancel the subscription in Paddle.
+            This gym is still billed through Paddle (from before the App Store), so access can’t be changed here.
+            Change or cancel the subscription in Paddle.
           </p>
         )}
         {appStoreManaged && (
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
-            This business pays through the App Store (MTDRB Go), so access can’t be changed here. Only the person who subscribed can cancel it, in their Apple ID settings; refunds go through Apple.
+            This {noun} pays through the App Store (MTDRB Go), so access can’t be changed here. Only the person who
+            subscribed can cancel it, in their Apple ID settings; refunds go through Apple.
+            {subscription?.is_test && " This one is a test purchase (TestFlight or App Review): no real money."}
           </p>
         )}
         {error && (
@@ -180,34 +212,47 @@ export default function TenantDetail() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Subscription">
+        <Card title="Plan">
           {subscription ? (
             <dl className="divide-y divide-gray-100 dark:divide-gray-700">
-              <Row label="Stored status">{subscription.status}</Row>
-              <Row label="Plan">{tierLabel(subscription.plan_tier)}</Row>
-              <Row label="Pro features">{hasAccess && isProTier(subscription.plan_tier) ? "Yes" : "No"}</Row>
-              <Row label="Source">{describeSource(subscription.payment_provider)}</Row>
+              <Row label="Plan">
+                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  {planLabel(subscription, kind)}
+                  {subscription.is_test && <TestPurchaseBadge />}
+                </span>
+              </Row>
+              <Row label="Paid through">{describeSource(subscription.payment_provider)}</Row>
+              <Row label="Renews or ends">{renewal}</Row>
+              {subscription.cancel_at && subscription.payment_provider !== "manual" && (
+                <Row label="Renewal">Turned off by the subscriber</Row>
+              )}
+              {state === "past_due" && subscription.grace_until && (
+                <Row label="Grace period until">{formatDate(subscription.grace_until)}</Row>
+              )}
+              <Row label="Analytics">{hasAccess && isProTier(subscription.plan_tier) ? "Included" : "Not included"}</Row>
               {subscription.payment_provider === "paddle" && subscription.amount != null && (
                 <Row label="Billed">
                   {subscription.amount} {subscription.currency}
                 </Row>
               )}
-              <Row label="Access ends">
-                {subscription.current_period_end
-                  ? `${formatDate(subscription.current_period_end)} (${formatRelativeDays(subscription.current_period_end)})`
-                  : state === "complimentary"
-                    ? "No expiry"
-                    : "—"}
-              </Row>
+              {subscription.payment_provider === "paddle" && (subscription.extra_locations ?? 0) > 0 && (
+                <Row label="Extra locations">{subscription.extra_locations}</Row>
+              )}
+              {subscription.payment_provider === "apple" && subscription.product_id && (
+                <Row label="App Store product">
+                  <code className="break-all text-xs">{subscription.product_id}</code>
+                </Row>
+              )}
               {subscription.trial_end && <Row label="Trial ends">{formatDate(subscription.trial_end)}</Row>}
+              <Row label="Stored status">{subscription.status}</Row>
               {subscription.payment_reference && (
-                <Row label="Paddle subscription">
+                <Row label={referenceLabel}>
                   <span className="inline-flex items-center gap-2">
                     <code className="break-all text-xs">{subscription.payment_reference}</code>
                     <button
                       type="button"
                       onClick={() => void copy(subscription.payment_reference as string)}
-                      aria-label="Copy Paddle subscription id"
+                      aria-label={`Copy ${referenceLabel}`}
                       className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
                     >
                       <FiCopy className="h-4 w-4" aria-hidden="true" />
@@ -218,26 +263,28 @@ export default function TenantDetail() {
             </dl>
           ) : (
             <p className="text-sm text-gray-600 dark:text-gray-400 text-start">
-              No subscription yet. This gym signed up but hasn’t been activated.
+              No plan yet. This {noun} signed up but hasn’t subscribed in MTDRB Go.
             </p>
           )}
         </Card>
 
         <Card title="Usage">
           <dl className="divide-y divide-gray-100 dark:divide-gray-700">
-            <Row label="Members">
+            <Row label={isTrainer ? "Clients" : "Members"}>
               {usage.members} ({usage.active_members} active)
             </Row>
-            <Row label="Trainers">{usage.trainers}</Row>
-            <Row label="Branches">{usage.branches}</Row>
-            <Row label="Classes">{usage.classes}</Row>
+            {!isTrainer && <Row label="Trainers">{usage.trainers}</Row>}
+            {!isTrainer && <Row label="Branches">{usage.branches}</Row>}
+            <Row label={isTrainer ? "Sessions" : "Classes"}>{usage.classes}</Row>
             <Row label="Last activity">{usage.last_activity_at ? formatDateTime(usage.last_activity_at) : "None yet"}</Row>
           </dl>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-start">Counts only — member details are never shown here.</p>
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 text-start">
+            Counts only: {isTrainer ? "client" : "member"} details are never shown here.
+          </p>
         </Card>
       </div>
 
-      <Card title="Staff">
+      <Card title={isTrainer ? "Account" : "Staff"}>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
@@ -310,17 +357,25 @@ export default function TenantDetail() {
           isOpen
           onClose={closeDialog}
           onDone={done}
-          title="Suspend gym"
+          title={`Suspend ${noun}`}
           subtitle={tenant.name}
           variant="warning"
-          confirmLabel="Suspend gym"
+          confirmLabel={`Suspend ${noun}`}
           successMessage={`${tenant.name} suspended`}
           description={
-            <p>
-              Everyone who belongs only to this gym is signed out and blocked from signing in. Their data is kept, and
-              you can unsuspend at any time. People who also belong to another gym are not affected. Someone already
-              signed in can keep working until their current session expires, which is at most an hour.
-            </p>
+            <div className="space-y-2">
+              <p>
+                Everyone who belongs only to this {noun} is signed out and blocked from signing in. Their data is kept,
+                and you can unsuspend at any time. People who also belong to another business are not affected. Someone
+                already signed in can keep working until their current session expires, which is at most an hour.
+              </p>
+              {appStoreManaged && (
+                <p>
+                  Suspending doesn’t stop Apple billing them: only the person who subscribed can cancel, in their Apple
+                  ID settings.
+                </p>
+              )}
+            </div>
           }
           action={({ reason }) => suspendGym(tenant.id, reason)}
         />
@@ -332,9 +387,9 @@ export default function TenantDetail() {
           isOpen
           onClose={closeDialog}
           onDone={done}
-          title="Unsuspend gym"
+          title={`Unsuspend ${noun}`}
           subtitle={tenant.name}
-          confirmLabel="Unsuspend gym"
+          confirmLabel={`Unsuspend ${noun}`}
           successMessage={`${tenant.name} is active again`}
           description={
             <p>
@@ -351,28 +406,30 @@ export default function TenantDetail() {
           isOpen
           onClose={closeDialog}
           onDone={() => navigate("/superadmin/tenants")}
-          title="Delete gym"
+          title={`Delete ${noun}`}
           subtitle={tenant.name}
           variant="danger"
-          confirmLabel="Delete gym permanently"
+          confirmLabel={`Delete ${noun} permanently`}
           successMessage={`${tenant.name} deleted`}
           confirmText={tenant.name}
           caseSensitive
           option={{
-            label: "Also delete the accounts of people who belong only to this gym",
-            hint: "Leave this off to keep their accounts; they simply won’t have a gym any more.",
+            label: `Also delete the accounts of people who belong only to this ${noun}`,
+            hint: "Leave this off to keep their accounts; they simply won’t belong to a business any more.",
           }}
           description={
             <div className="space-y-2">
               <p className="font-medium text-red-700 dark:text-red-300">This can’t be undone.</p>
               <p>
-                It permanently deletes the gym with its {usage.members} member{usage.members === 1 ? "" : "s"},{" "}
-                {usage.trainers} trainer{usage.trainers === 1 ? "" : "s"}, {usage.classes} class
-                {usage.classes === 1 ? "" : "es"}, invoices, expenses and POS records. Files uploaded to storage are
-                not removed.
+                It permanently deletes the {noun} with its {people}
+                {isTrainer ? "" : `, ${count(usage.trainers, "trainer", "trainers")}`}, {sessions}, invoices, expenses
+                and POS records. Files uploaded to storage are not removed.
               </p>
               {paddleManaged && (
-                <p>This gym is billed through Paddle. Cancel its subscription there first, or the delete will be refused.</p>
+                <p>
+                  This gym is still billed through Paddle. Cancel its subscription there first, or the delete will be
+                  refused.
+                </p>
               )}
               {appStoreManaged && (
                 <p>
@@ -471,9 +528,9 @@ export default function TenantDetail() {
             <div className="space-y-2">
               <p className="font-medium text-red-700 dark:text-red-300">This can’t be undone.</p>
               <p>
-                It deletes their account. Tasks, sales, returns and stock records they created are handed to this gym’s
-                longest-standing other admin. If they are the gym’s only admin, promote someone else first, or delete
-                the gym.
+                It deletes their account. Tasks, sales, returns and stock records they created are handed to this{" "}
+                {noun}’s longest-standing other admin. If they are its only admin, promote someone else first, or
+                delete the {noun}.
               </p>
             </div>
           }

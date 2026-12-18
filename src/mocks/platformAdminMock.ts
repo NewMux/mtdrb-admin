@@ -20,11 +20,24 @@ interface MockSubscription {
   current_period_end: string | null;
   /** While status is past_due: access continues until this time. */
   grace_until?: string | null;
+  /** App Store rows: what apple-subscription-sync keeps in metadata. */
+  app_plan?: "gym" | "trainer_pro";
+  billing_period?: "month" | "year";
+  /** Bought in Apple's sandbox (TestFlight, App Review). */
+  sandbox?: boolean;
+  product_id?: string;
+  /** Renewal turned off: access ends then. */
+  cancel_at?: string | null;
+  /** Legacy Paddle gyms only. */
+  extra_locations?: number;
 }
 
 interface MockTenant {
   id: string;
   name: string;
+  kind: "gym" | "trainer";
+  /** The country chosen in setup, or null. */
+  country: string | null;
   created_at: string;
   admin_email: string;
   admin_last_sign_in: string | null;
@@ -63,29 +76,58 @@ const paddleSub = (tier: string, amount: number, periodDays: number): MockSubscr
   current_period_end: ahead(periodDays),
 });
 
+const appleSub = (
+  plan: "gym" | "trainer_pro",
+  period: "month" | "year",
+  periodDays: number,
+  extra: Partial<MockSubscription> = {},
+): MockSubscription => ({
+  status: "active",
+  // apple-subscription-sync always writes "pro" (analytics included)
+  plan_tier: "pro",
+  payment_provider: "apple",
+  payment_reference: `revenuecat:demo-${plan}-${period}-${periodDays}`,
+  amount: plan === "gym" ? 24.99 : period === "year" ? 8.333 : 9.99,
+  currency: "USD",
+  trial_end: null,
+  current_period_end: ahead(periodDays),
+  app_plan: plan,
+  billing_period: period,
+  sandbox: false,
+  product_id: plan === "gym" ? "mtdrb_gym_month" : period === "year" ? "mtdrb_go_pro_annual" : "mtdrb_go_pro_month",
+  cancel_at: null,
+  ...extra,
+});
+
+// MTDRB Go customers, their tracker subscriptions and communities: counts only,
+// as platform_overview returns them.
+const CUSTOMERS = { accounts: 128, new_7d: 9, new_30d: 31, linked: 47 };
+const TRACKING = { active: 23, test: 2, lapsed: 3 };
+const COMMUNITIES = { total: 6, open_reports: 1 };
+
 const tenants: MockTenant[] = [
   {
-    id: "demo-t-1", name: "Iron Temple Fitness", created_at: ago(1), admin_email: "sara@irontemple.example",
+    id: "demo-t-1", name: "Iron Temple Fitness", kind: "gym", country: "BH", created_at: ago(1), admin_email: "sara@irontemple.example",
     admin_last_sign_in: ago(0), sub: null, members: 12, trainers: 2, branches: 1, classes: 4, last_activity_at: ago(0),
   },
   {
-    id: "demo-t-2", name: "Desert Rose Studio", created_at: ago(3), admin_email: "layla@desertrose.example",
+    id: "demo-t-2", name: "Desert Rose Studio", kind: "gym", country: "AE", created_at: ago(3), admin_email: "layla@desertrose.example",
     admin_last_sign_in: ago(1), sub: null, members: 0, trainers: 0, branches: 1, classes: 0, last_activity_at: null,
   },
   {
-    id: "demo-t-3", name: "My Gym", created_at: ago(9), admin_email: "test123@mailinator.example",
+    id: "demo-t-3", name: "My Gym", kind: "gym", country: null, created_at: ago(9), admin_email: "test123@mailinator.example",
     admin_last_sign_in: null, sub: null, members: 0, trainers: 0, branches: 0, classes: 0, last_activity_at: null,
   },
   {
-    id: "demo-t-4", name: "Pulse Athletics", created_at: ago(40), admin_email: "omar@pulse.example",
-    admin_last_sign_in: ago(0), sub: paddleSub("pro", 130, 18), members: 248, trainers: 9, branches: 3, classes: 52, last_activity_at: ago(0),
+    id: "demo-t-4", name: "Pulse Athletics", kind: "gym", country: "BH", created_at: ago(40), admin_email: "omar@pulse.example",
+    admin_last_sign_in: ago(0), sub: { ...paddleSub("pro", 130, 18), extra_locations: 2 }, members: 248, trainers: 9, branches: 3, classes: 52, last_activity_at: ago(0),
   },
   {
-    id: "demo-t-5", name: "Oasis Wellness Club", created_at: ago(65), admin_email: "noor@oasis.example",
+    id: "demo-t-5", name: "Oasis Wellness Club", kind: "gym", country: "KW", created_at: ago(65), admin_email: "noor@oasis.example",
     admin_last_sign_in: ago(2), sub: paddleSub("starter", 80, 6), members: 91, trainers: 4, branches: 1, classes: 18, last_activity_at: ago(1),
   },
   {
-    id: "demo-t-6", name: "Founders Box (comp)", created_at: ago(30), admin_email: "founder@box.example",
+    id: "demo-t-6", name: "Founders Box (comp)", kind: "gym", country: "BH", created_at: ago(30), admin_email: "founder@box.example",
     admin_last_sign_in: ago(4), members: 33, trainers: 3, branches: 1, classes: 11, last_activity_at: ago(3),
     sub: {
       status: "active", plan_tier: "pro", payment_provider: "manual", payment_reference: null, amount: 0,
@@ -93,9 +135,33 @@ const tenants: MockTenant[] = [
     },
   },
   {
-    id: "demo-t-7", name: "Harbor CrossFit", created_at: ago(120), admin_email: "sam@harbor.example",
+    id: "demo-t-7", name: "Harbor CrossFit", kind: "gym", country: "SA", created_at: ago(120), admin_email: "sam@harbor.example",
     admin_last_sign_in: ago(30), members: 60, trainers: 5, branches: 1, classes: 20, last_activity_at: ago(28),
     sub: { ...paddleSub("pro", 130, -20), status: "cancelled" },
+  },
+  {
+    id: "demo-t-8", name: "Al Noor Fitness", kind: "gym", country: "BH", created_at: ago(14), admin_email: "huda@alnoor.example",
+    admin_last_sign_in: ago(0), sub: appleSub("gym", "month", 21), members: 140, trainers: 6, branches: 2, classes: 30,
+    last_activity_at: ago(0),
+  },
+  {
+    id: "demo-t-9", name: "Coach Hamad", kind: "trainer", country: "KW", created_at: ago(50), admin_email: "hamad@coach.example",
+    admin_last_sign_in: ago(1), sub: appleSub("trainer_pro", "year", 9, { cancel_at: ahead(9) }), members: 18, trainers: 1,
+    branches: 1, classes: 64, last_activity_at: ago(1),
+  },
+  {
+    id: "demo-t-10", name: "Reem Fit Coaching", kind: "trainer", country: "AE", created_at: ago(5), admin_email: "reem@reemfit.example",
+    admin_last_sign_in: ago(0), sub: appleSub("trainer_pro", "month", 25, { sandbox: true }), members: 4, trainers: 1,
+    branches: 1, classes: 6, last_activity_at: ago(0),
+  },
+  {
+    id: "demo-t-11", name: "Coach Yousef", kind: "trainer", country: "SA", created_at: ago(2), admin_email: "yousef@coach.example",
+    admin_last_sign_in: ago(2), sub: null, members: 0, trainers: 1, branches: 1, classes: 0, last_activity_at: null,
+  },
+  {
+    id: "demo-t-12", name: "Lagoon Gym", kind: "gym", country: "QA", created_at: ago(75), admin_email: "fahad@lagoon.example",
+    admin_last_sign_in: ago(3), members: 87, trainers: 4, branches: 1, classes: 22, last_activity_at: ago(2),
+    sub: appleSub("gym", "month", -2, { status: "past_due", grace_until: ahead(4) }),
   },
 ];
 
@@ -116,7 +182,10 @@ function staffOf(t: MockTenant) {
   const domain = t.admin_email.split("@")[1];
   const base = [
     { user_id: `${t.id}:u1`, email: t.admin_email, role: "admin", joined_at: t.created_at, last_sign_in_at: t.admin_last_sign_in },
-    { user_id: `${t.id}:u2`, email: `frontdesk@${domain}`, role: "employee", joined_at: t.created_at, last_sign_in_at: ago(2) },
+    // a personal trainer's business is just the trainer
+    ...(t.kind === "trainer"
+      ? []
+      : [{ user_id: `${t.id}:u2`, email: `frontdesk@${domain}`, role: "employee", joined_at: t.created_at, last_sign_in_at: ago(2) }]),
   ];
   const suspended = suspensions.has(t.id);
   return base
@@ -159,17 +228,38 @@ function accessState(sub: MockSubscription | null): string {
   return "inactive";
 }
 
+/** When access ends unless someone acts: a grant's end, or a subscription whose renewal was turned off. */
+function endsAt(sub: MockSubscription | null): string | null {
+  if (!sub) return null;
+  if (sub.payment_provider === "manual") return sub.current_period_end;
+  return sub.cancel_at ?? null;
+}
+
 function summary(sub: MockSubscription | null, detail = false) {
   if (!sub) return null;
+  const apple = sub.payment_provider === "apple";
   const base = {
     status: sub.status,
     plan_tier: sub.plan_tier,
     payment_provider: sub.payment_provider,
     trial_end: sub.trial_end,
     current_period_end: sub.current_period_end,
+    app_plan: apple ? (sub.app_plan ?? "gym") : null,
+    billing_period: apple ? (sub.billing_period ?? "month") : null,
+    is_test: apple && !!sub.sandbox,
+    cancel_at: sub.cancel_at ?? null,
+    ends_at: endsAt(sub),
   };
   return detail
-    ? { ...base, payment_reference: sub.payment_reference, amount: sub.amount, currency: sub.currency }
+    ? {
+        ...base,
+        payment_reference: sub.payment_reference,
+        amount: sub.amount,
+        currency: sub.currency,
+        grace_until: sub.grace_until ?? null,
+        extra_locations: sub.extra_locations ?? 0,
+        product_id: apple ? (sub.product_id ?? null) : null,
+      }
     : base;
 }
 
@@ -177,24 +267,24 @@ function snapshot(sub: MockSubscription | null) {
   return sub ? summary(sub) : null;
 }
 
+const LIVE = ["paid", "complimentary", "trialing", "past_due"];
+
+/** Free access running out, or a subscription set not to renew - not every renewal. */
 function endingSoon(t: MockTenant): boolean {
-  const state = accessState(t.sub);
-  const end = t.sub?.current_period_end;
-  return (
-    (state === "paid" || state === "complimentary") &&
-    !!end &&
-    Date.parse(end) <= Date.now() + 14 * DAY
-  );
+  const end = endsAt(t.sub);
+  return LIVE.includes(accessState(t.sub)) && !!end && Date.parse(end) <= Date.now() + 14 * DAY;
 }
 
 function rowOf(t: MockTenant) {
   return {
     id: t.id,
     name: t.name,
+    kind: t.kind,
     created_at: t.created_at,
     admin_email: t.admin_email,
     admin_last_sign_in: t.admin_last_sign_in,
     access_state: accessState(t.sub),
+    country: t.country,
     suspended: suspensions.has(t.id),
     subscription: summary(t.sub),
     members: t.members,
@@ -239,7 +329,7 @@ export function mockInviteGym(body: unknown): { data: unknown; error: unknown } 
 
   const until = typeof b.until === "string" ? b.until : null;
   const tenant: MockTenant = {
-    id: `demo-t-new-${auditId}`, name: gymName, created_at: new Date().toISOString(), admin_email: email,
+    id: `demo-t-new-${auditId}`, name: gymName, kind: "gym", country: null, created_at: new Date().toISOString(), admin_email: email,
     admin_last_sign_in: null, members: 0, trainers: 0, branches: 0, classes: 0, last_activity_at: null,
     sub: {
       status: "active", plan_tier: String(b.planTier), payment_provider: "manual", payment_reference: null,
@@ -270,6 +360,8 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
           generated_at: new Date().toISOString(),
           totals: {
             tenants: tenants.length,
+            gyms: tenants.filter((t) => t.kind === "gym").length,
+            trainers: tenants.filter((t) => t.kind === "trainer").length,
             new_7d: tenants.filter((t) => Date.parse(t.created_at) >= Date.now() - 7 * DAY).length,
             new_30d: tenants.filter((t) => Date.parse(t.created_at) >= Date.now() - 30 * DAY).length,
           },
@@ -277,21 +369,48 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
           no_expiry_comps: tenants.filter(
             (t) => accessState(t.sub) === "complimentary" && !t.sub?.current_period_end,
           ).length,
+          app_store: (() => {
+            const apple = tenants.filter(
+              (t) => t.sub?.payment_provider === "apple" && ["paid", "trialing", "past_due"].includes(accessState(t.sub)),
+            );
+            const real = apple.filter((t) => !t.sub!.sandbox);
+            const count = (plan: string, period: string) =>
+              real.filter((t) => t.sub!.app_plan === plan && t.sub!.billing_period === period).length;
+            return {
+              gym_month: count("gym", "month"),
+              gym_year: count("gym", "year"),
+              trainer_month: count("trainer_pro", "month"),
+              trainer_year: count("trainer_pro", "year"),
+              payment_issue: real.filter((t) => accessState(t.sub) === "past_due").length,
+              turning_off: real.filter((t) => !!t.sub!.cancel_at).length,
+              test: apple.length - real.length,
+            };
+          })(),
+          paddle_live: tenants.filter(
+            (t) => t.sub?.payment_provider === "paddle" && ["paid", "trialing", "past_due"].includes(accessState(t.sub)),
+          ).length,
+          customers: CUSTOMERS,
+          tracking: TRACKING,
+          communities: { ...COMMUNITIES, oldest_open_report_at: ago(1) },
           awaiting_activation: tenants
             .filter((t) => accessState(t.sub) === "awaiting_activation")
             .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
             .slice(0, 10)
             .map((t) => ({
-              id: t.id, name: t.name, created_at: t.created_at, admin_email: t.admin_email,
+              id: t.id, name: t.name, kind: t.kind, created_at: t.created_at, admin_email: t.admin_email,
               admin_last_sign_in: t.admin_last_sign_in, members: t.members,
             })),
           ending_soon: tenants
             .filter(endingSoon)
-            .sort((a, b) => Date.parse(a.sub!.current_period_end!) - Date.parse(b.sub!.current_period_end!))
-            .map((t) => ({
-              id: t.id, name: t.name, plan_tier: t.sub!.plan_tier, access_state: accessState(t.sub),
-              current_period_end: t.sub!.current_period_end,
-            })),
+            .sort((a, b) => Date.parse(endsAt(a.sub)!) - Date.parse(endsAt(b.sub)!))
+            .map((t) => {
+              const sub = summary(t.sub)!;
+              return {
+                id: t.id, name: t.name, kind: t.kind, plan_tier: sub.plan_tier, payment_provider: sub.payment_provider,
+                access_state: accessState(t.sub), app_plan: sub.app_plan, billing_period: sub.billing_period,
+                is_test: sub.is_test, current_period_end: sub.current_period_end, ends_at: sub.ends_at,
+              };
+            }),
           recent_changes: auditRows(null).slice(0, 10),
         },
       };
@@ -303,9 +422,14 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       const sort = String(args.p_sort ?? "created_desc");
       const limit = Math.min(Math.max(Number(args.p_limit ?? 25), 1), 100);
       const offset = Math.max(Number(args.p_offset ?? 0), 0);
+      const kind = String(args.p_kind ?? "").trim().toLowerCase();
+      if (kind && kind !== "gym" && kind !== "trainer") return fail("Unknown business type");
+      const country = String(args.p_country ?? "").trim().toUpperCase();
 
       let rows = tenants.filter(
         (t) =>
+          (!kind || t.kind === kind) &&
+          (!country || (country === "NONE" ? t.country === null : t.country === country)) &&
           (!search || t.name.toLowerCase().includes(search) || t.admin_email.toLowerCase().includes(search)) &&
           (filter === "all" ||
             (filter === "suspended"
@@ -334,7 +458,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       return {
         error: null,
         data: {
-          tenant: { id: t.id, name: t.name, created_at: t.created_at },
+          tenant: { id: t.id, name: t.name, created_at: t.created_at, kind: t.kind },
           access_state: accessState(t.sub),
           suspension: suspensions.get(t.id) ?? null,
           subscription: summary(t.sub, true),
@@ -352,6 +476,41 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       };
     }
 
+    case "platform_gyms_by_country": {
+      type Row = { country: string | null; businesses: number; gyms: number; trainers: number; paid: number; trialing: number; members: number };
+      const groups = new Map<string | null, Row>();
+      for (const t of tenants) {
+        const row = groups.get(t.country) ?? {
+          country: t.country, businesses: 0, gyms: 0, trainers: 0, paid: 0, trialing: 0, members: 0,
+        };
+        const state = accessState(t.sub);
+        row.businesses += 1;
+        if (t.kind === "trainer") row.trainers += 1;
+        else row.gyms += 1;
+        if (state === "paid" && !t.sub?.sandbox) row.paid += 1;
+        if (state === "trialing") row.trialing += 1;
+        row.members += t.members;
+        groups.set(t.country, row);
+      }
+      const rows = [...groups.values()].sort(
+        (a, b) =>
+          Number(a.country === null) - Number(b.country === null) ||
+          b.businesses - a.businesses ||
+          String(a.country).localeCompare(String(b.country)),
+      );
+      return {
+        error: null,
+        data: {
+          generated_at: new Date().toISOString(),
+          total: tenants.length,
+          gyms: tenants.filter((t) => t.kind === "gym").length,
+          trainers: tenants.filter((t) => t.kind === "trainer").length,
+          countries: rows.filter((r) => r.country !== null).length,
+          rows,
+        },
+      };
+    }
+
     case "platform_list_audit_log": {
       const rows = auditRows((args.p_tenant_id as string | null) ?? null);
       const limit = Math.min(Math.max(Number(args.p_limit ?? 50), 1), 100);
@@ -364,6 +523,12 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       if (!t) return fail("Tenant not found", "P0002");
       const reason = String(args.p_reason ?? "").trim();
       if (reason.length < 3 || reason.length > 500) return fail("A reason of 3 to 500 characters is required");
+      if (["paid", "trialing", "past_due"].includes(accessState(t.sub)) && t.sub?.payment_provider === "apple") {
+        return fail(
+          "This business pays through the App Store. Only the person who subscribed can cancel it, in their Apple ID settings.",
+          "55000",
+        );
+      }
       if (accessState(t.sub) === "paid" && t.sub?.payment_provider === "paddle") {
         return fail(
           "This gym is billed through Paddle. Change or cancel its subscription in Paddle instead.",

@@ -151,7 +151,7 @@ describe("TenantDetail gym controls", () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText(/This business pays through the App Store \(MTDRB Go\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/pays through the App Store \(MTDRB Go\)/)).toBeInTheDocument();
     expect(screen.queryByText(/This trainer pays/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Grant access" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete gym" }));
