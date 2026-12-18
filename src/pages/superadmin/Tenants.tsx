@@ -115,7 +115,7 @@ export default function Tenants() {
             id="tenant-kind"
             value={query.kind}
             onChange={(e) => update({ kind: e.target.value as TenantListQuery["kind"], page: 1 })}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+            className="rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-9 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           >
             {KIND_FILTERS.map((k) => (
               <option key={k.value || "all"} value={k.value}>
@@ -130,7 +130,7 @@ export default function Tenants() {
             id="tenant-country"
             value={query.country}
             onChange={(e) => update({ country: e.target.value, page: 1 })}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+            className="rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-9 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           >
             <option value="">All countries</option>
             {countryOptions.map((c) => (
@@ -147,7 +147,7 @@ export default function Tenants() {
             id="tenant-sort"
             value={query.sort}
             onChange={(e) => update({ sort: e.target.value as TenantListQuery["sort"], page: 1 })}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+            className="rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-9 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
           >
             {TENANT_SORTS.map((s) => (
               <option key={s.value} value={s.value}>
