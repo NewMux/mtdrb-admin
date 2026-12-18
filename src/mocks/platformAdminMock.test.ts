@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
+import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 
 const rpc = (name: string, args: Record<string, unknown> = {}) => {
   const res = mockPlatformRpc(name, args);
@@ -82,7 +82,7 @@ describe("mock invite (platform-invite-gym)", () => {
   const body = { gymName: "Fresh Gym", adminEmail: "New.Admin@Fresh.example", planTier: "pro", until: "2099-01-01T00:00:00.000Z", reason: "Founding" };
 
   it("creates a gym with complimentary access and both audit rows", () => {
-    const r = mockInviteGym(body) as { data: { tenantId: string; email: string } | null; error: unknown };
+    const r = mockInviteBusiness(body) as { data: { tenantId: string; email: string } | null; error: unknown };
     expect(r.error).toBeNull();
     expect(r.data?.email).toBe("new.admin@fresh.example");
     const d = rpc("platform_tenant_detail", { p_tenant_id: r.data?.tenantId }).data as {
@@ -94,14 +94,29 @@ describe("mock invite (platform-invite-gym)", () => {
   });
 
   it("refuses an email that already has an account, with the service's message", async () => {
-    const r = mockInviteGym({ ...body, adminEmail: "NEW.ADMIN@fresh.example" }) as { error: { context: { status: number; json: () => Promise<{ error: string }> } } };
+    const r = mockInviteBusiness({ ...body, adminEmail: "NEW.ADMIN@fresh.example" }) as { error: { context: { status: number; json: () => Promise<{ error: string }> } } };
     expect(r.error.context.status).toBe(409);
     expect((await r.error.context.json()).error).toMatch(/already has an account/);
   });
 
   it("validates input", () => {
     for (const patch of [{ gymName: " " }, { adminEmail: "nope" }, { planTier: "gold" }, { reason: "ab" }]) {
-      expect((mockInviteGym({ ...body, ...patch }) as { error: unknown }).error).not.toBeNull();
+      expect((mockInviteBusiness({ ...body, ...patch }) as { error: unknown }).error).not.toBeNull();
+    }
+  });
+
+  it("creates a personal trainer's business in a Gulf country, with free access and both audit rows", () => {
+    const trainer = { kind: "trainer", name: "Coach Sara", country: "kw", adminEmail: "sara@coach.example", planTier: "pro", until: "2099-01-01T00:00:00.000Z", reason: "Partner" };
+    const r = mockInviteBusiness(trainer) as { data: { tenantId: string } | null; error: unknown };
+    expect(r.error).toBeNull();
+    const d = rpc("platform_tenant_detail", { p_tenant_id: r.data?.tenantId }).data as {
+      access_state: string; tenant: { kind: string }; audit: Array<{ action: string }>;
+    };
+    expect(d.tenant.kind).toBe("trainer");
+    expect(d.access_state).toBe("complimentary");
+    expect(d.audit.map((a) => a.action)).toEqual(expect.arrayContaining(["create_trainer", "grant_access"]));
+    for (const patch of [{ country: "EG" }, { country: undefined }, { name: " " }, { name: undefined, gymName: "Coach" }]) {
+      expect((mockInviteBusiness({ ...trainer, adminEmail: "other@coach.example", ...patch }) as { error: unknown }).error).not.toBeNull();
     }
   });
 });

@@ -475,6 +475,11 @@ export function describeAuditEntry(entry: PlatformAuditEntry): {
         title: `Created gym and invited ${details.admin_email ?? "an admin"}`,
         detail: details.reason ?? null,
       };
+    case "create_trainer":
+      return {
+        title: `Created a trainer's business and invited ${details.admin_email ?? "the trainer"}`,
+        detail: details.reason ?? null,
+      };
     case "ban_user":
       return { title: `Banned ${details.email ?? "a user"}`, detail: details.reason ?? null };
     case "unban_user":

@@ -1,8 +1,10 @@
 import React, { useEffect, useId, useState } from "react";
 import { toast } from "react-hot-toast";
 import { SmartButton, UnifiedModal } from "../ui";
-import { inviteGym } from "../../api/platformAdmin";
-import type { InviteGymResult } from "../../types/platformAdmin";
+import { inviteBusiness } from "../../api/platformAdmin";
+import type { BusinessKind, InviteBusinessResult } from "../../types/platformAdmin";
+import { countryName } from "../../config/regions";
+import { TRAINER_COUNTRIES } from "../../utils/ensureGym";
 import {
   GRANT_DURATIONS,
   GRANT_PLAN_TIER,
@@ -11,29 +13,59 @@ import {
   type GrantDurationKey,
 } from "../../utils/platformAdmin";
 
-// A new gym's free access is always time-limited here; "no end date" and custom
-// dates stay on the gym's own Give free access dialog.
+// A new business's free access is always time-limited here; "no end date" and
+// custom dates stay on the business's own Give free access dialog.
 const DURATIONS = GRANT_DURATIONS.filter((d) => d.key !== "custom" && d.key !== "none");
 
-interface InviteGymModalProps {
+interface InviteBusinessModalProps {
+  /** Which business to create: a gym and its admin, or a personal trainer's. */
+  kind: BusinessKind;
   isOpen: boolean;
   onClose: () => void;
-  onDone: (result: InviteGymResult) => void;
+  onDone: (result: InviteBusinessResult) => void;
 }
+
+const WORDS: Record<
+  BusinessKind,
+  { title: string; subtitle: string; name: string; nameMax: number; email: string; freeFor: string; after: string }
+> = {
+  gym: {
+    title: "Invite a gym",
+    subtitle: "Creates the gym with MTDRB Gym free for a while, and emails its admin",
+    name: "Gym name",
+    nameMax: 160,
+    email: "Admin email",
+    freeFor: "MTDRB Gym free for",
+    after: "After that, the gym’s admin subscribes in MTDRB Go.",
+  },
+  trainer: {
+    title: "Invite a personal trainer",
+    subtitle: "Creates their business with MTDRB Go Pro free for a while, and emails them",
+    name: "Trainer’s name or business name",
+    nameMax: 120,
+    email: "Trainer’s email",
+    freeFor: "MTDRB Go Pro free for",
+    after: "After that, the trainer subscribes to MTDRB Go Pro in MTDRB Go.",
+  },
+};
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
 
 /**
- * Creates a gym and emails its admin an invitation, for gyms the owner signs up
- * in person. The gym starts with MTDRB Gym free for the chosen length (stored as
- * "pro", like an App Store gym); after that its admin subscribes in MTDRB Go. The
+ * Creates a business and emails its admin an invitation, for businesses the
+ * owner signs up in person: a gym, which starts with MTDRB Gym free for the
+ * chosen length, or a personal trainer, whose business (in one of the six Gulf
+ * countries, like the sign-up) starts with MTDRB Go Pro free. Both are stored as
+ * "pro", like an App Store plan; after that they subscribe in MTDRB Go. The
  * invited person sets their own password from the email link.
  */
-export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymModalProps) {
+export default function InviteBusinessModal({ kind, isOpen, onClose, onDone }: InviteBusinessModalProps) {
   const id = useId();
-  const [gymName, setGymName] = useState("");
+  const words = WORDS[kind];
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [country, setCountry] = useState("");
   const [durationKey, setDurationKey] = useState<GrantDurationKey>("30d");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,16 +73,18 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
 
   useEffect(() => {
     if (!isOpen) return;
-    setGymName("");
+    setName("");
     setEmail("");
+    setCountry("");
     setDurationKey("30d");
     setReason("");
     setError(null);
-  }, [isOpen]);
+  }, [isOpen, kind]);
 
   const until = computeGrantUntil(durationKey, "").until;
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const canSubmit = gymName.trim().length > 0 && emailOk && reason.trim().length >= 3 && !saving;
+  const countryOk = kind === "gym" || country !== "";
+  const canSubmit = name.trim().length > 0 && emailOk && countryOk && reason.trim().length >= 3 && !saving;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -58,7 +92,15 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
     setSaving(true);
     setError(null);
     try {
-      const result = await inviteGym({ gymName, adminEmail: email, planTier: GRANT_PLAN_TIER, until, reason });
+      const result = await inviteBusiness({
+        kind,
+        name,
+        adminEmail: email,
+        ...(kind === "trainer" ? { country } : {}),
+        planTier: GRANT_PLAN_TIER,
+        until,
+        reason,
+      });
       toast.success(`Invitation sent to ${result.email}`);
       onDone(result);
     } catch (err) {
@@ -72,8 +114,8 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
     <UnifiedModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Invite a gym"
-      subtitle="Creates the gym with MTDRB Gym free for a while, and emails its admin"
+      title={words.title}
+      subtitle={words.subtitle}
       slideFrom="center"
       maxWidth="md"
       footer={
@@ -89,14 +131,14 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
     >
       <form id={`${id}-form`} onSubmit={submit} className="space-y-4 text-start">
         <div>
-          <label htmlFor={`${id}-gym`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Gym name
+          <label htmlFor={`${id}-name`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            {words.name}
           </label>
           <input
-            id={`${id}-gym`}
-            value={gymName}
-            onChange={(e) => setGymName(e.target.value)}
-            maxLength={160}
+            id={`${id}-name`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={words.nameMax}
             autoComplete="off"
             className={inputClass}
           />
@@ -104,7 +146,7 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
 
         <div>
           <label htmlFor={`${id}-email`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Admin email
+            {words.email}
           </label>
           <input
             id={`${id}-email`}
@@ -120,9 +162,33 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
           </p>
         </div>
 
+        {kind === "trainer" && (
+          <div>
+            <label htmlFor={`${id}-country`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Where they coach
+            </label>
+            <select
+              id={`${id}-country`}
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className={inputClass}
+            >
+              <option value="">Choose a country</option>
+              {TRAINER_COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {countryName(c.code, "en")}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              Their prices use its currency, and their dates its time zone.
+            </p>
+          </div>
+        )}
+
         <div>
           <label htmlFor={`${id}-duration`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            MTDRB Gym free for
+            {words.freeFor}
           </label>
           <select
             id={`${id}-duration`}
@@ -139,7 +205,7 @@ export default function InviteGymModal({ isOpen, onClose, onDone }: InviteGymMod
         </div>
         {until && (
           <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Free access ends {formatDate(until)}. After that, the gym’s admin subscribes in MTDRB Go.
+            Free access ends {formatDate(until)}. {words.after}
           </p>
         )}
 

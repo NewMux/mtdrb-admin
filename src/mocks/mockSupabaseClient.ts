@@ -6,7 +6,7 @@
 import { clearDemoStaleLogin, mockOAuth, mockOAuthRpc } from "./oauthMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
-import { mockInviteGym, mockPlatformRpc } from "./platformAdminMock";
+import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockCustomersRpc } from "./customersMock";
@@ -593,7 +593,7 @@ export function createMockSupabaseClient() {
     functions: {
       invoke: async (name: string, options?: { body?: unknown }) =>
         name === "platform-invite-gym"
-          ? mockInviteGym(options?.body)
+          ? mockInviteBusiness(options?.body)
           : name === "invite-staff"
             ? mockInviteStaff(options?.body)
             : name === "paddle-change-plan"

@@ -4,8 +4,8 @@ import type {
   GrantAccessParams,
   ListTenantsParams,
   GymRole,
-  InviteGymParams,
-  InviteGymResult,
+  InviteBusinessParams,
+  InviteBusinessResult,
   PlatformAdminStatus,
   PlatformAuditList,
   PlatformGymsByCountry,
@@ -219,10 +219,11 @@ export async function deleteUser(params: {
   });
 }
 
-// --- Create a gym and invite its admin (supabase/functions/platform-invite-gym)
+// --- Create a business and invite its admin (supabase/functions/platform-invite-gym)
 // An Edge Function, not an RPC: sending the invitation email needs the Auth
 // admin API. It verifies the caller is a platform admin itself, then provisions
-// the gym through platform_provision_gym with the caller's own JWT.
+// the business through platform_provision_gym (a gym) or
+// platform_provision_trainer (a personal trainer's) with the caller's own JWT.
 
 type FunctionsClient = {
   functions: {
@@ -247,19 +248,22 @@ async function functionErrorMessage(error: unknown): Promise<string> {
   return "Could not reach the invite service. Try again.";
 }
 
-export async function inviteGym(params: InviteGymParams): Promise<InviteGymResult> {
-  const { data, error } = await (supabase as unknown as FunctionsClient).functions.invoke(
-    "platform-invite-gym",
-    {
-      body: {
-        gymName: params.gymName.trim(),
-        adminEmail: params.adminEmail.trim(),
-        planTier: params.planTier,
-        until: params.until,
-        reason: params.reason.trim(),
-      },
-    },
-  );
+export async function inviteBusiness(params: InviteBusinessParams): Promise<InviteBusinessResult> {
+  const name = params.name.trim();
+  const common = {
+    adminEmail: params.adminEmail.trim(),
+    planTier: params.planTier,
+    until: params.until,
+    reason: params.reason.trim(),
+  };
+  // A gym also sends gymName, the field the service read before trainers could be
+  // invited. A trainer's invitation never does, so a service that predates
+  // trainers refuses it instead of making a gym.
+  const body =
+    params.kind === "trainer"
+      ? { kind: "trainer", name, country: params.country ?? null, ...common }
+      : { kind: "gym", name, gymName: name, ...common };
+  const { data, error } = await (supabase as unknown as FunctionsClient).functions.invoke("platform-invite-gym", { body });
   if (error) throw new PlatformAdminError(await functionErrorMessage(error));
-  return expectObject<InviteGymResult>(data, "invitation", ["tenantId", "userId", "email"]);
+  return expectObject<InviteBusinessResult>(data, "invitation", ["tenantId", "userId", "email"]);
 }

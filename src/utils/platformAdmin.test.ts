@@ -328,6 +328,10 @@ describe("describeAuditEntry", () => {
       title: "Created gym and invited sara@x.dev",
       detail: "Founding",
     });
+    expect(describeAuditEntry({ ...base, action: "create_trainer", details: { admin_email: "coach@x.dev", country: "KW", reason: "Partner" } })).toEqual({
+      title: "Created a trainer's business and invited coach@x.dev",
+      detail: "Partner",
+    });
   });
 
   it("never throws on an action it does not know", () => {

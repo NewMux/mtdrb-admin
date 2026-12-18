@@ -76,6 +76,7 @@ test.describe("accessibility: dialogs and menus", () => {
       await expect(dialog).toBeHidden();
     };
     await check("/superadmin/tenants", /^invite a gym$/i);
+    await check("/superadmin/tenants", /^invite a trainer$/i);
     // A personal trainer's business with no plan: free access, suspend and delete.
     await check("/superadmin/tenants/demo-t-11", /^give free access$/i);
     await check("/superadmin/tenants/demo-t-11", /^suspend business$/i);

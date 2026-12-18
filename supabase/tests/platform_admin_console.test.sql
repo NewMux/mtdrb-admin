@@ -266,6 +266,8 @@ DECLARE
     'platform_change_user_role', 'platform_delete_user',
     -- 20261021170000_platform_admin_provision_gym.sql
     'platform_provision_gym',
+    -- 20261224090000_platform_invite_trainer.sql
+    'platform_provision_trainer',
     -- 20261024180000_platform_gyms_by_country.sql
     'platform_gyms_by_country'
   ];

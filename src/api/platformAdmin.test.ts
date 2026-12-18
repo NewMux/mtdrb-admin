@@ -20,7 +20,7 @@ import {
   fetchPlatformAdminStatus,
   fetchTenantDetail,
   grantAccess,
-  inviteGym,
+  inviteBusiness,
   listTenants,
   PlatformAdminError,
   resetUserMfa,
@@ -175,18 +175,32 @@ describe("gym and user controls", () => {
   });
 });
 
-describe("inviteGym", () => {
+describe("inviteBusiness", () => {
   const params = {
-    gymName: " Iron Temple ", adminEmail: " sara@x.dev ", planTier: "pro" as const,
+    kind: "gym" as const, name: " Iron Temple ", adminEmail: " sara@x.dev ", planTier: "pro" as const,
     until: "2026-12-01T00:00:00.000Z", reason: " founding ",
   };
 
-  it("invokes the Edge Function with trimmed input and returns the ids", async () => {
+  it("invites a gym with trimmed input, also as gymName for a service that predates trainers", async () => {
     invoke.mockResolvedValue({ data: { tenantId: "t9", userId: "u9", email: "sara@x.dev" }, error: null });
-    expect(await inviteGym(params)).toEqual({ tenantId: "t9", userId: "u9", email: "sara@x.dev" });
+    expect(await inviteBusiness(params)).toEqual({ tenantId: "t9", userId: "u9", email: "sara@x.dev" });
     expect(invoke).toHaveBeenCalledWith("platform-invite-gym", {
-      body: { gymName: "Iron Temple", adminEmail: "sara@x.dev", planTier: "pro", until: "2026-12-01T00:00:00.000Z", reason: "founding" },
+      body: {
+        kind: "gym", name: "Iron Temple", gymName: "Iron Temple", adminEmail: "sara@x.dev", planTier: "pro",
+        until: "2026-12-01T00:00:00.000Z", reason: "founding",
+      },
     });
+  });
+
+  it("invites a trainer with their country, and never as gymName (an older service refuses it instead of making a gym)", async () => {
+    invoke.mockResolvedValue({ data: { tenantId: "t8", userId: "u8", email: "coach@x.dev" }, error: null });
+    await inviteBusiness({ ...params, kind: "trainer", name: " Coach Sara ", adminEmail: "coach@x.dev", country: "KW" });
+    const body = invoke.mock.calls.at(-1)?.[1]?.body as Record<string, unknown>;
+    expect(body).toEqual({
+      kind: "trainer", name: "Coach Sara", country: "KW", adminEmail: "coach@x.dev", planTier: "pro",
+      until: "2026-12-01T00:00:00.000Z", reason: "founding",
+    });
+    expect(body).not.toHaveProperty("gymName");
   });
 
   it("shows the function's own error message", async () => {
@@ -194,18 +208,18 @@ describe("inviteGym", () => {
       data: null,
       error: { context: { status: 409, json: async () => ({ error: "That email already has an account." }) } },
     });
-    await expect(inviteGym(params)).rejects.toThrow("That email already has an account.");
+    await expect(inviteBusiness(params)).rejects.toThrow("That email already has an account.");
   });
 
   it("explains a function that is not deployed, and any other transport failure", async () => {
     invoke.mockResolvedValue({ data: null, error: { context: { status: 404, json: async () => { throw new Error("not json"); } } } });
-    await expect(inviteGym(params)).rejects.toThrow("isn't deployed yet");
+    await expect(inviteBusiness(params)).rejects.toThrow("isn't deployed yet");
     invoke.mockResolvedValue({ data: null, error: new Error("Failed to fetch") });
-    await expect(inviteGym(params)).rejects.toThrow("Could not reach the invite service");
+    await expect(inviteBusiness(params)).rejects.toThrow("Could not reach the invite service");
   });
 
   it("rejects a malformed success payload", async () => {
     invoke.mockResolvedValue({ data: { ok: true }, error: null });
-    await expect(inviteGym(params)).rejects.toBeInstanceOf(PlatformAdminError);
+    await expect(inviteBusiness(params)).rejects.toBeInstanceOf(PlatformAdminError);
   });
 });

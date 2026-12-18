@@ -1291,6 +1291,21 @@ end date" stays on the business's own *Give free access* dialog). After that,
 the gym's admin subscribes in MTDRB Go. The invited person clicks the link, sets
 a password on the existing `/reset-password` page, and lands in their gym.
 
+*Businesses → Invite a trainer* does the same for a personal trainer
+(`supabase/migrations/20261224090000_platform_invite_trainer.sql`): it creates
+their business as the trainer sign-up does (kind `trainer`, in one of the six
+Gulf countries, with that country's currency and time zone, and a trainers row
+for the trainer themself), emails them, and gives MTDRB Go Pro free for the
+length you choose; after that they subscribe in MTDRB Go. The same Edge
+Function sends both invitations (it takes `kind: "trainer"` and a `country`) and
+calls `platform_provision_trainer` for a trainer, with the same rules: a pending
+invitation only, the caller's own token, an audit row (`create_trainer`). The
+invitation email can say which with `{{ .Data.business_kind }}` (`gym` or
+`trainer`) and `{{ .Data.business_name }}`; `{{ .Data.gym_name }}` still works.
+Deploy order: the migration, then `supabase functions deploy platform-invite-gym`,
+then the website (an older function refuses a trainer's invitation rather than
+making a gym).
+
 How it is built, and why: the invitation email can only be sent with the Auth
 admin API, so a small Edge Function sends it. Everything that matters is
 decided in Postgres: the function first checks the caller is a fully verified

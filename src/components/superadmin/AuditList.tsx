@@ -29,6 +29,7 @@ const ICON = {
   change_role: FiRepeat,
   delete_user: FiLock,
   create_gym: FiUserPlus,
+  create_trainer: FiUserPlus,
 } as const;
 
 interface AuditListProps {

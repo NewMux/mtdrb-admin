@@ -3,11 +3,11 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FiSearch, FiUsers } from "react-icons/fi";
 import { EmptyState, SmartButton, SmartLoading } from "../../components/ui";
 import AccessStateBadge from "../../components/superadmin/AccessStateBadge";
-import InviteGymModal from "../../components/superadmin/InviteGymModal";
+import InviteBusinessModal from "../../components/superadmin/InviteBusinessModal";
 import KindBadge, { TestPurchaseBadge } from "../../components/superadmin/KindBadge";
 import { fetchGymsByCountry, listTenants } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
-import type { PlatformTenantRow } from "../../types/platformAdmin";
+import type { BusinessKind, PlatformTenantRow } from "../../types/platformAdmin";
 import {
   KIND_FILTERS,
   TENANT_FILTERS,
@@ -31,7 +31,8 @@ export default function Tenants() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = useMemo(() => parseTenantListQuery(searchParams), [searchParams]);
   const [searchInput, setSearchInput] = useState(query.q);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // Which business the invite dialog creates, or null while it is closed.
+  const [inviteKind, setInviteKind] = useState<BusinessKind | null>(null);
   const navigate = useNavigate();
 
   const update = useCallback(
@@ -86,9 +87,14 @@ export default function Tenants() {
             Every gym and personal trainer on MTDRB, and how each one has access.
           </p>
         </div>
-        <SmartButton size="sm" onClick={() => setInviteOpen(true)}>
-          Invite a gym
-        </SmartButton>
+        <div className="flex flex-wrap gap-2">
+          <SmartButton size="sm" onClick={() => setInviteKind("gym")}>
+            Invite a gym
+          </SmartButton>
+          <SmartButton size="sm" variant="secondary" onClick={() => setInviteKind("trainer")}>
+            Invite a trainer
+          </SmartButton>
+        </div>
       </div>
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -302,11 +308,12 @@ export default function Tenants() {
         </div>
       )}
 
-      <InviteGymModal
-        isOpen={inviteOpen}
-        onClose={() => setInviteOpen(false)}
+      <InviteBusinessModal
+        kind={inviteKind ?? "gym"}
+        isOpen={inviteKind !== null}
+        onClose={() => setInviteKind(null)}
         onDone={(result) => {
-          setInviteOpen(false);
+          setInviteKind(null);
           navigate(`/superadmin/tenants/${result.tenantId}`);
         }}
       />

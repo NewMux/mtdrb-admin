@@ -11,12 +11,19 @@
 //   3. Validate input, rate-limit the caller.
 //   4. Send the Supabase Auth invitation (the only step that needs the
 //      service-role key; it creates the unconfirmed account).
-//   5. Call platform_provision_gym with the caller's own token. Authorisation,
+//   5. Call platform_provision_gym (a gym) or platform_provision_trainer (a
+//      personal trainer's business) with the caller's own token. Authorisation,
 //      the "must be a pending invitation" rule and the audit row all live in
 //      Postgres. If it fails, the invited account is deleted again.
 
+export type BusinessKind = "gym" | "trainer";
+
 export interface InviteInput {
-  gymName: string;
+  kind: BusinessKind;
+  /** The gym's name, or the trainer's name or business name. */
+  name: string;
+  /** A trainer's country (one of TRAINER_COUNTRIES); null for a gym. */
+  country: string | null;
   adminEmail: string;
   planTier: string;
   /** ISO timestamp, or null for no expiry. The database validates the range. */
@@ -48,13 +55,15 @@ export interface InviteDeps {
   verify(token: string): Promise<{ status: string; userId: string | null }>;
   /** true = under the limit. */
   rateLimit(key: string): Promise<boolean>;
-  invite(email: string, redirectTo: string, gymName: string): Promise<InviteResult>;
+  invite(email: string, redirectTo: string, name: string, kind: BusinessKind): Promise<InviteResult>;
   provision(token: string, input: InviteInput & { userId: string }): Promise<ProvisionResult>;
   removeUser(userId: string): Promise<void>;
   log(message: string, detail?: unknown): void;
 }
 
 export const PLAN_TIERS = ["starter", "pro", "enterprise", "demo"] as const;
+/** The six Gulf countries a trainer can sign up in (platform_provision_trainer checks the same). */
+export const TRAINER_COUNTRIES = ["BH", "KW", "OM", "QA", "SA", "AE"] as const;
 const MAX_BODY_BYTES = 10_000;
 const FORBIDDEN = "You do not have access to this.";
 
@@ -87,9 +96,34 @@ export function parseInput(raw: unknown): { ok: true; input: InviteInput } | { o
   }
   const o = raw as Record<string, unknown>;
 
-  const gymName = typeof o.gymName === "string" ? o.gymName.trim() : "";
-  if (gymName.length < 1 || gymName.length > 160 || /[\u0000-\u001f\u007f]/.test(gymName)) {
-    return { ok: false, error: "Enter a gym name of 1 to 160 characters." };
+  const kindRaw = o.kind === undefined || o.kind === null ? "gym" : o.kind;
+  if (kindRaw !== "gym" && kindRaw !== "trainer") {
+    return { ok: false, error: "Choose a gym or a personal trainer." };
+  }
+  const kind: BusinessKind = kindRaw === "trainer" ? "trainer" : "gym";
+
+  // A gym's name may also come as `gymName`, which is what the console sent before
+  // trainers could be invited. A trainer's always comes as `name`.
+  const rawName = typeof o.name === "string" ? o.name : kind === "gym" && typeof o.gymName === "string" ? o.gymName : "";
+  const name = rawName.trim();
+  const maxName = kind === "gym" ? 160 : 120;
+  if (name.length < 1 || name.length > maxName || /[\u0000-\u001f\u007f]/.test(name)) {
+    return {
+      ok: false,
+      error: kind === "gym" ? "Enter a gym name of 1 to 160 characters." : "Enter the trainer's name, 1 to 120 characters.",
+    };
+  }
+
+  let country: string | null = null;
+  if (kind === "trainer") {
+    const code = typeof o.country === "string" ? o.country.trim().toUpperCase() : "";
+    if (!(TRAINER_COUNTRIES as readonly string[]).includes(code)) {
+      return {
+        ok: false,
+        error: "Choose the trainer's country: Bahrain, Kuwait, Oman, Qatar, Saudi Arabia or the United Arab Emirates.",
+      };
+    }
+    country = code;
   }
 
   const adminEmail = typeof o.adminEmail === "string" ? o.adminEmail.trim().toLowerCase() : "";
@@ -115,7 +149,7 @@ export function parseInput(raw: unknown): { ok: true; input: InviteInput } | { o
     return { ok: false, error: "Enter a reason of 3 to 500 characters." };
   }
 
-  return { ok: true, input: { gymName, adminEmail, planTier, until, reason } };
+  return { ok: true, input: { kind, name, country, adminEmail, planTier, until, reason } };
 }
 
 export async function handleInvite(req: InviteRequest, deps: InviteDeps): Promise<InviteResponse> {
@@ -167,7 +201,7 @@ export async function handleInvite(req: InviteRequest, deps: InviteDeps): Promis
   // 4. Invitation (creates the unconfirmed account).
   let invited: InviteResult;
   try {
-    invited = await deps.invite(input.adminEmail, deps.redirectTo, input.gymName);
+    invited = await deps.invite(input.adminEmail, deps.redirectTo, input.name, input.kind);
   } catch (err) {
     deps.log("invite threw", err);
     invited = { ok: false, code: "failed" };
@@ -198,7 +232,12 @@ export async function handleInvite(req: InviteRequest, deps: InviteDeps): Promis
       return reply(provisioned.code === "22023" ? 400 : 409, cors, { error: provisioned.message });
     }
     deps.log("provision failed", provisioned);
-    return reply(500, cors, { error: "Could not create the gym. Nothing was changed." });
+    return reply(500, cors, {
+      error:
+        input.kind === "gym"
+          ? "Could not create the gym. Nothing was changed."
+          : "Could not create the trainer's business. Nothing was changed.",
+    });
   }
 
   return reply(200, cors, {

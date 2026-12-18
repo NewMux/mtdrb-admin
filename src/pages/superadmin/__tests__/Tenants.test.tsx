@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const listTenants = vi.fn();
-const inviteGym = vi.fn();
+const inviteBusiness = vi.fn();
 const fetchGymsByCountry = vi.fn();
 vi.mock("../../../api/platformAdmin", () => ({
   listTenants: (...a: unknown[]) => listTenants(...a),
-  inviteGym: (...a: unknown[]) => inviteGym(...a),
+  inviteBusiness: (...a: unknown[]) => inviteBusiness(...a),
   fetchGymsByCountry: (...a: unknown[]) => fetchGymsByCountry(...a),
 }));
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -92,7 +92,7 @@ describe("Tenants", () => {
   });
 
   it("invites a gym from the list and lands on the new gym's page", async () => {
-    inviteGym.mockResolvedValue({ tenantId: "t77", userId: "u77", email: "sara@iron.dev" });
+    inviteBusiness.mockResolvedValue({ tenantId: "t77", userId: "u77", email: "sara@iron.dev" });
     render(
       <MemoryRouter initialEntries={["/superadmin/tenants"]}>
         <Routes>
@@ -107,6 +107,27 @@ describe("Tenants", () => {
     fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "Founding customer" } });
     fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
     expect(await screen.findByText("NEW GYM PAGE")).toBeInTheDocument();
+  });
+
+  it("invites a personal trainer from the list and lands on their business's page", async () => {
+    inviteBusiness.mockResolvedValue({ tenantId: "t78", userId: "u78", email: "coach@sara.dev" });
+    render(
+      <MemoryRouter initialEntries={["/superadmin/tenants"]}>
+        <Routes>
+          <Route path="/superadmin/tenants" element={<Tenants />} />
+          <Route path="/superadmin/tenants/:id" element={<p>NEW TRAINER PAGE</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Invite a trainer" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/trainer’s name/i), { target: { value: "Coach Sara" } });
+    fireEvent.change(within(dialog).getByLabelText(/trainer’s email/i), { target: { value: "coach@sara.dev" } });
+    fireEvent.change(within(dialog).getByLabelText(/where they coach/i), { target: { value: "QA" } });
+    fireEvent.change(within(dialog).getByLabelText(/reason/i), { target: { value: "Launch partner" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+    expect(await screen.findByText("NEW TRAINER PAGE")).toBeInTheDocument();
+    expect(inviteBusiness).toHaveBeenCalledWith(expect.objectContaining({ kind: "trainer", country: "QA" }));
   });
 
   it("filters by the country in the URL and lets the owner pick another", async () => {

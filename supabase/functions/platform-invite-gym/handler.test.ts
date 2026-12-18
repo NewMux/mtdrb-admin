@@ -130,7 +130,9 @@ describe("input validation", () => {
     expect(parsed).toEqual({
       ok: true,
       input: {
-        gymName: "Iron Temple",
+        kind: "gym",
+        name: "Iron Temple",
+        country: null,
         adminEmail: "sara@irontemple.example",
         planTier: "pro",
         until: "2026-12-01T00:00:00.000Z",
@@ -163,9 +165,11 @@ describe("the happy path", () => {
     const r = await handleInvite(req(), deps);
     expect(r.status).toBe(200);
     expect(json(r)).toEqual({ tenantId: "tenant-1", userId: "new-user-1", email: "sara@irontemple.example" });
-    expect(deps.invite).toHaveBeenCalledWith("sara@irontemple.example", `${ORIGIN}/reset-password`, "Iron Temple");
+    expect(deps.invite).toHaveBeenCalledWith("sara@irontemple.example", `${ORIGIN}/reset-password`, "Iron Temple", "gym");
     expect(deps.provision).toHaveBeenCalledWith("good.jwt.token", {
-      gymName: "Iron Temple",
+      kind: "gym",
+      name: "Iron Temple",
+      country: null,
       adminEmail: "sara@irontemple.example",
       planTier: "pro",
       until: "2026-12-01T00:00:00.000Z",
@@ -250,5 +254,72 @@ describe("failures", () => {
     const r = await handleInvite(req(), deps);
     expect(r.status).toBe(400);
     expect(deps.log).toHaveBeenCalledWith(expect.stringContaining("new-user-1"), expect.any(Error));
+  });
+});
+
+describe("personal trainers", () => {
+  const trainerBody = {
+    kind: "trainer",
+    name: "  Sara Haddad Coaching ",
+    country: " kw ",
+    adminEmail: " Sara@Coach.example ",
+    planTier: "pro",
+    until: "2026-12-01T00:00:00.000Z",
+    reason: "Launch partner",
+  };
+  const send = (body: Record<string, unknown>) => handleInvite(req({ bodyText: JSON.stringify(body) }), deps);
+
+  it("normalises a trainer's invitation", () => {
+    expect(parseInput(trainerBody)).toEqual({
+      ok: true,
+      input: {
+        kind: "trainer",
+        name: "Sara Haddad Coaching",
+        country: "KW",
+        adminEmail: "sara@coach.example",
+        planTier: "pro",
+        until: "2026-12-01T00:00:00.000Z",
+        reason: "Launch partner",
+      },
+    });
+  });
+
+  it("invites the trainer and provisions a trainer's business with the caller's token", async () => {
+    const r = await send(trainerBody);
+    expect(r.status).toBe(200);
+    expect(deps.invite).toHaveBeenCalledWith("sara@coach.example", `${ORIGIN}/reset-password`, "Sara Haddad Coaching", "trainer");
+    expect(deps.provision).toHaveBeenCalledWith(
+      "good.jwt.token",
+      expect.objectContaining({ kind: "trainer", name: "Sara Haddad Coaching", country: "KW", userId: "new-user-1" }),
+    );
+  });
+
+  it.each([
+    ["no country", { country: undefined }],
+    ["a country outside the Gulf six", { country: "EG" }],
+    ["a country that isn't a string", { country: 48 }],
+    ["no name", { name: "  " }],
+    ["a name over 120 characters", { name: "x".repeat(121) }],
+    // A gym-style body can't make a trainer's business without a name of its own.
+    ["only a gymName", { name: undefined, gymName: "Coach" }],
+    ["an unknown kind", { kind: "studio" }],
+  ])("%s => 400, and nothing is sent", async (_label, patch) => {
+    const r = await send({ ...trainerBody, ...patch });
+    expect(r.status).toBe(400);
+    expect(deps.invite).not.toHaveBeenCalled();
+    expect(deps.provision).not.toHaveBeenCalled();
+  });
+
+  it("says which business could not be created, without database details", async () => {
+    deps.provision.mockResolvedValue({ ok: false, code: "XX000", message: "boom" });
+    const r = await send(trainerBody);
+    expect(r.status).toBe(500);
+    expect(json(r).error).toBe("Could not create the trainer's business. Nothing was changed.");
+    expect(deps.removeUser).toHaveBeenCalledWith("new-user-1");
+  });
+
+  it("a body with no kind is still a gym, as the console sent before", () => {
+    expect(parseInput(goodBody)).toMatchObject({ ok: true, input: { kind: "gym", country: null } });
+    expect(parseInput({ ...goodBody, kind: null })).toMatchObject({ ok: true, input: { kind: "gym" } });
   });
 });

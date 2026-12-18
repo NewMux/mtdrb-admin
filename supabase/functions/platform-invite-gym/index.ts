@@ -1,5 +1,7 @@
-// Creates a gym for an invited admin: sends the Supabase Auth invitation email,
-// then provisions the gym and free access through platform_provision_gym.
+// Creates a business for an invited admin: sends the Supabase Auth invitation
+// email, then provisions the business and its free access through
+// platform_provision_gym (a gym) or platform_provision_trainer (a personal
+// trainer's business). The name is historical; it invites both.
 // See handler.ts for the flow and why it is ordered that way, and
 // DEPLOYMENT.md ("Create a gym and invite its admin") for setup.
 //
@@ -68,10 +70,13 @@ const deps: InviteDeps = {
     return data !== false;
   },
 
-  async invite(email, redirectTo, gymName): Promise<InviteResult> {
+  async invite(email, redirectTo, name, kind): Promise<InviteResult> {
+    // The Invite user email template can use {{ .Data.business_name }} and
+    // {{ .Data.business_kind }} ("gym" or "trainer"); gym_name stays for templates
+    // written before trainers could be invited.
     const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
       redirectTo,
-      data: { gym_name: gymName },
+      data: { gym_name: name, business_name: name, business_kind: kind },
     });
     if (error) {
       const code = (error as { code?: string }).code;
@@ -86,13 +91,23 @@ const deps: InviteDeps = {
   },
 
   async provision(token, input): Promise<ProvisionResult> {
-    const { data, error } = await callerClient(token).rpc("platform_provision_gym", {
-      p_user_id: input.userId,
-      p_gym_name: input.gymName,
-      p_plan_tier: input.planTier,
-      p_until: input.until,
-      p_reason: input.reason,
-    });
+    const { data, error } =
+      input.kind === "trainer"
+        ? await callerClient(token).rpc("platform_provision_trainer", {
+            p_user_id: input.userId,
+            p_name: input.name,
+            p_country: input.country,
+            p_plan_tier: input.planTier,
+            p_until: input.until,
+            p_reason: input.reason,
+          })
+        : await callerClient(token).rpc("platform_provision_gym", {
+            p_user_id: input.userId,
+            p_gym_name: input.name,
+            p_plan_tier: input.planTier,
+            p_until: input.until,
+            p_reason: input.reason,
+          });
     if (error) return { ok: false, code: error.code ?? null, message: error.message };
     const tenantId = (data as { tenant_id?: string } | null)?.tenant_id;
     if (!tenantId) return { ok: false, code: null, message: "" };

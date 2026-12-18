@@ -393,6 +393,19 @@ setting a password you reach the dashboard. *Recent changes* shows both
 must be refused with "already has an account", and a non-owner calling the
 function (or the RPC) must get a generic "You do not have access to this."
 
+Inviting a trainer (after `20261224090000_platform_invite_trainer.sql` and the
+function redeployed): *Businesses → Invite a trainer*, a mailbox you control, a
+country. You land on the new business's page showing *Personal trainer* and
+*Free access*; *Recent changes* shows "Created a trainer's business and invited
+…". After setting a password, the trainer reaches their own dashboard (clients
+and sessions) and MTDRB Go opens their business.
+
+```sql
+-- the new function: callable by signed-in users only (it checks the caller itself)
+select has_function_privilege('anon', 'public.platform_provision_trainer(uuid, text, text, text, timestamptz, text)', 'execute') as anon,           -- false
+       has_function_privilege('authenticated', 'public.platform_provision_trainer(uuid, text, text, text, timestamptz, text)', 'execute') as auth; -- true
+```
+
 Manual pass on a throwaway gym: suspend it (its staff can no longer sign in),
 unsuspend it, ban and unban one staff member, change a role, then delete the
 user and the gym; each step should appear under *Recent changes*.

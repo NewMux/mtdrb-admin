@@ -114,10 +114,12 @@ export interface PlatformAuditEntry {
     kept_users?: number;
     /** reset_mfa */
     factors_removed?: number;
-    /** create_gym */
+    /** create_gym / create_trainer */
     admin_email?: string;
     plan_tier?: string;
     until?: string | null;
+    /** create_trainer: the trainer's country */
+    country?: string;
   };
 }
 
@@ -133,7 +135,8 @@ export type PlatformAuditAction =
   | "reset_mfa"
   | "change_role"
   | "delete_user"
-  | "create_gym";
+  | "create_gym"
+  | "create_trainer";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -277,16 +280,20 @@ export interface GrantAccessParams {
   reason: string;
 }
 
-export interface InviteGymParams {
-  gymName: string;
+export interface InviteBusinessParams {
+  kind: BusinessKind;
+  /** The gym's name, or the trainer's name or business name. */
+  name: string;
   adminEmail: string;
+  /** A trainer's country, one of the six Gulf countries; not sent for a gym. */
+  country?: string | null;
   planTier: PlanTier;
   /** ISO timestamp, or null for no expiry. */
   until: string | null;
   reason: string;
 }
 
-export interface InviteGymResult {
+export interface InviteBusinessResult {
   tenantId: string;
   userId: string;
   email: string;
