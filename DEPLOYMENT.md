@@ -1376,6 +1376,52 @@ upserts on every event, so a late or retried event can overwrite the grant.
 Owner state is deliberately never stored in `platform_subscriptions.metadata`,
 which the webhooks overwrite.
 
+**Customers and free tracker access** (`supabase/migrations/20261225090000_owner_console_customers.sql`)
+
+*Customers* lists MTDRB Go accounts that run no business (no staff membership, not
+anonymous, not deleted, not a platform admin): their email, when they signed up and
+last signed in, their personal tracker and the gyms and coaches they belong to, with
+a search by email, filter chips (*Subscribed*, *Free access*, *Test purchase*,
+*Ended*, *No tracker*, *Banned*) and four sort orders. A customer's page adds the
+tracker's dates (the App Store product and whether it is a TestFlight purchase), the
+gyms and coaches they are a member or client of, how many communities they own, run
+or belong to (counts only), and the console's own changes to that account. It never
+shows their food or workout log.
+
+What the owner can do there:
+
+- **Give the personal tracker free** (14 days to 1 year, until a date up to 5 years
+  ahead, or with no end date, which needs the customer's email typed), change its end
+  date, and end it. This is for
+  exceptions: a partner, an App Review demo account, a support case. It is stored in
+  `platform_tracking_grants`, written only by `platform_grant_tracking` /
+  `platform_revoke_tracking`, and never in `app_entitlements`, which stays
+  `apple-subscription-sync`'s alone. `fitness_tracking_via()` counts it after a
+  purchase and a business plan (`'complimentary'`), so the `fitness_tracking_gate`
+  trigger, the app, Log by chat and the AI connector all honour it.
+  `portal_tracking_status()` reports it as `via: 'purchase'` (so MTDRB Go's Account
+  shows the tracker as unlocked and active) plus `free_access: true` and
+  `free_access_until`.
+- It is refused while the customer has a live App Store purchase (only they can
+  cancel it, in their Apple ID settings; a TestFlight purchase counts) and for staff,
+  whose tracker comes with their business's plan. If the customer buys the tracker
+  later, the purchase comes first and the free access stays in the background until
+  its end date.
+- **Ban / unban** and **reset MFA** use the existing `platform_ban_user`,
+  `platform_unban_user` and `platform_reset_user_mfa`, with the same rules (a reason of
+  3 to 500 characters, audited, never on a platform admin or yourself).
+- There is no delete: customers delete their own account in MTDRB Go (Account →
+  Delete account), which Apple requires the app to offer.
+
+Free access belongs to the account. If a customer with free access later starts or
+joins a business, the console lists them under that business instead, and the free
+access still unlocks their tracker until its end date while the business has no
+plan; end it first if that matters.
+
+The migration also adds the audit actions `grant_tracking` and `revoke_tracking`
+and an internal `platform_customer_facts()` (no client role can call it). Apply it
+before the website; `supabase/tests/owner_console_customers.test.sql` covers it.
+
 **Tests**: `supabase/tests/` holds a Supabase shim and a SQL suite that runs on a
 plain Postgres 16 (see the header of `platform_admin_console.test.sql`).
 

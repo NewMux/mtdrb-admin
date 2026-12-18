@@ -6,6 +6,9 @@ import type {
   GymRole,
   InviteBusinessParams,
   InviteBusinessResult,
+  ListCustomersParams,
+  PlatformCustomerDetail,
+  PlatformCustomerList,
   PlatformAdminStatus,
   PlatformAuditList,
   PlatformGymsByCountry,
@@ -179,6 +182,45 @@ export async function deleteGym(params: {
     p_reason: params.reason.trim(),
     p_delete_users: params.deleteUsers,
   });
+}
+
+// --- Customers (20261225090000_owner_console_customers.sql): MTDRB Go accounts
+// that run no business, and the owner's free personal tracker access.
+
+export async function listCustomers(params: ListCustomersParams = {}): Promise<PlatformCustomerList> {
+  const data = await call("platform_list_customers", {
+    p_search: params.search?.trim() || null,
+    p_filter: params.filter ?? "all",
+    p_sort: params.sort ?? "created_desc",
+    p_limit: params.limit ?? 25,
+    p_offset: params.offset ?? 0,
+  });
+  const list = expectObject<PlatformCustomerList>(data, "customer list", ["total", "rows"]);
+  if (!Array.isArray(list.rows)) {
+    throw new PlatformAdminError("Unexpected response from the server (customer list).");
+  }
+  return list;
+}
+
+export async function fetchCustomerDetail(userId: string): Promise<PlatformCustomerDetail> {
+  return expectObject<PlatformCustomerDetail>(
+    await call("platform_customer_detail", { p_user_id: userId }),
+    "customer detail",
+    ["customer", "tracking", "links", "communities", "audit"],
+  );
+}
+
+/** Free personal tracker access until `until` (ISO), or with no end date (null). */
+export async function grantTracking(params: { userId: string; until: string | null; reason: string }): Promise<void> {
+  await call("platform_grant_tracking", {
+    p_user_id: params.userId,
+    p_until: params.until,
+    p_reason: params.reason.trim(),
+  });
+}
+
+export async function revokeTracking(userId: string, reason: string): Promise<void> {
+  await call("platform_revoke_tracking", { p_user_id: userId, p_reason: reason.trim() });
 }
 
 export async function banUser(userId: string, reason: string): Promise<void> {

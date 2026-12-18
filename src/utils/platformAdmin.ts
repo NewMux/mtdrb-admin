@@ -2,6 +2,9 @@ import type {
   AccessState,
   AppStoreSummary,
   BusinessKind,
+  CustomerFilter,
+  CustomerSort,
+  CustomerTrackingState,
   PlanTier,
   PlatformAdminStatus,
   PlatformAuditEntry,
@@ -361,6 +364,85 @@ export function formatRelativeDays(
 }
 
 export const TENANT_PAGE_SIZE = 25;
+export const CUSTOMER_PAGE_SIZE = 25;
+
+export const TRACKING_STATE_LABEL: Record<CustomerTrackingState, string> = {
+  subscribed: "Subscribed",
+  test: "Test purchase",
+  free: "Free access",
+  lapsed: "Ended",
+  none: "No tracker",
+};
+
+export const CUSTOMER_FILTERS: Array<{ value: CustomerFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "subscribed", label: "Subscribed" },
+  { value: "free", label: "Free access" },
+  { value: "test", label: "Test purchase" },
+  { value: "lapsed", label: "Ended" },
+  { value: "none", label: "No tracker" },
+  { value: "banned", label: "Banned" },
+];
+
+export const CUSTOMER_SORTS: Array<{ value: CustomerSort; label: string }> = [
+  { value: "created_desc", label: "Newest first" },
+  { value: "created_asc", label: "Oldest first" },
+  { value: "last_sign_in_desc", label: "Signed in most recently" },
+  { value: "email_asc", label: "Email A–Z" },
+];
+
+/**
+ * The second line under a customer's tracker state: when the App Store year
+ * renews or ended, or when free access ends.
+ */
+export function trackingDetail(tracking: {
+  state: CustomerTrackingState;
+  expires_at: string | null;
+  free_until: string | null;
+  free_active?: boolean | null;
+}): string {
+  switch (tracking.state) {
+    case "subscribed":
+    case "test":
+      return tracking.expires_at ? `Renews ${formatDate(tracking.expires_at)}` : "—";
+    case "free":
+      return tracking.free_until ? `Until ${formatDate(tracking.free_until)}` : "No end date";
+    case "lapsed":
+      return tracking.expires_at ? `Ended ${formatDate(tracking.expires_at)}` : tracking.free_until ? `Ended ${formatDate(tracking.free_until)}` : "Ended";
+    default:
+      return "—";
+  }
+}
+
+export interface CustomerListQuery {
+  q: string;
+  filter: CustomerFilter;
+  sort: CustomerSort;
+  page: number;
+}
+
+/** Reads (and sanitises) the Customers list state from the URL query string. */
+export function parseCustomerListQuery(search: URLSearchParams): CustomerListQuery {
+  const filter = search.get("filter") as CustomerFilter | null;
+  const sort = search.get("sort") as CustomerSort | null;
+  const page = Number.parseInt(search.get("page") ?? "1", 10);
+  return {
+    q: (search.get("q") ?? "").slice(0, 100),
+    filter: filter && CUSTOMER_FILTERS.some((f) => f.value === filter) ? filter : "all",
+    sort: sort && CUSTOMER_SORTS.some((s) => s.value === sort) ? sort : "created_desc",
+    page: Number.isFinite(page) && page >= 1 ? page : 1,
+  };
+}
+
+/** Writes the Customers list state back to a query string, omitting defaults. */
+export function serializeCustomerListQuery(query: CustomerListQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.q) params.set("q", query.q);
+  if (query.filter !== "all") params.set("filter", query.filter);
+  if (query.sort !== "created_desc") params.set("sort", query.sort);
+  if (query.page > 1) params.set("page", String(query.page));
+  return params;
+}
 
 /** "BH" -> "Bahrain". Falls back to the code if the runtime does not know it. */
 export function countryName(code: string | null | undefined): string {
@@ -480,6 +562,16 @@ export function describeAuditEntry(entry: PlatformAuditEntry): {
         title: `Created a trainer's business and invited ${details.admin_email ?? "the trainer"}`,
         detail: details.reason ?? null,
       };
+    case "grant_tracking": {
+      const who = details.email ?? "a customer";
+      const what = details.had_free_access ? "Changed free personal tracker" : "Gave free personal tracker";
+      return {
+        title: details.until ? `${what} for ${who} until ${formatDate(details.until)}` : `${what} for ${who} with no end date`,
+        detail: details.reason ?? null,
+      };
+    }
+    case "revoke_tracking":
+      return { title: `Ended free personal tracker for ${details.email ?? "a customer"}`, detail: details.reason ?? null };
     case "ban_user":
       return { title: `Banned ${details.email ?? "a user"}`, detail: details.reason ?? null };
     case "unban_user":

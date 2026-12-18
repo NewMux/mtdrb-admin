@@ -120,6 +120,9 @@ export interface PlatformAuditEntry {
     until?: string | null;
     /** create_trainer: the trainer's country */
     country?: string;
+    /** grant_tracking: whether the customer already had free access, and its end before */
+    had_free_access?: boolean;
+    before_until?: string | null;
   };
 }
 
@@ -136,7 +139,9 @@ export type PlatformAuditAction =
   | "change_role"
   | "delete_user"
   | "create_gym"
-  | "create_trainer";
+  | "create_trainer"
+  | "grant_tracking"
+  | "revoke_tracking";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -278,6 +283,74 @@ export interface GrantAccessParams {
   /** ISO timestamp, or null for no expiry. */
   until: string | null;
   reason: string;
+}
+
+/**
+ * A customer's personal tracker: a live App Store subscription, a TestFlight or
+ * App Review purchase, free access from this console, a year (or free access)
+ * that ended, or never.
+ */
+export type CustomerTrackingState = "subscribed" | "test" | "free" | "lapsed" | "none";
+export type CustomerFilter = "all" | CustomerTrackingState | "banned";
+export type CustomerSort = "created_desc" | "created_asc" | "email_asc" | "last_sign_in_desc";
+
+/** A row of platform_list_customers: an MTDRB Go account that runs no business. */
+export interface PlatformCustomerRow {
+  user_id: string;
+  email: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  banned: boolean;
+  tracking: {
+    state: CustomerTrackingState;
+    /** When the App Store year ends (or ended). */
+    expires_at: string | null;
+    /** When free access ends; null with free_active for no end date. */
+    free_until: string | null;
+    free_active: boolean | null;
+  };
+  /** How many gyms and coaches they are a member or client of. */
+  links: number;
+}
+
+export interface PlatformCustomerList {
+  total: number;
+  /** Every customer per filter, whatever the search. */
+  counts?: Partial<Record<CustomerFilter, number>>;
+  rows: PlatformCustomerRow[];
+}
+
+export interface ListCustomersParams {
+  search?: string;
+  filter?: CustomerFilter;
+  sort?: CustomerSort;
+  limit?: number;
+  offset?: number;
+}
+
+export interface PlatformCustomerDetail {
+  customer: {
+    user_id: string;
+    email: string | null;
+    created_at: string;
+    last_sign_in_at: string | null;
+    banned: boolean;
+    mfa_factors: number;
+  };
+  tracking: {
+    state: CustomerTrackingState;
+    purchase: {
+      status: string;
+      product_id: string | null;
+      sandbox: boolean;
+      purchased_at: string | null;
+      expires_at: string | null;
+    } | null;
+    free_access: { until: string | null; active: boolean; given_at: string } | null;
+  };
+  links: Array<{ tenant_id: string; name: string; kind: BusinessKind; member_status: string | null }>;
+  communities: { owner: number; admin: number; member: number };
+  audit: PlatformAuditEntry[];
 }
 
 export interface InviteBusinessParams {

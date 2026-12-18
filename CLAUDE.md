@@ -91,6 +91,13 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `authenticated` (Supabase default privileges grant to them directly), and
   `supabase/tests/platform_admin_console.test.sql` loops over `platform_%`
   functions to catch a miss.
+- The owner's free personal tracker for a customer lives in `platform_tracking_grants`,
+  written only by `platform_grant_tracking` / `platform_revoke_tracking`; never write it
+  into `app_entitlements` (that is `apple-subscription-sync`'s alone). It never goes over
+  a live App Store purchase or to staff. `fitness_tracking_via()` counts it as
+  `'complimentary'`, and `portal_tracking_status()` reports that as `via: 'purchase'`
+  plus `free_access`, because apps already in people's hands know only `purchase` and
+  `business`. The customer pages show account facts only, never the food or workout log.
 
 ## Custom staff roles
 
@@ -249,7 +256,8 @@ trainers, customer app and marketplace"). When touching it:
   a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
   web can change or cancel it. The browser never writes `app_entitlements`.
 - Personal tracking is the customer's yearly subscription, until `app_entitlements.expires_at`
-  (staff of a business with an active plan have it with the plan). The lock is the
+  (staff of a business with an active plan have it with the plan, and a customer the
+  platform owner gave it free, `platform_tracking_grants`, has it until that ends). The lock is the
   `fitness_tracking_gate` trigger on new
   personal entries, so the app, Log by chat and the AI connector meet it alike; keep it in
   the database. Reading, correcting and deleting one's own entries, a trainer's sessions for

@@ -52,6 +52,8 @@ const SuperAdminLayout = lazy(() => import("./pages/superadmin/SuperAdminLayout"
 const SuperAdminOverview = lazy(() => import("./pages/superadmin/Overview"));
 const SuperAdminTenants = lazy(() => import("./pages/superadmin/Tenants"));
 const SuperAdminTenantDetail = lazy(() => import("./pages/superadmin/TenantDetail"));
+const SuperAdminCustomers = lazy(() => import("./pages/superadmin/Customers"));
+const SuperAdminCustomerDetail = lazy(() => import("./pages/superadmin/CustomerDetail"));
 
 // Components
 import Layout from "./components/Layout";
@@ -348,6 +350,8 @@ const App = () => {
                         <Route index element={<SuperAdminOverview />} />
                         <Route path="tenants" element={<SuperAdminTenants />} />
                         <Route path="tenants/:tenantId" element={<SuperAdminTenantDetail />} />
+                        <Route path="customers" element={<SuperAdminCustomers />} />
+                        <Route path="customers/:userId" element={<SuperAdminCustomerDetail />} />
                         <Route path="*" element={<Navigate to="/superadmin" replace />} />
                       </Route>
 

@@ -18,13 +18,17 @@ import {
   fetchGymsByCountry,
   fetchOverview,
   fetchPlatformAdminStatus,
+  fetchCustomerDetail,
   fetchTenantDetail,
   grantAccess,
+  grantTracking,
   inviteBusiness,
+  listCustomers,
   listTenants,
   PlatformAdminError,
   resetUserMfa,
   revokeAccess,
+  revokeTracking,
   suspendGym,
   unbanUser,
   unsuspendGym,
@@ -221,5 +225,38 @@ describe("inviteBusiness", () => {
   it("rejects a malformed success payload", async () => {
     invoke.mockResolvedValue({ data: { ok: true }, error: null });
     await expect(inviteBusiness(params)).rejects.toBeInstanceOf(PlatformAdminError);
+  });
+});
+
+describe("customers", () => {
+  it("lists customers with trimmed search and the paging the page asks for", async () => {
+    rpc.mockReturnValueOnce(ok({ total: 0, counts: { all: 0 }, rows: [] }));
+    await listCustomers({ search: "  sara@ ", filter: "free", sort: "email_asc", limit: 25, offset: 50 });
+    expect(rpc).toHaveBeenCalledWith("platform_list_customers", {
+      p_search: "sara@", p_filter: "free", p_sort: "email_asc", p_limit: 25, p_offset: 50,
+    });
+    rpc.mockReturnValueOnce(ok({ total: 0, rows: [] }));
+    await listCustomers();
+    expect(rpc).toHaveBeenLastCalledWith("platform_list_customers", {
+      p_search: null, p_filter: "all", p_sort: "created_desc", p_limit: 25, p_offset: 0,
+    });
+  });
+
+  it("rejects a list or detail of the wrong shape", async () => {
+    rpc.mockReturnValueOnce(ok({ total: 1, rows: "x" }));
+    await expect(listCustomers()).rejects.toThrow(/unexpected response/i);
+    rpc.mockReturnValueOnce(ok({ customer: {} }));
+    await expect(fetchCustomerDetail("u1")).rejects.toThrow(/unexpected response/i);
+  });
+
+  it("gives and ends free tracker access with a trimmed reason, and passes the database's refusal on", async () => {
+    rpc.mockReturnValueOnce(ok({ user_id: "u1", until: null }));
+    await grantTracking({ userId: "u1", until: null, reason: "  App Review demo " });
+    expect(rpc).toHaveBeenCalledWith("platform_grant_tracking", { p_user_id: "u1", p_until: null, p_reason: "App Review demo" });
+    rpc.mockReturnValueOnce(ok({ user_id: "u1", revoked: true }));
+    await revokeTracking("u1", " done ");
+    expect(rpc).toHaveBeenLastCalledWith("platform_revoke_tracking", { p_user_id: "u1", p_reason: "done" });
+    rpc.mockReturnValueOnce(fail("This customer pays for the personal tracker through the App Store.", "55000"));
+    await expect(grantTracking({ userId: "u2", until: null, reason: "x y z" })).rejects.toThrow(/through the App Store/);
   });
 });

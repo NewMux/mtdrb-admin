@@ -22,6 +22,9 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/superadmin/tenants/demo-t-8", name: "Owner console: App Store gym" },
   { path: "/superadmin/tenants/demo-t-9", name: "Owner console: personal trainer" },
   { path: "/superadmin/tenants/demo-t-4", name: "Owner console: Paddle gym" },
+  { path: "/superadmin/customers", name: "Owner console: customers" },
+  { path: "/superadmin/customers/demo-c-2", name: "Owner console: customer with free tracker" },
+  { path: "/superadmin/customers/demo-c-1", name: "Owner console: subscribed customer" },
 ];
 
 export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [

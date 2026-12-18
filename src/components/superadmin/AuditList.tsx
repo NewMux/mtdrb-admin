@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  FiActivity,
   FiEdit3,
   FiKey,
   FiLock,
@@ -30,6 +31,8 @@ const ICON = {
   delete_user: FiLock,
   create_gym: FiUserPlus,
   create_trainer: FiUserPlus,
+  grant_tracking: FiActivity,
+  revoke_tracking: FiActivity,
 } as const;
 
 interface AuditListProps {

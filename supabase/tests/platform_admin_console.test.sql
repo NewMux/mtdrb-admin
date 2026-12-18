@@ -268,6 +268,8 @@ DECLARE
     'platform_provision_gym',
     -- 20261224090000_platform_invite_trainer.sql
     'platform_provision_trainer',
+    -- 20261225090000_owner_console_customers.sql
+    'platform_list_customers', 'platform_customer_detail', 'platform_grant_tracking', 'platform_revoke_tracking',
     -- 20261024180000_platform_gyms_by_country.sql
     'platform_gyms_by_country'
   ];

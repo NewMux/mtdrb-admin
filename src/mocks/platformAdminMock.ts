@@ -165,6 +165,75 @@ const tenants: MockTenant[] = [
   },
 ];
 
+// MTDRB Go customers: accounts that run no business. Their one plan is the
+// yearly personal tracker (an App Store purchase) or free access from the console.
+interface MockCustomer {
+  user_id: string;
+  email: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  mfa: number;
+  purchase: { status: string; product_id: string; sandbox: boolean; purchased_at: string; expires_at: string } | null;
+  free: { until: string | null; given_at: string } | null;
+  links: Array<{ tenant_id: string; name: string; kind: "gym" | "trainer"; member_status: string }>;
+  communities: { owner: number; admin: number; member: number };
+}
+
+const tracker = (boughtDaysAgo: number, endsInDays: number, sandbox = false) => ({
+  status: "active", product_id: "mtdrb_tracking_annual", sandbox, purchased_at: ago(boughtDaysAgo), expires_at: ahead(endsInDays),
+});
+
+const customers: MockCustomer[] = [
+  {
+    user_id: "demo-c-1", email: "noora.k@mail.example", created_at: ago(120), last_sign_in_at: ago(0), mfa: 0,
+    purchase: tracker(100, 265), free: null,
+    links: [{ tenant_id: "demo-t-8", name: "Al Noor Fitness", kind: "gym", member_status: "active" }],
+    communities: { owner: 1, admin: 0, member: 2 },
+  },
+  {
+    user_id: "demo-c-2", email: "omar.runner@mail.example", created_at: ago(60), last_sign_in_at: ago(1), mfa: 0,
+    purchase: null, free: { until: ahead(25), given_at: ago(5) },
+    links: [], communities: { owner: 0, admin: 1, member: 3 },
+  },
+  {
+    user_id: "demo-c-3", email: "app.review@mtdrb.example", created_at: ago(3), last_sign_in_at: ago(1), mfa: 0,
+    purchase: tracker(1, 0.05, true), free: null,
+    links: [{ tenant_id: "demo-t-9", name: "Coach Hamad", kind: "trainer", member_status: "active" }],
+    communities: { owner: 0, admin: 0, member: 1 },
+  },
+  {
+    user_id: "demo-c-4", email: "layla.h@mail.example", created_at: ago(420), last_sign_in_at: ago(40), mfa: 1,
+    purchase: { ...tracker(420, 0), expires_at: ago(55) }, free: null,
+    links: [], communities: { owner: 0, admin: 0, member: 0 },
+  },
+  {
+    user_id: "demo-c-5", email: "yusuf.fit@mail.example", created_at: ago(9), last_sign_in_at: ago(2), mfa: 0,
+    purchase: null, free: null,
+    links: [{ tenant_id: "demo-t-4", name: "Pulse Athletics", kind: "gym", member_status: "active" }],
+    communities: { owner: 0, admin: 0, member: 1 },
+  },
+  {
+    user_id: "demo-c-6", email: "partner.coach@mail.example", created_at: ago(30), last_sign_in_at: ago(6), mfa: 1,
+    purchase: null, free: { until: null, given_at: ago(30) },
+    links: [], communities: { owner: 2, admin: 0, member: 0 },
+  },
+  {
+    user_id: "demo-c-7", email: "sara.m@mail.example", created_at: ago(1), last_sign_in_at: null, mfa: 0,
+    purchase: null, free: null, links: [], communities: { owner: 0, admin: 0, member: 0 },
+  },
+];
+
+type MockTrackingState = "subscribed" | "test" | "free" | "lapsed" | "none";
+
+function customerState(c: MockCustomer): MockTrackingState {
+  const now = Date.now();
+  const live = c.purchase && c.purchase.status === "active" && Date.parse(c.purchase.expires_at) > now;
+  if (live) return c.purchase?.sandbox ? "test" : "subscribed";
+  if (c.free && (c.free.until === null || Date.parse(c.free.until) > now)) return "free";
+  if (c.purchase || c.free) return "lapsed";
+  return "none";
+}
+
 const audit: MockAudit[] = [];
 let auditId = 1;
 
@@ -201,6 +270,15 @@ function findUser(userId: unknown) {
     const u = staffOf(t).find((x) => x.user_id === userId);
     if (u) return { tenant: t, user: u };
   }
+  return null;
+}
+
+/** Staff (with their business) or a customer (with none): what ban, unban and MFA reset act on. */
+function findAccount(userId: unknown): { tenant: MockTenant | null; user: { user_id: string; email: string; banned: boolean } } | null {
+  const staff = findUser(userId);
+  if (staff) return staff;
+  const c = customers.find((x) => x.user_id === userId);
+  if (c) return { tenant: null, user: { user_id: c.user_id, email: c.email, banned: !!userFlags.get(c.user_id)?.banned } };
   return null;
 }
 
@@ -647,7 +725,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     case "platform_reset_user_mfa": {
       const bad = badReason(args);
       if (bad) return bad;
-      const found = findUser(args.p_user_id);
+      const found = findAccount(args.p_user_id);
       if (!found) return fail("User not found", "P0002");
       const flags = userFlags.get(found.user.user_id) ?? {};
       const email = found.user.email;
@@ -655,21 +733,23 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       if (name === "platform_ban_user") {
         if (found.user.banned) return fail("This user is already banned", "55000");
         userFlags.set(found.user.user_id, { ...flags, banned: true });
-        logAudit("ban_user", found.tenant, { reason, email });
+        logAudit("ban_user", found.tenant, { reason, email, user_id: found.user.user_id });
         return { error: null, data: { user_id: found.user.user_id, banned: true } };
       }
       if (name === "platform_unban_user") {
-        if (suspensions.has(found.tenant.id)) {
+        if (found.tenant && suspensions.has(found.tenant.id)) {
           return fail("This user's gym is suspended; unsuspend the gym instead", "55000");
         }
         if (!found.user.banned) return fail("This user is not banned", "55000");
         userFlags.set(found.user.user_id, { ...flags, banned: false });
-        logAudit("unban_user", found.tenant, { reason, email });
+        logAudit("unban_user", found.tenant, { reason, email, user_id: found.user.user_id });
         return { error: null, data: { user_id: found.user.user_id, banned: false } };
       }
-      if (flags.mfa === false) return fail("This user has no MFA factors to reset", "55000");
+      const customer = customers.find((c) => c.user_id === found.user.user_id);
+      if (flags.mfa === false || (customer && customer.mfa === 0)) return fail("This user has no MFA factors to reset", "55000");
       userFlags.set(found.user.user_id, { ...flags, mfa: false });
-      logAudit("reset_mfa", found.tenant, { reason, email, factors_removed: 1 });
+      if (customer) customer.mfa = 0;
+      logAudit("reset_mfa", found.tenant, { reason, email, factors_removed: 1, user_id: found.user.user_id });
       return { error: null, data: { user_id: found.user.user_id, factors_removed: 1 } };
     }
 
@@ -708,6 +788,109 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
         reassigned_to: others[0]?.email ?? null, reassigned: {},
       });
       return { error: null, data: { user_id: found.user.user_id, deleted: true, reassigned: 0 } };
+    }
+
+    case "platform_list_customers": {
+      const filters = ["all", "subscribed", "free", "test", "lapsed", "none", "banned"];
+      const sorts = ["created_desc", "created_asc", "email_asc", "last_sign_in_desc"];
+      const filter = String(args.p_filter ?? "all");
+      const sort = String(args.p_sort ?? "created_desc");
+      if (!filters.includes(filter)) return fail("Unknown filter");
+      if (!sorts.includes(sort)) return fail("Unknown sort");
+      const search = String(args.p_search ?? "").trim().toLowerCase();
+      const banned = (c: MockCustomer) => !!userFlags.get(c.user_id)?.banned;
+      const all = customers.map((c) => ({ c, state: customerState(c) }));
+      const matched = all
+        .filter(({ c }) => !search || c.email.toLowerCase().includes(search))
+        .filter(({ c, state }) => filter === "all" || (filter === "banned" ? banned(c) : state === filter));
+      const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
+      matched.sort((a, b) =>
+        sort === "created_asc" ? time(a.c.created_at) - time(b.c.created_at)
+        : sort === "email_asc" ? a.c.email.localeCompare(b.c.email)
+        : sort === "last_sign_in_desc" ? time(b.c.last_sign_in_at) - time(a.c.last_sign_in_at)
+        : time(b.c.created_at) - time(a.c.created_at),
+      );
+      const limit = Number(args.p_limit ?? 25);
+      const offset = Number(args.p_offset ?? 0);
+      const count = (s: MockTrackingState) => all.filter((x) => x.state === s).length;
+      return {
+        error: null,
+        data: {
+          total: matched.length,
+          counts: {
+            all: all.length, subscribed: count("subscribed"), free: count("free"), test: count("test"),
+            lapsed: count("lapsed"), none: count("none"), banned: customers.filter(banned).length,
+          },
+          rows: matched.slice(offset, offset + limit).map(({ c, state }) => ({
+            user_id: c.user_id, email: c.email, created_at: c.created_at, last_sign_in_at: c.last_sign_in_at,
+            banned: banned(c),
+            tracking: {
+              state, expires_at: c.purchase?.expires_at ?? null, free_until: c.free?.until ?? null,
+              free_active: c.free ? c.free.until === null || Date.parse(c.free.until) > Date.now() : null,
+            },
+            links: c.links.length,
+          })),
+        },
+      };
+    }
+
+    case "platform_customer_detail": {
+      const c = customers.find((x) => x.user_id === args.p_user_id);
+      if (!c) return fail("Customer not found", "P0002");
+      return {
+        error: null,
+        data: {
+          customer: {
+            user_id: c.user_id, email: c.email, created_at: c.created_at, last_sign_in_at: c.last_sign_in_at,
+            banned: !!userFlags.get(c.user_id)?.banned, mfa_factors: c.mfa,
+          },
+          tracking: {
+            state: customerState(c),
+            purchase: c.purchase,
+            free_access: c.free
+              ? { until: c.free.until, active: c.free.until === null || Date.parse(c.free.until) > Date.now(), given_at: c.free.given_at }
+              : null,
+          },
+          links: c.links,
+          communities: c.communities,
+          audit: audit.filter((a) => a.details.user_id === c.user_id).sort((a, b) => b.id - a.id).slice(0, 20),
+        },
+      };
+    }
+
+    case "platform_grant_tracking": {
+      const bad = badReason(args);
+      if (bad) return bad;
+      const c = customers.find((x) => x.user_id === args.p_user_id);
+      if (!c) return fail("User not found", "P0002");
+      const until = typeof args.p_until === "string" ? args.p_until : null;
+      if (until && (Date.parse(until) <= Date.now() || Date.parse(until) > Date.now() + 5 * 365 * DAY)) {
+        return fail("The end date must be in the future and within 5 years (leave it empty for no end date)");
+      }
+      const state = customerState(c);
+      if (state === "subscribed" || state === "test") {
+        return fail("This customer pays for the personal tracker through the App Store. Only they can cancel it, in their Apple ID settings.", "55000");
+      }
+      const had = !!c.free;
+      const before = c.free?.until ?? null;
+      c.free = { until, given_at: had && c.free ? c.free.given_at : new Date().toISOString() };
+      logAudit("grant_tracking", null, {
+        reason: String(args.p_reason).trim(), user_id: c.user_id, email: c.email, until,
+        had_free_access: had, before_until: had ? before : null,
+      });
+      return { error: null, data: { user_id: c.user_id, until } };
+    }
+
+    case "platform_revoke_tracking": {
+      const bad = badReason(args);
+      if (bad) return bad;
+      const c = customers.find((x) => x.user_id === args.p_user_id);
+      if (!c) return fail("User not found", "P0002");
+      if (!c.free) return fail("This customer has no free tracker access to end", "55000");
+      const until = c.free.until;
+      c.free = null;
+      logAudit("revoke_tracking", null, { reason: String(args.p_reason).trim(), user_id: c.user_id, email: c.email, until });
+      return { error: null, data: { user_id: c.user_id, revoked: true } };
     }
 
     default:

@@ -81,6 +81,10 @@ test.describe("accessibility: dialogs and menus", () => {
     await check("/superadmin/tenants/demo-t-11", /^give free access$/i);
     await check("/superadmin/tenants/demo-t-11", /^suspend business$/i);
     await check("/superadmin/tenants/demo-t-11", /^delete business$/i);
+    // A customer with no tracker: free access and ban; one with free access: end it.
+    await check("/superadmin/customers/demo-c-7", /^give tracker free$/i);
+    await check("/superadmin/customers/demo-c-7", /^ban$/i);
+    await check("/superadmin/customers/demo-c-2", /^end free tracker$/i);
   });
 
   test("the whole app can be reached with the keyboard from a fresh page load", async ({ page }) => {

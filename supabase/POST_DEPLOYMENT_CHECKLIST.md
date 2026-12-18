@@ -439,6 +439,35 @@ trainers; a business that pays through the App Store shows its plan (MTDRB Gym o
 MTDRB Go Pro, monthly or yearly) and offers no *Give free access*; a TestFlight
 purchase is labelled *Test purchase* and left out of the App Store card's counts.
 
+### Customers and free tracker access (`20261225090000_owner_console_customers.sql`)
+
+Run after applying it (see `DEPLOYMENT.md`, "Customers and free tracker access").
+
+```sql
+-- the four new console RPCs: callable by signed-in users only (each checks the caller itself)
+select p.oid::regprocedure,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,          -- false
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated  -- true
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in ('platform_list_customers', 'platform_customer_detail',
+                    'platform_grant_tracking', 'platform_revoke_tracking');
+
+-- the helper and the table are internal: expect false on every column
+select has_function_privilege('authenticated', 'public.platform_customer_facts()', 'execute') as facts,
+       has_table_privilege('authenticated', 'public.platform_tracking_grants', 'select')     as grants_select,
+       has_table_privilege('anon', 'public.platform_tracking_grants', 'select')              as grants_anon;
+
+-- the tracker gate counts free access: the definition mentions platform_tracking_grants
+select pg_get_functiondef('public.fitness_tracking_via(uuid)'::regprocedure) like '%platform_tracking_grants%' as counts_free_access;
+```
+
+Manual pass as the owner: *Customers* lists app accounts with their tracker; on a
+test customer with no tracker, *Give tracker free* for 14 days, then in MTDRB Go that
+account can log food and workouts and Account shows the tracker unlocked; *End free
+tracker* locks new entries again. A customer who pays through the App Store offers
+no *Give tracker free*. Each step appears under the customer's *Activity*.
+
 ---
 
 ## 🎉 Success Criteria

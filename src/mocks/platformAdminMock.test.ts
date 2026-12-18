@@ -120,3 +120,46 @@ describe("mock invite (platform-invite-gym)", () => {
     }
   });
 });
+
+describe("mock customers", () => {
+  type List = { total: number; counts: Record<string, number>; rows: Array<{ user_id: string; email: string; tracking: { state: string } }> };
+  const list = (args: Record<string, unknown> = {}) => rpc("platform_list_customers", args).data as List;
+  const detail = (id: string) =>
+    rpc("platform_customer_detail", { p_user_id: id }).data as {
+      tracking: { state: string; free_access: { until: string | null } | null };
+      audit: Array<{ action: string }>;
+      customer: { banned: boolean };
+    };
+
+  it("lists every customer with their tracker, and counts per state", () => {
+    const all = list();
+    expect(all.total).toBe(all.rows.length);
+    expect(all.counts.all).toBe(all.total);
+    expect(new Set(all.rows.map((r) => r.tracking.state))).toEqual(new Set(["subscribed", "free", "test", "lapsed", "none"]));
+    expect(list({ p_filter: "free" }).rows.every((r) => r.tracking.state === "free")).toBe(true);
+    expect(list({ p_search: "NOORA" }).rows.map((r) => r.email)).toEqual(["noora.k@mail.example"]);
+    expect(rpc("platform_list_customers", { p_filter: "vip" }).error).not.toBeNull();
+  });
+
+  it("gives, changes and ends free tracker access, with the activity", () => {
+    expect(rpc("platform_grant_tracking", { p_user_id: "demo-c-7", p_until: null, p_reason: "Partner" }).error).toBeNull();
+    expect(detail("demo-c-7").tracking.state).toBe("free");
+    expect(rpc("platform_revoke_tracking", { p_user_id: "demo-c-7", p_reason: "Done" }).error).toBeNull();
+    expect(detail("demo-c-7").tracking.state).toBe("none");
+    expect(detail("demo-c-7").audit.map((a) => a.action)).toEqual(["revoke_tracking", "grant_tracking"]);
+    expect(rpc("platform_revoke_tracking", { p_user_id: "demo-c-7", p_reason: "Again" }).error?.code).toBe("55000");
+  });
+
+  it("never gives free access over an App Store purchase", () => {
+    const r = rpc("platform_grant_tracking", { p_user_id: "demo-c-1", p_until: null, p_reason: "Nope" });
+    expect(r.error?.message).toMatch(/through the App Store/);
+  });
+
+  it("bans and unbans a customer, who has no business", () => {
+    expect(rpc("platform_ban_user", { p_user_id: "demo-c-5", p_reason: "Spam" }).error).toBeNull();
+    expect(detail("demo-c-5").customer.banned).toBe(true);
+    expect(list({ p_filter: "banned" }).rows.map((r) => r.user_id)).toContain("demo-c-5");
+    expect(rpc("platform_unban_user", { p_user_id: "demo-c-5", p_reason: "Sorted" }).error).toBeNull();
+    expect(detail("demo-c-5").audit.map((a) => a.action)).toEqual(["unban_user", "ban_user"]);
+  });
+});

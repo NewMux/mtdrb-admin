@@ -233,7 +233,14 @@ export default function Overview() {
           )}
 
           {customers && (
-            <Card title="MTDRB Go customers">
+            <Card
+              title="MTDRB Go customers"
+              action={
+                <Link to="/superadmin/customers" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
+                  View customers
+                </Link>
+              }
+            >
               <div className="divide-y divide-gray-100 dark:divide-gray-700">
                 <Line
                   label="Accounts"
@@ -250,7 +257,8 @@ export default function Overview() {
                 <Line label="Linked to a gym or coach" value={customers.linked} />
               </div>
               <p className="mt-3 text-start text-xs text-gray-500 dark:text-gray-400">
-                Customers are MTDRB Go accounts that don’t run a business. Counts only.
+                Customers are MTDRB Go accounts that don’t run a business. Give one the personal tracker free from
+                their page under Customers.
               </p>
             </Card>
           )}

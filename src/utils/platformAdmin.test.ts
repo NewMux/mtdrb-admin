@@ -15,13 +15,17 @@ import {
   isPaddleManaged,
   isPlatformAdminPath,
   isProTier,
+  parseCustomerListQuery,
   parsePlatformAdminStatus,
   parseTenantListQuery,
   planLabel,
   planName,
   renewalLabel,
+  serializeCustomerListQuery,
   serializeTenantListQuery,
   TENANT_FILTERS,
+  trackingDetail,
+  TRACKING_STATE_LABEL,
   validateGrantInput,
   type GrantInput,
 } from "./platformAdmin";
@@ -463,5 +467,50 @@ describe("estimateMonthlyRevenue", () => {
 
   it("is zero with nothing sold", () => {
     expect(estimateMonthlyRevenue(undefined, 0, prices)).toBe(0);
+  });
+});
+
+describe("customers", () => {
+  it("says when a tracker renews, ends or ended", () => {
+    const base = { expires_at: null, free_until: null, free_active: null };
+    expect(trackingDetail({ ...base, state: "subscribed", expires_at: "2027-03-01T00:00:00Z" })).toMatch(/^Renews /);
+    expect(trackingDetail({ ...base, state: "free", free_until: "2027-01-12T00:00:00Z", free_active: true })).toMatch(/^Until /);
+    expect(trackingDetail({ ...base, state: "free", free_active: true })).toBe("No end date");
+    expect(trackingDetail({ ...base, state: "lapsed", expires_at: "2026-10-24T00:00:00Z" })).toMatch(/^Ended /);
+    expect(trackingDetail({ ...base, state: "none" })).toBe("—");
+  });
+
+  it("labels every tracker state", () => {
+    expect(TRACKING_STATE_LABEL).toEqual({
+      subscribed: "Subscribed", test: "Test purchase", free: "Free access", lapsed: "Ended", none: "No tracker",
+    });
+  });
+
+  it("reads and writes the list's URL, dropping anything unknown", () => {
+    const q = parseCustomerListQuery(new URLSearchParams("q=sara&filter=free&sort=email_asc&page=3"));
+    expect(q).toEqual({ q: "sara", filter: "free", sort: "email_asc", page: 3 });
+    expect(serializeCustomerListQuery(q).toString()).toBe("q=sara&filter=free&sort=email_asc&page=3");
+    expect(parseCustomerListQuery(new URLSearchParams("filter=vip&sort=x&page=-2"))).toEqual({
+      q: "", filter: "all", sort: "created_desc", page: 1,
+    });
+    expect(serializeCustomerListQuery({ q: "", filter: "all", sort: "created_desc", page: 1 }).toString()).toBe("");
+  });
+
+  it("describes free tracker access in the activity log", () => {
+    const entry = (action: string, details: Record<string, unknown>) =>
+      describeAuditEntry({
+        id: 1, created_at: "2026-12-18T00:00:00Z", actor_email: "owner@x.dev", action: action as never,
+        tenant_id: null, tenant_name: null, details: details as never,
+      });
+    expect(entry("grant_tracking", { email: "sara@x.dev", until: "2027-01-12T00:00:00Z", reason: "Partner" }).title).toMatch(
+      /^Gave free personal tracker for sara@x.dev until /,
+    );
+    expect(entry("grant_tracking", { email: "sara@x.dev", until: null, had_free_access: true }).title).toBe(
+      "Changed free personal tracker for sara@x.dev with no end date",
+    );
+    expect(entry("revoke_tracking", { email: "sara@x.dev", reason: "Done" })).toEqual({
+      title: "Ended free personal tracker for sara@x.dev",
+      detail: "Done",
+    });
   });
 });
