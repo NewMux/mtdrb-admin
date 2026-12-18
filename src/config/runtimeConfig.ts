@@ -30,6 +30,10 @@ export const PRO_EXTRA_LOCATION_PRICE = readNumber("VITE_PRO_EXTRA_LOCATION_PRIC
 // MTDRB Go (iPhone) on the App Store, where every plan is bought; empty until the
 // app is public, and then the site links to it.
 export const APP_STORE_URL = readEnv("VITE_APP_STORE_URL") || "";
+// Where people write for help: the Support page (mtdrb.net/support, MTDRB Go's
+// Support URL on the App Store). The legal pages already publish legal@mtdrb.net;
+// set VITE_SUPPORT_EMAIL to use another mailbox.
+export const SUPPORT_EMAIL = readEnv("VITE_SUPPORT_EMAIL") || "legal@mtdrb.net";
 // Display prices of what MTDRB Go sells (the real ones are set in App Store Connect,
 // and the store shows the local price): a gym's one plan (MTDRB Gym, every location
 // and analytics included), a month; a personal trainer's MTDRB Go Pro, a month or a

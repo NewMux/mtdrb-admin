@@ -30,6 +30,7 @@ const Subscribe = lazy(() => import("./pages/Subscribe"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Legal = lazy(() => import("./pages/Legal"));
+const Support = lazy(() => import("./pages/Support"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Members = lazy(() => import("./pages/Members"));
@@ -157,6 +158,7 @@ const App = () => {
                       <Route path="/terms" element={<Legal initialTab="terms" />} />
                       <Route path="/privacy" element={<Legal initialTab="privacy" />} />
                       <Route path="/refund" element={<Legal initialTab="refund" />} />
+                      <Route path="/support" element={<Support />} />
                       <Route path="/oauth/consent" element={<OAuthConsent />} />
 
                       {/* Protected routes with AuthSetup wrapper */}

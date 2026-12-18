@@ -569,6 +569,9 @@ const Home: React.FC = () => {
             <Link to="/privacy" className="hover:text-gray-900">
               {t("home.privacy")}
             </Link>
+            <Link to="/support" className="hover:text-gray-900">
+              {t("home.support")}
+            </Link>
             <Link to="/login" className="hover:text-gray-900">
               {t("home.sign_in")}
             </Link>

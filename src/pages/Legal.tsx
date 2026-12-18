@@ -126,7 +126,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "شروط الخدمة والأحكام" : "Terms of Service"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 24 أكتوبر 2026" : "Last updated: October 24, 2026"}
+                  {isArabic ? "آخر تحديث: 18 ديسمبر 2026" : "Last updated: December 18, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -186,8 +186,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكن لمسؤول النادي في أي وقت تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية. يؤدي الحذف إلى إلغاء الاشتراك فوراً دون أي رسوم إضافية (وتسري سياسة الاسترجاع: استرداد كامل إن طُلب خلال 14 يوماً من أول دفعة، ولا استرداد عن الفترة الحالية بعد ذلك)، ويحذف بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده. لا يمكن التراجع عن ذلك."
-                      : "A gym admin can at any time download the gym's data and permanently delete the gym from Settings → Data & privacy. Deleting cancels the subscription immediately with no further charges (refunds follow the Refund & Cancellation policy: a full refund if requested within 14 days of your first payment, none for the current period after that), and removes the gym's data, uploaded files and the accounts of staff who belong to no other gym. This cannot be undone."}
+                      ? "يمكن لمسؤول النادي في أي وقت تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية. يحذف ذلك بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده، ولا يمكن التراجع عنه. ولا يُلغي الحذف اشتراك App Store: ألغِه أولاً من إعدادات Apple ID حتى لا يتجدد. وتتولى Apple الاسترداد (راجع سياسة الاسترجاع والإلغاء)."
+                      : "A gym admin can at any time download the gym's data and permanently delete the gym from Settings → Data & privacy. This removes the gym's data, uploaded files and the accounts of staff who belong to no other gym, and cannot be undone. Deleting does not cancel an App Store subscription: cancel it first in your Apple ID settings so it doesn't renew. Refunds are made by Apple (see Refund & Cancellation)."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">

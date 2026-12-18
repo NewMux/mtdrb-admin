@@ -135,6 +135,11 @@ one plan, and a one-time unlock bought in the sandbox as a purchase that does no
   and `VITE_PRO_PRICE` are now only for legacy Paddle gyms (Settings → Billing).
   Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
   link to it (until then the landing page says MTDRB Go is coming soon to the App Store).
+  `/support` is MTDRB Go's **Support URL** for App Store Connect
+  (`https://mtdrb.net/support`): how to reach MTDRB, in English and Arabic, with answers on
+  subscriptions, signing in, deleting an account, gyms and trainers, and community reports.
+  Its address is `VITE_SUPPORT_EMAIL`, by default `legal@mtdrb.net` (what the legal pages
+  publish); set it once another mailbox, such as `support@mtdrb.net`, is read, then redeploy.
   The landing page's phone screenshots (`public/screens/app-*.webp`, `-ar` for Arabic) are
   the app's web preview with demo data, 390x844 at 2x with a status bar drawn in.
 
