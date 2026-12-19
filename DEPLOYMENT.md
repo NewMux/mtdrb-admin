@@ -1221,22 +1221,10 @@ is for watching, not for switching gyms on:
 - **Businesses** lists gyms and personal trainers (`tenants.kind`), with a type
   filter (`?type=gym` or `?type=trainer`), the plan (MTDRB Gym or MTDRB Go Pro,
   monthly or yearly) and when it renews or ends.
-- **App Store** on the Overview: live subscriptions by plan and billing period,
-  those set not to renew, renewals Apple couldn't charge, and a rough monthly
-  figure at the list prices in the site's settings (`GYM_PLAN_PRICE`,
-  `TRAINER_PRO_PRICE`, `TRAINER_PRO_YEARLY_PRICE`, `TRACKER_YEARLY_PRICE`), before
-  Apple's commission and tax. App Store Connect has the real revenue.
-  TestFlight and App Review purchases (Apple's sandbox, `metadata.sandbox`) are
-  labelled *Test purchase*: the App Store card, its estimate and the paying
-  column of the country table leave them out, and the *Paying* tile says how
-  many of its businesses are test purchases.
-- **MTDRB Go customers**: accounts with no staff membership, new ones in the last
-  7 and 30 days, how many are linked to a gym or coach, and yearly tracking
-  subscriptions (`app_entitlements`: active, test, lapsed).
-- **Communities**: how many there are and how many reports are still open, with
-  the age of the oldest. Counts only; reports are handled in the app.
-- **Ending in the next 14 days**: subscriptions set not to renew and free access
-  about to end.
+- **Dashboard, Money, Growth and usage, Needs you**: see "Dashboard, money and
+  alerts" below. They replace the old Overview page (`/superadmin/overview` now
+  opens the Dashboard). TestFlight and App Review purchases (Apple's sandbox,
+  `metadata.sandbox`) are labelled *Test* and never count as money.
 - A business's page adds the plan's dates, a grace period, the App Store product
   and the RevenueCat customer id (or the Paddle subscription id, for a legacy gym).
 
@@ -1246,6 +1234,64 @@ argument more, `p_kind`), `platform_tenant_detail` and `platform_gyms_by_country
 with versions that return more fields; nothing is removed, so an older page keeps
 working against it. Apply it before the frontend.
 `supabase/tests/owner_console_current_model.test.sql` covers it.
+
+**Dashboard, money and alerts** (`supabase/migrations/20261226090000_owner_console_dashboard.sql`,
+the `platform-alerts` Edge Function; design in `docs/superpowers/specs/2026-12-19-owner-console-*.md`)
+
+- **Dashboard** (`/superadmin`): what needs you, MRR, ARR, proceeds, paying, new
+  accounts, active people, the MRR trend and this month's movements, sign-ups, the
+  business funnel and a health summary. Every page has a 7-day, 30-day, 90-day or
+  12-month range.
+- **Money**: MRR by plan, MRR gained and lost, billed → Apple's commission → tax →
+  proceeds → running costs → profit, what's coming up, by plan, by country, the
+  latest App Store activity and the running costs you keep (*Add a cost*).
+- **Growth and usage**: sign-ups by kind, businesses by country, the business and
+  customer funnels, active people per week, weekly cohorts and what people did.
+- **Needs you**: urgent and daily items (failing functions, community reports open
+  20+ hours, the site down, sign-up emails not confirmed, purchase sync failing,
+  payment issues, free access ending, businesses stuck at sign-up, missing setup),
+  each with *Hide for 7 days*, then whether everything is working.
+
+Where the numbers come from:
+
+- **MRR and ARR**: live, non-test App Store subscriptions × the list prices in the
+  site's settings (`GYM_PLAN_PRICE`, `TRAINER_PRO_PRICE`, `TRAINER_PRO_YEARLY_PRICE`,
+  `TRACKER_YEARLY_PRICE`); a yearly plan counts a twelfth a month. The database
+  returns counts and the page multiplies, so prices live only in the site.
+- **Billed, proceeds, refunds, activity, gained and lost**: `apple-subscription-sync`
+  stores every RevenueCat webhook event in `platform_billing_events` (once per event
+  id). Proceeds = price × (1 − tax − commission), RevenueCat's estimates; Apple's
+  payout is the final figure. History starts with the first stored event.
+- **Trends**: `platform_daily_metrics`, one snapshot a day (taken hourly by pg_cron
+  and by each alert run). Charts say "No history yet" until there is one.
+- **Errors**: the live Edge Functions write caught errors to
+  `platform_function_errors` (name and message only). A crash or timeout before the
+  handler shows only in Supabase's own logs.
+
+**Alerts** (`platform-alerts`, every 15 minutes through pg_cron and pg_net): checks
+`mtdrb.net` and `www.mtdrb.net`, notes which required secrets are set (never their
+values), takes the snapshot, emails urgent items (at most once a day each) and a
+07:00 Bahrain-time morning email (sent even when nothing is open) from
+`alerts@mtdrb.net` through Resend to every platform owner's account email.
+
+Going live, once:
+
+1. **Resend**: add and verify `mtdrb.net` (its DNS records in Namecheap) and create
+   an API key. The same setup is Supabase's SMTP for sign-up emails.
+2. In Terminal: `openssl rand -hex 32`, kept in your password manager (the cron value).
+3. **Supabase → Edge Functions → Secrets**: `RESEND_API_KEY` and
+   `PLATFORM_ALERTS_CRON_SECRET` (the cron value). Optional: `ALERTS_FROM`,
+   `PLATFORM_APP_URL` (default `https://mtdrb.net`).
+4. **Supabase → Vault** (the Vault screen, not the SQL editor): a secret named
+   `platform_alerts_cron_secret` with the same cron value.
+5. `supabase db push`, then deploy `platform-alerts`, `apple-subscription-sync`,
+   `delete-account`, `invite-staff`, `platform-invite-gym`, `attendance-ingest` and
+   `mtdrb-mcp`; then the site.
+6. Within 15 minutes Needs you shows the alert check ran and no `setup:` items
+   except what you're still setting up; the next morning's email arrives at 07:00.
+
+`supabase/tests/owner_console_dashboard.test.sql` covers the database side; the
+functions' `handler.test.ts` files and the pages' tests run in `npm run validate`.
 
 **Business and user controls** (`supabase/migrations/20261021150000_platform_admin_gym_and_user_controls.sql`)
 
@@ -1425,9 +1471,10 @@ before the website; `supabase/tests/owner_console_customers.test.sql` covers it.
 **Tests**: `supabase/tests/` holds a Supabase shim and a SQL suite that runs on a
 plain Postgres 16 (see the header of `platform_admin_console.test.sql`).
 
-**Where are the businesses? ("Businesses by country")** The Overview page has a
-"Businesses by country" table (businesses, gyms, trainers, paying and members or
-clients per country), served by `platform_gyms_by_country()`
+**Where are the businesses? ("Businesses by country")** Growth and usage has a
+"Businesses by country" table (new businesses and how many subscribed, for the chosen
+range, from `platform_growth`). `platform_gyms_by_country()` (businesses, gyms,
+trainers, paying and members or clients per country) is still served
 (`20261024180000_platform_gyms_by_country.sql`, extended by
 `20261223090000_owner_console_current_model.sql`). A business's country is the
 one it picked in its own setup; those that haven't chosen one yet are listed as
@@ -1436,7 +1483,7 @@ Store Connect, and for site visitors Vercel Analytics.
 
 The Businesses list also shows each business's country and has a country filter
 (`?country=BH`, or `?country=none` for businesses that haven't chosen one); the
-country names in the Overview table link to it. That needs
+filter works from the Businesses list. That needs
 `20261024210000_gyms_list_country_filter.sql`, which replaces
 `platform_list_tenants` with a version that has one extra optional argument —
 apply it before the frontend.

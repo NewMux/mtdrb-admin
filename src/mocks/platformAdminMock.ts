@@ -8,6 +8,24 @@
  */
 
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
+import type {
+  BillingEventSummary,
+  CountryPlanCounts,
+  DailySnapshot,
+  MoneyTotals,
+  PlanCounts,
+  PlanKey,
+  PlanMovement,
+  PlatformAuditEntry,
+  PlatformGrowth,
+  PlatformMoney,
+  PlatformToday,
+  RangeDays,
+  SignupsDay,
+  TodayItem,
+} from "../types/platformAdmin";
+import { formatDate } from "../utils/platformAdmin";
+import { mrr, utcDay, weekStartOf } from "../utils/platformMetrics";
 
 interface MockSubscription {
   status: string;
@@ -62,6 +80,7 @@ interface MockAudit {
 type MockResult = { data: unknown; error: { message: string; code?: string } | null };
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 const ahead = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
@@ -131,7 +150,8 @@ const tenants: MockTenant[] = [
     admin_last_sign_in: ago(4), members: 33, trainers: 3, branches: 1, classes: 11, last_activity_at: ago(3),
     sub: {
       status: "active", plan_tier: "pro", payment_provider: "manual", payment_reference: null, amount: 0,
-      currency: "AED", trial_end: null, current_period_end: ahead(6),
+      // ends within 3 days, so Needs you lists it (ending:demo-t-6)
+      currency: "AED", trial_end: null, current_period_end: ahead(2),
     },
   },
   {
@@ -435,6 +455,516 @@ export function mockInviteBusiness(body: unknown): { data: unknown; error: unkno
   return { data: { tenantId: tenant.id, userId: `${tenant.id}:u1`, email }, error: null };
 }
 
+// ---------------------------------------------------------------------------
+// Dashboard, Money, Growth and usage, Needs you (platform_money, platform_growth,
+// platform_today and their writes). A sample business at the size of the owner's
+// mockup (123 paying businesses, 230 trackers: MRR $1,813.95), generated relative
+// to today so every chart has a year of history. Like the database it returns
+// counts; the pages work out dollars from the list prices. Sample businesses are
+// named "Sample Gym 05", "Sample Coach 27"; Needs you's business items come from
+// the demo businesses above, so their links and actions work and an item goes
+// away once its cause does (Give free access to a business that hasn't subscribed).
+
+const PLANS_NOW: PlanCounts = { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 };
+const PLAN_KEY_LIST: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker"];
+const HISTORY_DAYS = 365;
+const MOCK_RANGES = [7, 30, 90, 365];
+const LIVE_FUNCTIONS = [
+  "apple-subscription-sync",
+  "attendance-ingest",
+  "delete-account",
+  "invite-staff",
+  "mtdrb-mcp",
+  "platform-invite-gym",
+];
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+/** The UTC day `k` days before `now`. */
+const dayBefore = (k: number, now: number) => utcDay(new Date(now - k * DAY));
+/** Whole days from a UTC day to today's. */
+const daysSince = (day: string, now: number) => Math.round((Date.parse(utcDay(new Date(now))) - Date.parse(day)) / DAY);
+
+/** Splits `total` in proportion to `weights` into whole numbers that add up to it (largest remainder). */
+function apportion(total: number, weights: number[]): number[] {
+  const all = sum(weights);
+  if (total <= 0 || all <= 0) return weights.map(() => 0);
+  const shares = weights.map((w) => (total * w) / all);
+  const out = shares.map(Math.floor);
+  const order = shares.map((s, i) => [s - out[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const left = total - sum(out);
+  for (let i = 0; i < left; i++) out[order[i][1]] += 1;
+  return out;
+}
+
+function parseRange(args: Record<string, unknown>): RangeDays | null {
+  const days = Number(args.p_days);
+  return MOCK_RANGES.includes(days) ? (days as RangeDays) : null;
+}
+
+/** Live subscriptions per plan `k` days ago: rising over the year to today's. */
+function planCountsAt(k: number): PlanCounts {
+  const progress = Math.max(0, Math.min(1, (HISTORY_DAYS - k) / HISTORY_DAYS));
+  const share = 0.08 + 0.92 * Math.pow(progress, 1.35);
+  const out = {} as PlanCounts;
+  for (const plan of PLAN_KEY_LIST) out[plan] = Math.round(PLANS_NOW[plan] * share);
+  return out;
+}
+
+/** People active in the 7 days up to `k` days ago: 2,940 now, 2,797 a week ago. */
+function activePeopleAt(k: number): number {
+  if (k <= 7) return Math.round(2940 - (143 * k) / 7);
+  const progress = Math.max(0, (HISTORY_DAYS - k) / (HISTORY_DAYS - 7));
+  return Math.round(2797 * (0.15 + 0.85 * Math.pow(progress, 1.8)));
+}
+
+function snapshotAt(k: number, now: number): DailySnapshot {
+  const counts = planCountsAt(k);
+  return {
+    day: dayBefore(k, now),
+    ...counts,
+    paying_businesses: counts.gym_month + counts.gym_year + counts.trainer_month + counts.trainer_year,
+    paying_customers: counts.tracker,
+    active_people_7d: activePeopleAt(k),
+  };
+}
+
+/** Sign-ups in the last 30 days, as in the mockup; earlier days follow the same rate, smaller further back. */
+const SIGNUPS_30 = { customers: 1190, trainers: 72, gyms: 22 } as const;
+const WEEKDAY_WEIGHT = [1.1, 1.05, 1, 1, 0.95, 0.8, 0.9]; // Sunday..Saturday (UTC)
+
+/** Index k = days ago, 0..729 (two years, for the 12-month range and the year before it). */
+function signupSeries(now: number): SignupsDay[] {
+  const weights = Array.from({ length: 730 }, (_, k) => {
+    const growth = 0.2 + 0.8 * Math.pow((730 - k) / 730, 1.6);
+    return growth * WEEKDAY_WEIGHT[new Date(now - k * DAY).getUTCDay()];
+  });
+  const out: SignupsDay[] = weights.map((_, k) => ({ day: dayBefore(k, now), customers: 0, trainers: 0, gyms: 0 }));
+  const recent = weights.slice(0, 30);
+  for (const kind of ["customers", "trainers", "gyms"] as const) {
+    apportion(SIGNUPS_30[kind], recent).forEach((n, k) => (out[k][kind] = n));
+    // Cumulative rounding keeps a small daily rate (about one gym in two days) honest.
+    const rate = SIGNUPS_30[kind] / sum(recent);
+    let running = 0;
+    let shown = 0;
+    for (let k = 30; k < 730; k++) {
+      running += rate * weights[k];
+      const total = Math.round(running);
+      out[k][kind] = total - shown;
+      shown = total;
+    }
+  }
+  return out;
+}
+
+const COUNTRY_SPLIT = { codes: ["SA", "AE", "KW", "BH", "QA", "OM", "unknown"], businesses: [32, 24, 14, 10, 6, 4, 4], subscribed: [10, 8, 4, 3, 2, 1, 1] };
+
+const TAX: Record<string, number> = { SA: 0.1304, AE: 0.0476, BH: 0.0909, OM: 0.0476, KW: 0, QA: 0 };
+const COMMISSION = 0.15;
+
+interface MockEvent {
+  hours: number;
+  type: string;
+  env: "PRODUCTION" | "SANDBOX";
+  plan: PlanKey;
+  country: string;
+  price: number | null;
+  cancel_reason?: string;
+  /** A demo business above, a sample business, or a customer. */
+  who: { tenant: string } | { sample: string; kind: "gym" | "trainer"; user: string } | { customer: string };
+}
+
+// The latest App Store events, about three days of them.
+const MOCK_EVENTS: MockEvent[] = [
+  { hours: 0.4, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "AE", price: 19.99, who: { customer: "demo-u-101" } },
+  { hours: 1.2, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "SA", price: 19.99, who: { customer: "demo-u-102" } },
+  { hours: 2.6, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "KW", price: 9.99, who: { sample: "Sample Coach 27", kind: "trainer", user: "demo-s-u-27" } },
+  { hours: 4.1, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 9.99, who: { sample: "Sample Coach 31", kind: "trainer", user: "demo-s-u-31" } },
+  { hours: 6, type: "RENEWAL", env: "PRODUCTION", plan: "gym_month", country: "AE", price: 24.99, who: { sample: "Sample Gym 05", kind: "gym", user: "demo-s-u-05" } },
+  { hours: 8.3, type: "EXPIRATION", env: "PRODUCTION", plan: "tracker", country: "BH", price: null, who: { customer: "demo-u-103" } },
+  { hours: 11, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "OM", price: 19.99, who: { customer: "demo-u-104" } },
+  { hours: 14, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "QA", price: 19.99, who: { customer: "demo-u-105" } },
+  { hours: 19, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_year", country: "AE", price: 99.99, who: { sample: "Sample Coach 12", kind: "trainer", user: "demo-s-u-12" } },
+  // demo-c-3, the App Review account, bought the tracker in Apple's sandbox a day ago
+  { hours: 22, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "tracker", country: "BH", price: 19.99, who: { customer: "demo-c-3" } },
+  // Coach Yousef subscribed, then Apple refunded it: no plan now
+  { hours: 26, type: "CANCELLATION", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: -9.99, cancel_reason: "CUSTOMER_SUPPORT", who: { tenant: "demo-t-11" } },
+  { hours: 31, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "BH", price: 9.99, who: { sample: "Sample Coach 08", kind: "trainer", user: "demo-s-u-08" } },
+  { hours: 37, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "KW", price: 19.99, who: { customer: "demo-u-106" } },
+  { hours: 42, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 9.99, who: { tenant: "demo-t-11" } },
+  // Lagoon Gym's renewal failed two days ago (payment issue)
+  { hours: 47, type: "BILLING_ISSUE", env: "PRODUCTION", plan: "gym_month", country: "QA", price: null, who: { tenant: "demo-t-12" } },
+  { hours: 53, type: "CANCELLATION", env: "PRODUCTION", plan: "trainer_month", country: "KW", price: null, cancel_reason: "UNSUBSCRIBE", who: { sample: "Sample Coach 19", kind: "trainer", user: "demo-s-u-19" } },
+  { hours: 58, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "SA", price: 19.99, who: { customer: "demo-u-107" } },
+  { hours: 61, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "trainer_month", country: "AE", price: 9.99, who: { tenant: "demo-t-10" } },
+  { hours: 66, type: "RENEWAL", env: "PRODUCTION", plan: "gym_month", country: "SA", price: 24.99, who: { sample: "Sample Gym 11", kind: "gym", user: "demo-s-u-11" } },
+  { hours: 70, type: "PRODUCT_CHANGE", env: "PRODUCTION", plan: "trainer_month", country: "AE", price: null, who: { sample: "Sample Coach 04", kind: "trainer", user: "demo-s-u-04" } },
+];
+
+/** Production refunds older than the latest events (Lagoon Gym's, twelve days ago). */
+const OLDER_REFUNDS = [{ hours: 12 * 24, amount: -24.99 }];
+
+function eventRow(e: MockEvent, i: number, now: number): BillingEventSummary {
+  const tax = TAX[e.country] ?? 0;
+  let who: Pick<BillingEventSummary, "who_kind" | "who_name" | "tenant_id" | "user_id">;
+  if ("tenant" in e.who) {
+    const t = tenants.find((x) => x.id === (e.who as { tenant: string }).tenant);
+    who = { who_kind: t?.kind ?? "gym", who_name: t?.name ?? null, tenant_id: t?.id ?? null, user_id: t ? `${t.id}:u1` : null };
+  } else if ("sample" in e.who) {
+    // Not one of the demo businesses, so no tenant page to link to.
+    who = { who_kind: e.who.kind, who_name: e.who.sample, tenant_id: null, user_id: e.who.user };
+  } else {
+    who = { who_kind: "customer", who_name: null, tenant_id: null, user_id: e.who.customer };
+  }
+  return {
+    event_id: `demo-evt-${String(i + 1).padStart(2, "0")}`,
+    event_at: new Date(now - e.hours * HOUR).toISOString(),
+    type: e.type,
+    environment: e.env,
+    plan_key: e.plan,
+    country_code: e.country,
+    price: e.price,
+    proceeds: e.price === null ? null : r2(e.price * (1 - tax - COMMISSION)),
+    cancel_reason: e.cancel_reason ?? null,
+    ...who,
+  };
+}
+
+/** Totals over the window: the mockup's 30-day figures, scaled by the business's size over other windows. */
+function moneyTotals(days: RangeDays): MoneyTotals {
+  const revenue = (n: number) => sum(Array.from({ length: n }, (_, k) => mrr(planCountsAt(k))));
+  const scale = revenue(days) / revenue(30);
+  // Billed includes the two refunded sales, so 30-day proceeds stay the mockup's $1,742.14.
+  const billed = r2(2249.58 * scale);
+  const commission = r2(332.19 * scale);
+  const tax = r2(140.27 * scale);
+  const inWindow = (hours: number) => hours * HOUR <= days * DAY;
+  const refunds = [
+    ...MOCK_EVENTS.filter(
+      (e) => e.env === "PRODUCTION" && e.type === "CANCELLATION" && e.cancel_reason === "CUSTOMER_SUPPORT" && inWindow(e.hours),
+    ).map((e) => -Math.abs(e.price ?? 0)),
+    ...OLDER_REFUNDS.filter((r) => inWindow(r.hours)).map((r) => r.amount),
+  ];
+  // Beyond 30 days, a few older tracker refunds in proportion.
+  const older = days > 30 ? Math.round(2 * (scale - 1)) : 0;
+  for (let i = 0; i < older; i++) refunds.push(-19.99);
+  const refundsAmount = r2(sum(refunds));
+  return {
+    billed,
+    commission,
+    tax,
+    // As platform_money: proceeds = billed + refunds (negative) − commission − tax.
+    proceeds: r2(billed + refundsAmount - commission - tax),
+    refunds_count: refunds.length,
+    refunds_amount: refundsAmount,
+  };
+}
+
+/** Weekly gained, came back and lost per plan; their net is exactly the change in the snapshots. */
+function moneyMovements(days: RangeDays, now: number): PlanMovement[] {
+  const out: PlanMovement[] = [];
+  const thisMonday = weekStartOf(dayBefore(0, now));
+  for (let week = weekStartOf(dayBefore(days, now)); week <= thisMonday; week = utcDay(new Date(Date.parse(week) + 7 * DAY))) {
+    const startK = daysSince(week, now);
+    const before = planCountsAt(startK + 1);
+    const after = planCountsAt(Math.max(0, startK - 6));
+    const weekNumber = Math.floor(Date.parse(week) / (7 * DAY));
+    for (const plan of PLAN_KEY_LIST) {
+      const yearly = plan === "gym_year" || plan === "trainer_year" || plan === "tracker";
+      const change = after[plan] - before[plan];
+      const lost = Math.round(before[plan] * (yearly ? 0.004 : 0.012));
+      let cameBack = !yearly && before[plan] >= 10 && weekNumber % 3 === 0 ? 1 : 0;
+      let gained = change + lost - cameBack;
+      if (gained < 0) {
+        cameBack = 0;
+        gained = change + lost;
+      }
+      if (gained || cameBack || lost) out.push({ week_start: week, plan_key: plan, gained, came_back: cameBack, lost });
+    }
+  }
+  return out;
+}
+
+interface MockCost {
+  id: string;
+  name: string;
+  amount: number;
+  period: "month" | "year";
+}
+
+const costs: MockCost[] = [
+  { id: "demo-cost-1", name: "Apple Developer Program", amount: 99, period: "year" },
+  { id: "demo-cost-2", name: "Supabase Pro", amount: 25, period: "month" },
+  { id: "demo-cost-3", name: "Vercel Pro", amount: 20, period: "month" },
+  { id: "demo-cost-4", name: "Resend", amount: 0, period: "month" },
+  { id: "demo-cost-5", name: "mtdrb.net domain", amount: 15, period: "year" },
+];
+let costId = costs.length + 1;
+
+function mockMoney(days: RangeDays): PlatformMoney {
+  const now = Date.now();
+  const countries = COUNTRY_SPLIT.codes.slice(0, 6);
+  // Each plan's subscribers split across the six countries (it adds up to the plan counts).
+  const split = Object.fromEntries(PLAN_KEY_LIST.map((plan) => [plan, apportion(PLANS_NOW[plan], [34, 28, 15, 11, 7, 5])]));
+  const freeEnding = tenants.filter((t) => {
+    const end = t.sub?.payment_provider === "manual" ? t.sub.current_period_end : null;
+    return accessState(t.sub) === "complimentary" && !!end && Date.parse(end) <= now + 30 * DAY;
+  }).length;
+  return {
+    generated_at: new Date(now).toISOString(),
+    days,
+    plans: { ...PLANS_NOW },
+    paying: {
+      businesses: PLANS_NOW.gym_month + PLANS_NOW.gym_year + PLANS_NOW.trainer_month + PLANS_NOW.trainer_year,
+      customers: PLANS_NOW.tracker,
+    },
+    // Lagoon Gym's renewal failed; a gym and four trainers turned renewal off.
+    past_due: { gym_month: 1, gym_year: 0, trainer_month: 0, trainer_year: 0 },
+    turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
+    snapshots: Array.from({ length: days + 1 }, (_, i) => snapshotAt(days - i, now)),
+    movements: moneyMovements(days, now),
+    totals: moneyTotals(days),
+    by_country: countries.map((country_code, i) => {
+      const row = { country_code } as CountryPlanCounts;
+      for (const plan of PLAN_KEY_LIST) row[plan] = split[plan][i];
+      return row;
+    }),
+    coming_up: {
+      // Monthly plans all renew within 30 days (less those turning off or with a payment issue); yearly about a twelfth.
+      renewals: { gym_month: 16, gym_year: 0, trainer_month: 61, trainer_year: 3, tracker: 19 },
+      free_ending: freeEnding,
+    },
+    recent_events: MOCK_EVENTS.map((e, i) => eventRow(e, i, now)).slice(0, 20),
+    costs: costs.map((c) => ({ ...c })),
+  };
+}
+
+const COHORT_SHAPE = [64, 47, 41, 37, 34, 32, 31, 30];
+
+function mockGrowth(days: RangeDays): PlatformGrowth {
+  const now = Date.now();
+  const series = signupSeries(now);
+  const window = series.slice(0, days);
+  const total = (rows: SignupsDay[], kind: "customers" | "trainers" | "gyms") => sum(rows.map((r) => r[kind]));
+  const gyms = total(window, "gyms");
+  const trainers = total(window, "trainers");
+  const customers = total(window, "customers");
+  const before = series.slice(days, days * 2);
+  const step = (n: number, ratio: number) => Math.round(n * ratio);
+  const gym = { signed_up: gyms, confirmed: step(gyms, 20 / 22), first_member: step(gyms, 15 / 22), subscribed: step(gyms, 9 / 22) };
+  const trainer = {
+    signed_up: trainers, confirmed: step(trainers, 61 / 72), first_member: step(trainers, 48 / 72), subscribed: step(trainers, 20 / 72),
+  };
+  const businesses = apportion(gyms + trainers, COUNTRY_SPLIT.businesses);
+  const subscribed = apportion(gym.subscribed + trainer.subscribed, COUNTRY_SPLIT.subscribed);
+
+  const today = dayBefore(0, now);
+  const thisMonday = weekStartOf(today);
+  const mondayBefore = (weeks: number) => utcDay(new Date(Date.parse(thisMonday) - weeks * 7 * DAY));
+  const activeWeekly: PlatformGrowth["active_weekly"] = [];
+  const firstWeek = weekStartOf(dayBefore(days, now));
+  for (let week = firstWeek < mondayBefore(3) ? firstWeek : mondayBefore(3); week <= thisMonday; week = utcDay(new Date(Date.parse(week) + 7 * DAY))) {
+    const startK = daysSince(week, now);
+    const people =
+      week === thisMonday
+        ? Math.round(activePeopleAt(0) * Math.sqrt((startK + 1) / 7)) // the week so far
+        : activePeopleAt(startK - 6);
+    activeWeekly.push({ week_start: week, people });
+  }
+
+  const cohorts = Array.from({ length: 8 }, (_, i) => {
+    const week = mondayBefore(7 - i);
+    const startK = daysSince(week, now);
+    const people = sum(series.slice(Math.max(0, startK - 6), startK + 1).map((d) => d.customers));
+    const weeks = COHORT_SHAPE.map((base, n) =>
+      Date.parse(week) + (n + 1) * 7 * DAY <= now ? base + ((i * 7 + n * 3) % 5) - 2 : null,
+    );
+    return { week_start: week, people, weeks };
+  });
+
+  return {
+    generated_at: new Date(now).toISOString(),
+    days,
+    signups_daily: [...window].reverse(),
+    previous_total: total(before, "customers") + total(before, "trainers") + total(before, "gyms"),
+    by_country: COUNTRY_SPLIT.codes
+      .map((country, i) => ({ country, businesses: businesses[i], subscribed: Math.min(subscribed[i], businesses[i]) }))
+      .filter((r) => r.businesses > 0),
+    business_funnel: { gym, trainer, median_days_to_subscribe: days === 7 ? 3 : days === 30 ? 4.5 : days === 90 ? 5.2 : 6.1 },
+    customer_funnel: {
+      signed_up: customers,
+      confirmed: step(customers, 1071 / 1190),
+      active_week1: step(customers, 702 / 1190),
+      linked: step(customers, 388 / 1190),
+      bought_tracker: step(customers, 86 / 1190),
+    },
+    active_weekly: activeWeekly,
+    cohorts,
+    activity: {
+      workouts: [4812, 4530],
+      meals: [9120, 8875],
+      checkins: [2210, 2190],
+      badges: [640, 590],
+      sessions_booked: [1320, 1245],
+      sessions_held: [1104, 1060],
+      no_shows: [47, 52],
+      gym_visits: [3890, 3720],
+      community_events: [18, 15],
+      event_signups: [212, 188],
+    },
+    active_people_7d: [activePeopleAt(0), activePeopleAt(7)],
+  };
+}
+
+/** Needs you keys the owner hid, with when they come back. */
+const hiddenItems = new Map<string, string>();
+const TODAY_KEY = /^(function|reports|site|email|sync|payment|ending|ending-tracker|stuck|setup):[A-Za-z0-9_.:-]{1,180}$/;
+
+function todayItems(now: number): TodayItem[] {
+  const base = { detail: null, tenant_id: null, user_id: null, email: null };
+  const items: TodayItem[] = [
+    {
+      ...base,
+      key: "function:attendance-ingest",
+      urgency: "urgent",
+      kind: "function",
+      title: "attendance-ingest is failing",
+      detail: "3 errors in the last hour. Last: the door reader's signature didn't match.",
+      since: new Date(now - 42 * 60_000).toISOString(),
+    },
+  ];
+  for (const t of tenants) {
+    const state = accessState(t.sub);
+    const who = { tenant_id: t.id, user_id: `${t.id}:u1`, email: t.admin_email };
+    if (state === "past_due" && !t.sub?.sandbox) {
+      items.push({
+        ...base, ...who, key: `payment:${t.id}`, urgency: "today", kind: "payment",
+        title: `${t.name}: payment issue`,
+        detail: `Apple couldn't take the renewal. Access continues until ${formatDate(t.sub?.grace_until ?? null)}.`,
+        since: t.sub?.current_period_end ?? null,
+      });
+    }
+    const end = t.sub?.payment_provider === "manual" ? t.sub.current_period_end : null;
+    if (state === "complimentary" && end && Date.parse(end) <= now + 3 * DAY) {
+      const left = Math.max(0, Math.ceil((Date.parse(end) - now) / DAY));
+      items.push({
+        ...base, ...who, key: `ending:${t.id}`, urgency: "today", kind: "ending",
+        title: `${t.name}: free access ends in ${left} day${left === 1 ? "" : "s"}`,
+        detail: `Free access from this console ends on ${formatDate(end)}.`,
+        since: new Date(Date.parse(end) - 3 * DAY).toISOString(),
+      });
+    }
+    if (state === "awaiting_activation" && now - Date.parse(t.created_at) >= 3 * DAY) {
+      const age = Math.floor((now - Date.parse(t.created_at)) / DAY);
+      items.push({
+        ...base, ...who, key: `stuck:${t.id}`, urgency: "today", kind: "stuck",
+        title: `${t.name} hasn't subscribed`,
+        detail: `Signed up ${age} days ago and still has no plan.`,
+        since: t.created_at,
+      });
+    }
+  }
+  for (const c of customers) {
+    const until = c.free?.until ?? null;
+    if (customerState(c) === "free" && until && Date.parse(until) <= now + 3 * DAY) {
+      items.push({
+        ...base, key: `ending-tracker:${c.user_id}`, urgency: "today", kind: "ending-tracker",
+        title: `${c.email}: free personal tracker ends ${formatDate(until)}`,
+        user_id: c.user_id, email: c.email,
+        since: new Date(Date.parse(until) - 3 * DAY).toISOString(),
+      });
+    }
+  }
+  const time = (iso: string | null) => (iso ? Date.parse(iso) : Infinity);
+  return items.sort(
+    (a, b) => Number(a.urgency !== "urgent") - Number(b.urgency !== "urgent") || time(a.since) - time(b.since),
+  );
+}
+
+function mockToday(): PlatformToday {
+  const now = Date.now();
+  const minutes = (n: number) => new Date(now - n * 60_000).toISOString();
+  const all = todayItems(now);
+  const isHidden = (key: string) => {
+    const until = hiddenItems.get(key);
+    return !!until && Date.parse(until) > now;
+  };
+  const items = all.filter((i) => !isHidden(i.key));
+  const today = signupSeries(now)[0];
+  const newAccounts = today.customers + today.trainers + today.gyms;
+  const events = MOCK_EVENTS.map((e, i) => eventRow(e, i, now));
+  // The last morning email: today's 04:00 UTC, or yesterday's before then.
+  const morning = new Date(now);
+  morning.setUTCHours(4, 1, 0, 0);
+  if (morning.getTime() > now) morning.setTime(morning.getTime() - DAY);
+  const minutesToday = Math.floor((now - Date.parse(dayBefore(0, now))) / 60_000);
+
+  return {
+    generated_at: new Date(now).toISOString(),
+    headline: {
+      new_accounts_24h: newAccounts,
+      paying: PLANS_NOW.gym_month + PLANS_NOW.gym_year + PLANS_NOW.trainer_month + PLANS_NOW.trainer_year,
+      open_items: items.length,
+    },
+    items,
+    hidden: all
+      .filter((i) => isHidden(i.key))
+      .map((i) => ({ key: i.key, title: i.title, hidden_until: hiddenItems.get(i.key) as string })),
+    job: { last_check_at: minutes(6), last_morning_at: morning.toISOString() },
+    health: {
+      site: {
+        ok: true,
+        consecutive_failures: 0,
+        checked_at: minutes(6),
+        detail: {
+          addresses: [
+            { url: "https://mtdrb.net", ok: true, status: 200, ms: 184, error: null },
+            { url: "https://www.mtdrb.net", ok: true, status: 200, ms: 231, error: null },
+          ],
+        },
+      },
+      site_days: Array.from({ length: 30 }, (_, i) => {
+        const k = 29 - i;
+        return { day: dayBefore(k, now), checks: k === 0 ? Math.floor(minutesToday / 15) + 1 : 96, failed: k === 12 ? 2 : k === 23 ? 1 : 0 };
+      }),
+      setup: { ok: true, missing: [], checked_at: minutes(6) },
+      functions: [
+        { name: "attendance-ingest", errors_24h: 3, errors_7d: 5, last_error_at: minutes(9), last_message: "Signature check failed for a door reader" },
+        { name: "mtdrb-mcp", errors_24h: 0, errors_7d: 1, last_error_at: new Date(now - 3 * DAY).toISOString(), last_message: "Request timed out" },
+        ...LIVE_FUNCTIONS.filter((n) => n !== "attendance-ingest" && n !== "mtdrb-mcp").map((name) => ({
+          name, errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null,
+        })),
+      ],
+      signup_emails: { signed_up_24h: newAccounts, confirmed_within_hour: Math.round(newAccounts * 0.87) },
+      billing: {
+        events_24h: events.filter((e) => Date.parse(e.event_at) > now - DAY).length,
+        last_event_at: events[0]?.event_at ?? null,
+        sync_errors_7d: 0,
+      },
+      alerts_sent: [
+        { sent_at: minutes(35), kind: "urgent" as const, subject: "MTDRB: 1 urgent – attendance-ingest is failing", ok: true },
+        ...Array.from({ length: 8 }, (_, d) => {
+          const subject = d === 0 ? `MTDRB morning: ${all.length} items open` : `MTDRB morning: ${3 + (d % 3)} items open`;
+          const at = morning.getTime() - d * DAY;
+          const sent = { sent_at: new Date(at).toISOString(), kind: "morning" as const, subject, ok: true };
+          // Five days ago Resend timed out; the next run, 15 minutes later, sent it.
+          return d === 5 ? [{ ...sent, sent_at: new Date(at + 15 * 60_000).toISOString() }, { ...sent, ok: false }] : [sent];
+        }).flat(),
+      ],
+      recent_changes: auditRows(null).slice(0, 10) as unknown as PlatformAuditEntry[],
+    },
+  };
+}
+
+function badCost(args: Record<string, unknown>): MockResult | null {
+  const name = String(args.p_name ?? "").trim();
+  const amount = Number(args.p_amount);
+  if (name.length < 1 || name.length > 80) return fail("Give the cost a name of 1 to 80 characters", "23514");
+  if (!Number.isFinite(amount) || amount < 0) return fail("The amount can't be negative", "23514");
+  if (args.p_period !== "month" && args.p_period !== "year") return fail("The period must be month or year");
+  return null;
+}
+
 export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}): MockResult | null {
   if (!name.startsWith("platform_")) return null;
 
@@ -484,7 +1014,8 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
           ).length,
           customers: CUSTOMERS,
           tracking: TRACKING,
-          communities: { ...COMMUNITIES, oldest_open_report_at: ago(1) },
+          // open 5 hours: under Needs you's 20-hour line, so no reports: item
+          communities: { ...COMMUNITIES, oldest_open_report_at: new Date(Date.now() - 5 * HOUR).toISOString() },
           awaiting_activation: tenants
             .filter((t) => accessState(t.sub) === "awaiting_activation")
             .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
@@ -891,6 +1422,55 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       c.free = null;
       logAudit("revoke_tracking", null, { reason: String(args.p_reason).trim(), user_id: c.user_id, email: c.email, until });
       return { error: null, data: { user_id: c.user_id, revoked: true } };
+    }
+
+    case "platform_money":
+    case "platform_growth": {
+      const days = parseRange(args);
+      if (!days) return fail("p_days must be 7, 30, 90 or 365");
+      return { error: null, data: name === "platform_money" ? mockMoney(days) : mockGrowth(days) };
+    }
+
+    case "platform_today":
+      return { error: null, data: mockToday() };
+
+    case "platform_save_cost": {
+      const bad = badCost(args);
+      if (bad) return bad;
+      const fields = { name: String(args.p_name).trim(), amount: r2(Number(args.p_amount)), period: args.p_period as "month" | "year" };
+      let cost: MockCost | undefined;
+      if (args.p_id === null || args.p_id === undefined) {
+        cost = { id: `demo-cost-${costId++}`, ...fields };
+        costs.push(cost);
+      } else {
+        cost = costs.find((c) => c.id === args.p_id);
+        if (!cost) return fail("Cost not found", "P0002");
+        Object.assign(cost, fields);
+      }
+      logAudit("save_cost", null, { ...fields });
+      return { error: null, data: cost.id };
+    }
+
+    case "platform_delete_cost": {
+      const at = costs.findIndex((c) => c.id === args.p_id);
+      if (at < 0) return fail("Cost not found", "P0002");
+      const [cost] = costs.splice(at, 1);
+      logAudit("delete_cost", null, { name: cost.name, amount: cost.amount, period: cost.period });
+      return { error: null, data: null };
+    }
+
+    case "platform_hide_today_item":
+    case "platform_unhide_today_item": {
+      const key = String(args.p_key ?? "");
+      if (!TODAY_KEY.test(key)) return fail("Unknown item");
+      if (name === "platform_hide_today_item") {
+        hiddenItems.set(key, new Date(Date.now() + 7 * DAY).toISOString());
+        logAudit("hide_item", null, { key });
+      } else {
+        hiddenItems.delete(key);
+        logAudit("unhide_item", null, { key });
+      }
+      return { error: null, data: null };
     }
 
     default:

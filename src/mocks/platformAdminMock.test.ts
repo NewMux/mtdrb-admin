@@ -1,5 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
+import { arr, costsMonthly, mrr, mrrAgo, utcDayAgo, weekStartOf } from "../utils/platformMetrics";
+import type {
+  PlanKey,
+  PlatformGrowth,
+  PlatformMoney,
+  PlatformToday,
+} from "../types/platformAdmin";
+
+// The API wrappers' client answers from the demo backend, so the last test checks
+// that every new payload passes their validation. Each module copy gets its own state.
+vi.mock("../supabaseClient", () => ({
+  supabase: {
+    rpc: async (name: string, args?: Record<string, unknown>) =>
+      (await import("./platformAdminMock")).mockPlatformRpc(name, args),
+  },
+}));
 
 const rpc = (name: string, args: Record<string, unknown> = {}) => {
   const res = mockPlatformRpc(name, args);
@@ -161,5 +177,230 @@ describe("mock customers", () => {
     expect(list({ p_filter: "banned" }).rows.map((r) => r.user_id)).toContain("demo-c-5");
     expect(rpc("platform_unban_user", { p_user_id: "demo-c-5", p_reason: "Sorted" }).error).toBeNull();
     expect(detail("demo-c-5").audit.map((a) => a.action)).toEqual(["unban_user", "ban_user"]);
+  });
+});
+
+describe("mock owner dashboard (platform_money, platform_growth, platform_today)", () => {
+  type MockModule = typeof import("./platformAdminMock");
+  const PLANS: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker"];
+  /** A fresh copy of the demo backend: the tests above change its businesses. */
+  const fresh = async (): Promise<MockModule> => {
+    vi.resetModules();
+    return import("./platformAdminMock");
+  };
+  const call = (m: MockModule, name: string, args: Record<string, unknown> = {}) => {
+    const res = m.mockPlatformRpc(name, args);
+    if (!res) throw new Error("not a platform rpc");
+    return res;
+  };
+  const money = (m: MockModule, days = 30) => call(m, "platform_money", { p_days: days }).data as PlatformMoney;
+  const growth = (m: MockModule, days = 30) => call(m, "platform_growth", { p_days: days }).data as PlatformGrowth;
+  const today = (m: MockModule) => call(m, "platform_today").data as PlatformToday;
+  const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  it("money: the mockup's plans, MRR, 30-day totals and running costs", async () => {
+    const data = money(await fresh());
+    expect(data.days).toBe(30);
+    expect(data.plans).toEqual({ gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 });
+    expect(mrr(data.plans)).toBe(1813.95);
+    expect(arr(mrr(data.plans))).toBe(21767.4);
+    expect(data.paying).toEqual({ businesses: 123, customers: 230 });
+    expect(data.totals).toEqual({
+      billed: 2249.58, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 2, refunds_amount: -34.98,
+    });
+    expect(data.costs.map((c) => c.name)).toEqual([
+      "Apple Developer Program", "Supabase Pro", "Vercel Pro", "Resend", "mtdrb.net domain",
+    ]);
+    expect(costsMonthly(data.costs)).toBe(54.5);
+    expect(data.coming_up.free_ending).toBe(1);
+  });
+
+  it("money: a year of daily snapshots rising to today's counts, and the window asked for", async () => {
+    const m = await fresh();
+    const year = money(m, 365).snapshots;
+    expect(year).toHaveLength(366);
+    expect(year[0].day).toBe(utcDayAgo(365));
+    const last = year[year.length - 1];
+    expect(last.day).toBe(utcDayAgo(0));
+    expect(PLANS.map((p) => last[p])).toEqual([18, 0, 64, 41, 230]);
+    for (let i = 1; i < year.length; i++) {
+      expect(year[i].day > year[i - 1].day).toBe(true);
+      for (const p of PLANS) expect(year[i][p]).toBeGreaterThanOrEqual(year[i - 1][p]);
+      expect(year[i].paying_businesses).toBe(year[i].gym_month + year[i].gym_year + year[i].trainer_month + year[i].trainer_year);
+      expect(year[i].paying_customers).toBe(year[i].tracker);
+    }
+    expect(last.active_people_7d).toBe(2940);
+    expect(year[year.length - 8].active_people_7d).toBe(2797);
+
+    const month = money(m, 30).snapshots;
+    expect(month).toHaveLength(31);
+    expect(month[0].day).toBe(utcDayAgo(30));
+    expect(mrrAgo(month, 30)).toBeLessThan(1813.95);
+    expect(money(m, 7).snapshots).toHaveLength(8);
+  });
+
+  it("money: each plan's weekly gained, came back and lost add up to the change in the snapshots", async () => {
+    const data = money(await fresh(), 90);
+    const weeks = [...new Set(data.movements.map((x) => x.week_start))].sort();
+    expect(weeks.every((w) => weekStartOf(w) === w)).toBe(true);
+    const from = weeks[1];
+    const dayBefore = data.snapshots.find((s) => s.day === plusDays(from, -1));
+    const last = data.snapshots[data.snapshots.length - 1];
+    expect(dayBefore).toBeDefined();
+    for (const p of PLANS) {
+      const net = data.movements
+        .filter((x) => x.plan_key === p && x.week_start >= from)
+        .reduce((n, x) => n + x.gained + x.came_back - x.lost, 0);
+      expect(net).toBe(last[p] - (dayBefore ? dayBefore[p] : 0));
+    }
+    expect(data.movements.every((x) => x.gained >= 0 && x.came_back >= 0 && x.lost >= 0)).toBe(true);
+  });
+
+  it("money: countries add up to the plans; the latest events include a test purchase and a refund", async () => {
+    const data = money(await fresh());
+    expect(data.by_country.map((r) => r.country_code)).toEqual(["SA", "AE", "KW", "BH", "QA", "OM"]);
+    for (const p of PLANS) expect(data.by_country.reduce((n, r) => n + r[p], 0)).toBe(data.plans[p]);
+
+    const events = data.recent_events;
+    expect(events).toHaveLength(20);
+    expect(events.every((e, i) => i === 0 || e.event_at <= events[i - 1].event_at)).toBe(true);
+    expect(events.some((e) => e.environment === "SANDBOX")).toBe(true);
+    const refund = events.find((e) => e.type === "CANCELLATION" && e.cancel_reason === "CUSTOMER_SUPPORT");
+    expect(refund?.price).toBeLessThan(0);
+    for (const e of events) {
+      if (e.who_kind === "customer") expect(e.who_name).toBeNull();
+      else expect(e.who_name).toBeTruthy();
+      if (e.price !== null) expect(Math.abs(e.proceeds ?? 0)).toBeLessThan(Math.abs(e.price));
+    }
+    // A business the demo knows links to its page.
+    const lagoon = events.find((e) => e.type === "BILLING_ISSUE");
+    expect(lagoon?.tenant_id).toBe("demo-t-12");
+  });
+
+  it("growth: the mockup's sign-ups, funnels and activity over 30 days", async () => {
+    const data = growth(await fresh());
+    expect(data.signups_daily).toHaveLength(30);
+    expect(data.signups_daily[29].day).toBe(utcDayAgo(0));
+    const total = (k: "customers" | "trainers" | "gyms") => data.signups_daily.reduce((n, d) => n + d[k], 0);
+    expect([total("customers"), total("trainers"), total("gyms")]).toEqual([1190, 72, 22]);
+    expect(data.previous_total).toBeGreaterThan(0);
+    expect(data.business_funnel.gym).toEqual({ signed_up: 22, confirmed: 20, first_member: 15, subscribed: 9 });
+    expect(data.business_funnel.trainer).toEqual({ signed_up: 72, confirmed: 61, first_member: 48, subscribed: 20 });
+    expect(data.customer_funnel).toEqual({ signed_up: 1190, confirmed: 1071, active_week1: 702, linked: 388, bought_tracker: 86 });
+    expect(data.by_country.reduce((n, r) => n + r.businesses, 0)).toBe(94);
+    expect(data.by_country.reduce((n, r) => n + r.subscribed, 0)).toBe(29);
+    expect(data.active_people_7d).toEqual([2940, 2797]);
+    expect(data.activity.no_shows).toEqual([47, 52]);
+    expect(data.active_weekly.length).toBeGreaterThanOrEqual(4);
+
+    expect(data.cohorts).toHaveLength(8);
+    expect(data.cohorts[7].weeks.every((w) => w === null)).toBe(true); // this week hasn't ended
+    expect(data.cohorts[0].weeks[0]).toEqual(expect.any(Number));
+    for (const c of data.cohorts) {
+      for (const w of c.weeks) if (w !== null) expect(Number.isInteger(w) && w >= 0 && w <= 100).toBe(true);
+    }
+  });
+
+  it("refuses a range other than 7, 30, 90 or 365", async () => {
+    const m = await fresh();
+    for (const name of ["platform_money", "platform_growth"]) {
+      for (const p_days of [14, 0, undefined]) expect(call(m, name, { p_days }).error?.code).toBe("22023");
+    }
+    for (const days of [7, 30, 90, 365]) {
+      expect(growth(m, days).signups_daily).toHaveLength(days);
+      expect(money(m, days).snapshots).toHaveLength(days + 1);
+    }
+  });
+
+  it("today: five items, urgent first then oldest, on the demo businesses", async () => {
+    const m = await fresh();
+    const data = today(m);
+    expect(data.items.map((i) => i.key)).toEqual([
+      "function:attendance-ingest",
+      "stuck:demo-t-3",
+      "stuck:demo-t-2",
+      "payment:demo-t-12",
+      "ending:demo-t-6",
+    ]);
+    expect(data.items.map((i) => i.urgency)).toEqual(["urgent", "today", "today", "today", "today"]);
+    expect(data.items.map((i) => i.kind)).toEqual(["function", "stuck", "stuck", "payment", "ending"]);
+    expect(data.headline.open_items).toBe(5);
+    expect(data.headline.paying).toBe(money(m).paying.businesses);
+    for (const item of data.items.filter((i) => i.tenant_id)) {
+      expect(call(m, "platform_tenant_detail", { p_tenant_id: item.tenant_id }).error).toBeNull();
+    }
+    expect(data.hidden).toEqual([]);
+    expect(data.health.functions.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["apple-subscription-sync", "attendance-ingest", "delete-account", "invite-staff", "mtdrb-mcp", "platform-invite-gym"]),
+    );
+    expect(data.health.site_days).toHaveLength(30);
+    expect(data.health.alerts_sent).toHaveLength(10);
+    expect(data.health.signup_emails.signed_up_24h).toBe(data.headline.new_accounts_24h);
+  });
+
+  it("today: hiding takes an item off for 7 days and lists it; unhiding brings it back; both are audited", async () => {
+    const m = await fresh();
+    expect(call(m, "platform_hide_today_item", { p_key: "stuck:demo-t-3" }).error).toBeNull();
+    let data = today(m);
+    expect(data.items.map((i) => i.key)).not.toContain("stuck:demo-t-3");
+    expect(data.headline.open_items).toBe(4);
+    expect(data.hidden).toEqual([{ key: "stuck:demo-t-3", title: "My Gym hasn't subscribed", hidden_until: expect.any(String) }]);
+    const days = (Date.parse(data.hidden[0].hidden_until) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.99);
+    expect(days).toBeLessThanOrEqual(7);
+    expect(data.health.recent_changes[0]).toMatchObject({ action: "hide_item", details: { key: "stuck:demo-t-3" } });
+
+    expect(call(m, "platform_unhide_today_item", { p_key: "stuck:demo-t-3" }).error).toBeNull();
+    data = today(m);
+    expect(data.items.map((i) => i.key)).toContain("stuck:demo-t-3");
+    expect(data.hidden).toEqual([]);
+    expect(data.health.recent_changes[0]).toMatchObject({ action: "unhide_item", details: { key: "stuck:demo-t-3" } });
+
+    for (const p_key of ["bogus", "stuck:", "other:abc", "stuck:a b"]) {
+      expect(call(m, "platform_hide_today_item", { p_key }).error?.code).toBe("22023");
+    }
+  });
+
+  it("today: an item goes away once its cause does", async () => {
+    const m = await fresh();
+    expect(call(m, "platform_grant_access", { p_tenant_id: "demo-t-2", p_plan_tier: "pro", p_until: null, p_reason: "Founding gym" }).error).toBeNull();
+    expect(today(m).items.map((i) => i.key)).not.toContain("stuck:demo-t-2");
+  });
+
+  it("costs: add, change and delete, audited, with the database's refusals", async () => {
+    const m = await fresh();
+    const added = call(m, "platform_save_cost", { p_id: null, p_name: "  Sentry  ", p_amount: 26, p_period: "month" });
+    expect(added.error).toBeNull();
+    const id = added.data as string;
+    expect(money(m).costs).toContainEqual({ id, name: "Sentry", amount: 26, period: "month" });
+
+    expect(call(m, "platform_save_cost", { p_id: id, p_name: "Sentry Team", p_amount: 312, p_period: "year" }).data).toBe(id);
+    expect(money(m).costs.find((c) => c.id === id)).toEqual({ id, name: "Sentry Team", amount: 312, period: "year" });
+
+    expect(call(m, "platform_save_cost", { p_id: null, p_name: " ", p_amount: 1, p_period: "month" }).error).not.toBeNull();
+    expect(call(m, "platform_save_cost", { p_id: null, p_name: "X", p_amount: -1, p_period: "month" }).error).not.toBeNull();
+    expect(call(m, "platform_save_cost", { p_id: null, p_name: "X", p_amount: 1, p_period: "week" }).error?.code).toBe("22023");
+    expect(call(m, "platform_save_cost", { p_id: "nope", p_name: "X", p_amount: 1, p_period: "month" }).error?.code).toBe("P0002");
+
+    expect(call(m, "platform_delete_cost", { p_id: id }).error).toBeNull();
+    expect(money(m).costs.some((c) => c.id === id)).toBe(false);
+    expect(call(m, "platform_delete_cost", { p_id: id }).error?.code).toBe("P0002");
+    expect(today(m).health.recent_changes.slice(0, 3).map((a) => a.action)).toEqual(["delete_cost", "save_cost", "save_cost"]);
+  });
+
+  it("the API wrappers accept every new payload", async () => {
+    await fresh();
+    const api = await import("../api/platformAdmin");
+    expect((await api.fetchMoney(30)).plans.tracker).toBe(230);
+    expect((await api.fetchGrowth(7)).signups_daily).toHaveLength(7);
+    expect((await api.fetchToday()).items).toHaveLength(5);
+    const id = await api.saveCost({ name: "Sentry", amount: 26, period: "month" });
+    expect(typeof id).toBe("string");
+    await api.deleteCost(id);
+    await api.hideTodayItem("function:attendance-ingest");
+    expect((await api.fetchToday()).hidden.map((h) => h.key)).toEqual(["function:attendance-ingest"]);
+    await api.unhideTodayItem("function:attendance-ingest");
+    await expect(api.fetchMoney(14 as 30)).rejects.toThrow(/p_days/);
+    await expect(api.hideTodayItem("bogus")).rejects.toThrow();
   });
 });

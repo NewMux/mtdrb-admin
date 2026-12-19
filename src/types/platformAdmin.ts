@@ -123,6 +123,12 @@ export interface PlatformAuditEntry {
     /** grant_tracking: whether the customer already had free access, and its end before */
     had_free_access?: boolean;
     before_until?: string | null;
+    /** save_cost / delete_cost */
+    name?: string;
+    amount?: number;
+    period?: string;
+    /** hide_item / unhide_item: the Needs you item's key */
+    key?: string;
   };
 }
 
@@ -141,7 +147,11 @@ export type PlatformAuditAction =
   | "create_gym"
   | "create_trainer"
   | "grant_tracking"
-  | "revoke_tracking";
+  | "revoke_tracking"
+  | "save_cost"
+  | "delete_cost"
+  | "hide_item"
+  | "unhide_item";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -370,4 +380,299 @@ export interface InviteBusinessResult {
   tenantId: string;
   userId: string;
   email: string;
+}
+
+// --- Dashboard, Money, Growth and usage, Needs you
+// (supabase/migrations/20261226090000_owner_console_dashboard.sql). The database
+// returns counts; every dollar figure built from counts is worked out in the page
+// from the list prices in src/config/runtimeConfig.ts (src/utils/platformMetrics.ts).
+
+/** One App Store plan and billing period. A yearly gym plan isn't sold today. */
+export type PlanKey = "gym_month" | "gym_year" | "trainer_month" | "trainer_year" | "tracker";
+
+/** The four business plans (everything but the customer's personal tracker). */
+export type BusinessPlanKey = Exclude<PlanKey, "tracker">;
+
+export type PlanCounts = Record<PlanKey, number>;
+export type BusinessPlanCounts = Record<BusinessPlanKey, number>;
+
+/** The date range every owner-console page offers; the database refuses any other. */
+export type RangeDays = 7 | 30 | 90 | 365;
+
+/** One row of platform_daily_metrics: live subscriptions per plan on that day. */
+export interface DailySnapshot extends PlanCounts {
+  /** yyyy-mm-dd (UTC). */
+  day: string;
+  paying_businesses: number;
+  paying_customers: number;
+  active_people_7d: number;
+}
+
+/** Production App Store events of one plan in one ISO week (Monday). */
+export interface PlanMovement {
+  /** yyyy-mm-dd, a Monday. */
+  week_start: string;
+  plan_key: PlanKey;
+  /** INITIAL_PURCHASE events. */
+  gained: number;
+  /** A RENEWAL whose previous event for the same purchase was an EXPIRATION. */
+  came_back: number;
+  /** EXPIRATION events. */
+  lost: number;
+}
+
+/** Production App Store money in the window, in US dollars (RevenueCat's estimates). */
+export interface MoneyTotals {
+  /** What customers paid, refunds left out. */
+  billed: number;
+  /** Apple's commission. */
+  commission: number;
+  tax: number;
+  /** What reaches the owner, refunds taken off. */
+  proceeds: number;
+  refunds_count: number;
+  /** Negative. */
+  refunds_amount: number;
+}
+
+/** Live, not test, subscriptions per plan whose subscriber's latest event came from this country. */
+export interface CountryPlanCounts extends PlanCounts {
+  /** ISO 3166-1 alpha-2, or "unknown" with no stored event. */
+  country_code: string;
+}
+
+/** A RevenueCat event type, e.g. INITIAL_PURCHASE, RENEWAL, CANCELLATION, BILLING_ISSUE, EXPIRATION. */
+export type BillingEventType = string;
+
+/** One stored RevenueCat webhook event, as platform_money's recent_events lists it. */
+export interface BillingEventSummary {
+  event_id: string;
+  event_at: string;
+  type: BillingEventType;
+  /** SANDBOX is a test purchase (TestFlight, App Review): no real money. */
+  environment: "PRODUCTION" | "SANDBOX";
+  /** Null when the product id isn't one of the known plans. */
+  plan_key: PlanKey | null;
+  country_code: string | null;
+  /** US dollars; negative for a refund. */
+  price: number | null;
+  proceeds: number | null;
+  /** CUSTOMER_SUPPORT on a CANCELLATION is a refund. */
+  cancel_reason: string | null;
+  /** The account's business (through its admin membership), else a customer. */
+  who_kind: BusinessKind | "customer";
+  /** The business's name; null for a customer (never a customer's name or email). */
+  who_name: string | null;
+  tenant_id: string | null;
+  user_id: string | null;
+}
+
+/** A running cost the owner keeps in the console. */
+export interface PlatformCost {
+  id: string;
+  name: string;
+  amount: number;
+  period: "month" | "year";
+}
+
+/** platform_money(p_days). */
+export interface PlatformMoney {
+  generated_at: string;
+  days: RangeDays;
+  /** Live, not test, App Store subscriptions now. */
+  plans: PlanCounts;
+  paying: { businesses: number; customers: number };
+  /** Apple couldn't take a renewal; still counted in plans. */
+  past_due: BusinessPlanCounts;
+  /** Renewal turned off: access ends at the end of the paid period. */
+  turning_off: BusinessPlanCounts;
+  /** Ascending, from the start of the window (and the row exactly `days` earlier, if any). */
+  snapshots: DailySnapshot[];
+  movements: PlanMovement[];
+  totals: MoneyTotals;
+  by_country: CountryPlanCounts[];
+  coming_up: {
+    /** Renewals due in the next 30 days, not set to end. */
+    renewals: PlanCounts;
+    /** Free access from the console ending in the next 30 days. */
+    free_ending: number;
+  };
+  /** The latest 20 events, test purchases included. */
+  recent_events: BillingEventSummary[];
+  costs: PlatformCost[];
+}
+
+export interface SignupsDay {
+  /** yyyy-mm-dd (UTC). */
+  day: string;
+  customers: number;
+  trainers: number;
+  gyms: number;
+}
+
+export interface BusinessFunnelSteps {
+  signed_up: number;
+  /** The admin confirmed their email. */
+  confirmed: number;
+  /** Added a first member or client. */
+  first_member: number;
+  /** Has an App Store subscription (not a test purchase). */
+  subscribed: number;
+}
+
+export interface CustomerFunnel {
+  signed_up: number;
+  confirmed: number;
+  /** Logged a workout, meal or check-in within 7 days of signing up. */
+  active_week1: number;
+  /** Joined a gym or coach. */
+  linked: number;
+  bought_tracker: number;
+}
+
+/** A weekly sign-up cohort of customers. */
+export interface Cohort {
+  /** yyyy-mm-dd, a Monday. */
+  week_start: string;
+  people: number;
+  /** weeks[n]: the whole-number percentage active in week n after the sign-up week; null until that week has ended. */
+  weeks: Array<number | null>;
+}
+
+/** [the last 7 days, the 7 days before]. */
+export type WeekPair = [number, number];
+
+export type ActivityKey =
+  | "workouts"
+  | "meals"
+  | "checkins"
+  | "badges"
+  | "sessions_booked"
+  | "sessions_held"
+  | "no_shows"
+  | "gym_visits"
+  | "community_events"
+  | "event_signups";
+
+/** platform_growth(p_days). */
+export interface PlatformGrowth {
+  generated_at: string;
+  days: RangeDays;
+  /** One row per UTC day in the window, zeros included. */
+  signups_daily: SignupsDay[];
+  /** Sign-ups of all three kinds in the window before. */
+  previous_total: number;
+  /** Businesses that signed up in the window, by the country in their settings. */
+  by_country: Array<{ country: string; businesses: number; subscribed: number }>;
+  business_funnel: {
+    gym: BusinessFunnelSteps;
+    trainer: BusinessFunnelSteps;
+    /** Median days from signing up to subscribing, one decimal; null with none. */
+    median_days_to_subscribe: number | null;
+  };
+  customer_funnel: CustomerFunnel;
+  active_weekly: Array<{ week_start: string; people: number }>;
+  cohorts: Cohort[];
+  activity: Record<ActivityKey, WeekPair>;
+  active_people_7d: WeekPair;
+}
+
+/** The kind of a Needs you item: its key's prefix. */
+export type TodayItemKind =
+  | "function"
+  | "reports"
+  | "site"
+  | "email"
+  | "sync"
+  | "payment"
+  | "ending"
+  | "ending-tracker"
+  | "stuck"
+  | "setup";
+
+/** One open Needs you item. */
+export interface TodayItem {
+  /** Stable, e.g. "function:attendance-ingest", "stuck:<tenant id>"; used to hide it. */
+  key: string;
+  /** Urgent items are emailed within 15 minutes; today items go in the morning email. */
+  urgency: "urgent" | "today";
+  kind: TodayItemKind;
+  title: string;
+  detail: string | null;
+  /** When the cause began; items are listed urgent first, then oldest first. */
+  since: string | null;
+  tenant_id: string | null;
+  user_id: string | null;
+  email: string | null;
+}
+
+export interface HiddenTodayItem {
+  key: string;
+  title: string;
+  hidden_until: string;
+}
+
+/** platform_today_items(): what the alert job and Needs you share. */
+export interface TodayItems {
+  generated_at: string;
+  headline: { new_accounts_24h: number; paying: number; open_items: number };
+  /** Open items, hidden ones left out. */
+  items: TodayItem[];
+  hidden: HiddenTodayItem[];
+  job: { last_check_at: string | null; last_morning_at: string | null };
+}
+
+/**
+ * One address the alert job fetched (platform-alerts' checkSite stores
+ * `{ addresses: [...] }` as the site check's detail). Read it defensively: the
+ * detail is stored jsonb.
+ */
+export interface SiteAddressCheck {
+  url: string;
+  ok: boolean;
+  status: number | null;
+  ms: number;
+  error?: string | null;
+}
+
+export interface FunctionHealth {
+  name: string;
+  errors_24h: number;
+  errors_7d: number;
+  last_error_at: string | null;
+  last_message: string | null;
+}
+
+export interface TodayHealth {
+  /** ok is null before the first check. */
+  site: {
+    ok: boolean | null;
+    consecutive_failures: number;
+    checked_at: string | null;
+    detail: { addresses?: SiteAddressCheck[] } | null;
+  };
+  /** The last 30 days of site checks. */
+  site_days: Array<{ day: string; checks: number; failed: number }>;
+  /** Required secrets that aren't set (names only, never values). */
+  setup: { ok: boolean | null; missing: string[]; checked_at: string | null };
+  functions: FunctionHealth[];
+  signup_emails: { signed_up_24h: number; confirmed_within_hour: number };
+  billing: { events_24h: number; last_event_at: string | null; sync_errors_7d: number };
+  /** The last 10 alert emails. */
+  alerts_sent: Array<{ sent_at: string; kind: "urgent" | "morning"; subject: string; ok: boolean }>;
+  /** The last 10 console changes. */
+  recent_changes: PlatformAuditEntry[];
+}
+
+/** platform_today(): the items plus the health panels. */
+export interface PlatformToday extends TodayItems {
+  health: TodayHealth;
+}
+
+export interface SaveCostInput {
+  /** Omit to add a cost. */
+  id?: string;
+  name: string;
+  amount: number;
+  period: "month" | "year";
 }

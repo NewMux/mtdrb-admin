@@ -11,10 +11,15 @@ import type {
   PlatformCustomerList,
   PlatformAdminStatus,
   PlatformAuditList,
+  PlatformGrowth,
   PlatformGymsByCountry,
+  PlatformMoney,
   PlatformOverview,
   PlatformTenantDetail,
   PlatformTenantList,
+  PlatformToday,
+  RangeDays,
+  SaveCostInput,
 } from "../types/platformAdmin";
 
 /**
@@ -65,6 +70,15 @@ function expectObject<T>(value: unknown, what: string, keys: string[]): T {
     throw new PlatformAdminError(`Unexpected response from the server (${what}).`);
   }
   return value as T;
+}
+
+/** expectObject, and each of `lists` must be an array. */
+function expectObjectWithLists<T>(value: unknown, what: string, keys: string[], lists: string[]): T {
+  const data = expectObject<Record<string, unknown>>(value, what, [...keys, ...lists]);
+  if (lists.some((k) => !Array.isArray(data[k]))) {
+    throw new PlatformAdminError(`Unexpected response from the server (${what}).`);
+  }
+  return data as T;
 }
 
 /**
@@ -259,6 +273,76 @@ export async function deleteUser(params: {
     p_confirm_email: params.confirmEmail.trim(),
     p_reason: params.reason.trim(),
   });
+}
+
+// --- Dashboard, Money, Growth and usage, Needs you
+// (20261226090000_owner_console_dashboard.sql). Each page reads one RPC; the
+// Dashboard reads all three. p_days must be 7, 30, 90 or 365.
+
+export async function fetchMoney(days: RangeDays): Promise<PlatformMoney> {
+  return expectObjectWithLists<PlatformMoney>(
+    await call("platform_money", { p_days: days }),
+    "money",
+    ["generated_at", "days", "plans", "paying", "past_due", "turning_off", "totals", "coming_up"],
+    ["snapshots", "movements", "by_country", "recent_events", "costs"],
+  );
+}
+
+export async function fetchGrowth(days: RangeDays): Promise<PlatformGrowth> {
+  return expectObjectWithLists<PlatformGrowth>(
+    await call("platform_growth", { p_days: days }),
+    "growth",
+    [
+      "generated_at",
+      "days",
+      "previous_total",
+      "business_funnel",
+      "customer_funnel",
+      "activity",
+      "active_people_7d",
+    ],
+    ["signups_daily", "by_country", "active_weekly", "cohorts"],
+  );
+}
+
+export async function fetchToday(): Promise<PlatformToday> {
+  const data = expectObjectWithLists<PlatformToday>(
+    await call("platform_today"),
+    "needs you",
+    ["generated_at", "headline", "job", "health"],
+    ["items", "hidden"],
+  );
+  if (!isObject(data.health)) {
+    throw new PlatformAdminError("Unexpected response from the server (needs you).");
+  }
+  return data;
+}
+
+/** Adds a running cost (no id) or changes one; resolves to its id. */
+export async function saveCost(input: SaveCostInput): Promise<string> {
+  const id = await call("platform_save_cost", {
+    p_id: input.id ?? null,
+    p_name: input.name.trim(),
+    p_amount: input.amount,
+    p_period: input.period,
+  });
+  if (typeof id !== "string" || !id) {
+    throw new PlatformAdminError("Unexpected response from the server (running cost).");
+  }
+  return id;
+}
+
+export async function deleteCost(id: string): Promise<void> {
+  await call("platform_delete_cost", { p_id: id });
+}
+
+/** Hides a Needs you item for 7 days (it comes back then if its cause is still there). */
+export async function hideTodayItem(key: string): Promise<void> {
+  await call("platform_hide_today_item", { p_key: key });
+}
+
+export async function unhideTodayItem(key: string): Promise<void> {
+  await call("platform_unhide_today_item", { p_key: key });
 }
 
 // --- Create a business and invite its admin (supabase/functions/platform-invite-gym)

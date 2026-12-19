@@ -1,7 +1,10 @@
 import React from "react";
 import {
   FiActivity,
+  FiDollarSign,
   FiEdit3,
+  FiEye,
+  FiEyeOff,
   FiKey,
   FiLock,
   FiPause,
@@ -16,6 +19,7 @@ import {
 } from "react-icons/fi";
 import type { PlatformAuditEntry } from "../../types/platformAdmin";
 import { describeAuditEntry, formatDateTime } from "../../utils/platformAdmin";
+import { formatMoney } from "../../utils/platformMetrics";
 
 const ICON = {
   grant_access: FiKey,
@@ -33,7 +37,41 @@ const ICON = {
   create_trainer: FiUserPlus,
   grant_tracking: FiActivity,
   revoke_tracking: FiActivity,
+  save_cost: FiDollarSign,
+  delete_cost: FiTrash2,
+  hide_item: FiEyeOff,
+  unhide_item: FiEye,
 } as const;
+
+/** "$29.00 a month", from a running cost's audit details. */
+function costLine(details: PlatformAuditEntry["details"]): string | null {
+  if (typeof details.amount !== "number" || !Number.isFinite(details.amount)) return null;
+  const period = details.period === "year" ? "a year" : details.period === "month" ? "a month" : null;
+  return period ? `${formatMoney(details.amount)} ${period}` : formatMoney(details.amount);
+}
+
+/** The owner console's own changes (running costs, Needs you items); everything else as describeAuditEntry words it. */
+function describe(entry: PlatformAuditEntry): { title: string; detail: string | null } {
+  const details = entry.details ?? {};
+  switch (entry.action) {
+    case "save_cost":
+      return {
+        title: details.name ? `Saved a running cost: ${details.name}` : "Saved a running cost",
+        detail: costLine(details),
+      };
+    case "delete_cost":
+      return {
+        title: details.name ? `Deleted a running cost: ${details.name}` : "Deleted a running cost",
+        detail: costLine(details),
+      };
+    case "hide_item":
+      return { title: `Hid ${details.key ?? "an item"} for 7 days`, detail: null };
+    case "unhide_item":
+      return { title: `Showed ${details.key ?? "an item"} again`, detail: null };
+    default:
+      return describeAuditEntry(entry);
+  }
+}
 
 interface AuditListProps {
   entries: PlatformAuditEntry[];
@@ -54,7 +92,7 @@ export default function AuditList({
   return (
     <ul className="divide-y divide-gray-100 dark:divide-gray-700">
       {entries.map((entry) => {
-        const { title, detail } = describeAuditEntry(entry);
+        const { title, detail } = describe(entry);
         const Icon = ICON[entry.action] ?? FiEdit3;
         return (
           <li key={entry.id} className="py-3 flex gap-3 text-start">

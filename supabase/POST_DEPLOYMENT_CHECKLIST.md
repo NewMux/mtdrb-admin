@@ -470,6 +470,43 @@ no *Give tracker free*. Each step appears under the customer's *Activity*.
 
 ---
 
+### Dashboard, money and alerts (`20261226090000_owner_console_dashboard.sql`)
+
+Run after applying it (see `DEPLOYMENT.md`, "Dashboard, money and alerts").
+
+```sql
+-- the seven owner RPCs: signed-in users only (each checks the caller itself)
+select p.oid::regprocedure,
+       has_function_privilege('anon', p.oid, 'execute')          as anon,          -- false
+       has_function_privilege('authenticated', p.oid, 'execute') as authenticated  -- true
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in ('platform_money', 'platform_growth', 'platform_today',
+                    'platform_save_cost', 'platform_delete_cost',
+                    'platform_hide_today_item', 'platform_unhide_today_item');
+
+-- internal helpers: expect false
+select has_function_privilege('authenticated', 'public.platform_today_items()', 'execute')                as today_items,
+       has_function_privilege('authenticated', 'public.platform_record_billing_event(jsonb)', 'execute') as record_event,
+       has_table_privilege('authenticated', 'public.platform_billing_events', 'select')                as events_select;
+
+-- both schedules exist (needs pg_cron and pg_net enabled)
+select jobname, schedule from cron.job where jobname in ('platform-daily-snapshot', 'platform-alerts');
+
+-- within an hour: today's snapshot
+select * from public.platform_daily_metrics order by day desc limit 1;
+```
+
+Manual pass as the owner:
+- *Needs you* says the alert check ran within the last 15 minutes, and lists no
+  `setup:` item except what you're still setting up.
+- A TestFlight purchase appears in *Money → Latest App Store activity* marked *Test*,
+  and changes no money figure.
+- *Add a cost* on Money, then edit and delete it; each step appears under Recent changes
+  on Needs you.
+- *Hide for 7 days* on an item; it moves under *Show*, and *Unhide* brings it back.
+- The next morning's email arrives at 07:00 Bahrain time.
+
 ## 🎉 Success Criteria
 
 Your deployment is successful when:

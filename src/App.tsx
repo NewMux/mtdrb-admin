@@ -49,7 +49,10 @@ const Branches = lazy(() => import("./pages/Branches"));
 const Insights = lazy(() => import("./pages/Insights"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const SuperAdminLayout = lazy(() => import("./pages/superadmin/SuperAdminLayout"));
-const SuperAdminOverview = lazy(() => import("./pages/superadmin/Overview"));
+const SuperAdminDashboard = lazy(() => import("./pages/superadmin/Dashboard"));
+const SuperAdminNeedsYou = lazy(() => import("./pages/superadmin/NeedsYou"));
+const SuperAdminMoney = lazy(() => import("./pages/superadmin/Money"));
+const SuperAdminGrowth = lazy(() => import("./pages/superadmin/Growth"));
 const SuperAdminTenants = lazy(() => import("./pages/superadmin/Tenants"));
 const SuperAdminTenantDetail = lazy(() => import("./pages/superadmin/TenantDetail"));
 const SuperAdminCustomers = lazy(() => import("./pages/superadmin/Customers"));
@@ -347,7 +350,11 @@ const App = () => {
                           </PlatformAdminProvider>
                         }
                       >
-                        <Route index element={<SuperAdminOverview />} />
+                        <Route index element={<SuperAdminDashboard />} />
+                        <Route path="needs-you" element={<SuperAdminNeedsYou />} />
+                        <Route path="money" element={<SuperAdminMoney />} />
+                        <Route path="growth" element={<SuperAdminGrowth />} />
+                        <Route path="overview" element={<Navigate to="/superadmin" replace />} />
                         <Route path="tenants" element={<SuperAdminTenants />} />
                         <Route path="tenants/:tenantId" element={<SuperAdminTenantDetail />} />
                         <Route path="customers" element={<SuperAdminCustomers />} />

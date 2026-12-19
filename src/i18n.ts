@@ -387,6 +387,11 @@ const resources = {
       },
       // Messages shown as toasts from code that has no component (hooks, API helpers, modals).
       toasts: {
+        ownerCostSaved: "Cost saved.",
+        ownerCostDeleted: "Cost deleted.",
+        ownerItemHidden: "Hidden for 7 days.",
+        ownerItemShown: "Shown again.",
+        ownerActionFailed: "That didn't work: {{message}}",
         customerRequestAccepted: "Request accepted. {{name}} is now a member.",
         customerRequestDeclined: "Request declined.",
         membershipRequestAnswered: "Your answer was sent.",

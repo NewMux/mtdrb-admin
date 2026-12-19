@@ -394,6 +394,11 @@ const ar = {
       },
       // Messages shown as toasts from code that has no component (hooks, API helpers, modals).
       toasts: {
+        ownerCostSaved: "تم حفظ التكلفة.",
+        ownerCostDeleted: "تم حذف التكلفة.",
+        ownerItemHidden: "تم الإخفاء لمدة 7 أيام.",
+        ownerItemShown: "أُعيد عرضه.",
+        ownerActionFailed: "تعذّر ذلك: {{message}}",
         customerRequestAccepted: "تم قبول الطلب. أصبح {{name}} عضوًا.",
         customerRequestDeclined: "تم رفض الطلب.",
         membershipRequestAnswered: "تم إرسال ردك.",
