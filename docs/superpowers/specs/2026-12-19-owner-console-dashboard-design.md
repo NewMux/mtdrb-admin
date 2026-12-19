@@ -78,7 +78,8 @@ As specified in `2026-12-19-owner-console-needs-you-design.md`, with the health 
 - **Urgent** (emailed within 15 minutes) and **Today** (in the 07:00 Bahrain-time morning email)
   items, each with its action and **Hide for 7 days**; hidden items behind **Show**.
 - **Is everything working?**: website (both addresses, response time, the last 30 days of
-  checks), sign-ups and purchases (emails confirmed within an hour, App Store events received in
+  checks), sign-ups and purchases (email sign-ups from 24 hours to 1 hour ago confirmed within an
+  hour, App Store events received in
   24 hours, last purchase unlocked, purchases that failed to unlock), setup (required secrets set,
   the alert check running), **server functions** (errors caught in 24 hours and 7 days, last
   error), **alerts sent**, and **not connected yet** (app crashes, App Store reviews, support
@@ -129,12 +130,17 @@ from counts is worked out in the page (as `estimateMonthlyRevenue` does today).
   estimates, as fractions of the price. Apple's commission = `price` × `commission_percentage`;
   tax = `price` × `tax_percentage`.
 - A refund is a `CANCELLATION` with `cancel_reason` `CUSTOMER_SUPPORT`. If its `price` isn't
-  negative, the refund is counted as minus the absolute value. `REFUND_REVERSED` adds it back.
-- **Gained**: `INITIAL_PURCHASE` events. **Came back**: a `RENEWAL` whose previous stored event
-  for the same `original_transaction_id` was an `EXPIRATION`. **Lost**: `EXPIRATION` events.
+  negative, the refund is counted as minus the absolute value. `REFUND_REVERSED` adds it back: it
+  undoes the refund (refunds are counted less reversals) and is never counted as billed.
+- A free trial is never MRR. **Gained**: `INITIAL_PURCHASE` events that don't start a trial
+  (`period_type` `TRIAL`), and a trial converting to paid: a `RENEWAL` whose previous
+  `INITIAL_PURCHASE`, `RENEWAL` or `EXPIRATION` for the same `original_transaction_id` was a trial
+  start. **Came back**: a `RENEWAL` whose previous stored event for the same
+  `original_transaction_id` was an `EXPIRATION`. **Lost**: `EXPIRATION` events, except a trial's.
   `PRODUCT_CHANGE` (monthly ↔ yearly) counts as neither. The database returns these as counts per
-  plan and week; the page values them at the plan's monthly list price, so prices live only in
-  `runtimeConfig.ts`.
+  plan and week (the charts), and per plan over the last 30 days (7 on the 7-day range) by each
+  event's time (MRR this month, which whole weeks can't give); the page values them at the plan's
+  monthly list price, so prices live only in `runtimeConfig.ts`.
 - Only `environment = 'PRODUCTION'` events count toward money; sandbox events are stored, marked,
   and shown in the activity list as "Test".
 
@@ -142,7 +148,10 @@ from counts is worked out in the page (as `estimateMonthlyRevenue` does today).
 
 **Accounts and businesses.** Businesses: `tenants` by `created_at` and `kind`. Customers: auth
 users with no staff membership (the definition `platform_customer_facts()` uses), by
-`created_at`.
+`created_at`. Days to subscribe: from `tenants.created_at` to the earliest production charge for
+MTDRB Gym or Go Pro (an `INITIAL_PURCHASE` or `RENEWAL` with a price, so a free trial counts from
+its first paid renewal) by one of the business's admins; not the subscription row's `created_at`,
+which free access or a test purchase can make first, and not an admin's own tracker.
 
 **Activity and active people.** Rows in the window in `fitness_workouts`, `fitness_food`,
 `fitness_checkins`, `fitness_badges`, `class_bookings` (with their `classes`),

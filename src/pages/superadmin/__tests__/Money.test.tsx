@@ -75,6 +75,16 @@ const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
     { week_start: weekStartOf(utcDayAgo(10)), plan_key: "trainer_month", gained: 3, came_back: 1, lost: 2 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker", gained: 0, came_back: 0, lost: 1 },
   ],
+  recent: {
+    days: 30,
+    by_plan: {
+      gym_month: { gained: 0, came_back: 0, lost: 0 },
+      gym_year: { gained: 0, came_back: 0, lost: 0 },
+      trainer_month: { gained: 3, came_back: 1, lost: 2 },
+      trainer_year: { gained: 0, came_back: 0, lost: 0 },
+      tracker: { gained: 0, came_back: 0, lost: 1 },
+    },
+  },
   totals: { billed: 2214.6, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 0, refunds_amount: 0 },
   by_country: [
     { country_code: "SA", gym_month: 6, gym_year: 0, trainer_month: 22, trainer_year: 14, tracker: 78 },
@@ -166,6 +176,19 @@ describe("Money", () => {
     expect(within(card("Coming up")).getByText("Refunds, last 30 days")).toBeInTheDocument();
   });
 
+  it("gives money back when a refund from before the window is reversed in it", async () => {
+    fetchMoney.mockResolvedValue(
+      money({
+        totals: { billed: 24.99, commission: 6.75, tax: 2.27, proceeds: 35.96, refunds_count: 0, refunds_amount: 19.99 },
+      }),
+    );
+    renderPage();
+    const went = await screen.findByRole("region", { name: "Where the money went" });
+    const refunds = within(went).getByText("Refunds").closest("div")?.parentElement as HTMLElement;
+    expect(refunds).toHaveTextContent("Refunds reversed+$19.99");
+    expect(within(card("Coming up")).getByText("$19.99 back from reversed refunds", { exact: false })).toBeInTheDocument();
+  });
+
   it("shows MRR lost in the window as a share of MRR at its start", async () => {
     renderPage();
     await loaded();
@@ -238,13 +261,14 @@ describe("Money", () => {
           event({ event_id: "e2", type: "INITIAL_PURCHASE", environment: "SANDBOX", plan_key: "tracker" }),
           event({ event_id: "e3", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -19.99, proceeds: -16.99 }),
           event({ event_id: "e4", type: "BILLING_ISSUE", plan_key: "gym_month", price: null, proceeds: null, who_kind: "gym", who_name: "Iron House Gym" }),
+          event({ event_id: "e5", type: "REFUND_REVERSED", price: 19.99, proceeds: 16.99 }),
         ],
       }),
     );
     renderPage();
     const activity = await screen.findByRole("region", { name: "Latest App Store activity" });
     const rows = within(activity).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
 
     expect(within(rows[0]).getByText("Go Pro yearly · new")).toBeInTheDocument();
     expect(within(rows[0]).getByRole("link", { name: "Coach Sara" })).toHaveAttribute("href", "/superadmin/tenants/t7");
@@ -261,6 +285,11 @@ describe("Money", () => {
     expect(within(rows[3]).getByText("MTDRB Gym · billing issue")).toBeInTheDocument();
     expect(within(rows[3]).getAllByText("—")).toHaveLength(2);
     expect(within(rows[3]).queryByRole("link")).toBeNull();
+
+    // A reversed refund: money back, so a positive amount.
+    expect(within(rows[4]).getByText("Personal tracker · refund reversed")).toBeInTheDocument();
+    expect(within(rows[4]).getByText("$19.99")).toBeInTheDocument();
+    expect(within(rows[4]).getByText("$16.99")).toBeInTheDocument();
   });
 
   it("adds a running cost, then refreshes", async () => {

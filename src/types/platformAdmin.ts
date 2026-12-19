@@ -408,30 +408,52 @@ export interface DailySnapshot extends PlanCounts {
   active_people_7d: number;
 }
 
-/** Production App Store events of one plan in one ISO week (Monday). */
-export interface PlanMovement {
-  /** yyyy-mm-dd, a Monday. */
-  week_start: string;
-  plan_key: PlanKey;
-  /** INITIAL_PURCHASE events. */
+/** Production App Store events of one plan: subscriptions gained, back and lost. A free trial is never MRR. */
+export interface MovementCounts {
+  /** INITIAL_PURCHASE events that don't start a free trial, and trials converting to paid (their first paid RENEWAL). */
   gained: number;
   /** A RENEWAL whose previous event for the same purchase was an EXPIRATION. */
   came_back: number;
-  /** EXPIRATION events. */
+  /** EXPIRATION events, except a free trial's. */
   lost: number;
+}
+
+/**
+ * Production App Store events of one plan in one ISO week (Monday). The first
+ * week starts before the window and holds only the window's events.
+ */
+export interface PlanMovement extends MovementCounts {
+  /** yyyy-mm-dd, a Monday. */
+  week_start: string;
+  plan_key: PlanKey;
+}
+
+/**
+ * Gained, came back and lost per plan over the last `days` days, counted by
+ * each event's time rather than by week: Dashboard's "MRR this month".
+ */
+export interface RecentMovements {
+  /** The range, at most 30. */
+  days: number;
+  /** Every plan, zeros included. */
+  by_plan: Record<PlanKey, MovementCounts>;
 }
 
 /** Production App Store money in the window, in US dollars (RevenueCat's estimates). */
 export interface MoneyTotals {
-  /** What customers paid, refunds left out. */
+  /** What customers paid; refunds and reversed refunds left out. */
   billed: number;
   /** Apple's commission. */
   commission: number;
   tax: number;
-  /** What reaches the owner, refunds taken off. */
+  /** What reaches the owner: billed + refunds_amount − commission − tax. */
   proceeds: number;
+  /** Refunds less reversed refunds, never below 0. */
   refunds_count: number;
-  /** Negative. */
+  /**
+   * Refunds (negative) and reversed refunds (positive) together: negative or 0,
+   * or positive when a refund from before the window was reversed in it.
+   */
   refunds_amount: number;
 }
 
@@ -479,7 +501,7 @@ export interface PlatformCost {
 export interface PlatformMoney {
   generated_at: string;
   days: RangeDays;
-  /** Live, not test, App Store subscriptions now. */
+  /** Live, not test, App Store subscriptions now: paid or in billing grace, never a free trial. */
   plans: PlanCounts;
   paying: { businesses: number; customers: number };
   /** Apple couldn't take a renewal; still counted in plans. */
@@ -488,7 +510,10 @@ export interface PlatformMoney {
   turning_off: BusinessPlanCounts;
   /** Ascending, from the start of the window (and the row exactly `days` earlier, if any). */
   snapshots: DailySnapshot[];
+  /** By week over the window, for the charts. */
   movements: PlanMovement[];
+  /** The last min(days, 30) days by event time, for "MRR this month" (or week). */
+  recent: RecentMovements;
   totals: MoneyTotals;
   by_country: CountryPlanCounts[];
   coming_up: {
@@ -567,7 +592,11 @@ export interface PlatformGrowth {
   business_funnel: {
     gym: BusinessFunnelSteps;
     trainer: BusinessFunnelSteps;
-    /** Median days from signing up to subscribing, one decimal; null with none. */
+    /**
+     * Median days from signing up to the admin's first real App Store charge for
+     * MTDRB Gym or Go Pro (after a free trial, its first paid renewal), one
+     * decimal; null with none.
+     */
     median_days_to_subscribe: number | null;
   };
   customer_funnel: CustomerFunnel;
@@ -656,6 +685,11 @@ export interface TodayHealth {
   /** Required secrets that aren't set (names only, never values). */
   setup: { ok: boolean | null; missing: string[]; checked_at: string | null };
   functions: FunctionHealth[];
+  /**
+   * Email sign-ups (not invited, anonymous or deleted) between 24 hours and 1
+   * hour ago, and how many of them confirmed within their first hour. The
+   * last hour's are left out: they still have time to confirm.
+   */
   signup_emails: { signed_up_24h: number; confirmed_within_hour: number };
   billing: { events_24h: number; last_event_at: string | null; sync_errors_7d: number };
   /** The last 10 alert emails. */

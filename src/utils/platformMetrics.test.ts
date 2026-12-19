@@ -12,11 +12,12 @@ import {
   percentChange,
   PRICES,
   rangeLabel,
+  recentTotals,
   utcDayAgo,
   weekStartOf,
   weeklyMrr,
 } from "./platformMetrics";
-import type { DailySnapshot, PlanCounts, PlanMovement } from "../types/platformAdmin";
+import type { DailySnapshot, PlanCounts, PlanMovement, RecentMovements } from "../types/platformAdmin";
 
 const MOCKUP: PlanCounts = { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 };
 
@@ -115,18 +116,38 @@ describe("movementTotals", () => {
     expect(t.net).toBe(round2(t.gained + t.cameBack - t.lost));
   });
 
-  it("counts only weeks starting on or after `from`", () => {
-    const t = movementTotals(moves, "2026-12-01");
-    expect(t.counts).toEqual({ gained: 14, cameBack: 1, lost: 7 });
-    expect(t.gained).toBe(69.97);
+  it("is all zeros with no movements", () => {
+    expect(movementTotals([])).toEqual({ gained: 0, cameBack: 0, lost: 0, net: 0, counts: { gained: 0, cameBack: 0, lost: 0 } });
+  });
+});
+
+describe("recentTotals", () => {
+  const zero = { gained: 0, came_back: 0, lost: 0 };
+  const recent = (by_plan: Partial<RecentMovements["by_plan"]>): RecentMovements => ({
+    days: 30,
+    by_plan: { gym_month: zero, gym_year: zero, trainer_month: zero, trainer_year: zero, tracker: zero, ...by_plan },
+  });
+
+  it("values the last 30 days' gained, came back and lost at each plan's monthly price, with the net", () => {
+    const t = recentTotals(
+      recent({
+        gym_month: { gained: 2, came_back: 1, lost: 1 },
+        trainer_year: { gained: 1, came_back: 0, lost: 0 },
+        tracker: { gained: 12, came_back: 0, lost: 6 },
+      }),
+    );
+    expect(t.counts).toEqual({ gained: 15, cameBack: 1, lost: 7 });
+    expect(t.gained).toBe(round2(2 * 24.99 + 99.99 / 12 + 12 * (19.99 / 12)));
     expect(t.cameBack).toBe(24.99);
-    expect(t.lost).toBeCloseTo(34.985, 1);
+    expect(t.lost).toBe(round2(24.99 + 6 * (19.99 / 12)));
     // The net is worked out from the rounded figures, so the three shown add up.
     expect(t.net).toBe(round2(t.gained + t.cameBack - t.lost));
   });
 
-  it("is all zeros with no movements", () => {
-    expect(movementTotals([])).toEqual({ gained: 0, cameBack: 0, lost: 0, net: 0, counts: { gained: 0, cameBack: 0, lost: 0 } });
+  it("is all zeros when nothing happened, and treats a missing plan as zero", () => {
+    expect(recentTotals(recent({}))).toEqual(movementTotals([]));
+    const partial = { days: 7, by_plan: { gym_month: { gained: 1, came_back: 0, lost: 0 } } } as unknown as RecentMovements;
+    expect(recentTotals(partial)).toEqual({ gained: 24.99, cameBack: 0, lost: 0, net: 24.99, counts: { gained: 1, cameBack: 0, lost: 0 } });
   });
 });
 

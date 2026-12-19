@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
-import { arr, costsMonthly, mrr, mrrAgo, utcDayAgo, weekStartOf } from "../utils/platformMetrics";
+import { arr, costsMonthly, mrr, mrrAgo, recentTotals, utcDayAgo, weekStartOf } from "../utils/platformMetrics";
 import type {
   PlanKey,
   PlatformGrowth,
@@ -256,6 +256,26 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     expect(data.movements.every((x) => x.gained >= 0 && x.came_back >= 0 && x.lost >= 0)).toBe(true);
   });
 
+  it("money: recent covers min(range, 30) days, every plan, and adds up to the change in the snapshots over those days", async () => {
+    const m = await fresh();
+    for (const days of [7, 30, 90, 365]) {
+      const data = money(m, days);
+      expect(data.recent.days).toBe(Math.min(days, 30));
+      expect(Object.keys(data.recent.by_plan).sort()).toEqual([...PLANS].sort());
+      const start = data.snapshots.find((s) => s.day === utcDayAgo(data.recent.days));
+      const last = data.snapshots[data.snapshots.length - 1];
+      expect(start).toBeDefined();
+      for (const p of PLANS) {
+        const r = data.recent.by_plan[p];
+        expect(r.gained >= 0 && r.came_back >= 0 && r.lost >= 0).toBe(true);
+        expect(r.gained + r.came_back - r.lost).toBe(last[p] - (start ? start[p] : 0));
+      }
+    }
+    // The 90-day range's recent is the 30-day one.
+    expect(money(m, 90).recent).toEqual(money(m, 30).recent);
+    expect(recentTotals(money(m, 30).recent).net).toBeGreaterThan(0);
+  });
+
   it("money: countries add up to the plans; the latest events include a test purchase and a refund", async () => {
     const data = money(await fresh());
     expect(data.by_country.map((r) => r.country_code)).toEqual(["SA", "AE", "KW", "BH", "QA", "OM"]);
@@ -335,7 +355,9 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     );
     expect(data.health.site_days).toHaveLength(30);
     expect(data.health.alerts_sent).toHaveLength(10);
-    expect(data.health.signup_emails.signed_up_24h).toBe(data.headline.new_accounts_24h);
+    // Email sign-ups from 24 hours to 1 hour ago: some of the new accounts.
+    expect(data.health.signup_emails.signed_up_24h).toBeLessThanOrEqual(data.headline.new_accounts_24h);
+    expect(data.health.signup_emails.confirmed_within_hour).toBeLessThanOrEqual(data.health.signup_emails.signed_up_24h);
   });
 
   it("today: hiding takes an item off for 7 days and lists it; unhiding brings it back; both are audited", async () => {

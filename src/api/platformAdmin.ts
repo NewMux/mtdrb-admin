@@ -280,12 +280,16 @@ export async function deleteUser(params: {
 // Dashboard reads all three. p_days must be 7, 30, 90 or 365.
 
 export async function fetchMoney(days: RangeDays): Promise<PlatformMoney> {
-  return expectObjectWithLists<PlatformMoney>(
+  const data = expectObjectWithLists<PlatformMoney>(
     await call("platform_money", { p_days: days }),
     "money",
-    ["generated_at", "days", "plans", "paying", "past_due", "turning_off", "totals", "coming_up"],
+    ["generated_at", "days", "plans", "paying", "past_due", "turning_off", "recent", "totals", "coming_up"],
     ["snapshots", "movements", "by_country", "recent_events", "costs"],
   );
+  if (!isObject(data.recent) || !isObject(data.recent.by_plan)) {
+    throw new PlatformAdminError("Unexpected response from the server (money).");
+  }
+  return data;
 }
 
 export async function fetchGrowth(days: RangeDays): Promise<PlatformGrowth> {

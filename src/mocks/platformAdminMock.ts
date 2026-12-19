@@ -21,6 +21,7 @@ import type {
   PlatformMoney,
   PlatformToday,
   RangeDays,
+  RecentMovements,
   SignupsDay,
   TodayItem,
 } from "../types/platformAdmin";
@@ -660,6 +661,10 @@ function moneyTotals(days: RangeDays): MoneyTotals {
   };
 }
 
+const isYearly = (plan: PlanKey) => plan === "gym_year" || plan === "trainer_year" || plan === "tracker";
+/** Share of a plan's subscribers lost in a week: 1.2% of a monthly plan's, 0.4% of a yearly one's. */
+const weeklyLoss = (plan: PlanKey) => (isYearly(plan) ? 0.004 : 0.012);
+
 /** Weekly gained, came back and lost per plan; their net is exactly the change in the snapshots. */
 function moneyMovements(days: RangeDays, now: number): PlanMovement[] {
   const out: PlanMovement[] = [];
@@ -670,10 +675,9 @@ function moneyMovements(days: RangeDays, now: number): PlanMovement[] {
     const after = planCountsAt(Math.max(0, startK - 6));
     const weekNumber = Math.floor(Date.parse(week) / (7 * DAY));
     for (const plan of PLAN_KEY_LIST) {
-      const yearly = plan === "gym_year" || plan === "trainer_year" || plan === "tracker";
       const change = after[plan] - before[plan];
-      const lost = Math.round(before[plan] * (yearly ? 0.004 : 0.012));
-      let cameBack = !yearly && before[plan] >= 10 && weekNumber % 3 === 0 ? 1 : 0;
+      const lost = Math.round(before[plan] * weeklyLoss(plan));
+      let cameBack = !isYearly(plan) && before[plan] >= 10 && weekNumber % 3 === 0 ? 1 : 0;
       let gained = change + lost - cameBack;
       if (gained < 0) {
         cameBack = 0;
@@ -683,6 +687,31 @@ function moneyMovements(days: RangeDays, now: number): PlanMovement[] {
     }
   }
   return out;
+}
+
+/**
+ * Gained, came back and lost per plan over the last min(days, 30) days, by
+ * event time (platform_money's `recent`). The same rates as the weekly
+ * movements (losses per week, one comeback in three weeks for a monthly plan),
+ * and like them its net is exactly the change in the snapshots over those days.
+ */
+function moneyRecent(days: RangeDays): RecentMovements {
+  const recentDays = Math.min(days, 30);
+  const before = planCountsAt(recentDays);
+  const after = planCountsAt(0);
+  const byPlan = {} as RecentMovements["by_plan"];
+  for (const plan of PLAN_KEY_LIST) {
+    const change = after[plan] - before[plan];
+    const lost = Math.round((before[plan] * weeklyLoss(plan) * recentDays) / 7);
+    let cameBack = !isYearly(plan) && before[plan] >= 10 ? Math.floor(recentDays / 21) : 0;
+    let gained = change + lost - cameBack;
+    if (gained < 0) {
+      cameBack = 0;
+      gained = change + lost;
+    }
+    byPlan[plan] = { gained, came_back: cameBack, lost };
+  }
+  return { days: recentDays, by_plan: byPlan };
 }
 
 interface MockCost {
@@ -723,6 +752,7 @@ function mockMoney(days: RangeDays): PlatformMoney {
     turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
     snapshots: Array.from({ length: days + 1 }, (_, i) => snapshotAt(days - i, now)),
     movements: moneyMovements(days, now),
+    recent: moneyRecent(days),
     totals: moneyTotals(days),
     by_country: countries.map((country_code, i) => {
       const row = { country_code } as CountryPlanCounts;
@@ -892,6 +922,10 @@ function mockToday(): PlatformToday {
   const items = all.filter((i) => !isHidden(i.key));
   const today = signupSeries(now)[0];
   const newAccounts = today.customers + today.trainers + today.gyms;
+  // Email sign-ups from 24 hours to 1 hour ago, as the database counts them: most
+  // of the new accounts (the rest signed up with Apple, were invited, or signed up
+  // in the last hour and still have time to confirm).
+  const emailSignups = Math.round(newAccounts * 0.8);
   const events = MOCK_EVENTS.map((e, i) => eventRow(e, i, now));
   // The last morning email: today's 04:00 UTC, or yesterday's before then.
   const morning = new Date(now);
@@ -935,7 +969,7 @@ function mockToday(): PlatformToday {
           name, errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null,
         })),
       ],
-      signup_emails: { signed_up_24h: newAccounts, confirmed_within_hour: Math.round(newAccounts * 0.87) },
+      signup_emails: { signed_up_24h: emailSignups, confirmed_within_hour: Math.round(emailSignups * 0.87) },
       billing: {
         events_24h: events.filter((e) => Date.parse(e.event_at) > now - DAY).length,
         last_event_at: events[0]?.event_at ?? null,

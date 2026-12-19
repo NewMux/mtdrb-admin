@@ -318,11 +318,12 @@ function WhereTheMoneyWent({
     <div>
       <div className="divide-y divide-gray-100 dark:divide-gray-700">
         <Line label="Billed to customers" value={formatMoney(totals.billed)} strong />
-        {totals.refunds_count > 0 ? (
+        {totals.refunds_count > 0 || totals.refunds_amount !== 0 ? (
+          // Net of reversed refunds: a reversal of an earlier refund brings money back (+).
           <Line
             label="Refunds"
-            hint={plural(totals.refunds_count, "refund")}
-            value={deduction(Math.abs(totals.refunds_amount))}
+            hint={totals.refunds_count > 0 ? plural(totals.refunds_count, "refund") : "Refunds reversed"}
+            value={deduction(-totals.refunds_amount)}
           />
         ) : null}
         <Line label="Apple’s commission" value={deduction(totals.commission)} />
@@ -387,7 +388,12 @@ function ComingUp({ money: m }: { money: PlatformMoney }) {
       />
       <Line
         label={`Refunds, last ${rangeLabel(m.days)}`}
-        value={figure(m.totals.refunds_count, formatMoney(Math.abs(m.totals.refunds_amount)))}
+        value={figure(
+          m.totals.refunds_count,
+          m.totals.refunds_amount > 0
+            ? `${formatMoney(m.totals.refunds_amount)} back from reversed refunds`
+            : formatMoney(Math.abs(m.totals.refunds_amount)),
+        )}
       />
     </div>
   );

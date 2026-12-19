@@ -283,6 +283,7 @@ describe("NeedsYou", () => {
 
     const signups = screen.getByRole("region", { name: "Sign-ups and purchases" });
     expect(within(signups).getByText("37 of 43")).toBeInTheDocument();
+    expect(within(signups).getByText("Of the email sign-ups from 24 hours to 1 hour ago")).toBeInTheDocument();
     expect(within(signups).getByText("14 minutes ago")).toBeInTheDocument();
 
     const functions = screen.getByRole("region", { name: "Server functions" });
@@ -299,6 +300,16 @@ describe("NeedsYou", () => {
     expect(within(changes).getByText("Hid stuck:t9 for 7 days")).toBeInTheDocument();
     expect(within(changes).getByText("Saved a running cost: Supabase")).toBeInTheDocument();
     expect(within(changes).getByText("$25.00 a month")).toBeInTheDocument();
+  });
+
+  it("shows sign-up emails as neutral, not failing, while no one has had an hour to confirm", async () => {
+    fetchToday.mockResolvedValue({ ...today([]), health: health({ signup_emails: { signed_up_24h: 0, confirmed_within_hour: 0 } }) });
+    renderPage();
+    const signups = await screen.findByRole("region", { name: "Sign-ups and purchases" });
+    const value = within(signups).getByText("None to check");
+    // The row: no status icon, so never red.
+    expect(value.parentElement?.querySelector("svg")).toBeNull();
+    expect(value.parentElement).toHaveTextContent("Sign-up emails confirmed within an hour");
   });
 
   it("offers to try again when it cannot load", async () => {

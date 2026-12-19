@@ -22,11 +22,11 @@ import {
   arr,
   formatMoney,
   formatPercentChange,
-  movementTotals,
   mrr,
   mrrAgo,
   percentChange,
   rangeLabel,
+  recentTotals,
   utcDayAgo,
   weeklyMrr,
 } from "../../utils/platformMetrics";
@@ -278,8 +278,13 @@ function MrrTrend({ money, windowDays }: { money: PlatformMoney; windowDays: num
   );
 }
 
-function MrrThisMonth({ money, windowDays }: { money: PlatformMoney; windowDays: number }) {
-  const moves = movementTotals(money.movements, utcDayAgo(windowDays));
+/**
+ * Gained, came back and lost over the last 30 days (7 on the 7-day range), from
+ * the events' own times (`recent`): the weekly movements can't give this, as the
+ * week the period starts in also holds days before it.
+ */
+function MrrThisMonth({ money }: { money: PlatformMoney }) {
+  const moves = recentTotals(money.recent);
   const turningOff = businessCount(money.turning_off);
   const pastDue = businessCount(money.past_due);
   return (
@@ -382,7 +387,8 @@ function BusinessFunnel({ growth }: { growth: PlatformGrowth }) {
 
 interface HealthRow {
   name: string;
-  status: HealthStatus;
+  /** None: nothing to judge yet (shown without an icon). */
+  status?: HealthStatus;
   label: string;
   detail?: string;
 }
@@ -418,15 +424,20 @@ function healthRows(today: PlatformToday, now: number): HealthRow[] {
         },
   );
 
+  // Email sign-ups from 24 hours to 1 hour ago: the last hour's still have time to confirm.
   const { signed_up_24h: signedUp, confirmed_within_hour: confirmed } = emails;
   rows.push(
     signedUp === 0
-      ? { name: "Sign-up emails confirmed", status: "good", label: "No sign-ups in 24 hours" }
+      ? {
+          name: "Sign-up emails confirmed",
+          label: "No email sign-ups to check",
+          detail: "From 24 hours to 1 hour ago",
+        }
       : {
           name: "Sign-up emails confirmed",
           status: confirmed === 0 && signedUp >= 3 ? "critical" : confirmed * 2 < signedUp ? "warning" : "good",
           label: `${count(confirmed)} of ${count(signedUp)} within an hour`,
-          detail: "Sign-ups in the last 24 hours",
+          detail: "Email sign-ups from 24 hours to 1 hour ago",
         },
   );
 
@@ -474,7 +485,11 @@ function Health({ today }: { today: PlatformToday }) {
       {rows.map((row) => (
         <li key={row.name} className="min-w-0 text-start">
           <p className="text-xs font-medium text-gray-600 dark:text-gray-400">{row.name}</p>
-          <StatusIcon className="mt-1" status={row.status} label={row.label} />
+          {row.status ? (
+            <StatusIcon className="mt-1" status={row.status} label={row.label} />
+          ) : (
+            <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">{row.label}</p>
+          )}
           {row.detail ? <p className="mt-0.5 break-words text-xs text-gray-500 dark:text-gray-400">{row.detail}</p> : null}
         </li>
       ))}
@@ -599,7 +614,7 @@ export default function Dashboard() {
           hint={`Subscriptions in the last ${windowDays} days, at monthly list prices`}
         >
           <Section remote={money} what="money" announce={false}>
-            {(data) => <MrrThisMonth money={data} windowDays={windowDays} />}
+            {(data) => <MrrThisMonth money={data} />}
           </Section>
         </Card>
       </div>

@@ -8,15 +8,20 @@
 --
 -- Who is who (the last characters of the ids):
 --   users    a1 the owner, a2 an allowlisted admin without MFA;
---            b1..b6 the admins of G1..G6; c1 a tracker subscriber, c2 a sandbox
+--            b1..b7 the admins of G1..G7; c1 a tracker subscriber, c2 a sandbox
 --            tracker, c3 a tracker whose year ended;
---            d1 the admin of NT (section 3), d2 / d3 of GS1 / GS2 (section 4);
+--            d1 the admin of NT, d5 of LB (section 3), d2 / d3 of GS1 / GS2
+--            (section 4);
 --            e1..e4 customers who signed up 26 hours, 12, 20 and 40 days ago;
---            f1..f3 email sign-ups, f4 an Apple sign-up, f5 an invited account.
+--            f1..f3 email sign-ups, f4 an Apple sign-up, f5 an invited account;
+--            f6 an email sign-up in the last hour, f7 an anonymous and f8 a
+--            deleted account (section 4m).
 --   tenants  01 G1 App Store gym monthly, 02 G2 App Store gym in billing grace,
 --            03 T3 trainer yearly, 04 T4 trainer monthly bought in the sandbox,
---            05 G5 free access ending in 4 days, 06 G6 free access ending in 2;
---            11 NG new gym today, 12 NT new trainer today (section 3);
+--            05 G5 free access ending in 4 days, 06 G6 free access ending in 2,
+--            07 G7 App Store gym in its free trial;
+--            11 NG new gym today, 12 NT new trainer today, 13 LB free access the
+--            day it signed up (70 days ago), bought 19 days later (section 3);
 --            21 GS1 signed up 3 days ago, 22 GS2 2 days ago, 23 GT a sandbox
 --            purchase in billing grace (section 4).
 
@@ -122,6 +127,7 @@ INSERT INTO auth.users (id, email, created_at) VALUES
   ('00000000-0000-0000-0000-0000000000b4', 'coach-four@test.dev',  now() - interval '100 days'),
   ('00000000-0000-0000-0000-0000000000b5', 'gym-five@test.dev',    now() - interval '100 days'),
   ('00000000-0000-0000-0000-0000000000b6', 'gym-six@test.dev',     now() - interval '100 days'),
+  ('00000000-0000-0000-0000-0000000000b7', 'gym-seven@test.dev',   now() - interval '100 days'),
   ('00000000-0000-0000-0000-0000000000c1', 'tracker@test.dev',     now() - interval '100 days'),
   ('00000000-0000-0000-0000-0000000000c2', 'sandbox@test.dev',     now() - interval '100 days'),
   ('00000000-0000-0000-0000-0000000000c3', 'expired@test.dev',     now() - interval '100 days');
@@ -142,14 +148,16 @@ INSERT INTO public.tenants (id, name, kind, created_at) VALUES
   ('aaaaaaaa-0000-0000-0000-000000000003', 'Coach Three', 'trainer', now() - interval '100 days'),
   ('aaaaaaaa-0000-0000-0000-000000000004', 'Coach Four',  'trainer', now() - interval '100 days'),
   ('aaaaaaaa-0000-0000-0000-000000000005', 'Gym Five',    'gym',     now() - interval '100 days'),
-  ('aaaaaaaa-0000-0000-0000-000000000006', 'Gym Six',     'gym',     now() - interval '100 days');
+  ('aaaaaaaa-0000-0000-0000-000000000006', 'Gym Six',     'gym',     now() - interval '100 days'),
+  ('aaaaaaaa-0000-0000-0000-000000000007', 'Gym Seven',   'gym',     now() - interval '100 days');
 INSERT INTO public.memberships (user_id, tenant_id, role) VALUES
   ('00000000-0000-0000-0000-0000000000b1', 'aaaaaaaa-0000-0000-0000-000000000001', 'admin'),
   ('00000000-0000-0000-0000-0000000000b2', 'aaaaaaaa-0000-0000-0000-000000000002', 'admin'),
   ('00000000-0000-0000-0000-0000000000b3', 'aaaaaaaa-0000-0000-0000-000000000003', 'admin'),
   ('00000000-0000-0000-0000-0000000000b4', 'aaaaaaaa-0000-0000-0000-000000000004', 'admin'),
   ('00000000-0000-0000-0000-0000000000b5', 'aaaaaaaa-0000-0000-0000-000000000005', 'admin'),
-  ('00000000-0000-0000-0000-0000000000b6', 'aaaaaaaa-0000-0000-0000-000000000006', 'admin');
+  ('00000000-0000-0000-0000-0000000000b6', 'aaaaaaaa-0000-0000-0000-000000000006', 'admin'),
+  ('00000000-0000-0000-0000-0000000000b7', 'aaaaaaaa-0000-0000-0000-000000000007', 'admin');
 
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 INSERT INTO public.platform_subscriptions
@@ -171,6 +179,14 @@ INSERT INTO public.platform_subscriptions
    now() + interval '4 days', NULL, NULL, '{}', now() - interval '100 days'),
   ('aaaaaaaa-0000-0000-0000-000000000006', 'active', 'pro', 0, 'USD', 'manual', NULL,
    now() + interval '2 days', NULL, NULL, '{}', now() - interval '100 days');
+-- G7 started the App Store's free trial 2 days ago: it renews (and first pays)
+-- in 5 days unless it is cancelled. Not paying yet.
+INSERT INTO public.platform_subscriptions
+  (tenant_id, status, plan_tier, amount, currency, payment_provider, payment_reference,
+   trial_end, current_period_end, metadata, created_at) VALUES
+  ('aaaaaaaa-0000-0000-0000-000000000007', 'trialing', 'pro', 24.99, 'USD', 'apple',
+   'revenuecat:00000000-0000-0000-0000-0000000000b7', now() + interval '5 days', now() + interval '5 days',
+   '{"source":"revenuecat","product_id":"mtdrb_gym_month","plan":"gym","billing_period":"month","sandbox":false}', now() - interval '2 days');
 SELECT set_config('request.jwt.claims', '', true);
 
 INSERT INTO public.app_entitlements (user_id, entitlement, status, product_id, sandbox, purchased_at, expires_at) VALUES
@@ -315,12 +331,16 @@ RESET ROLE;
 
 -- --------------------------------------------------------------------------
 -- 1a. Live plan counts: paid and past_due App Store rows count; sandbox, free
---     access and ended trackers do not
+--     access, free trials and ended trackers do not
 -- --------------------------------------------------------------------------
+SELECT test.ok((SELECT f.access_state = 'trialing' AND f.payment_provider = 'apple' AND NOT f.is_test
+                       AND f.app_plan = 'gym' AND f.billing_period = 'month'
+                FROM public.platform_tenant_facts() AS f WHERE f.id = 'aaaaaaaa-0000-0000-0000-000000000007'),
+               'G7 is a real App Store gym in its free trial');
 SELECT test.ok((SELECT row(c.gym_month, c.gym_year, c.trainer_month, c.trainer_year, c.tracker, c.paying_businesses, c.paying_customers)
                        = row(2, 0, 0, 1, 1, 3, 1)
                 FROM public.platform_live_plan_counts() AS c),
-               'live counts: 2 gyms monthly (one in billing grace), 1 trainer yearly, the sandbox trainer left out; 1 real tracker; 3 paying businesses');
+               'live counts: 2 gyms monthly (one in billing grace), 1 trainer yearly, the free trial and the sandbox trainer left out; 1 real tracker; 3 paying businesses');
 
 -- --------------------------------------------------------------------------
 -- 1b. Storing App Store events (apple-subscription-sync, service role)
@@ -446,6 +466,118 @@ SELECT test.ok((SELECT count(*) FROM public.platform_audit_log WHERE action = 'u
 -- ==========================================================================
 -- 2. Money
 -- ==========================================================================
+-- --------------------------------------------------------------------------
+-- 2a. On their own (the only production events so far; deleted again before
+--     the fixtures below): a reversed refund undoes the refund rather than
+--     counting as a sale; "MRR this month" (recent) counts gained, came back
+--     and lost by each event's time over the last 30 days at most, where whole
+--     weeks would cut the window's first days or reach before it; and a free
+--     trial is never MRR (its start is not gained, its lapse not lost; its
+--     conversion to paid is gained). Movement-only events carry no price, and
+--     a trial start costs 0, so the money totals are the refund case's alone.
+-- --------------------------------------------------------------------------
+INSERT INTO public.platform_billing_events
+  (event_id, type, environment, plan, billing_period, original_transaction_id, period_type, price, tax_percentage,
+   commission_percentage, cancel_reason, event_at) VALUES
+  -- a Go Pro month bought, refunded, then the refund reversed
+  ('a-buy',          'INITIAL_PURCHASE', 'PRODUCTION', 'trainer_pro', 'month', 'otx-a1', NULL,     9.99,   0,    0.15, NULL,               now() - interval '3 days'),
+  ('a-refund',       'CANCELLATION',     'PRODUCTION', 'trainer_pro', 'month', 'otx-a1', NULL,     9.99,   0,    0.15, 'CUSTOMER_SUPPORT', now() - interval '2 days'),
+  ('a-reversed',     'REFUND_REVERSED',  'PRODUCTION', 'trainer_pro', 'month', 'otx-a1', NULL,     9.99,   0,    0.15, NULL,               now() - interval '1 day'),
+  -- a tracker refunded 40 days ago, the refund reversed 20 days ago
+  ('a-old-refund',   'CANCELLATION',     'PRODUCTION', 'tracking',    'year',  'otx-a2', NULL,     -19.99, 0,    0.15, 'CUSTOMER_SUPPORT', now() - interval '40 days'),
+  ('a-old-reversed', 'REFUND_REVERSED',  'PRODUCTION', 'tracking',    'year',  'otx-a2', NULL,     19.99,  0,    0.15, NULL,               now() - interval '20 days'),
+  -- Go Pro yearly subscriptions that ended 29 and 31 days ago
+  ('a-lost-29',      'EXPIRATION',       'PRODUCTION', 'trainer_pro', 'year',  'otx-a3', 'NORMAL', NULL,   NULL, NULL, NULL,               now() - interval '29 days'),
+  ('a-lost-31',      'EXPIRATION',       'PRODUCTION', 'trainer_pro', 'year',  'otx-a4', 'NORMAL', NULL,   NULL, NULL, NULL,               now() - interval '31 days'),
+  -- a gym that lapsed 25 days ago and came back 20 days ago
+  ('a-lapse',        'EXPIRATION',       'PRODUCTION', 'gym',         'month', 'otx-a5', NULL,     NULL,   NULL, NULL, NULL,               now() - interval '25 days'),
+  ('a-back',         'RENEWAL',          'PRODUCTION', 'gym',         'month', 'otx-a5', NULL,     NULL,   NULL, NULL, NULL,               now() - interval '20 days'),
+  -- a Go Pro monthly free trial started 4 days ago, still running
+  ('a-trial-only',   'INITIAL_PURCHASE', 'PRODUCTION', 'trainer_pro', 'month', 'otx-a6', 'TRIAL',  0,      0,    0.15, NULL,               now() - interval '4 days'),
+  -- a gym trial started 12 days ago; Apple could not charge at its end, then
+  -- did: the paid renewal 5 days ago is the gym gained (once)
+  ('a-trial',        'INITIAL_PURCHASE', 'PRODUCTION', 'gym',         'month', 'otx-a7', 'TRIAL',  0,      0,    0.15, NULL,               now() - interval '12 days'),
+  ('a-trial-issue',  'BILLING_ISSUE',    'PRODUCTION', 'gym',         'month', 'otx-a7', 'TRIAL',  NULL,   NULL, NULL, NULL,               now() - interval '6 days'),
+  ('a-convert',      'RENEWAL',          'PRODUCTION', 'gym',         'month', 'otx-a7', 'NORMAL', NULL,   NULL, NULL, NULL,               now() - interval '5 days'),
+  -- a Go Pro yearly trial started 10 days ago that lapsed unpaid 6 days ago
+  ('a-trial-start',  'INITIAL_PURCHASE', 'PRODUCTION', 'trainer_pro', 'year',  'otx-a8', 'TRIAL',  0,      0,    0.15, NULL,               now() - interval '10 days'),
+  ('a-trial-lapsed', 'EXPIRATION',       'PRODUCTION', 'trainer_pro', 'year',  'otx-a8', 'TRIAL',  NULL,   NULL, NULL, NULL,               now() - interval '6 days');
+
+SELECT test.owner();
+INSERT INTO res VALUES ('a7', public.platform_money(7)), ('a30', public.platform_money(30)),
+                       ('a90', public.platform_money(90)), ('a365', public.platform_money(365));
+RESET ROLE;
+DELETE FROM public.platform_billing_events WHERE event_id LIKE 'a-%';
+SELECT test.ok((SELECT count(*) FROM public.platform_billing_events) = 3, 'only the three stored sandbox events are left');
+
+-- 7 days: the purchase, its refund and the reversal.
+SELECT test.ok((test.r('a7') -> 'totals' ->> 'billed')::numeric = 9.99
+               AND (test.r('a7') -> 'totals' ->> 'refunds_count')::int = 0
+               AND (test.r('a7') -> 'totals' ->> 'refunds_amount')::numeric = 0,
+               'a reversed refund is not a sale: billed 9.99, no refund left (a trial start bills nothing)');
+SELECT test.ok((test.r('a7') -> 'totals' ->> 'proceeds')::numeric = round(9.99 * (1 - 0.15), 2)
+               AND (test.r('a7') -> 'totals' ->> 'commission')::numeric = round(9.99 * 0.15, 2)
+               AND (test.r('a7') -> 'totals' ->> 'tax')::numeric = 0,
+               'proceeds and commission are the purchase''s: the refund and its reversal cancel out');
+-- 30 days: also the reversal of a refund made before the window.
+SELECT test.ok((test.r('a30') -> 'totals' ->> 'billed')::numeric = 9.99
+               AND (test.r('a30') -> 'totals' ->> 'refunds_count')::int = 0
+               AND (test.r('a30') -> 'totals' ->> 'refunds_amount')::numeric = 19.99
+               AND (test.r('a30') -> 'totals' ->> 'proceeds')::numeric = round((9.99 + 19.99) * (1 - 0.15), 2),
+               'a refund from before the window reversed in it gives the money back; the count never goes below 0');
+-- 90 days: both refunds and both reversals.
+SELECT test.ok((test.r('a90') -> 'totals' ->> 'billed')::numeric = 9.99
+               AND (test.r('a90') -> 'totals' ->> 'refunds_count')::int = 0
+               AND (test.r('a90') -> 'totals' ->> 'refunds_amount')::numeric = 0
+               AND (test.r('a90') -> 'totals' ->> 'proceeds')::numeric = round(9.99 * (1 - 0.15), 2),
+               'two refunds, both reversed: no refunds, the one sale');
+SELECT test.ok((SELECT e ->> 'type' = 'REFUND_REVERSED' AND (e ->> 'price')::numeric = 9.99
+                       AND (e ->> 'proceeds')::numeric = round(9.99 * (1 - 0.15), 2) AND e ->> 'plan_key' = 'trainer_month'
+                FROM jsonb_array_elements(test.r('a30') -> 'recent_events') AS e WHERE e ->> 'event_id' = 'a-reversed'),
+               'the activity lists a reversed refund with a positive price');
+SELECT test.ok((SELECT (e ->> 'price')::numeric = -9.99
+                FROM jsonb_array_elements(test.r('a30') -> 'recent_events') AS e WHERE e ->> 'event_id' = 'a-refund'),
+               '... and the refund it undid with a negative one');
+
+-- Free trials: never MRR until they convert.
+SELECT test.ok((SELECT sum((m ->> 'gained')::int) FROM jsonb_array_elements(test.r('a30') -> 'movements') AS m
+                WHERE m ->> 'plan_key' = 'trainer_month') = 1,
+               'a trial start alone is not gained (only the Go Pro month bought outright is)');
+SELECT test.ok((SELECT sum((m ->> 'gained')::int) = 1 FROM jsonb_array_elements(test.r('a30') -> 'movements') AS m
+                WHERE m ->> 'plan_key' = 'gym_month')
+               AND (SELECT (m ->> 'gained')::int = 1 FROM jsonb_array_elements(test.r('a30') -> 'movements') AS m
+                    WHERE m ->> 'plan_key' = 'gym_month'
+                      AND (m ->> 'week_start')::date = date_trunc('week', (now() - interval '5 days') AT TIME ZONE 'UTC')::date),
+               'a trial that converts is gained once, in the week it was first paid (a billing issue in between does not hide it)');
+SELECT test.ok((SELECT sum((m ->> 'gained')::int) = 0 AND sum((m ->> 'lost')::int) = 1
+                FROM jsonb_array_elements(test.r('a30') -> 'movements') AS m WHERE m ->> 'plan_key' = 'trainer_year'),
+               'a trial that lapses unpaid is neither gained nor lost (the one loss is the yearly plan 29 days ago)');
+
+-- recent: every plan, by event time, over min(range, 30) days.
+SELECT test.ok(test.r('a30') -> 'recent' = '{"days": 30, "by_plan": {
+                 "gym_month":     {"gained": 1, "came_back": 1, "lost": 1},
+                 "gym_year":      {"gained": 0, "came_back": 0, "lost": 0},
+                 "trainer_month": {"gained": 1, "came_back": 0, "lost": 0},
+                 "trainer_year":  {"gained": 0, "came_back": 0, "lost": 1},
+                 "tracker":       {"gained": 0, "came_back": 0, "lost": 0}}}'::jsonb,
+               'recent, 30 days: an expiry 29 days ago counts and one 31 days ago does not; a lapse and its return; a trial''s conversion, not its start or lapse; refunds are no movement');
+SELECT test.ok(test.r('a90') -> 'recent' = test.r('a30') -> 'recent'
+               AND test.r('a365') -> 'recent' = test.r('a30') -> 'recent',
+               'recent covers the last 30 days on the 90-day and 12-month ranges too');
+SELECT test.ok((SELECT sum((m ->> 'lost')::int) FROM jsonb_array_elements(test.r('a90') -> 'movements') AS m
+                WHERE m ->> 'plan_key' = 'trainer_year') = 2,
+               '... while the 90-day weekly movements count both expiries');
+SELECT test.ok(test.r('a7') -> 'recent' = '{"days": 7, "by_plan": {
+                 "gym_month":     {"gained": 1, "came_back": 0, "lost": 0},
+                 "gym_year":      {"gained": 0, "came_back": 0, "lost": 0},
+                 "trainer_month": {"gained": 1, "came_back": 0, "lost": 0},
+                 "trainer_year":  {"gained": 0, "came_back": 0, "lost": 0},
+                 "tracker":       {"gained": 0, "came_back": 0, "lost": 0}}}'::jsonb,
+               'recent, 7 days: only the last 7 days (the trial''s conversion 5 days ago, though it started 12 days ago; not the running trial or the lapsed one)');
+
+-- --------------------------------------------------------------------------
+-- 2b. Money on the fixtures
+-- --------------------------------------------------------------------------
 INSERT INTO public.platform_daily_metrics (day, gym_month, paying_businesses, active_people_7d) VALUES
   (test.today() - 30, 1, 1, 4),
   (test.today() - 45, 1, 1, 3);
@@ -483,8 +615,8 @@ RESET ROLE;
 
 SELECT test.ok((test.r('money30') ->> 'days')::int = 30 AND test.r('money30') ? 'generated_at', 'the range comes back');
 SELECT test.ok(test.r('money30') -> 'plans' = '{"gym_month": 2, "gym_year": 0, "trainer_month": 0, "trainer_year": 1, "tracker": 1}'::jsonb,
-               'plans: the live counts');
-SELECT test.ok(test.r('money30') -> 'paying' = '{"businesses": 3, "customers": 1}'::jsonb, 'paying businesses and customers');
+               'plans: the live counts (not the free trial)');
+SELECT test.ok(test.r('money30') -> 'paying' = '{"businesses": 3, "customers": 1}'::jsonb, 'paying businesses and customers (a free trial is not paying)');
 SELECT test.ok(test.r('money30') -> 'past_due' = '{"gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0}'::jsonb,
                'the gym in billing grace is at risk');
 SELECT test.ok(test.r('money30') -> 'turning_off' = '{"gym_month": 0, "gym_year": 0, "trainer_month": 0, "trainer_year": 0}'::jsonb,
@@ -534,6 +666,17 @@ SELECT test.ok((SELECT sum((m ->> 'lost')::int) = 1 AND sum((m ->> 'came_back'):
                 FROM jsonb_array_elements(test.r('money90') -> 'movements') AS m WHERE m ->> 'plan_key' = 'trainer_month'),
                '90 days: an expiry then a renewal of the same purchase is lost then came back (the next renewal is not)');
 
+-- "MRR this month": the last 30 days (7 on the 7-day range), by event time.
+SELECT test.ok(test.r('money30') -> 'recent' -> 'by_plan' -> 'gym_month' = '{"gained": 1, "came_back": 0, "lost": 1}'::jsonb
+               AND (SELECT count(*) = 4 AND bool_and(x.v = '{"gained": 0, "came_back": 0, "lost": 0}'::jsonb)
+                    FROM jsonb_each(test.r('money30') -> 'recent' -> 'by_plan') AS x(k, v) WHERE x.k <> 'gym_month'),
+               'recent, 30 days: one gym gained and one lost; the other four plans at zero');
+SELECT test.ok(test.r('money90') -> 'recent' = test.r('money30') -> 'recent',
+               'recent, 90 days: still the last 30 (the trainer who came back 40 days ago is only in the weekly movements)');
+SELECT test.ok((test.r('money7') -> 'recent' ->> 'days')::int = 7
+               AND test.r('money7') -> 'recent' -> 'by_plan' -> 'gym_month' = '{"gained": 0, "came_back": 0, "lost": 1}'::jsonb,
+               'recent, 7 days: the expiry 6 days ago, not the purchase 10 days ago');
+
 -- By country: the subscriber's latest production event.
 SELECT test.ok((SELECT c = '{"country_code": "SA", "gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker": 0}'::jsonb
                 FROM jsonb_array_elements(test.r('money30') -> 'by_country') AS c WHERE c ->> 'country_code' = 'SA'),
@@ -544,12 +687,12 @@ SELECT test.ok((SELECT c = '{"country_code": "unknown", "gym_month": 1, "gym_yea
                 FROM jsonb_array_elements(test.r('money30') -> 'by_country') AS c WHERE c ->> 'country_code' = 'unknown'),
                'subscribers without a stored event are unknown');
 SELECT test.ok(jsonb_array_length(test.r('money30') -> 'by_country') = 3
-               AND test.r('money30') -> 'by_country' -> 2 ->> 'country_code' = 'unknown', 'three rows, unknown last');
+               AND test.r('money30') -> 'by_country' -> 2 ->> 'country_code' = 'unknown', 'three rows, unknown last (the free trial is not placed)');
 
 -- Coming up in the next 30 days.
 SELECT test.ok(test.r('money30') -> 'coming_up' -> 'renewals'
                = '{"gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker": 0}'::jsonb,
-               'renewals due: the monthly gym (the yearly trainer and the tracker renew later; sandbox and grace left out)');
+               'renewals due: the monthly gym (the yearly trainer and the tracker renew later; sandbox, grace and the free trial left out)');
 SELECT test.ok((test.r('money30') -> 'coming_up' ->> 'free_ending')::int = 2, 'two free accesses end within 30 days');
 
 -- The latest App Store activity, test purchases included.
@@ -604,6 +747,35 @@ INSERT INTO public.platform_subscriptions
   ('aaaaaaaa-0000-0000-0000-000000000012', 'active', 'pro', 9.99, 'USD', 'apple', 'revenuecat:00000000-0000-0000-0000-0000000000d1',
    now() + interval '30 days', '{"source":"revenuecat","plan":"trainer_pro","billing_period":"month","sandbox":false}', now());
 SELECT set_config('request.jwt.claims', '', true);
+
+-- LB signed up 70 days ago and the owner gave it free access that day, which
+-- made its subscription row. Its admin (d5) tried MTDRB Gym in the sandbox on
+-- day 2, bought a personal tracker for themselves on day 5, started MTDRB Gym's
+-- free trial on day 12 and first paid for it on day 19; the App Store wrote
+-- over the same row, which has since lapsed (so LB is not paying now). None
+-- of the earlier events is the business subscribing.
+INSERT INTO auth.users (id, email, created_at) VALUES
+  ('00000000-0000-0000-0000-0000000000d5', 'late-buyer@test.dev', now() - interval '70 days');
+INSERT INTO public.tenants (id, name, kind, created_at) VALUES
+  ('aaaaaaaa-0000-0000-0000-000000000013', 'Late Buyer Gym', 'gym', now() - interval '70 days');
+INSERT INTO public.memberships (user_id, tenant_id, role) VALUES
+  ('00000000-0000-0000-0000-0000000000d5', 'aaaaaaaa-0000-0000-0000-000000000013', 'admin');
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+INSERT INTO public.platform_subscriptions
+  (tenant_id, status, plan_tier, amount, currency, payment_provider, payment_reference, current_period_end, metadata, created_at) VALUES
+  ('aaaaaaaa-0000-0000-0000-000000000013', 'expired', 'pro', 24.99, 'USD', 'apple', 'revenuecat:00000000-0000-0000-0000-0000000000d5',
+   now() - interval '21 days', '{"source":"revenuecat","plan":"gym","billing_period":"month","sandbox":false}', now() - interval '70 days');
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO public.platform_billing_events
+  (event_id, type, environment, user_id, plan, billing_period, original_transaction_id, product_id, period_type, price, event_at) VALUES
+  ('g-test',    'INITIAL_PURCHASE', 'SANDBOX',    '00000000-0000-0000-0000-0000000000d5', 'gym',      'month', 'otx-lb-test',
+   'mtdrb_gym_month',       'NORMAL', 24.99, now() - interval '68 days'),
+  ('g-tracker', 'INITIAL_PURCHASE', 'PRODUCTION', '00000000-0000-0000-0000-0000000000d5', 'tracking', 'year',  'otx-lb-tracker',
+   'mtdrb_tracking_annual', 'NORMAL', 19.99, now() - interval '65 days'),
+  ('g-trial',   'INITIAL_PURCHASE', 'PRODUCTION', '00000000-0000-0000-0000-0000000000d5', 'gym',      'month', 'otx-lb',
+   'mtdrb_gym_month',       'TRIAL',  0,     now() - interval '58 days'),
+  ('g-paid',    'RENEWAL',          'PRODUCTION', '00000000-0000-0000-0000-0000000000d5', 'gym',      'month', 'otx-lb',
+   'mtdrb_gym_month',       'NORMAL', 24.99, now() - interval '51 days');
 
 INSERT INTO public.trainers (id, tenant_id, first_name, last_name, email) VALUES
   ('f0000000-0000-0000-0000-000000000012', 'aaaaaaaa-0000-0000-0000-000000000012', 'New', 'Coach', 'new-coach@test.dev');
@@ -660,7 +832,8 @@ INSERT INTO public.community_rsvps (post_id, user_id, status, created_at) VALUES
   ('dddddddd-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000e2', 'going', now() - interval '2 days');
 
 SELECT test.owner();
-INSERT INTO res VALUES ('growth30', public.platform_growth(30)), ('growth7', public.platform_growth(7)), ('growth365', public.platform_growth(365));
+INSERT INTO res VALUES ('growth30', public.platform_growth(30)), ('growth7', public.platform_growth(7)),
+                       ('growth90', public.platform_growth(90)), ('growth365', public.platform_growth(365));
 SELECT test.expect_err($q$SELECT public.platform_growth(0)$q$, '22023', '7, 30, 90 or 365', '0 days is not a range');
 SELECT test.expect_err($q$SELECT public.platform_growth(31)$q$, '22023', '7, 30, 90 or 365', '31 days is not a range');
 RESET ROLE;
@@ -686,7 +859,14 @@ SELECT test.ok(test.r('growth30') -> 'business_funnel' -> 'gym' = '{"signed_up":
                'the new gym only signed up');
 SELECT test.ok(test.r('growth30') -> 'business_funnel' -> 'trainer' = '{"signed_up": 1, "confirmed": 1, "first_member": 1, "subscribed": 1}'::jsonb,
                'the new trainer went through every step');
-SELECT test.ok((test.r('growth30') -> 'business_funnel' ->> 'median_days_to_subscribe')::numeric = 0, 'subscribed the day they signed up');
+-- Days to subscribe: from signing up to the admins' first real App Store charge
+-- for a business plan.
+SELECT test.ok(test.r('growth30') -> 'business_funnel' -> 'median_days_to_subscribe' = 'null'::jsonb,
+               'a subscription row with no stored purchase (NT) is left out: no median');
+SELECT test.ok((test.r('growth90') -> 'business_funnel' ->> 'median_days_to_subscribe')::numeric = 19.0,
+               'free access on day 0, a test purchase on day 2, the admin''s own tracker on day 5 and a free trial from day 12, first paid on day 19: 19.0 days');
+SELECT test.ok((test.r('growth365') -> 'business_funnel' ->> 'median_days_to_subscribe')::numeric = 54.5,
+               '12 months: the median of LB''s 19 days and G1''s 90 (G1''s admin bought 10 days ago; T4''s bought only in the sandbox)');
 SELECT test.ok(test.r('growth7') -> 'business_funnel' -> 'gym' ->> 'signed_up' = '1', '7 days see today''s gym too');
 
 -- e1 checked in on day 1 and joined the coach; e2 worked out on day 3 and once
@@ -898,7 +1078,7 @@ SELECT test.ok(public.platform_today_items() -> 'items' -> 0 ->> 'key' = 'report
                'the oldest urgent item leads');
 SELECT test.ok(public.platform_today_items() -> 'headline'
                = '{"new_accounts_24h": 7, "paying": 4, "open_items": 9}'::jsonb,
-               'headline: 5 customers and 2 businesses in 24 hours, 4 businesses paying (no test purchase), 9 open items');
+               'headline: 5 customers and 2 businesses in 24 hours, 4 businesses paying (no test purchase, free trial or lapsed plan), 9 open items');
 
 -- 4k. Hiding: left out and listed; back once hidden_until passes.
 SELECT test.owner();
@@ -926,7 +1106,17 @@ SELECT test.ok((public.platform_today_items() -> 'job' ->> 'last_morning_at')::t
 SELECT test.ok(public.platform_owner_emails() = ARRAY['aal1admin@test.dev', 'owner@test.dev'], 'every platform owner''s email');
 RESET ROLE;
 
--- 4m. The page: the items and "Is everything working?".
+-- 4m. The page: the items and "Is everything working?". The sign-up email
+--     check leaves out the last hour (f6 signed up 30 minutes ago and
+--     confirmed at once: still in its hour), anonymous (f7) and deleted (f8)
+--     accounts, as email:unconfirmed does.
+INSERT INTO auth.users (id, email, created_at, email_confirmed_at, deleted_at, is_anonymous, raw_app_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000f6', 'signup-new@test.dev',     now() - interval '30 minutes', now() - interval '25 minutes', NULL,
+   false, '{"provider":"email"}'),
+  ('00000000-0000-0000-0000-0000000000f7', NULL,                      now() - interval '2 hours',    NULL,                          NULL,
+   true,  '{"provider":"email"}'),
+  ('00000000-0000-0000-0000-0000000000f8', 'signup-deleted@test.dev', now() - interval '2 hours',    now() - interval '2 hours',    now() - interval '1 hour',
+   false, '{"provider":"email"}');
 SELECT test.owner();
 INSERT INTO res VALUES ('today', public.platform_today());
 RESET ROLE;
@@ -950,7 +1140,7 @@ SELECT test.ok((SELECT (f ->> 'errors_24h')::int = 0 AND f -> 'last_error_at' = 
                 FROM jsonb_array_elements(test.r('today') -> 'health' -> 'functions') AS f WHERE f ->> 'name' = 'attendance-ingest'),
                'a function without errors shows zeros');
 SELECT test.ok(test.r('today') -> 'health' -> 'signup_emails' = '{"signed_up_24h": 3, "confirmed_within_hour": 1}'::jsonb,
-               'sign-up emails: 3 email sign-ups in 24 hours, 1 confirmed within the hour');
+               'sign-up emails: 3 email sign-ups between 24 hours and 1 hour ago, 1 confirmed within its hour (not the last hour''s, an anonymous or a deleted one)');
 SELECT test.ok((test.r('today') -> 'health' -> 'billing' ->> 'events_24h')::int = (SELECT count(*) FROM public.platform_billing_events)
                AND (test.r('today') -> 'health' -> 'billing' ->> 'last_event_at')::timestamptz = now() - interval '10 minutes'
                AND (test.r('today') -> 'health' -> 'billing' ->> 'sync_errors_7d')::int = 1, 'App Store events and sync errors');

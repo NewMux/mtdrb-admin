@@ -6,11 +6,13 @@ import {
 } from "../config/runtimeConfig";
 import type {
   BusinessPlanKey,
+  MovementCounts,
   PlanCounts,
   PlanKey,
   PlanMovement,
   PlatformCost,
   RangeDays,
+  RecentMovements,
 } from "../types/platformAdmin";
 
 /**
@@ -144,15 +146,14 @@ export interface MovementTotals {
   counts: { gained: number; cameBack: number; lost: number };
 }
 
-/** Gained, came back and lost, valued at each plan's monthly price; only weeks starting on or after `from`. */
-export function movementTotals(movements: readonly PlanMovement[], from?: string): MovementTotals {
+/** Values each plan's gained, came back and lost at its monthly price. */
+function valueMovements(rows: Iterable<{ plan: PlanKey; counts: MovementCounts }>): MovementTotals {
   const counts = { gained: 0, cameBack: 0, lost: 0 };
   let gained = 0;
   let cameBack = 0;
   let lost = 0;
-  for (const m of movements) {
-    if (from && m.week_start < from) continue;
-    const value = PLAN_KEYS.includes(m.plan_key) ? monthlyValue(m.plan_key) : 0;
+  for (const { plan, counts: m } of rows) {
+    const value = PLAN_KEYS.includes(plan) ? monthlyValue(plan) : 0;
     counts.gained += m.gained;
     counts.cameBack += m.came_back;
     counts.lost += m.lost;
@@ -164,6 +165,22 @@ export function movementTotals(movements: readonly PlanMovement[], from?: string
   const c = round2(cameBack);
   const l = round2(lost);
   return { gained: g, cameBack: c, lost: l, net: round2(g + c - l), counts };
+}
+
+/**
+ * Gained, came back and lost over the whole window, valued at each plan's
+ * monthly price. For a part of the window use recentTotals: a week that
+ * straddles its start can't be split.
+ */
+export function movementTotals(movements: readonly PlanMovement[]): MovementTotals {
+  return valueMovements(movements.map((m) => ({ plan: m.plan_key, counts: m })));
+}
+
+/** platform_money's `recent` (the last 30 days at most, by event time), valued at each plan's monthly price. */
+export function recentTotals(recent: RecentMovements): MovementTotals {
+  return valueMovements(
+    PLAN_KEYS.map((plan) => ({ plan, counts: recent.by_plan[plan] ?? { gained: 0, came_back: 0, lost: 0 } })),
+  );
 }
 
 /** Running costs a month: a yearly cost counts a twelfth. */

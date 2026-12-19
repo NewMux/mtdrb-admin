@@ -299,10 +299,11 @@ $$;
 REVOKE ALL ON FUNCTION public.platform_record_billing_event(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.platform_record_billing_event(jsonb) TO service_role;
 
--- Live, real App Store subscriptions now, by plan. The same rules as
--- platform_overview(): a business row is live when its access state is paid,
--- trialing or past_due (past_due still counts, shown as at risk), it is an
--- App Store row and not a sandbox purchase; a tracker is an active, non-sandbox
+-- Live, real App Store subscriptions now, by plan: what MRR, ARR, paying, the
+-- snapshots and Needs you's headline count. A business row is live when its
+-- access state is paid or past_due (past_due still counts, shown as at risk),
+-- it is an App Store row and not a sandbox purchase; a free trial is not paying
+-- yet, so 'trialing' never counts. A tracker is an active, non-sandbox
 -- entitlement whose year has not ended. Free access never counts.
 CREATE OR REPLACE FUNCTION public.platform_live_plan_counts()
 RETURNS TABLE (
@@ -322,7 +323,7 @@ AS $$
   WITH apple AS (
     SELECT f.app_plan, f.billing_period
     FROM public.platform_tenant_facts() AS f
-    WHERE f.access_state IN ('paid', 'trialing', 'past_due')
+    WHERE f.access_state IN ('paid', 'past_due')
       AND f.payment_provider = 'apple'
       AND NOT f.is_test
   ),
@@ -585,20 +586,34 @@ GRANT EXECUTE ON FUNCTION public.platform_unhide_today_item(text) TO authenticat
 -- ---------------------------------------------------------------------------
 -- p_days is 7, 30, 90 or 365. Only PRODUCTION events count toward money.
 --   * A refund is a CANCELLATION with cancel_reason CUSTOMER_SUPPORT, valued
---     -abs(price) whatever the sign RevenueCat sent; REFUND_REVERSED adds
---     abs(price) back.
+--     -abs(price) whatever the sign RevenueCat sent. REFUND_REVERSED undoes a
+--     refund: valued +abs(price), it is not a sale.
 --   * Money events are refunds, REFUND_REVERSED and the events that charge:
 --     INITIAL_PURCHASE, RENEWAL and NON_RENEWING_PURCHASE. Any price on another
 --     event (an expiry, a product change, a billing issue) is not a charge and
 --     is left out, so nothing is counted twice.
---   * billed = the charges (refunds apart); commission and tax = value x
---     percentage over every money event (a refund gives them back); proceeds =
---     value x (1 - tax - commission), so proceeds = billed + refunds_amount -
---     commission - tax.
---   * movements by ISO week (UTC) and plan: gained = INITIAL_PURCHASE; came
---     back = a RENEWAL whose previous stored event of the same
---     original_transaction_id is an EXPIRATION; lost = EXPIRATION.
---     PRODUCT_CHANGE is neither.
+--   * billed = the charges (refunds and reversals apart); refunds_amount =
+--     refunds and reversals together (negative, or positive when a refund from
+--     before the window was reversed in it); refunds_count = refunds less
+--     reversals, never below 0; commission and tax = value x percentage over
+--     every money event (a refund gives them back, a reversal takes them
+--     again); proceeds = value x (1 - tax - commission), so proceeds = billed +
+--     refunds_amount - commission - tax.
+--   * movements by ISO week (UTC) and plan. A free trial is never MRR, so:
+--     gained = an INITIAL_PURCHASE that is not a trial start (period_type
+--     TRIAL), or a trial converting to paid: a RENEWAL whose previous
+--     INITIAL_PURCHASE, RENEWAL or EXPIRATION of the same
+--     original_transaction_id is a trial start (a cancellation, billing issue
+--     or product change in between does not hide it); came back = a RENEWAL
+--     whose previous stored event of the same original_transaction_id is an
+--     EXPIRATION; lost = an EXPIRATION that is not a trial's. PRODUCT_CHANGE is
+--     neither. The first week starts before the window, and holds only the
+--     window's events.
+--   * recent: the same three per plan (all five, zeros included), counted by
+--     event time over the last least(p_days, 30) days: Dashboard's "MRR this
+--     month" (or "this week"), which whole weeks cannot give.
+--   * Live business subscriptions (plans, past_due, turning_off, by_country,
+--     coming_up renewals) are paid or past_due, never a free trial.
 --   * by_country: live subscriptions now, placed by the country of the
 --     subscriber's latest production event ('unknown' without one).
 CREATE OR REPLACE FUNCTION public.platform_money(p_days integer)
@@ -611,6 +626,8 @@ SET statement_timeout = '5s'
 AS $$
 DECLARE
   v_from timestamptz;
+  v_recent_days integer;
+  v_recent_from timestamptz;
   v_today date := (now() AT TIME ZONE 'UTC')::date;
   v_counts record;
   v_result jsonb;
@@ -621,6 +638,8 @@ BEGIN
     RAISE EXCEPTION 'Choose 7, 30, 90 or 365 days' USING ERRCODE = '22023';
   END IF;
   v_from := now() - make_interval(days => p_days);
+  v_recent_days := LEAST(p_days, 30);
+  v_recent_from := now() - make_interval(days => v_recent_days);
 
   SELECT * INTO v_counts FROM public.platform_live_plan_counts();
 
@@ -631,7 +650,7 @@ BEGIN
   live AS (
     SELECT facts.*
     FROM facts
-    WHERE facts.access_state IN ('paid', 'trialing', 'past_due')
+    WHERE facts.access_state IN ('paid', 'past_due')
       AND facts.payment_provider = 'apple'
       AND NOT facts.is_test
   ),
@@ -640,6 +659,7 @@ BEGIN
       e.*,
       public.platform_plan_key(e.plan, e.billing_period) AS plan_key,
       COALESCE(e.type = 'CANCELLATION' AND e.cancel_reason = 'CUSTOMER_SUPPORT', false) AS is_refund,
+      COALESCE(e.type = 'REFUND_REVERSED', false) AS is_reversal,
       CASE
         WHEN e.type = 'CANCELLATION' AND e.cancel_reason = 'CUSTOMER_SUPPORT' THEN -abs(e.price)
         WHEN e.type = 'REFUND_REVERSED' THEN abs(e.price)
@@ -654,29 +674,71 @@ BEGIN
       AND ev.signed_price IS NOT NULL
       AND ev.event_at >= v_from
   ),
+  -- Each production event with the one before it of the same purchase
+  -- (original_transaction_id): any event (previous_type, for came back), and
+  -- the previous INITIAL_PURCHASE, RENEWAL or EXPIRATION (previous_life_*, for
+  -- a trial's conversion, so a cancellation, billing issue or product change
+  -- in between does not hide it).
   prod AS (
     SELECT
       ev.event_at,
       ev.type,
       ev.plan_key,
-      CASE WHEN ev.original_transaction_id IS NOT NULL THEN
-        lag(ev.type) OVER (PARTITION BY ev.original_transaction_id ORDER BY ev.event_at, ev.received_at, ev.event_id)
-      END AS previous_type
+      ev.period_type,
+      CASE WHEN ev.original_transaction_id IS NOT NULL THEN lag(ev.type) OVER purchase END AS previous_type,
+      CASE WHEN ev.original_transaction_id IS NOT NULL THEN lag(ev.type) OVER life END AS previous_life_type,
+      CASE WHEN ev.original_transaction_id IS NOT NULL THEN lag(ev.period_type) OVER life END AS previous_life_period_type
     FROM ev
     WHERE ev.environment = 'PRODUCTION'
+    WINDOW
+      purchase AS (PARTITION BY ev.original_transaction_id ORDER BY ev.event_at, ev.received_at, ev.event_id),
+      life AS (
+        PARTITION BY ev.original_transaction_id, ev.type IN ('INITIAL_PURCHASE', 'RENEWAL', 'EXPIRATION')
+        ORDER BY ev.event_at, ev.received_at, ev.event_id
+      )
+  ),
+  -- The window's movements. A free trial is never MRR: its start is not
+  -- gained and its lapse is not lost; its conversion to paid is gained.
+  moving AS (
+    SELECT x.event_at, x.plan_key, x.movement
+    FROM (
+      SELECT
+        p.event_at,
+        p.plan_key,
+        CASE
+          WHEN p.type = 'RENEWAL' AND p.previous_type = 'EXPIRATION' THEN 'came_back'
+          WHEN p.type IN ('INITIAL_PURCHASE', 'EXPIRATION') AND COALESCE(p.period_type, '') = 'TRIAL' THEN NULL
+          WHEN p.type = 'INITIAL_PURCHASE' THEN 'gained'
+          WHEN p.type = 'RENEWAL' AND p.previous_life_type = 'INITIAL_PURCHASE'
+            AND p.previous_life_period_type = 'TRIAL' THEN 'gained'
+          WHEN p.type = 'EXPIRATION' THEN 'lost'
+        END AS movement
+      FROM prod AS p
+      WHERE p.event_at >= v_from
+        AND p.plan_key IS NOT NULL
+    ) AS x
+    WHERE x.movement IS NOT NULL
   ),
   moves AS (
     SELECT
-      date_trunc('week', p.event_at AT TIME ZONE 'UTC')::date AS week_start,
-      p.plan_key,
-      count(*) FILTER (WHERE p.type = 'INITIAL_PURCHASE') AS gained,
-      count(*) FILTER (WHERE p.type = 'RENEWAL') AS came_back,
-      count(*) FILTER (WHERE p.type = 'EXPIRATION') AS lost
-    FROM prod AS p
-    WHERE p.event_at >= v_from
-      AND p.plan_key IS NOT NULL
-      AND (p.type IN ('INITIAL_PURCHASE', 'EXPIRATION') OR (p.type = 'RENEWAL' AND p.previous_type = 'EXPIRATION'))
+      date_trunc('week', mv.event_at AT TIME ZONE 'UTC')::date AS week_start,
+      mv.plan_key,
+      count(*) FILTER (WHERE mv.movement = 'gained') AS gained,
+      count(*) FILTER (WHERE mv.movement = 'came_back') AS came_back,
+      count(*) FILTER (WHERE mv.movement = 'lost') AS lost
+    FROM moving AS mv
     GROUP BY 1, 2
+  ),
+  -- every plan, zeros included, over the last v_recent_days days (inside the window)
+  recent_moves AS (
+    SELECT
+      k.plan_key,
+      count(*) FILTER (WHERE mv.movement = 'gained') AS gained,
+      count(*) FILTER (WHERE mv.movement = 'came_back') AS came_back,
+      count(*) FILTER (WHERE mv.movement = 'lost') AS lost
+    FROM unnest(ARRAY['gym_month', 'gym_year', 'trainer_month', 'trainer_year', 'tracker']::text[]) AS k(plan_key)
+    LEFT JOIN moving AS mv ON mv.plan_key = k.plan_key AND mv.event_at >= v_recent_from
+    GROUP BY k.plan_key
   ),
   holders AS (
     SELECT
@@ -784,16 +846,26 @@ BEGIN
       )
       FROM moves AS m
     ), '[]'::jsonb),
+    'recent', jsonb_build_object(
+      'days', v_recent_days,
+      'by_plan', (
+        SELECT jsonb_object_agg(
+          rm.plan_key,
+          jsonb_build_object('gained', rm.gained, 'came_back', rm.came_back, 'lost', rm.lost)
+        )
+        FROM recent_moves AS rm
+      )
+    ),
     'totals', (
       SELECT jsonb_build_object(
-        'billed', round(COALESCE(sum(pe.signed_price) FILTER (WHERE NOT pe.is_refund), 0), 2),
+        'billed', round(COALESCE(sum(pe.signed_price) FILTER (WHERE NOT pe.is_refund AND NOT pe.is_reversal), 0), 2),
         'commission', round(COALESCE(sum(pe.signed_price * COALESCE(pe.commission_percentage, 0)), 0), 2),
         'tax', round(COALESCE(sum(pe.signed_price * COALESCE(pe.tax_percentage, 0)), 0), 2),
         'proceeds', round(COALESCE(sum(
           pe.signed_price * (1 - COALESCE(pe.tax_percentage, 0) - COALESCE(pe.commission_percentage, 0))
         ), 0), 2),
-        'refunds_count', count(*) FILTER (WHERE pe.is_refund),
-        'refunds_amount', round(COALESCE(sum(pe.signed_price) FILTER (WHERE pe.is_refund), 0), 2)
+        'refunds_count', GREATEST(count(*) FILTER (WHERE pe.is_refund) - count(*) FILTER (WHERE pe.is_reversal), 0),
+        'refunds_amount', round(COALESCE(sum(pe.signed_price) FILTER (WHERE pe.is_refund OR pe.is_reversal), 0), 2)
       )
       FROM paid_events AS pe
     ),
@@ -905,6 +977,12 @@ GRANT EXECUTE ON FUNCTION public.platform_money(integer) TO authenticated;
 --   * by_country and the business funnel: businesses created in the window.
 --     Subscribed = an App Store subscription row that is not a sandbox
 --     purchase. The funnel's steps are counted independently.
+--     median_days_to_subscribe: per business, its admins' earliest PRODUCTION
+--     charge for a business plan (gym or trainer_pro; an INITIAL_PURCHASE or
+--     RENEWAL with a price, so a free trial's start is not it and its paid
+--     renewal is) less tenants.created_at, in days (one decimal); businesses
+--     without one are left out, NULL with none. Not the subscription row's
+--     created_at: free access or a test purchase makes that row first.
 --   * customer funnel: customers created in the window.
 --   * active_weekly: each ISO week (UTC) the window touches, at least the last
 --     4; cohorts: the last 8 ISO weeks of new customers, weeks[n] the share
@@ -953,7 +1031,6 @@ BEGIN
       f.kind,
       f.created_at,
       f.country,
-      f.sub_id,
       COALESCE(f.payment_provider = 'apple' AND NOT f.is_test, false) AS subscribed
     FROM public.platform_tenant_facts() AS f
   ),
@@ -984,7 +1061,24 @@ BEGIN
         WHERE m.tenant_id = b.id AND m.role = 'admin' AND u.email_confirmed_at IS NOT NULL
       ) AS confirmed,
       EXISTS (SELECT 1 FROM public.members AS mb WHERE mb.tenant_id = b.id) AS first_member,
-      (SELECT ps.created_at FROM public.platform_subscriptions AS ps WHERE ps.id = b.sub_id) AS subscribed_at
+      -- when the business first paid: its admins' earliest real App Store
+      -- charge for a business plan. A free trial's start costs nothing, so a
+      -- business that began with one counts from its first paid renewal; an
+      -- admin's own tracker is not the business subscribing. (Not the
+      -- subscription row's created_at: free access or a test purchase makes
+      -- that row first.)
+      (
+        SELECT min(be.event_at)
+        FROM public.memberships AS m
+        JOIN public.platform_billing_events AS be ON be.user_id = m.user_id
+        WHERE m.tenant_id = b.id
+          AND m.role = 'admin'
+          AND be.environment = 'PRODUCTION'
+          AND be.type IN ('INITIAL_PURCHASE', 'RENEWAL')
+          AND be.plan IN ('gym', 'trainer_pro')
+          AND COALESCE(be.period_type, '') <> 'TRIAL'
+          AND be.price > 0
+      ) AS first_paid_at
     FROM biz AS b
     WHERE b.created_at >= v_from
   ),
@@ -1107,10 +1201,10 @@ BEGIN
       ),
       'median_days_to_subscribe', (
         SELECT round((percentile_cont(0.5) WITHIN GROUP (
-          ORDER BY (GREATEST(extract(epoch FROM nb.subscribed_at - nb.created_at), 0) / 86400.0)::double precision
+          ORDER BY (GREATEST(extract(epoch FROM nb.first_paid_at - nb.created_at), 0) / 86400.0)::double precision
         ))::numeric, 1)
         FROM new_biz AS nb
-        WHERE nb.subscribed AND nb.subscribed_at IS NOT NULL
+        WHERE nb.first_paid_at IS NOT NULL
       )
     ),
     'customer_funnel', (
@@ -1269,7 +1363,7 @@ GRANT EXECUTE ON FUNCTION public.platform_growth(integer) TO authenticated;
 --           reports:<community id> (a report open 20 hours or more),
 --           site:down (the last 2 site checks failed),
 --           email:unconfirmed (3+ email sign-ups between 24 hours and 1 hour
---             ago, not invited, none confirmed),
+--             ago, not invited, anonymous or deleted, none confirmed),
 --           sync:failing (an apple-subscription-sync error and no App Store
 --             event stored in the last 60 minutes);
 --   today:  payment:<tenant id> (past_due, not a test purchase),
@@ -1391,6 +1485,7 @@ BEGIN
         AND u.created_at < now() - interval '1 hour'
         AND u.invited_at IS NULL
         AND u.deleted_at IS NULL
+        AND NOT COALESCE(u.is_anonymous, false)
         AND u.raw_app_meta_data ->> 'provider' = 'email'
     ) AS s
     WHERE s.n >= 3 AND s.confirmed = 0
@@ -1695,6 +1790,9 @@ BEGIN
         ) AS n
       ) AS x
     ), '[]'::jsonb),
+    -- email sign-ups (as email:unconfirmed counts them) between 24 hours and 1
+    -- hour ago: someone who signed up in the last hour still has time to
+    -- confirm, so they are not counted yet
     'signup_emails', (
       SELECT jsonb_build_object(
         'signed_up_24h', count(*),
@@ -1703,9 +1801,11 @@ BEGIN
         )
       )
       FROM auth.users AS u
-      WHERE u.created_at > now() - interval '24 hours'
+      WHERE u.created_at >= now() - interval '24 hours'
+        AND u.created_at < now() - interval '1 hour'
         AND u.invited_at IS NULL
         AND u.deleted_at IS NULL
+        AND NOT COALESCE(u.is_anonymous, false)
         AND u.raw_app_meta_data ->> 'provider' = 'email'
     ),
     'billing', jsonb_build_object(

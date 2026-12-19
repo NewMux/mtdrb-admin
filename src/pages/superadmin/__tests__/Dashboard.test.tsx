@@ -48,13 +48,27 @@ const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
   turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
   // MRR 30 days ago: 15 × 24.99 + 56 × 9.99 + 36 × 99.99 / 12 + 200 × 19.99 / 12 = $1,567.43
   snapshots: [snapshot(35, [15, 0, 56, 36, 200]), snapshot(30, [15, 0, 56, 36, 200]), snapshot(0, [18, 0, 64, 41, 230])],
+  // By week, for the charts. "MRR this month" doesn't read these: the week
+  // holding the window's first day (here the yearly trainer, 29 days ago) also
+  // holds days before it.
   movements: [
-    // Older than 30 days: not in "MRR this month".
     { week_start: weekStartOf(utcDayAgo(45)), plan_key: "gym_month", gained: 5, came_back: 0, lost: 0 },
+    { week_start: weekStartOf(utcDayAgo(29)), plan_key: "trainer_year", gained: 1, came_back: 0, lost: 0 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "trainer_month", gained: 2, came_back: 0, lost: 0 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "gym_month", gained: 0, came_back: 1, lost: 0 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker", gained: 0, came_back: 0, lost: 1 },
   ],
+  // The last 30 days by event time: "MRR this month".
+  recent: {
+    days: 30,
+    by_plan: {
+      gym_month: { gained: 0, came_back: 1, lost: 0 },
+      gym_year: { gained: 0, came_back: 0, lost: 0 },
+      trainer_month: { gained: 2, came_back: 0, lost: 0 },
+      trainer_year: { gained: 1, came_back: 0, lost: 0 },
+      tracker: { gained: 0, came_back: 0, lost: 1 },
+    },
+  },
   totals: { billed: 2214.6, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 1, refunds_amount: -9.99 },
   by_country: [],
   coming_up: { renewals: { gym_month: 0, gym_year: 0, trainer_month: 0, trainer_year: 0, tracker: 0 }, free_ending: 0 },
@@ -150,17 +164,52 @@ describe("Dashboard", () => {
     expect(tile("Paying")).toHaveTextContent("353+15.0% vs 30 days ago123 businesses · 230 trackers");
   });
 
-  it("shows MRR this month and what is at risk, valued at list prices", async () => {
+  it("shows MRR this month from the last 30 days by event time, and what is at risk, valued at list prices", async () => {
     renderPage();
     const card = (await screen.findByRole("heading", { name: "MRR this month" })).closest("section") as HTMLElement;
     await within(card).findByText("New subscriptions");
     const line = (label: string) => within(card).getByText(label).closest("div")?.parentElement as HTMLElement;
-    expect(line("New subscriptions")).toHaveTextContent("+$19.98");
+    // recent: 2 × $9.99 + $99.99 / 12 (the yearly trainer 29 days ago, whatever day its week began)
+    expect(line("New subscriptions")).toHaveTextContent("+$28.31");
+    expect(line("New subscriptions")).toHaveTextContent("3 subscriptions");
     expect(line("Came back")).toHaveTextContent("+$24.99");
     expect(line("Cancelled or lapsed")).toHaveTextContent("−$1.67");
-    expect(line("Net change")).toHaveTextContent("+$43.30");
+    expect(line("Net change")).toHaveTextContent("+$51.63");
     expect(card).toHaveTextContent("At risk: 5 set not to renew, $63.29 a month");
     expect(card).toHaveTextContent("Billing issues: 1, $24.99 a month");
+  });
+
+  it("takes MRR this month from recent, not from the weekly movements", async () => {
+    fetchMoney.mockResolvedValue(
+      money({
+        // A whole week of movements that started before the window: none of it counts.
+        movements: [{ week_start: weekStartOf(utcDayAgo(33)), plan_key: "gym_month", gained: 4, came_back: 0, lost: 0 }],
+        recent: {
+          days: 30,
+          by_plan: {
+            gym_month: { gained: 1, came_back: 0, lost: 0 },
+            gym_year: { gained: 0, came_back: 0, lost: 0 },
+            trainer_month: { gained: 0, came_back: 0, lost: 0 },
+            trainer_year: { gained: 0, came_back: 0, lost: 0 },
+            tracker: { gained: 0, came_back: 0, lost: 0 },
+          },
+        },
+      }),
+    );
+    renderPage();
+    const card = (await screen.findByRole("heading", { name: "MRR this month" })).closest("section") as HTMLElement;
+    await within(card).findByText("New subscriptions");
+    const line = (label: string) => within(card).getByText(label).closest("div")?.parentElement as HTMLElement;
+    expect(line("New subscriptions")).toHaveTextContent("1 subscription+$24.99");
+    expect(line("Came back")).toHaveTextContent("0 subscriptions$0.00");
+    expect(line("Net change")).toHaveTextContent("+$24.99");
+  });
+
+  it("calls the card MRR this week on the 7-day range", async () => {
+    fetchMoney.mockResolvedValue(money({ days: 7, recent: { ...money().recent, days: 7 } }));
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "MRR this week" })).toBeInTheDocument();
+    expect(screen.getByText("Subscriptions in the last 7 days, at monthly list prices")).toBeInTheDocument();
   });
 
   it("charts MRR by week, with MRR 30 days ago, now and the change under it", async () => {
@@ -265,10 +314,23 @@ describe("Dashboard", () => {
     expect(rows.map((r) => r.textContent)).toEqual([
       "WebsiteUpChecked 6 min ago",
       "Server errors, 24 hours3 errors in 1 functionattendance-ingest",
-      "Sign-up emails confirmed35 of 40 within an hourSign-ups in the last 24 hours",
+      "Sign-up emails confirmed35 of 40 within an hourEmail sign-ups from 24 hours to 1 hour ago",
       "Purchases syncing9 App Store events in 24 hoursLast App Store event 24 min ago",
       "Alert checkRan 6 min agoRuns every 15 minutes",
     ]);
+  });
+
+  it("judges sign-up emails only once someone has had an hour to confirm", async () => {
+    const quiet = today();
+    quiet.health.signup_emails = { signed_up_24h: 0, confirmed_within_hour: 0 };
+    fetchToday.mockResolvedValue(quiet);
+    renderPage();
+    const card = (await screen.findByRole("heading", { name: "Health" })).closest("section") as HTMLElement;
+    await within(card).findAllByRole("listitem");
+    const row = within(card).getByText("Sign-up emails confirmed").closest("li") as HTMLElement;
+    expect(row).toHaveTextContent("Sign-up emails confirmedNo email sign-ups to checkFrom 24 hours to 1 hour ago");
+    // Neutral: no status icon (so never red).
+    expect(row.querySelector("svg")).toBeNull();
   });
 
   it("keeps money and growth when Needs you fails to load", async () => {

@@ -473,20 +473,26 @@ function WebsiteCard({ health }: { health: TodayHealth }) {
 function SignupsCard({ health }: { health: TodayHealth }) {
   const emails = health.signup_emails ?? { signed_up_24h: 0, confirmed_within_hour: 0 };
   const billing = health.billing ?? { events_24h: 0, last_event_at: null, sync_errors_7d: 0 };
-  const emailStatus: HealthStatus =
-    emails.signed_up_24h >= 3 && emails.confirmed_within_hour === 0
-      ? "critical"
-      : emails.signed_up_24h > 0 && emails.confirmed_within_hour / emails.signed_up_24h < 0.5
-        ? "warning"
-        : "good";
+  // Email sign-ups from 24 hours to 1 hour ago (the last hour's still have time
+  // to confirm). With none there is nothing to judge: no icon, not red.
+  const emailStatus: HealthStatus | undefined =
+    emails.signed_up_24h === 0
+      ? undefined
+      : emails.signed_up_24h >= 3 && emails.confirmed_within_hour === 0
+        ? "critical"
+        : emails.confirmed_within_hour / emails.signed_up_24h < 0.5
+          ? "warning"
+          : "good";
   return (
     <Card title="Sign-ups and purchases" hint="The paths that bring in people and money">
       <div className="divide-y divide-gray-100 dark:divide-gray-700">
         <CheckRow
           label="Sign-up emails confirmed within an hour"
-          hint="Of the email sign-ups in the last 24 hours"
+          hint="Of the email sign-ups from 24 hours to 1 hour ago"
           status={emailStatus}
-          value={emails.signed_up_24h > 0 ? `${emails.confirmed_within_hour} of ${emails.signed_up_24h}` : "No sign-ups"}
+          value={
+            emails.signed_up_24h > 0 ? `${emails.confirmed_within_hour} of ${emails.signed_up_24h}` : "None to check"
+          }
         />
         <CheckRow label="App Store events, 24 hours" value={billing.events_24h} />
         <CheckRow
