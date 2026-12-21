@@ -39,9 +39,11 @@ import {
 
 interface Props {
   memberId: string;
+  /** After the goal is set, changed or ended, so the list behind can catch up. */
+  onGoalChanged?: () => void;
 }
 
-export default function MemberGoalsPanel({ memberId }: Props) {
+export default function MemberGoalsPanel({ memberId, onGoalChanged }: Props) {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const canManage = can("members.manage");
@@ -98,7 +100,10 @@ export default function MemberGoalsPanel({ memberId }: Props) {
               busy={busy}
               onCancel={() => setEditing(false)}
               onSave={async (input) => {
-                if (await run(() => saveMemberGoal(memberId, input), "toasts.goalSaved")) setEditing(false);
+                if (await run(() => saveMemberGoal(memberId, input), "toasts.goalSaved")) {
+                  setEditing(false);
+                  onGoalChanged?.();
+                }
               }}
             />
           ) : (
@@ -110,7 +115,7 @@ export default function MemberGoalsPanel({ memberId }: Props) {
               onEdit={() => setEditing(true)}
               onClose={(status) => {
                 if (status === "abandoned" && !window.confirm(t("memberGoals.stopConfirm"))) return;
-                void run(() => closeMemberGoal(memberId, status), "toasts.goalClosed");
+                void run(() => closeMemberGoal(memberId, status), "toasts.goalClosed").then((done) => done && onGoalChanged?.());
               }}
             />
           )}
@@ -274,7 +279,8 @@ function GoalForm({
   const [targetDate, setTargetDate] = React.useState(goal?.targetDate ?? "");
   const [sessions, setSessions] = React.useState(goal?.weeklySessionsTarget?.toString() ?? "");
   const [notes, setNotes] = React.useState(goal?.notes ?? "");
-  const weightGoal = WEIGHT_GOALS.includes(goalType);
+  // A target weight kept from the intake form on another kind of goal stays editable.
+  const weightGoal = WEIGHT_GOALS.includes(goalType) || (goal?.goalType === goalType && goal.targetWeightKg !== null);
   const changingType = goal !== null && goal.goalType !== goalType;
   // A new date is from tomorrow; a date already set may have passed, and saving
   // the rest of the goal must not be blocked by it.
@@ -303,7 +309,16 @@ function GoalForm({
             id={`${id}-type`}
             className={inputClass}
             value={goalType}
-            onChange={(e) => isMemberGoalType(e.target.value) && setGoalType(e.target.value)}
+            onChange={(e) => {
+              if (!isMemberGoalType(e.target.value)) return;
+              setGoalType(e.target.value);
+              // Another goal starts today, from the latest weigh-in, with its own target.
+              const back = goal?.goalType === e.target.value;
+              if (goal) {
+                setStart((back ? goal.startWeightKg : latestWeight)?.toString() ?? "");
+                setTarget(back ? goal.targetWeightKg?.toString() ?? "" : "");
+              }
+            }}
           >
             {MEMBER_GOAL_TYPES.map((g) => (
               <option key={g} value={g}>{t(`memberGoals.types.${g}`)}</option>
@@ -441,9 +456,11 @@ function Measurements({
 
   // Saving replaces the whole day, so a day already measured opens with its values:
   // adding a waist after this morning's weigh-in must not wipe the weight.
-  const openOn = (nextDay: string) => {
+  // Moving a new entry to an unmeasured day keeps what was typed.
+  const openOn = (nextDay: string, keepTyped = false) => {
     const saved = rows.find((r) => r.day === nextDay);
     setDay(nextDay);
+    if (keepTyped && !saved && !rows.some((r) => r.day === day)) return;
     setWeight(saved?.weightKg?.toString() ?? "");
     setFat(saved?.bodyFatPct?.toString() ?? "");
     setMuscle(saved?.muscleMassKg?.toString() ?? "");
@@ -483,7 +500,7 @@ function Measurements({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <div>
               <label htmlFor={`${id}-day`} className={labelClass}>{t("memberGoals.measurements.date")}</label>
-              <input id={`${id}-day`} className={inputClass} type="date" max={todayIso()} value={day} onChange={(e) => openOn(e.target.value)} required />
+              <input id={`${id}-day`} className={inputClass} type="date" max={todayIso()} value={day} onChange={(e) => openOn(e.target.value, true)} required />
             </div>
             <div>
               <label htmlFor={`${id}-weight`} className={labelClass}>{t("memberGoals.measurements.weight")}</label>

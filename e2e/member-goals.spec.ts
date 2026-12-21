@@ -84,6 +84,40 @@ test.describe("member goals", () => {
     await expect(goals).toContainText("No measurements recorded yet.");
   });
 
+  test("moving a new measurement to another day keeps what was typed", async ({ page }) => {
+    const goals = (await openProfile(page, "youssef")).getByTestId("member-goals");
+    await goals.getByRole("button", { name: "Add measurement" }).click();
+    await goals.getByLabel("Weight (kg)", { exact: true }).fill("91");
+    await goals.getByLabel("Date", { exact: true }).fill(inDays(-3));
+    await expect(goals.getByLabel("Weight (kg)", { exact: true })).toHaveValue("91");
+  });
+
+  test("another kind of goal starts from the latest weigh-in, and the list shows it", async ({ page }) => {
+    const dialog = await openProfile(page, "fatima");
+    const goals = dialog.getByTestId("member-goals");
+    await goals.getByRole("button", { name: "Edit goal" }).click();
+    await goals.getByLabel("Goal", { exact: true }).selectOption("gain_muscle");
+    await expect(goals.getByLabel("Starting weight (kg)")).toHaveValue("73.2");
+    await expect(goals.getByLabel("Target weight (kg)")).toHaveValue("");
+    await goals.getByLabel("Target weight (kg)").fill("75");
+    await goals.getByRole("button", { name: "Save goal" }).click();
+    await expect(goals.getByTestId("goal-card")).toContainText("Gain muscle");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("member-goal")).toHaveText("Gain muscle");
+  });
+
+  test("a set without reps is asked for, not dropped", async ({ page }) => {
+    const log = (await openProfile(page, "youssef")).getByTestId("training-log");
+    await log.getByRole("button", { name: "Log a session" }).click();
+    await log.getByLabel("Exercise, set 1").fill("Bench press");
+    await log.getByLabel("Reps, set 1").fill("8");
+    await log.getByRole("button", { name: "Add set" }).click();
+    await log.getByRole("button", { name: "Save session" }).click();
+    await expect(log.getByLabel("Reps, set 2")).toBeFocused();
+    await expect(log.getByTestId("log-workout")).toHaveCount(0);
+  });
+
   test("logs, changes and deletes a session", async ({ page }) => {
     const dialog = await openProfile(page, "youssef");
     const log = dialog.getByTestId("training-log");

@@ -1860,7 +1860,7 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     start and target weight, target date, weekly sessions target and a note the customer can
     read. Saving another type closes the old one as `replaced`; staff can mark one `achieved`
     or `abandoned`. A target date may not need losing more than 1 kg or 1% of body weight a
-    week, or gaining more than 0.5%.
+    week, or gaining more than 0.5%, counted from the latest weigh-in for a goal under way.
   - **Measurements**: weight, body fat, muscle mass and waist, by hand or from an InBody
     print-out, one row a day. Saving a day replaces it whole, so a screen must open the day
     with the values it already has (the web does).
@@ -1876,7 +1876,8 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     `member_goals_perm_sel` and `member_measurements_perm_sel`.
   - **`member_fitness`** now also returns, only while shared, `profile` (sex, age, height,
     activity, experience, training set-up; never the birth date or anything about pregnancy),
-    `goal`, `goal_progress`, the carbs and fat targets, and `weights` / `measurements`.
+    `goal`, `goal_progress` (without the planned pace, and with no status where a loss or gain
+    plan is on maintenance, since that would reveal a pregnancy), the carbs and fat targets, and `weights` / `measurements`.
   - **On the web**: Members -> a member's profile -> **Goals & progress** and **Training log**
     (7 / 30 / 90 days, sessions can be added, changed and deleted), a goal filter on Members
     (`?goal=lose_weight` opens it), a goal in Add and Edit Member, and **Members by goal** on

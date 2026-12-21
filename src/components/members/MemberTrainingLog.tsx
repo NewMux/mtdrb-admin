@@ -44,13 +44,18 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
   const [busy, setBusy] = React.useState(false);
   const rangeId = React.useId();
 
+  // Only the latest request is shown: a slower answer for another range is dropped.
+  const request = React.useRef(0);
   const load = React.useCallback(async () => {
+    const mine = ++request.current;
     const to = todayIso();
     try {
-      setData(await fetchMemberFitness(memberId, shiftDay(to, -(range - 1)), to));
+      const next = await fetchMemberFitness(memberId, shiftDay(to, -(range - 1)), to);
+      if (mine !== request.current) return;
+      setData(next);
       setFailed(false);
     } catch {
-      setFailed(true);
+      if (mine === request.current) setFailed(true);
     }
   }, [memberId, range]);
 
@@ -290,7 +295,7 @@ function SessionForm({
           reps: parseOptionalNumber(s.reps) ?? 0,
           weightKg: parseOptionalNumber(s.kg),
         }));
-        onSave({ id: workout?.id ?? null, day, title, notes, durationMin: parseOptionalNumber(minutes), sets: clean });
+        onSave({ id: workout?.id ?? null, day, title, notes, durationMin: parseOptionalNumber(minutes), caloriesBurned: workout?.caloriesBurned ?? null, sets: clean });
       }}
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -318,11 +323,11 @@ function SessionForm({
           <div key={i} className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2">
             <div>
               <label htmlFor={`${id}-ex-${i}`} className="sr-only">{t("memberGoals.log.exerciseN", { n: i + 1 })}</label>
-              <input id={`${id}-ex-${i}`} className={inputClass} list={`${id}-exercises`} maxLength={60} placeholder={t("memberGoals.log.exercise")} value={s.exercise} onChange={(e) => update(i, { exercise: e.target.value })} />
+              <input id={`${id}-ex-${i}`} className={inputClass} list={`${id}-exercises`} maxLength={60} placeholder={t("memberGoals.log.exercise")} required={s.reps !== "" || s.kg !== ""} value={s.exercise} onChange={(e) => update(i, { exercise: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`${id}-reps-${i}`} className="sr-only">{t("memberGoals.log.repsN", { n: i + 1 })}</label>
-              <input id={`${id}-reps-${i}`} className={inputClass} type="number" min={1} max={1000} placeholder={t("memberGoals.log.reps")} value={s.reps} onChange={(e) => update(i, { reps: e.target.value })} />
+              <input id={`${id}-reps-${i}`} className={inputClass} type="number" min={1} max={1000} placeholder={t("memberGoals.log.reps")} required={s.exercise.trim() !== ""} value={s.reps} onChange={(e) => update(i, { reps: e.target.value })} />
             </div>
             <div>
               <label htmlFor={`${id}-kg-${i}`} className="sr-only">{t("memberGoals.log.kgN", { n: i + 1 })}</label>

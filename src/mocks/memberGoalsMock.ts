@@ -72,7 +72,9 @@ export function sessionDays(tables: MockTables, memberId: string, from: string, 
   return days;
 }
 
-export function goalProgress(tables: MockTables, goal: Row, today: string): Row {
+export function goalProgress(tables: MockTables, goal: Row, asOf: string): Row {
+  // An ended goal is read as of the day it ended.
+  const today = goal.ended_on && String(goal.ended_on) < asOf ? String(goal.ended_on) : asOf;
   const target = optNum(goal.target_weight_kg);
   const kind = ["lose_weight", "gain_muscle"].includes(String(goal.goal_type)) && target !== null
     ? "weight"
@@ -108,7 +110,7 @@ export function goalProgress(tables: MockTables, goal: Row, today: string): Row 
         out.rate_kg_week = rate;
         if (rate !== 0 && Math.sign(rate) === Math.sign(remaining)) {
           const projected = addDays(currentOn, Math.ceil((Math.abs(remaining) / Math.abs(rate)) * 7));
-          out.projected_date = daysBetween(today, projected) <= 1826 ? projected : null;
+          out.projected_date = projected > today && daysBetween(today, projected) <= 1826 ? projected : null;
         }
       }
     }
@@ -223,7 +225,7 @@ function memberFitness(tables: MockTables, member: Row, from: string, to: string
     .filter((w) => w.member_id === member.id && String(w.performed_on) >= from && String(w.performed_on) <= to)
     .map((w) => ({
       id: w.id, day: w.performed_on, title: w.title ?? "", notes: w.notes ?? "", duration_min: w.duration_min ?? null,
-      calories_burned: null, source: "MTDRB Fitness", editable: true, sets: w.sets ?? [], created_at: w.created_at ?? "",
+      calories_burned: w.calories_burned ?? null, source: "MTDRB Fitness", editable: true, sets: w.sets ?? [], created_at: w.created_at ?? "",
     }));
   const own = shared
     ? sharedOwnWorkouts(today)
@@ -276,7 +278,7 @@ function memberFitness(tables: MockTables, member: Row, from: string, to: string
 
 // --- Checks the database makes ---------------------------------------------------------
 
-function goalProblem(goalType: unknown, start: number | null, target: number | null, targetDate: string | null, sessions: number | null, notes: string, today: string, dateChanged: boolean): string | null {
+function goalProblem(goalType: unknown, start: number | null, current: number | null, target: number | null, targetDate: string | null, sessions: number | null, notes: string, today: string, dateChanged: boolean): string | null {
   if (typeof goalType !== "string" || !GOAL_TYPES.includes(goalType)) return "Pick a goal";
   if ((start !== null && (start < 30 || start > 300)) || (target !== null && (target < 30 || target > 300))) return "Weight is 30 to 300 kg";
   if (sessions !== null && (sessions < 1 || sessions > 14)) return "Sessions a week is 1 to 14";
@@ -285,13 +287,13 @@ function goalProblem(goalType: unknown, start: number | null, target: number | n
   if (start !== null && target !== null) {
     if (goalType === "lose_weight" && target >= start) return "A weight-loss target is below the starting weight";
     if (goalType === "gain_muscle" && target <= start) return "A muscle-gain target is above the starting weight";
-    if (targetDate && dateChanged && (goalType === "lose_weight" || goalType === "gain_muscle")) {
-      const rate = Math.abs(start - target) / (daysBetween(today, targetDate) / 7);
-      const max = goalType === "lose_weight" ? Math.min(1, 0.01 * start) : 0.005 * start;
-      if (rate > max + 0.005) {
-        return `That pace is faster than is safe (at most ${max.toFixed(goalType === "lose_weight" ? 1 : 2)} kg a week); pick a later target date`;
-      }
-    }
+  }
+  const now = current ?? start;
+  if (now !== null && target !== null && targetDate && dateChanged && (goalType === "lose_weight" || goalType === "gain_muscle")) {
+    const lose = goalType === "lose_weight";
+    const rate = (lose ? now - target : target - now) / (daysBetween(today, targetDate) / 7);
+    const max = lose ? Math.min(1, 0.01 * now) : 0.005 * now;
+    if (rate > max + 0.005) return `That pace is faster than is safe (at most ${max.toFixed(lose ? 1 : 2)} kg a week); pick a later target date`;
   }
   return null;
 }
@@ -320,12 +322,18 @@ export function mockMemberGoalsRpc(name: string, args: Record<string, unknown> =
           .sort((a, b) => String(b.measured_on).localeCompare(String(a.measured_on)))[0];
         start = recent ? optNum(recent.weight_kg) : null;
       }
+      const current = same
+        ? optNum(tables
+            .rows("member_measurements")
+            .filter((x) => x.member_id === m.id && optNum(x.weight_kg) !== null && String(x.measured_on) >= String(active?.started_on) && String(x.measured_on) <= today)
+            .sort((a, b) => String(b.measured_on).localeCompare(String(a.measured_on)))[0]?.weight_kg)
+        : null;
       const target = optNum(args.p_target_weight_kg);
       const targetDate = typeof args.p_target_date === "string" && args.p_target_date ? args.p_target_date : null;
       const sessions = optNum(args.p_weekly_sessions_target);
       const notes = typeof args.p_notes === "string" ? args.p_notes.trim() : "";
       const changed = !same || targetDate !== (active?.target_date ?? null) || target !== optNum(active?.target_weight_kg) || start !== optNum(active?.start_weight_kg);
-      const problem = goalProblem(args.p_goal_type, start, target, targetDate, sessions, notes, today, changed);
+      const problem = goalProblem(args.p_goal_type, start, current, target, targetDate, sessions, notes, today, changed);
       if (problem) return fail(problem, "22023");
       const now = new Date().toISOString();
       let row: Row;
@@ -453,7 +461,7 @@ export function mockMemberGoalsRpc(name: string, args: Record<string, unknown> =
       const day = String(args.p_day ?? "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > addDays(today, 1)) return fail("Pick a date that is not in the future", "22023");
       const rows = tables.rows("fitness_workouts");
-      const values = { performed_on: day, title, notes: typeof args.p_notes === "string" ? args.p_notes : "", duration_min: args.p_duration_min ?? null, sets };
+      const values = { performed_on: day, title, notes: typeof args.p_notes === "string" ? args.p_notes : "", duration_min: args.p_duration_min ?? null, calories_burned: args.p_calories_burned ?? null, sets };
       let row = typeof args.p_id === "string" ? rows.find((w) => w.id === args.p_id && w.member_id === m.id) : undefined;
       if (typeof args.p_id === "string" && !row) return fail("Workout not found", "P0002");
       if (row) Object.assign(row, values);

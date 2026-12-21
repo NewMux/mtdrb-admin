@@ -192,6 +192,15 @@ SELECT test.expect_err(format($q$SELECT public.member_measurement_delete(%L)$q$,
 SELECT public.member_measurement_save('11111111-0000-0000-0000-000000000003', current_date - 3, 70);
 SELECT test.ok((public.member_goal_save('11111111-0000-0000-0000-000000000003', 'gain_muscle', 74) ->> 'start_weight_kg')::numeric = 70, 'the start comes from the latest weigh-in');
 
+-- A goal under way: the pace is what is left from the latest weigh-in. m2 started at
+-- 90 kg; at 84 kg, the last 4 kg in 6 weeks is safe (the whole 10 kg would not be).
+SELECT public.member_measurement_save('11111111-0000-0000-0000-000000000002', current_date, 84);
+SELECT test.ok((public.member_goal_save('11111111-0000-0000-0000-000000000002', 'lose_weight', 80, current_date + 42) ->> 'target_date')::date = current_date + 42,
+               'a new date counts only what is left to lose');
+SELECT public.member_measurement_save('11111111-0000-0000-0000-000000000002', current_date, 95);
+SELECT test.expect_err($q$SELECT public.member_goal_save('11111111-0000-0000-0000-000000000002', 'lose_weight', 80, current_date + 84)$q$, '22023', 'at most 1.0 kg a week',
+                       'and all of it, when they are heavier than at the start');
+
 -- ==========================================================================
 -- 3. Changing and ending goals keeps the history
 -- ==========================================================================
@@ -206,6 +215,14 @@ SELECT test.ok(public.member_progress('11111111-0000-0000-0000-000000000002') ->
            AND jsonb_array_length(public.member_progress('11111111-0000-0000-0000-000000000002') -> 'history') = 2
            AND public.member_progress('11111111-0000-0000-0000-000000000002') -> 'history' -> 0 -> 'progress' ->> 'status' = 'reached',
                'then there is no active goal, and the achieved one reads reached');
+-- An ended goal is read as of its last day: m2's loss goal, ended 30 days ago at 89 kg, ignores today's weigh-in.
+RESET ROLE;
+UPDATE public.member_goals SET status = 'achieved', ended_on = current_date - 30
+WHERE member_id = '11111111-0000-0000-0000-000000000002' AND goal_type = 'lose_weight';
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+SELECT test.ok((SELECT (h -> 'progress' ->> 'current_kg')::numeric = 89
+                FROM jsonb_array_elements(public.member_progress('11111111-0000-0000-0000-000000000002') -> 'history') AS h
+                WHERE h ->> 'goal_type' = 'lose_weight'), 'a later weigh-in does not change an ended goal');
 SELECT test.expect_err($q$SELECT public.member_goal_close('11111111-0000-0000-0000-000000000002', 'achieved')$q$, 'P0002', 'no active goal', 'nothing to close');
 SELECT test.expect_err($q$SELECT public.member_goal_close('11111111-0000-0000-0000-000000000003', 'won')$q$, '22023', 'achieved or abandoned', 'a goal ends as achieved or abandoned');
 
@@ -259,6 +276,19 @@ SELECT test.ok((test.v('f') -> 'profile' ->> 'age')::integer = 30 AND test.v('f'
            AND test.v('f')::text NOT LIKE '%birth%', 'while shared: the age, never the birth date or pregnancy');
 SELECT test.ok(test.v('f') -> 'goal' ->> 'goal_type' = 'maintain' AND (test.v('f') -> 'goal' ->> 'calorie_target')::integer = 2000
            AND test.v('f') -> 'goal_progress' ->> 'goal_type' = 'maintain', 'and the customer''s own goal with its progress');
+-- Losing weight while pregnant: the plan is maintenance, and nothing staff read says so.
+RESET ROLE;
+UPDATE public.fitness_goals SET goal_type = 'lose_weight', target_weight_kg = 65, weekly_rate_kg = 0.5
+WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
+INSERT INTO public.fitness_weights (user_id, day, weight_kg)
+SELECT '00000000-0000-0000-0000-0000000000c1', current_date - 7 * n, 70 FROM generate_series(0, 5) AS n;
+SELECT test.ok(public.fitness_goal_progress('00000000-0000-0000-0000-0000000000c1', current_date) ->> 'status' = 'steady'
+           AND (public.fitness_goal_progress('00000000-0000-0000-0000-0000000000c1', current_date) ->> 'planned_rate_kg')::numeric = 0,
+               'their own view reads as maintenance');
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+SELECT test.put('f', public.member_fitness('11111111-0000-0000-0000-000000000001', current_date - 30, current_date));
+SELECT test.ok(test.v('f') -> 'goal_progress' ->> 'goal_type' = 'lose_weight' AND test.v('f') -> 'goal_progress' -> 'status' = 'null'::jsonb
+           AND NOT (test.v('f') -> 'goal_progress' ? 'planned_rate_kg'), 'the staff view does not give the maintenance plan away');
 RESET ROLE;
 DELETE FROM public.fitness_shares WHERE member_id = '11111111-0000-0000-0000-000000000001';
 SELECT test.become('00000000-0000-0000-0000-0000000000a1');

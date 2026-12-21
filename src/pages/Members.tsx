@@ -61,7 +61,7 @@ import { monthBoundary } from "../utils/periodBoundaries";
 import { toLocalDateString } from "../utils/analyticsRange";
 import { useGymConfig } from "../contexts/gym-config-context";
 import Can from "../components/auth/Can";
-import { saveMeasurement, saveMemberGoal } from "../api/memberGoals";
+import { fetchMemberProgress, saveMeasurement, saveMemberGoal } from "../api/memberGoals";
 import { describeError } from "../components/members/goalFormat";
 import { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
 
@@ -114,6 +114,8 @@ const Members: React.FC = () => {
   const goalFromUrl = isMemberGoalType(goalParam) ? goalParam : null;
   const [activeTab, setActiveTab] = React.useState(searchFromUrl || goalFromUrl ? "list" : "dashboard");
   const [refreshKey, setRefreshKey] = React.useState(0);
+  // A goal changed in the open profile; the list is refreshed when it closes.
+  const goalChanged = React.useRef(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
 
   // State management for members. The table shows ONE page, fetched from the
@@ -717,11 +719,14 @@ const Members: React.FC = () => {
 
         // Success - refresh members list and show toast
         setRefreshKey((prev) => prev + 1);
+        // Both can fail, and each needs its own fix, so neither hides the other.
         if (goalError) {
           showError(t("toasts.goalNotSavedTitle"), t("toasts.goalNotSaved", { message: goalError }));
-        } else if (planError) {
+        }
+        if (planError) {
           showError(t("toasts.planNotAppliedTitle"), t("membershipPlans.planAddedFailed", { message: planError }));
-        } else {
+        }
+        if (!goalError && !planError) {
           showSuccess(t("common.success"), t("toasts.memberAdded", { name: `${firstName} ${lastName}`.trim() }));
         }
         handleAddMemberSuccess();
@@ -781,10 +786,12 @@ const Members: React.FC = () => {
         if (error) throw error;
 
         // A goal picked here starts a new goal; its details live in the profile.
+        // One already set since this list loaded is left alone, so its target and notes stay.
         let goalError: string | null = null;
         if (isMemberGoalType(memberData.fitnessGoal)) {
           try {
-            await saveMemberGoal(memberId, { goalType: memberData.fitnessGoal });
+            const current = (await fetchMemberProgress(memberId)).goal?.goalType;
+            if (current !== memberData.fitnessGoal) await saveMemberGoal(memberId, { goalType: memberData.fitnessGoal });
           } catch (goalFailure) {
             goalError = describeError(goalFailure, t);
           }
@@ -1167,7 +1174,15 @@ const Members: React.FC = () => {
         {modalState.viewProfile && modalData.selectedMember && (
           <ViewMemberProfileModal
             isOpen={modalState.viewProfile}
-            onClose={() => closeModal("viewProfile")}
+            onClose={() => {
+              closeModal("viewProfile");
+              if (!goalChanged.current) return;
+              goalChanged.current = false;
+              setRefreshKey((prev) => prev + 1);
+            }}
+            onGoalChanged={() => {
+              goalChanged.current = true;
+            }}
             member={modalData.selectedMember}
           />
         )}

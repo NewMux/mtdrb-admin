@@ -12,6 +12,7 @@ import {
   refusalKey,
   saveMeasurement,
   saveMemberGoal,
+  saveMemberWorkout,
 } from "./memberGoals";
 import en from "../i18n";
 import ar from "../i18n.ar";
@@ -71,6 +72,13 @@ describe("reading answers", () => {
     expect(hidden).toMatchObject({ profile: null, goal: null, goalProgress: null, weights: [] });
     expect(hidden.workouts).toHaveLength(1);
     expect(parseMemberFitness({ ...answer, shared: true })).toMatchObject({ profile: { age: 30 }, goal: { goalType: "lose_weight" } });
+  });
+
+  it("keeps the calories the app logged when a session is edited", async () => {
+    const [w] = parseMemberFitness({ workouts: [{ id: "w1", day: "2026-12-20", editable: true, calories_burned: 320, sets: [{ exercise: "Row", reps: 10 }] }] }).workouts;
+    rpc.mockResolvedValue({ data: "w1", error: null });
+    await saveMemberWorkout("m1", { ...w, title: "Rowing" });
+    expect(rpc).toHaveBeenCalledWith("member_workout_save", expect.objectContaining({ p_id: "w1", p_title: "Rowing", p_calories_burned: 320 }));
   });
 
   it("drops blank rows from a session", () => {

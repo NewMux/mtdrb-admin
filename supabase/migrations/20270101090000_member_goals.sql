@@ -184,9 +184,11 @@ $$;
 
 -- Checks a goal. Raises with an English message (the apps translate known
 -- ones) when something is wrong; p_start is the starting weight the goal will
--- have, p_today the business's today.
+-- have, p_current the latest weigh-in of a goal already under way (the pace is
+-- what is left to lose or gain, not the whole goal; NULL means p_start), p_today
+-- the business's today.
 CREATE OR REPLACE FUNCTION public.member_goals_check(
-  p_goal_type text, p_start numeric, p_target numeric, p_target_date date, p_sessions integer,
+  p_goal_type text, p_start numeric, p_current numeric, p_target numeric, p_target_date date, p_sessions integer,
   p_notes text, p_today date, p_target_date_changed boolean
 )
 RETURNS void
@@ -195,7 +197,7 @@ IMMUTABLE
 SET search_path = ''
 AS $$
 DECLARE
-  v_weeks numeric;
+  v_from numeric := COALESCE(p_current, p_start);
   v_rate numeric;
 BEGIN
   IF p_goal_type IS NULL OR p_goal_type NOT IN ('lose_weight', 'gain_muscle', 'maintain', 'get_stronger', 'endurance',
@@ -223,19 +225,20 @@ BEGIN
     IF p_goal_type = 'gain_muscle' AND p_target <= p_start THEN
       RAISE EXCEPTION 'A muscle-gain target is above the starting weight' USING ERRCODE = '22023';
     END IF;
-    -- The customer's own safe limits (fitness_targets): lose at most 1 kg and
-    -- 1% of body weight a week, gain at most 0.5% a week.
-    IF p_target_date IS NOT NULL AND p_target_date_changed AND p_goal_type IN ('lose_weight', 'gain_muscle') THEN
-      v_weeks := (p_target_date - p_today) / 7.0;
-      v_rate := abs(p_start - p_target) / v_weeks;
-      IF p_goal_type = 'lose_weight' AND v_rate > least(1.0, 0.01 * p_start) + 0.005 THEN
-        RAISE EXCEPTION 'That pace is faster than is safe (at most % kg a week); pick a later target date',
-          round(least(1.0, 0.01 * p_start), 1) USING ERRCODE = '22023';
-      END IF;
-      IF p_goal_type = 'gain_muscle' AND v_rate > 0.005 * p_start + 0.005 THEN
-        RAISE EXCEPTION 'That pace is faster than is safe (at most % kg a week); pick a later target date',
-          round(0.005 * p_start, 2) USING ERRCODE = '22023';
-      END IF;
+  END IF;
+  -- The customer's own safe limits (fitness_targets): lose at most 1 kg and
+  -- 1% of body weight a week, gain at most 0.5% a week.
+  IF v_from IS NOT NULL AND p_target IS NOT NULL AND p_target_date IS NOT NULL AND p_target_date_changed
+     AND p_goal_type IN ('lose_weight', 'gain_muscle') THEN
+    v_rate := CASE WHEN p_goal_type = 'lose_weight' THEN v_from - p_target ELSE p_target - v_from END
+              / ((p_target_date - p_today) / 7.0);
+    IF p_goal_type = 'lose_weight' AND v_rate > least(1.0, 0.01 * v_from) + 0.005 THEN
+      RAISE EXCEPTION 'That pace is faster than is safe (at most % kg a week); pick a later target date',
+        round(least(1.0, 0.01 * v_from), 1) USING ERRCODE = '22023';
+    END IF;
+    IF p_goal_type = 'gain_muscle' AND v_rate > 0.005 * v_from + 0.005 THEN
+      RAISE EXCEPTION 'That pace is faster than is safe (at most % kg a week); pick a later target date',
+        round(0.005 * v_from, 2) USING ERRCODE = '22023';
     END IF;
   END IF;
 END;
@@ -289,6 +292,8 @@ BEGIN
   IF p_goal.id IS NULL THEN
     RETURN NULL;
   END IF;
+  -- An ended goal is read as of the day it ended: what came later is not its progress.
+  p_today := least(p_today, COALESCE(p_goal.ended_on, p_today));
   v_kind := CASE
     WHEN p_goal.goal_type IN ('lose_weight', 'gain_muscle') AND p_goal.target_weight_kg IS NOT NULL THEN 'weight'
     WHEN p_goal.weekly_sessions_target IS NOT NULL THEN 'sessions'
@@ -324,7 +329,8 @@ BEGIN
         v_rate := round(v_change / ((v_current_on - v_start_on) / 7.0), 2);
         IF v_rate <> 0 AND sign(v_rate) = sign(v_remaining) THEN
           v_projected := v_current_on + ceil(abs(v_remaining) / abs(v_rate) * 7)::integer;
-          IF v_projected > p_today + 1826 THEN v_projected := NULL; END IF;
+          -- Not when it is years away, or already past without a newer weigh-in.
+          IF v_projected > p_today + 1826 OR v_projected <= p_today THEN v_projected := NULL; END IF;
         END IF;
       END IF;
     END IF;
@@ -520,6 +526,7 @@ DECLARE
   v_today date;
   v_active public.member_goals;
   v_start numeric;
+  v_current numeric;
   v_row public.member_goals;
   v_same boolean;
 BEGIN
@@ -538,8 +545,13 @@ BEGIN
     WHERE m.member_id = v_member.id AND m.weight_kg IS NOT NULL AND m.measured_on BETWEEN v_today - 30 AND v_today
     ORDER BY m.measured_on DESC LIMIT 1;
   END IF;
+  IF v_same THEN
+    SELECT m.weight_kg INTO v_current FROM public.member_measurements AS m
+    WHERE m.member_id = v_member.id AND m.weight_kg IS NOT NULL AND m.measured_on BETWEEN v_active.started_on AND v_today
+    ORDER BY m.measured_on DESC LIMIT 1;
+  END IF;
   PERFORM public.member_goals_check(
-    p_goal_type, v_start, p_target_weight_kg, p_target_date, p_weekly_sessions_target, p_notes, v_today,
+    p_goal_type, v_start, v_current, p_target_weight_kg, p_target_date, p_weekly_sessions_target, p_notes, v_today,
     NOT v_same OR p_target_date IS DISTINCT FROM v_active.target_date
       OR p_target_weight_kg IS DISTINCT FROM v_active.target_weight_kg OR v_start IS DISTINCT FROM v_active.start_weight_kg
   );
@@ -588,6 +600,8 @@ BEGIN
   END IF;
   PERFORM public.fitness_rate_limit(v_member.tenant_id::text);
   v_today := public.member_goals_today(v_member.tenant_id);
+  -- One goal change at a time per member, as in member_goal_save.
+  PERFORM 1 FROM public.members AS m WHERE m.id = v_member.id FOR UPDATE;
   UPDATE public.member_goals AS g
   SET status = p_status, ended_on = v_today, updated_by = (SELECT auth.uid()), updated_at = now()
   WHERE g.member_id = v_member.id AND g.status = 'active'
@@ -767,6 +781,7 @@ DECLARE
   v_shared boolean;
   v_goal public.fitness_goals;
   v_profile public.fitness_profiles;
+  v_goal_progress jsonb;
 BEGIN
   PERFORM public.fitness_check_range(p_from, p_to);
   SELECT t.name INTO v_tenant_name FROM public.tenants AS t WHERE t.id = v_member.tenant_id;
@@ -774,6 +789,14 @@ BEGIN
   IF v_shared THEN
     SELECT * INTO v_goal FROM public.fitness_goals AS g WHERE g.user_id = v_member.user_id;
     SELECT * INTO v_profile FROM public.fitness_profiles AS p WHERE p.user_id = v_member.user_id;
+    -- A planned pace of zero, or 'steady' / 'drifting', on a goal to lose or gain
+    -- weight only happens under maintenance (under 18, pregnant or nursing), which
+    -- would tell staff of a pregnancy. The planned pace is left out, and that status
+    -- reads as none.
+    v_goal_progress := public.fitness_goal_progress(v_member.user_id, current_date) - 'planned_rate_kg';
+    IF v_goal.goal_type IN ('lose_weight', 'gain_muscle') AND v_goal_progress ->> 'status' IN ('steady', 'drifting') THEN
+      v_goal_progress := v_goal_progress || '{"status": null}'::jsonb;
+    END IF;
   END IF;
 
   RETURN jsonb_build_object(
@@ -798,7 +821,7 @@ BEGIN
       'location', v_profile.location
     ) END,
     'goal', CASE WHEN v_shared THEN public.fitness_goal_json(v_goal) END,
-    'goal_progress', CASE WHEN v_shared THEN public.fitness_goal_progress(v_member.user_id, current_date) END,
+    'goal_progress', v_goal_progress,
     'days', public.fitness_days(v_member.user_id, ARRAY[v_member.id], p_from, p_to, v_shared),
     'workouts', COALESCE((
       SELECT jsonb_agg(x.j ORDER BY x.performed_on DESC, x.created_at DESC)
@@ -981,7 +1004,7 @@ $$;
 REVOKE ALL ON FUNCTION public.member_goals_today(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.member_goals_session_days(public.members, date, date, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.member_goals_shared(public.members) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.member_goals_check(text, numeric, numeric, date, integer, text, date, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.member_goals_check(text, numeric, numeric, numeric, date, integer, text, date, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.member_goals_progress(public.member_goals, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.member_goals_json(public.member_goals, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.member_goals_measurement_json(public.member_measurements) FROM PUBLIC, anon, authenticated;

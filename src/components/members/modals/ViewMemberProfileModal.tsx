@@ -24,6 +24,8 @@ interface ViewMemberProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   member?: Member | null;
+  /** After the member's goal changed here. */
+  onGoalChanged?: () => void;
   modalRef?: React.RefObject<HTMLDivElement>;
 }
 
@@ -31,6 +33,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
   isOpen,
   onClose,
   member,
+  onGoalChanged,
 }) => {
   const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
@@ -297,7 +300,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
             {/* Goals, progress and the training log: members.manage, as in the database */}
             {member.id && (
               <Can permission="members.manage">
-                <MemberGoalsPanel memberId={member.id} />
+                <MemberGoalsPanel memberId={member.id} onGoalChanged={onGoalChanged} />
                 <MemberTrainingLog memberId={member.id} />
               </Can>
             )}

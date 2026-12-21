@@ -297,6 +297,7 @@ export interface Workout {
   title: string;
   notes: string;
   durationMin: number | null;
+  caloriesBurned: number | null;
   /** '' = the customer's own workout (shared); otherwise the business that logged it. */
   source: string;
   editable: boolean;
@@ -366,6 +367,7 @@ function parseWorkout(v: unknown): Workout | null {
     title: typeof v.title === "string" ? v.title : "",
     notes: typeof v.notes === "string" ? v.notes : "",
     durationMin: num(v.duration_min),
+    caloriesBurned: num(v.calories_burned),
     source: typeof v.source === "string" ? v.source : "",
     editable: v.editable === true,
     sets: list(v.sets)
@@ -456,6 +458,8 @@ export interface WorkoutInput {
   title: string;
   notes?: string;
   durationMin?: number | null;
+  /** Saving replaces the session, so an edit passes back what the app logged. */
+  caloriesBurned?: number | null;
   sets: WorkoutSet[];
 }
 
@@ -475,7 +479,7 @@ export async function saveMemberWorkout(memberId: string, input: WorkoutInput): 
     p_sets: cleanSets(input.sets),
     p_notes: input.notes?.trim() || null,
     p_duration_min: input.durationMin ?? null,
-    p_calories_burned: null,
+    p_calories_burned: input.caloriesBurned ?? null,
   });
   return String(id);
 }
