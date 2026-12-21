@@ -321,7 +321,9 @@ security and cross-tenant isolation (`tenant_isolation`), the platform console,
 subscription and billing guards (`cancel_subscription`, `past_due_grace`,
 `extra_locations`, `self_serve_entitlement`, `account_deletion`,
 `multiple_taxes`), POS money (`pos_currency_decimals`) and the MTDRB Go side
-(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`). CI runs them on every
+(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`, and
+`progress_performance`, which fails if `portal_progress` reads the log more than once or
+two years of logs take 3 seconds). CI runs them on every
 pull request in a throwaway Postgres 16; locally:
 
 ```
@@ -1570,10 +1572,17 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     there comes with its figures per 100 g. The customer then picks a portion
     (one serving, 100 g or their own amount), and the app shows the required
     attribution (the data is under the Open Database Licence). Whatever is
-    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits).
-    `portal_food_barcode()` returns the caller's **own** latest entry for a
+    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits, on a
+    quick entry; inside `fitness_food.ingredients` on an ingredient entry).
+    `portal_food_barcode()` returns the caller's **own** latest use of a
     barcode, so a product missing from Open Food Facts only has to be typed in
-    once. That memory is personal: it is never shared between customers, and is
+    once. Since `20261228090000_barcode_memory_ingredients.sql` that includes a
+    product logged as an ingredient (the way the app logs a scanned product):
+    the answer then has the usual fields (name, meal, calories, protein, carbs,
+    fat and last eaten, worked out for the amount eaten that time) plus
+    `amount`, `unit` and `per_100g` (`kcal`, and `protein_g` / `carbs_g` /
+    `fat_g` when known), so the app can offer the same portion or another
+    amount. Saved meals are recipes and are not searched. That memory is personal: it is never shared between customers, and is
     not part of what a shared log shows. If Open Food Facts lacks too many
     regional products, a paid database (Nutritionix, FatSecret, Edamam) can be
     put behind an Edge Function later; keep its key in Edge Function secrets.
@@ -1637,6 +1646,19 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   their count on the leaderboard, with their first name only if they turn it on (admins
   see "Member" otherwise too). Leaving or being removed from a community clears its
   challenge entries. Tables are closed; the functions are signed-in only.
+  **Speed** (migration `20261227090000_progress_performance.sql`): `portal_progress`
+  used to ask the log the same questions about thirty times (XP for twelve ranges, each
+  re-working every personal record), which took 3 to 34 seconds for someone with one
+  to two years of logs, past Supabase's 8 second statement timeout. It now reads the
+  history once (`fitness_xp_facts`: active days, workouts per day, records, goal weeks,
+  events, finished challenges) and tallies each range from that in memory
+  (`fitness_xp_tally`); `fitness_prs` picks each day's best set once, and a gym's time
+  zone is checked with `fitness_time_zone` instead of listing every zone on disk. Two
+  years of logs with a record every session take about 50 ms, the output is the same
+  field for field (checked against the old functions on two years of varied logs), and
+  XP is still worked out from the log each time. `progress_performance.test.sql` keeps
+  it that way: it counts the inner calls (records worked out once, the history read
+  once) and fails if two years of logs take 3 seconds. Nothing changes for the app.
 - **Food from ingredients and saved meals** (migration `20261217090000_food_ingredients.sql`).
   A food entry can carry its ingredients (`fitness_food.ingredients`: name, amount in g or
   ml, and kcal / protein / carbs / fat per 100 g); `portal_food_save` works the entry's
