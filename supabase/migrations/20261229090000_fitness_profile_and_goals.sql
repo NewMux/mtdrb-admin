@@ -107,6 +107,16 @@ CREATE TABLE IF NOT EXISTS public.fitness_goal_history (
 );
 CREATE INDEX IF NOT EXISTS fitness_goal_history_user ON public.fitness_goal_history (user_id, created_at DESC);
 
+-- Targets typed in before this migration are the first version of the history,
+-- so the first change does not lose them; they started when last set.
+UPDATE public.fitness_goals AS g SET started_on = g.updated_at::date
+WHERE g.started_on IS NULL AND (g.calorie_target IS NOT NULL OR g.protein_target_g IS NOT NULL);
+INSERT INTO public.fitness_goal_history (user_id, targets_mode, calorie_target, protein_target_g, started_on, created_at)
+SELECT g.user_id, 'manual', g.calorie_target, g.protein_target_g, g.updated_at::date, g.updated_at
+FROM public.fitness_goals AS g
+WHERE (g.calorie_target IS NOT NULL OR g.protein_target_g IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM public.fitness_goal_history AS h WHERE h.user_id = g.user_id);
+
 ALTER TABLE public.fitness_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fitness_goal_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.fitness_profiles, public.fitness_goal_history FROM PUBLIC, anon, authenticated;
@@ -520,6 +530,7 @@ DECLARE
   v_goal public.fitness_goals;
   v_profile public.fitness_profiles;
   v_t jsonb;
+  v_water smallint;
 BEGIN
   SELECT * INTO v_goal FROM public.fitness_goals AS g WHERE g.user_id = p_user;
   IF v_goal.user_id IS NULL OR v_goal.targets_mode <> 'auto' OR v_goal.goal_type IS NULL THEN
@@ -537,9 +548,17 @@ BEGIN
   IF v_t IS NULL OR NOT (v_t ->> 'allowed')::boolean THEN
     RETURN false;
   END IF;
+  -- A water target the person chose (anything but the 35 ml per kg worked out
+  -- at the last weight) stays theirs.
+  IF v_goal.water_target_ml IS NULL OR v_goal.targets_weight_kg IS NULL
+     OR v_goal.water_target_ml = least(6000, greatest(1000, round(35 * v_goal.targets_weight_kg / 50) * 50)) THEN
+    v_water := (v_t ->> 'water_ml')::smallint;
+  ELSE
+    v_water := v_goal.water_target_ml;
+  END IF;
   IF (v_goal.calorie_target, v_goal.protein_target_g, v_goal.carbs_target_g, v_goal.fat_target_g, v_goal.water_target_ml)
      IS NOT DISTINCT FROM ((v_t ->> 'calories')::smallint, (v_t ->> 'protein_g')::smallint, (v_t ->> 'carbs_g')::smallint,
-                           (v_t ->> 'fat_g')::smallint, (v_t ->> 'water_ml')::smallint) THEN
+                           (v_t ->> 'fat_g')::smallint, v_water) THEN
     UPDATE public.fitness_goals AS g SET targets_weight_kg = v_profile.weight_kg WHERE g.user_id = p_user;
     RETURN false;
   END IF;
@@ -547,7 +566,7 @@ BEGIN
   v_goal.protein_target_g := (v_t ->> 'protein_g')::smallint;
   v_goal.carbs_target_g := (v_t ->> 'carbs_g')::smallint;
   v_goal.fat_target_g := (v_t ->> 'fat_g')::smallint;
-  v_goal.water_target_ml := (v_t ->> 'water_ml')::smallint;
+  v_goal.water_target_ml := v_water;
   v_goal.targets_weight_kg := v_profile.weight_kg;
   PERFORM public.fitness_goal_write(p_user, v_goal, 'recomputed');
   RETURN true;
@@ -762,6 +781,9 @@ DECLARE
   v_user uuid := public.fitness_me();
   v_profile public.fitness_profiles;
   v_t jsonb;
+  -- As portal_goal_set: a target and a pace belong only to losing or gaining.
+  v_target numeric := CASE WHEN p_goal_type IN ('lose_weight', 'gain_muscle') THEN round(p_target_weight_kg, 2) END;
+  v_rate numeric := CASE WHEN p_goal_type IN ('lose_weight', 'gain_muscle') THEN round(p_weekly_rate_kg, 2) END;
 BEGIN
   PERFORM public.fitness_check_goal(p_goal_type, p_target_weight_kg, p_weekly_rate_kg);
   PERFORM public.fitness_check_profile(p_sex, p_birth_date, p_height_cm, p_weight_kg, p_activity_level,
@@ -775,7 +797,7 @@ BEGIN
   v_profile.pregnant_or_nursing := COALESCE(v_profile.sex = 'female', false)
     AND COALESCE(p_pregnant_or_nursing, v_profile.pregnant_or_nursing, false);
 
-  v_t := public.fitness_profile_targets(v_profile, p_goal_type, p_weekly_rate_kg, p_target_weight_kg);
+  v_t := public.fitness_profile_targets(v_profile, p_goal_type, v_rate, v_target);
   IF v_t IS NULL THEN
     RETURN jsonb_build_object('complete', false, 'missing', public.fitness_profile_missing(v_profile), 'goal_type', p_goal_type);
   END IF;
@@ -783,7 +805,7 @@ BEGIN
     'complete', true,
     'missing', '[]'::jsonb,
     'goal_type', p_goal_type,
-    'target_weight_kg', p_target_weight_kg,
+    'target_weight_kg', v_target,
     'projected_date', CASE WHEN v_t ->> 'weeks_to_target' IS NOT NULL
                            THEN current_date + 7 * (v_t ->> 'weeks_to_target')::integer END
   );
@@ -865,9 +887,12 @@ BEGIN
     v_goal.carbs_target_g := (v_t ->> 'carbs_g')::smallint;
     v_goal.fat_target_g := (v_t ->> 'fat_g')::smallint;
     v_goal.water_target_ml := COALESCE(p_water_target_ml, (v_t ->> 'water_ml')::integer)::smallint;
-    -- The pace the targets deliver, after the caps (0 for maintenance-only).
-    v_goal.weekly_rate_kg := CASE WHEN p_goal_type IN ('lose_weight', 'gain_muscle')
-                                  THEN (v_t ->> 'weekly_rate_kg')::numeric END;
+    -- The pace asked for (NULL: the default). The calculator applies the safe
+    -- limits every time it runs, and its weekly_rate_kg is what the targets
+    -- deliver today. Storing the capped or maintenance-only figure would lose
+    -- the person's choice: a 17-year-old's 0 would keep them at maintenance
+    -- after they turn 18, and 0 is not a pace portal_goal_set accepts back.
+    v_goal.weekly_rate_kg := v_rate;
     v_goal.targets_weight_kg := v_profile.weight_kg;
   ELSE
     -- The calculator still refuses an unsafe choice when it can judge it.

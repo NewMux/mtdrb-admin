@@ -383,6 +383,36 @@ SELECT test.ok((SELECT targets_weight_kg FROM public.fitness_goals WHERE user_id
            AND (SELECT protein_target_g FROM public.fitness_goals WHERE user_id = '00000000-0000-0000-0000-0000000000c1') = 157, 'for the new weight');
 SELECT test.ok(NOT public.fitness_goal_refresh('00000000-0000-0000-0000-0000000000c2', 60, true), 'manual targets are never recomputed');
 SELECT test.ok(NOT public.fitness_goal_refresh('00000000-0000-0000-0000-0000000000c3', 60, true), 'nor is a person without a goal');
+SELECT test.ok((SELECT water_target_ml FROM public.fitness_goals WHERE user_id = '00000000-0000-0000-0000-0000000000c1') = 2750,
+               'a worked-out water target follows the weight');
+
+-- The goal keeps the pace asked for; the safe limits apply whenever targets are
+-- worked out, so a 17-year-old's loss goal starts its deficit at 18, and the
+-- stored pace is one portal_goal_set accepts back.
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES ('00000000-0000-0000-0000-0000000000c4', 'c4@mail.dev', '{}');
+SELECT test.become('00000000-0000-0000-0000-0000000000c4');
+SELECT public.portal_fitness_profile_save(p_sex => 'female', p_birth_date => (current_date - interval '17 years 300 days')::date,
+  p_height_cm => 165, p_weight_kg => 80, p_activity_level => 'light');
+INSERT INTO test.vals VALUES ('m1', public.portal_goal_set('lose_weight', 65, 0.5, p_water_target_ml => 4000));
+SELECT test.ok((test.v('m1') -> 'goal' ->> 'weekly_rate_kg')::numeric = 0.5
+           AND (test.v('m1') -> 'targets' ->> 'weekly_rate_kg')::numeric = 0
+           AND test.v('m1') -> 'targets' ->> 'maintenance_reason' = 'under_18'
+           AND (test.v('m1') -> 'goal' ->> 'calorie_target')::integer
+               = (test.t('female', 17, 165, 80, 'light', 'maintain') ->> 'calories')::integer,
+               'under 18 the goal keeps the pace asked for while the targets stay at maintenance');
+SELECT test.ok(public.portal_goal_set('lose_weight', 65, (test.v('m1') -> 'goal' ->> 'weekly_rate_kg')::numeric, p_water_target_ml => 4000)
+                 -> 'goal' ->> 'goal_type' = 'lose_weight', 'the stored pace can be sent back unchanged');
+INSERT INTO test.vals VALUES ('m2', public.portal_fitness_profile_save(p_sex => 'female', p_birth_date => (current_date - interval '18 years 10 days')::date,
+  p_height_cm => 165, p_weight_kg => 80, p_activity_level => 'light'));
+SELECT test.ok((test.v('m2') -> 'targets' ->> 'adjustment')::integer < 0
+           AND (test.v('m2') -> 'goal' ->> 'calorie_target')::integer = (test.v('m2') -> 'targets' ->> 'calories')::integer
+           AND (test.v('m2') -> 'goal' ->> 'calorie_target')::integer < (test.v('m1') -> 'goal' ->> 'calorie_target')::integer,
+               'at 18 the loss goal gets its deficit');
+SELECT test.ok((test.v('m2') -> 'goal' ->> 'water_target_ml')::integer = 4000, 'a water target the person chose survives a recompute');
+SELECT test.ok(public.portal_goal_preview('maintain', 60, 0.5, p_weight_kg => 95) = public.portal_goal_preview('maintain', p_weight_kg => 95)
+           AND public.portal_goal_preview('maintain', 60, 0.5, p_weight_kg => 95) ->> 'target_weight_kg' IS NULL,
+               'a preview ignores a target and pace for a goal without them, as setting does');
+RESET ROLE;
 
 -- ==========================================================================
 -- 6. Carbs and fat per day, weekly averages, the coach's view

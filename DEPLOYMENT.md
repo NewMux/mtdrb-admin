@@ -1692,7 +1692,13 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     `maintain`, `recomp`, `get_stronger`, `endurance` or `general_fitness`, with a
     target weight and weekly pace for losing or gaining, the start weight and date,
     calorie / protein / carbs / fat / water / steps targets and `targets_mode`:
-    `auto` (worked out here) or `manual` (the person's own numbers). A new goal type
+    `auto` (worked out here) or `manual` (the person's own numbers). The goal's
+    `weekly_rate_kg` is the pace the person asked for (empty: the default); the safe
+    limits are applied each time targets are worked out, and the breakdown's
+    `weekly_rate_kg` is what today's targets deliver (0 while `maintenance_only`, so a
+    loss goal set at 17 gets its deficit at 18). A water target the person chose stays
+    when `auto` targets are worked out again; a worked-out one follows the weight.
+    Targets typed in before this migration are the first version of the history. A new goal type
     or target weight starts the goal again from today's weight; a new pace or new
     numbers keep its start. `portal_goal_preview(goal, target, pace, [profile values])`
     shows what a goal would give and writes nothing (profile values passed to it are
