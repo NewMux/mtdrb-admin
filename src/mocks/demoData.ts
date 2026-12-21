@@ -678,7 +678,8 @@ export const DEMO_EXPENSES = [
   },
 ];
 
-export const DEMO_BOOKINGS = DEMO_CLASSES.flatMap((cls, ci) =>
+// PURE lets a production build drop these calls (and the demo rows they read).
+export const DEMO_BOOKINGS = /* @__PURE__ */ DEMO_CLASSES.flatMap((cls, ci) =>
   DEMO_MEMBERS.slice(0, Math.min(cls.current_bookings, 6)).map((member, mi) => ({
     id: `70000000-0000-0000-0000-${String(ci * 10 + mi + 1).padStart(12, "0")}`,
     tenant_id: DEMO_TENANT_ID,
@@ -1275,7 +1276,7 @@ export const DEMO_MEMBER_GOALS = [
 ];
 
 // Fortnightly weigh-ins: Fatima is losing about 0.4 kg a week, Mohammed gaining slowly.
-export const DEMO_MEMBER_MEASUREMENTS = [
+export const DEMO_MEMBER_MEASUREMENTS = /* @__PURE__ */ (() => [
   ...[0, 1, 2, 3, 4, 5, 6].map((n) => ({
     id: `mm000000-0000-0000-0000-00000000010${n}`,
     tenant_id: DEMO_TENANT_ID,
@@ -1302,10 +1303,10 @@ export const DEMO_MEMBER_MEASUREMENTS = [
     note: "",
     created_at: d(-56 + n * 14),
   })),
-];
+])();
 
 // Sessions the gym's coaches logged (fitness_workouts with tenant_id and member_id).
-export const DEMO_COACHED_WORKOUTS = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((week) =>
+export const DEMO_COACHED_WORKOUTS = /* @__PURE__ */ [0, 1, 2, 3, 4, 5, 6, 7].flatMap((week) =>
   [DEMO_MEMBERS[0], DEMO_MEMBERS[3]].map((member, i) => ({
     id: `fw000000-0000-0000-0000-0000000${i}0${String(week).padStart(2, "0")}`,
     tenant_id: DEMO_TENANT_ID,

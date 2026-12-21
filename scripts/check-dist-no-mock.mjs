@@ -15,6 +15,8 @@ const DIST_DIR = "dist";
 const MOCK_MARKERS = [
   "mock-user-localhost",
   "createMockSupabaseClient",
+  // Demo rows: a top-level call in src/mocks/ keeps them unless marked /* @__PURE__ */.
+  "Goblet squat",
 ];
 
 function collectFiles(dir) {
