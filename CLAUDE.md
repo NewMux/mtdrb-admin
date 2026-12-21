@@ -238,6 +238,13 @@ trainers, customer app and marketplace"). When touching it:
   The profile and goal are set-up, so they stay outside the tracking gate, and they never
   earn XP, a badge or a streak. Wherever targets are shown, the apps show the
   not-medical-advice disclaimer.
+- Body tracking (`fitness_weights`, `fitness_measurements`, `fitness_water`,
+  `fitness_checkin_weeks`; `DEPLOYMENT.md` "Body tracking and goal progress"): a new day's
+  weigh-in, measurements or water meets the tracking gate, while correcting an existing day,
+  deleting and the weekly check-in answer stay free (the writers update before they insert).
+  Weight change, measurements and calorie adherence are shown, never rewarded: keep these
+  tables out of `fitness_xp_facts` and badges. A check-in suggestion keeps the calculator's
+  safe limits (`fitness_adaptive_calories`), and staff see the body log only while shared.
 - Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
   `portal_meal_*`): the database works an entry's totals out from its ingredients, so
   never accept totals from the app for an ingredient entry. The ingredient memory

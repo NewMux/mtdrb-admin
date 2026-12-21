@@ -1564,7 +1564,7 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   - Limits: 600 writes an hour per person or business, 100 food entries and 20
     workouts per day, 100 sets per workout, dates from 2000 up to tomorrow, and
     ranges of at most 93 days. Weights are in kilograms, and there is no Apple
-    Health link.
+    Health link yet (see "Body tracking" below).
   - **Barcode scanning (migration `20261213100000_food_barcodes.sql`).** In Add
     food, the customer scans a pack (or types its number). The phone looks the
     barcode up in [Open Food Facts](https://world.openfoodfacts.org), a free,
@@ -1763,6 +1763,93 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     goal is saved with `p_mode => 'manual'` and no numbers. Today's screen shows
     every target from `portal_fitness_day`; the goal and profile can be edited any
     time from Account (`portal_fitness_profile`, `portal_goal_history`).
+- **Body tracking and goal progress** (migration `20261230090000_body_tracking.sql`).
+  A goal can now be followed: weigh-ins with a smoothed trend, measurements, water, a
+  week in numbers and a weekly check-in that adjusts the calorie target from what the
+  person's body actually did.
+  - **Weigh-ins** (`fitness_weights`, one a day, 30-300 kg, optional body fat 3-70%).
+    `portal_weight_log(day, kg, [body_fat_pct])` logs or corrects a day,
+    `portal_weight_delete(day)` removes it, and `portal_weight_trend(from, to)` (up to 730
+    days) returns `latest`, `trend_kg`, `rate_14d_kg` / `rate_28d_kg` (kg a week, negative
+    when losing; NULL until there are 15 / 29 days of history), `weigh_ins`, `entries`
+    (each weigh-in with the trend on its day), `trend` (every day, for the chart's line)
+    and `goal` (below). The trend is an exponentially smoothed average (alpha 0.1), with
+    a day without a weigh-in counted as the straight line between its neighbours, as in
+    MacroFactor, Happy Scale and Libra: a salty dinner barely moves it. Show the raw
+    weigh-ins as dots and the trend as the line, and talk about the trend. Each weigh-in
+    moves the profile's weight to the trend (so `latest_weight_kg`, new goals' start
+    weight and `auto` targets follow it; `auto` targets are worked out again once it has
+    moved more than 1 kg). `portal_fitness_day` has the day's `weight` and
+    `portal_fitness_range` days a `weight_kg`.
+  - **Goal progress** (`goal` in `portal_progress`, `portal_weight_trend`,
+    `portal_week_summary`, and `progress` in `portal_fitness_profile`): `goal_type`,
+    `started_on`, `start_weight_kg`, `current_kg` (`current_source` `trend`, or `profile`
+    before the first weigh-in), `target_weight_kg`, `change_kg`, `remaining_kg`, `percent`
+    (0-100 from start to target), `planned_rate_kg` (what today's targets deliver),
+    `actual_rate_kg` (the trend's, 28 days or else 14), `projected_date` (NULL unless
+    moving towards the target at 0.05 kg a week or more, within five years) and `status`:
+    `reached`, `on_track` (within 25% of the planned pace), `ahead`, `behind`,
+    `moving_away`, `steady` / `drifting` (maintain, recomposition, and maintenance-only
+    goals: within 0.25 kg a week or not) or `not_enough_data`; NULL for goals that are
+    not about weight (get stronger, endurance, general fitness). It describes, nothing more.
+  - **Measurements** (`fitness_measurements`, one set a day: waist, hips, chest, neck,
+    arm, thigh in cm and a body-fat reading). `portal_measurements_save(day, ...)` replaces
+    that day's (at least one value), `portal_measurements_delete(day)`, and
+    `portal_measurements_list(from, to)` (up to 730 days) returns `entries` newest first
+    and `changes` (first to latest, for fields measured twice). Each entry has
+    `navy_body_fat_pct`, the US Navy estimate (Hodgdon and Beckett: neck and waist for men,
+    plus hips for women, and the profile's height; NULL when something is missing).
+    Label it an estimate.
+  - **Water** (`fitness_water`, ml a day, 0-10,000). `portal_water_add(day, ±ml)` adds or
+    takes away up to 5 litres at a time and returns the day's `ml` and `target_ml`. The
+    target is the goal's `water_target_ml` (35 ml per kg for `auto` goals, or the
+    person's own), else 35 ml per kg of the profile's weight. `portal_fitness_day` has
+    `water_ml` and `water_target_ml`; `portal_fitness_range` days have `water_ml`.
+  - **The week in numbers.** `portal_week_summary(any day of the week)` gives the Monday
+    to Sunday week: `food` (days logged, average calories / protein / carbs / fat over the
+    days with food, and `days_within_10pct` of the calorie target), `targets`, `workouts`
+    (logged, active days counting check-ins and gym visits, the weekly goal and the
+    profile's training days), `weight` (weigh-ins and the trend's change), `measurements`
+    (changes since the last set before the week), `water`, `prs`, `goal`, and for a
+    finished week `checkin`.
+  - **Weekly check-in.** For a finished week, the expenditure is worked out from the log
+    (MacroFactor-style): over the 28 days to its Sunday (else 21), with food on at least
+    70% of the days and two weigh-ins a week, energy out = average intake on logged days
+    - trend change × 7,700 kcal per kg / days. An estimate outside 1,000-6,000 kcal is
+    dropped (`implausible`: usually food left unlogged). From it the check-in suggests a
+    calorie target for the goal's pace with the calculator's safe limits (the floors, at
+    most 1 kg and 1% a week, a deficit of at most 25%, +500 kcal at most, maintenance only
+    under 18, pregnant or nursing), the goal's protein, fat at least 0.8 g/kg and 20%, and
+    carbs the rest. `checkin` is `{ available, decided, estimated_tdee, formula_tdee,
+    suggested_calories, current_calories, change, suggest_change (false under 50 kcal),
+    protein_g, carbs_g, fat_g, estimate }`, or `available: false` with `reason`
+    (`no_goal`, `profile_incomplete`, `not_enough_food_days`, `not_enough_weigh_ins`,
+    `implausible`). `portal_week_checkin_decide(week, accept)` answers one of the last two
+    finished weeks, once (`fitness_checkin_weeks`). Accepting sets those targets
+    (`targets_mode` becomes `manual`, so a weigh-in does not put the formula's back; the
+    next check-in keeps adjusting them) and adds a goal version with `end_reason`
+    `checkin`; declining keeps the targets. The app shows the disclaimer with it.
+  - **Rules.** Weigh-ins, measurements and water are personal entries: a new day meets the
+    tracking gate (the trigger, so the app, Log by chat and the AI connector meet it
+    alike); correcting a day that already has one, deleting and reading stay free, as
+    do the check-in answer and the start weight given at set-up. None of it earns XP,
+    a badge or a streak, and calorie adherence and weight change are shown, never rewarded
+    (`fitness_xp_facts` does not read these tables). The tables are closed; staff see
+    weigh-ins (`weights`, with the trend, and `weight`, the status) and `measurements`
+    through `member_fitness` only while the log is shared, and water and weigh-ins in its
+    `days` likewise. Apple Health import is not built: `fitness_weights.source` keeps
+    `health` for it, and synced Health data would be a gated personal entry, never used
+    for ads (App Store 5.1.3). Tests: `supabase/tests/body_tracking.test.sql`.
+  - **What the app should do.** Today: a water card (+250 ml, long-press to take away)
+    and a weigh-in button. A Body screen: the weight chart (dots and trend line, 1M / 3M /
+    1Y / All from `portal_weight_trend`), the goal card (start → current → target bar,
+    percent, the status in plain words, the projected date as "about …"), measurements
+    with the body-fat estimate and its change, and the history. Monday: the week in
+    numbers from `portal_week_summary(last Monday)`, then, when `checkin.available` and
+    `suggest_change`, "Your body used about N kcal a day; to keep your pace, eat M"
+    with Accept and Keep my targets (`portal_week_checkin_decide`), the disclaimer
+    underneath. Without personal tracking these show read-only, and logging explains
+    the subscription in MTDRB Go (no web purchase).
 - **First launch.** The app shows its welcome slides once per phone before the first
   sign-in, and a customer's first-run setup once per account. Finishing it sets
   `onboarded_at` in the account's user metadata (`supabase.auth.updateUser`); since
