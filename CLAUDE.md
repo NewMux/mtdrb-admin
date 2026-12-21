@@ -245,6 +245,11 @@ trainers, customer app and marketplace"). When touching it:
   Weight change, measurements and calorie adherence are shown, never rewarded: keep these
   tables out of `fitness_xp_facts` and badges. A check-in suggestion keeps the calculator's
   safe limits (`fitness_adaptive_calories`), and staff see the body log only while shared.
+- A business's own goals and measurements for a member (`member_goals`,
+  `member_measurements`; `DEPLOYMENT.md` "Goals and progress for staff") are written only by
+  the `member_goal_*` / `member_measurement_*` functions. Never copy the customer's own
+  `fitness_*` goal, profile or weight into them, or show those to staff without a share; keep
+  the safe-pace limits, and keep both tables out of XP and badges.
 - Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
   `portal_meal_*`): the database works an entry's totals out from its ingredients, so
   never accept totals from the app for an ingredient entry. The ingredient memory

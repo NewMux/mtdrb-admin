@@ -278,6 +278,22 @@ SELECT test.expect_err($q$SELECT public.membership_request_resolve('00000000-000
 SELECT test.expect_err($q$SELECT public.join_request_accept('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'not found', 'front desk: passes the permission check for join requests');
 SELECT test.ok((public.member_fitness('11111111-0000-0000-0000-000000000001', current_date, current_date) ->> 'linked') = 'false', 'front desk (members.manage): can read a member''s training log');
 SELECT test.ok(public.member_workout_save('11111111-0000-0000-0000-000000000001', NULL, current_date, 'Intro', '[{"exercise": "Row", "reps": 10}]'::jsonb) IS NOT NULL, 'front desk: can log a session');
+
+-- Member goals and measurements (20270101090000_member_goals.sql) follow members.manage too.
+SELECT test.ok(public.member_goal_save('11111111-0000-0000-0000-000000000001', 'get_stronger', NULL, NULL, 3) ->> 'goal_type' = 'get_stronger', 'front desk: can set a member''s goal');
+SELECT test.ok(public.member_measurement_save('11111111-0000-0000-0000-000000000001', current_date, 80) ->> 'weight_kg' = '80.00', 'front desk: can record a measurement');
+SELECT test.ok(public.member_progress('11111111-0000-0000-0000-000000000001') -> 'goal' ->> 'goal_type' = 'get_stronger', 'front desk: can read a member''s progress');
+SELECT test.ok(jsonb_typeof(public.member_goal_summary() -> 'by_goal') = 'array', 'front desk: can read the members-by-goal counts');
+SELECT test.ok((SELECT count(*) FROM public.member_goals) = 1 AND (SELECT count(*) FROM public.member_measurements) = 1, 'front desk: can read the goal tables');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.member_goal_save('11111111-0000-0000-0000-000000000001', 'lose_weight')$q$, '42501', 'manage members', 'accountant: cannot set a goal');
+SELECT test.expect_err($q$SELECT public.member_goal_close('11111111-0000-0000-0000-000000000001', 'achieved')$q$, '42501', 'manage members', 'accountant: cannot close a goal');
+SELECT test.expect_err($q$SELECT public.member_measurement_save('11111111-0000-0000-0000-000000000001', current_date, 80)$q$, '42501', 'manage members', 'accountant: cannot record a measurement');
+SELECT test.expect_err($q$SELECT public.member_measurement_delete('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot delete a measurement');
+SELECT test.expect_err($q$SELECT public.member_progress('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot read a member''s progress');
+SELECT test.expect_err($q$SELECT public.member_goal_import(ARRAY['11111111-0000-0000-0000-000000000001']::uuid[])$q$, '42501', 'manage members', 'accountant: cannot import goals');
+SELECT test.expect_err($q$SELECT public.member_goal_summary()$q$, '42501', 'manage members', 'accountant: cannot read the members-by-goal counts');
+SELECT test.ok((SELECT count(*) FROM public.member_goals) = 0 AND (SELECT count(*) FROM public.member_measurements) = 0, 'accountant: the goal tables read empty (restrictive policy)');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------
@@ -393,7 +409,7 @@ SELECT test.ok(NOT has_function_privilege('authenticated', 'public.tenant_roles_
 SELECT test.ok(NOT has_table_privilege('anon', 'public.tenant_roles', 'SELECT')
            AND NOT has_table_privilege('authenticated', 'public.tenant_roles', 'INSERT,UPDATE,DELETE')
            AND has_table_privilege('authenticated', 'public.tenant_roles', 'SELECT'), 'tenant_roles: read-only for the browser');
-SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 56, 'the restrictive overlay is in place');
+SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 58, 'the restrictive overlay is in place');
 
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;

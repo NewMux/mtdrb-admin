@@ -1,8 +1,18 @@
 import type { Database } from "../types/supabase";
 import type { Member } from "../types/member";
 import { toLocalDateString } from "./analyticsRange";
+import { isMemberGoalType, type MemberGoalType } from "./memberGoalTypes";
 
-export type MemberRow = Database["public"]["Tables"]["members"]["Row"];
+/** The member's active goal from the embedded member_goals rows. (The old intake keys in metadata are no longer read.) */
+function activeGoalType(m: MemberRow): MemberGoalType | undefined {
+  const active = (m.member_goals ?? []).find((g) => g.status === "active" || g.status == null);
+  return isMemberGoalType(active?.goal_type) ? active.goal_type : undefined;
+}
+
+export type MemberRow = Database["public"]["Tables"]["members"]["Row"] & {
+  /** Embedded by the members list (member_goals, filtered to the active goal). */
+  member_goals?: Array<{ goal_type?: string | null; status?: string | null }> | null;
+};
 
 // Shape of the application-specific data stored in members.metadata (jsonb)
 export interface MemberRowMetadata {
@@ -15,7 +25,6 @@ export interface MemberRowMetadata {
   is_trial?: boolean;
   attendance?: string[];
   tags?: string[];
-  fitness_goal?: string;
   membership_type?: string;
 }
 
@@ -39,7 +48,8 @@ export type TableMember = Member & {
   attendance: string[];
   tags: string[];
   assignedTrainerId?: string;
-  fitnessGoal?: string;
+  /** The active goal's type (member_goals), e.g. "lose_weight". */
+  fitnessGoal?: MemberGoalType;
 };
 
 /** A members row as the table shows it. Missing data stays missing: nothing is invented. */
@@ -79,7 +89,7 @@ export function toTableMember(m: MemberRow): TableMember {
     attendance: metadata.attendance || [],
     tags: metadata.tags || [],
     assignedTrainerId: m.trainer_id || undefined,
-    fitnessGoal: metadata.fitness_goal || undefined,
+    fitnessGoal: activeGoalType(m),
     membership_type: m.membership_type || metadata.membership_type,
     membership_status: m.membership_status as Member["membership_status"],
   };

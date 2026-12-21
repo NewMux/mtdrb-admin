@@ -1,3 +1,5 @@
+import type { MemberGoalType } from "../utils/memberGoalTypes";
+
 export interface Member {
   id?: string;
   /** Price for a new member's chosen plan (plan_id); the plan is applied after the member is saved. */
@@ -83,9 +85,14 @@ export interface Member {
   previous_gym_experience?: boolean;
 
   // Goals & Preferences
+  /** The goal set at intake; saved as the member's first goal (member_goals) after the member is added. */
+  goal_type?: MemberGoalType | null;
+  goal_target_date?: string | null;
+  /** Legacy intake goals (members.metadata.primary_goals); no longer written. */
   primary_goals?: string[] | null;
   goal_timeline?: "1_month" | "3_months" | "6_months" | "1_year";
-  workout_frequency_goal?: number;
+  /** Sessions a week the goal aims for. */
+  workout_frequency_goal?: number | null;
   preferred_workout_times?: string[] | null;
 
   // Staff Management - Membership Setup

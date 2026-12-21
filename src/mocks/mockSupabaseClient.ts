@@ -10,6 +10,7 @@ import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockCustomersRpc } from "./customersMock";
+import { mockMemberGoalsRpc } from "./memberGoalsMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
 import {
   demoKindFromSignup,
@@ -449,7 +450,23 @@ class MockQueryBuilder implements PromiseLike<{ data: unknown; error: unknown; c
       };
     }
 
-    let rows = applyFilters(getTableRows(this.table), this.filters);
+    // `member_goals(...)` in a members select embeds each member's goals the way
+    // PostgREST does through the foreign key: filters named "member_goals.<column>"
+    // narrow the embedded rows, and `!inner` drops members left with none.
+    const embedGoals = this.table === "members" && /\bmember_goals(!inner)?\(/.test(this.columns);
+    const goalFilters = this.filters.filter((f) => "field" in f && f.field.startsWith("member_goals."));
+    const ownFilters = this.filters.filter((f) => !goalFilters.includes(f));
+    let rows = applyFilters(getTableRows(this.table), ownFilters);
+    if (embedGoals) {
+      const goals = applyFilters(
+        getTableRows("member_goals"),
+        goalFilters.map((f) => ({ ...f, field: (f as { field: string }).field.slice("member_goals.".length) }) as Filter),
+      );
+      rows = rows.map((row) => ({ ...row, member_goals: goals.filter((g) => g.member_id === row.id) }));
+      if (/\bmember_goals!inner\(/.test(this.columns)) {
+        rows = rows.filter((row) => (row.member_goals as unknown[]).length > 0);
+      }
+    }
 
     if (this.orders.length > 0) {
       const orders = this.orders;
@@ -584,7 +601,7 @@ export function createMockSupabaseClient() {
   return {
     from: (table: string) => new MockQueryBuilder(table),
     rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockOAuthRpc(name) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+      Promise.resolve(mockOAuthRpc(name) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockMemberGoalsRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,

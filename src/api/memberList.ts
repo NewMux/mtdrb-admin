@@ -5,6 +5,7 @@
 import { supabase } from "../supabaseClient";
 import { fetchAllRows } from "../utils/fetchAllRows";
 import { toTableMember, type MemberRow, type TableMember } from "../utils/memberTableRow";
+import type { MemberGoalType } from "../utils/memberGoalTypes";
 
 export const MEMBER_PAGE_SIZES = [10, 25, 50, 100] as const;
 export const MAX_SEARCH_WORDS = 5;
@@ -57,6 +58,8 @@ export interface MemberPageParams {
   filter: MemberFilter;
   /** The start of "new this month": a calendar date and the same instant. */
   newSince: { date: string; iso: string };
+  /** Only members whose active goal is this one (member_goals). */
+  goal?: MemberGoalType | null;
 }
 
 export interface MemberPage {
@@ -69,7 +72,12 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
   const page = Math.max(Math.floor(params.page) || 1, 1);
   const from = (page - 1) * pageSize;
 
-  let query = supabase.from("members").select("*", { count: "exact" }).eq("tenant_id", params.tenantId);
+  // Each row carries its active goal (at most one: member_goals_one_active); with a
+  // goal filter the join is inner, so only members holding that goal come back.
+  const columns = params.goal ? "*, member_goals!inner(goal_type, status)" : "*, member_goals(goal_type, status)";
+  let query = supabase.from("members").select(columns, { count: "exact" }).eq("tenant_id", params.tenantId);
+  query = query.eq("member_goals.status", "active");
+  if (params.goal) query = query.eq("member_goals.goal_type", params.goal);
   for (const clause of memberSearchClauses(params.search)) query = query.or(clause);
   if (params.filter === "active") query = query.eq("status", "active");
   if (params.filter === "inactive") query = query.eq("status", "inactive");
@@ -81,7 +89,7 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
     .order("id", { ascending: true })
     .range(from, from + pageSize - 1);
   if (error) throw new MemberListError(errorMessage(error));
-  return { rows: (data ?? []).map((row) => toTableMember(row as MemberRow)), total: count ?? 0 };
+  return { rows: (data ?? []).map((row) => toTableMember(row as unknown as MemberRow)), total: count ?? 0 };
 }
 
 /** The newest members, for the dashboard tab. */

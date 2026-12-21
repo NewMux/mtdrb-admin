@@ -1,4 +1,5 @@
 import i18n from "../../i18n";
+import { isMemberGoalType } from "../../utils/memberGoalTypes";
 import React, { useMemo } from "react";
 import {
   FiRefreshCw,
@@ -603,6 +604,11 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                           <div className="text-sm text-gray-500 dark:text-gray-400">
                             {member.phone}
                           </div>
+                          {isMemberGoalType(member.fitnessGoal) && (
+                            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300" data-testid="member-goal">
+                              {t(`memberGoals.types.${member.fitnessGoal}`)}
+                            </div>
+                          )}
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             {t("members.joinDate")}{" "}
                             {new Date(member.joinDate).toLocaleDateString()}

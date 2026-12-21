@@ -265,6 +265,7 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `DashboardOverview` / `SmartDashboardOverview` | KPI summary cards |
 | `LiveKPITracker` | Live revenue, members, classes, satisfaction metrics |
 | `BusinessOverview` | Revenue trends, member growth, class utilization |
+| `MembersByGoal` | Active members by goal and how many are on track (Pro and above, `members.manage`) |
 | `MemberEngagement` | Engagement scores, at-risk members |
 | `TrainerPerformancePanel` | Top trainer metrics |
 | `LiveActivityFeed` | Recent gym activity stream |
@@ -289,6 +290,7 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 
 - Search by name, email
 - Filter by status, membership type
+- Filter by goal (needs `members.manage`)
 - Advanced multi-criteria filtering (`AdvancedFilterModal`)
 - Sortable columns
 - Pagination
@@ -310,8 +312,8 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `AddMemberModal` | Create new member |
 | `EditMemberModal` | Update member details |
 | `DeleteMemberModal` | Remove member |
-| `ViewMemberProfileModal` | Read-only profile view |
-| `ImportMembersModal` | Bulk CSV import |
+| `ViewMemberProfileModal` | Profile, app access, **Goals & progress** (goal, sessions a week, weight and measurements) and **Training log** (sessions staff log; the member's own log only while shared) |
+| `ImportMembersModal` | Bulk CSV import, goals included |
 | `AssignTrainerModal` | Link member to trainer |
 | `CancelMembershipModal` | Cancel membership *(component exists, not wired to page)* |
 | `AdvancedFilterModal` | Complex filter builder |

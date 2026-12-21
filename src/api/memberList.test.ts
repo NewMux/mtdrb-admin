@@ -80,8 +80,8 @@ describe("fetchMemberPage", () => {
   it("asks for one page, in name order, scoped to the gym, and returns the total", async () => {
     result = { data: [row(), row({ id: "m2" })], error: null, count: 1234 };
     const page = await fetchMemberPage({ tenantId: "t1", page: 3, pageSize: 25, search: "", filter: "all", newSince });
-    expect(args("eq")).toEqual([["tenant_id", "t1"]]);
-    expect(args("select")).toEqual([["*", { count: "exact" }]]);
+    expect(args("eq")).toEqual([["tenant_id", "t1"], ["member_goals.status", "active"]]);
+    expect(args("select")).toEqual([["*, member_goals(goal_type, status)", { count: "exact" }]]);
     expect(args("range")).toEqual([[50, 74]]);
     expect(args("order")).toEqual([["first_name", { ascending: true }], ["last_name", { ascending: true }], ["id", { ascending: true }]]);
     expect(page.total).toBe(1234);
@@ -103,6 +103,14 @@ describe("fetchMemberPage", () => {
     calls = [];
     await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "new", newSince });
     expect(args("or")).toEqual([["join_date.gte.2026-09-23,and(join_date.is.null,created_at.gte.2026-09-23T00:00:00.000Z)"]]);
+  });
+
+  it("filters by the active goal, keeping only members who hold it", async () => {
+    result = { data: [row({ member_goals: [{ goal_type: "lose_weight", status: "active" }] })], error: null, count: 1 };
+    const page = await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "all", newSince, goal: "lose_weight" });
+    expect(args("select")).toEqual([["*, member_goals!inner(goal_type, status)", { count: "exact" }]]);
+    expect(args("eq")).toContainEqual(["member_goals.goal_type", "lose_weight"]);
+    expect(page.rows[0].fitnessGoal).toBe("lose_weight");
   });
 
   it("clamps silly page sizes and pages", async () => {

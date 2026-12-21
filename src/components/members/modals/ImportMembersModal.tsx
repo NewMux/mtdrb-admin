@@ -13,6 +13,11 @@ import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import { useBusinessKind } from "../../../hooks/useBusinessKind";
 import { ownerTrainerId } from "../../../api/trainerBusiness";
+import { importMemberGoals } from "../../../api/memberGoals";
+import { describeError } from "../goalFormat";
+import { importedMemberRow, type ImportedMember } from "../../../utils/importedMember";
+import { toLocalDateString } from "../../../utils/analyticsRange";
+import toast from "react-hot-toast";
 
 interface ImportMembersModalProps {
   isOpen: boolean;
@@ -20,21 +25,6 @@ interface ImportMembersModalProps {
   onSuccess: (fileData: ImportedMember[]) => Promise<void>;
   loading?: boolean;
   modalRef?: React.RefObject<HTMLDivElement>;
-}
-
-interface ImportedMember {
-  name: string;
-  email: string;
-  phone: string;
-  status: string;
-  membershipType: string;
-  gender?: string;
-  address?: string;
-  emergency_contact?: string;
-  fitness_level?: string;
-  goals?: string[];
-  health_conditions?: string[];
-  notes?: string;
 }
 
 const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
@@ -65,7 +55,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
     reader.onload = (e) => {
       const text = e.target?.result as string;
       const lines = text.split("\n");
-      const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+      const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
 
       const data: ImportedMember[] = [];
       const newErrors: string[] = [];
@@ -150,34 +140,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
       const coachId = isTrainer ? await ownerTrainerId(tenantId) : null;
 
       // Prepare members for insertion
-      const membersToInsert = importedData.map((member) => {
-        // Split name into first_name and last_name
-        const nameParts = (member.name || "").trim().split(" ");
-        const firstName = nameParts[0] || "";
-        const lastName = nameParts.slice(1).join(" ") || "";
-
-        return {
-          tenant_id: tenantId,
-          first_name: firstName,
-          last_name: lastName,
-          name: member.name,
-          email: member.email,
-          phone: member.phone || null,
-          status: member.status || "active",
-          membership_type: member.membershipType || "Standard",
-          membership_status: member.status === "active" ? "active" : "inactive",
-          ...(coachId ? { trainer_id: coachId } : {}),
-          metadata: {
-            gender: member.gender || "other",
-            address: member.address || "",
-            emergency_contact: member.emergency_contact || "",
-            fitness_level: member.fitness_level || "beginner",
-            goals: member.goals || [],
-            health_conditions: member.health_conditions || [],
-            notes: member.notes || "",
-          },
-        };
-      });
+      const today = toLocalDateString(new Date());
+      const membersToInsert = importedData.map((member) => importedMemberRow(member, { tenantId, coachId, today }));
 
       // Insert members in batches to avoid overwhelming the database
       const batchSize = 50;
@@ -188,12 +152,14 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
 
       let successCount = 0;
       const importErrors: string[] = [];
+      let goalsFailed: unknown = null;
 
       for (let i = 0; i < batches.length; i++) {
         const batch = batches[i];
-        const { error: insertError } = await supabase
+        const { data: added, error: insertError } = await supabase
           .from("members")
-          .insert(batch);
+          .insert(batch)
+          .select("id");
 
         if (insertError) {
           importErrors.push(
@@ -201,6 +167,14 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
           );
         } else {
           successCount += batch.length;
+          // The file's goals become each member's first goal (member_goal_import).
+          if (batch.some((_, j) => (importedData[i * batchSize + j]?.goals ?? []).length > 0)) {
+            try {
+              await importMemberGoals((added ?? []).map((m) => m.id));
+            } catch (goalError) {
+              goalsFailed = goalError;
+            }
+          }
         }
       }
 
@@ -215,6 +189,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
           `Imported ${successCount} members. Some errors occurred: ${importErrors.join("; ")}`,
         ]);
       }
+
+      if (goalsFailed) toast.error(t("toasts.goalNotSaved", { message: describeError(goalsFailed, t) }));
 
       await onSuccess(importedData);
     } catch (error) {
@@ -239,8 +215,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
     const csvContent =
       "data:text/csv;charset=utf-8," +
       "Name,Email,Phone,Status,Membership Type,Gender,Address,Emergency Contact,Fitness Level,Goals,Health Conditions,Notes\n" +
-      "John Doe,john.doe@email.com,+1 (555) 123-4567,active,Standard,male,123 Main St,City,State,+1 (555) 987-6543,beginner,weight_loss;strength,,Very motivated member\n" +
-      "Jane Smith,jane.smith@email.com,+1 (555) 234-5678,active,Premium,female,456 Oak Ave,City,State,+1 (555) 876-5432,intermediate,muscle_gain,asthma,Prefers morning sessions";
+      "John Doe,john.doe@email.com,+1 (555) 123-4567,active,Standard,male,123 Main St,+1 (555) 987-6543,beginner,weight_loss;strength,,Very motivated member\n" +
+      "Jane Smith,jane.smith@email.com,+1 (555) 234-5678,active,Premium,female,456 Oak Ave,+1 (555) 876-5432,intermediate,muscle_gain,asthma,Prefers morning sessions";
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");

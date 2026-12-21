@@ -14,6 +14,7 @@ import { SmartModal } from "../../ui/SmartModal";
 import { SmartButton } from "../../ui/DesignSystem";
 import { Member } from "../../../types/member";
 import { useTranslation } from "react-i18next";
+import { MEMBER_GOAL_TYPES, isMemberGoalType, type MemberGoalType } from "../../../utils/memberGoalTypes";
 import { useRTL } from "../../../hooks/useRTL";
 
 type EditMemberForm = {
@@ -22,13 +23,8 @@ type EditMemberForm = {
   gender: "Male" | "Female" | "Other";
   email?: string;
   phone: string;
-  fitnessGoal:
-    | "Weight Loss"
-    | "Muscle Gain"
-    | "General Fitness"
-    | "Athletic Performance"
-    | "Rehabilitation"
-    | "Stress Relief";
+  /** The member's goal (member_goals); undefined = none set. */
+  fitnessGoal?: MemberGoalType;
   injuries?: string;
   staffNotes?: string;
   idDocument?: File | null;
@@ -43,28 +39,11 @@ const schema = z.object({
   gender: z.enum(["Male", "Female", "Other"]),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
   phone: z.string().min(1, "Phone number is required"),
-  fitnessGoal: z.enum([
-    "Weight Loss",
-    "Muscle Gain",
-    "General Fitness",
-    "Athletic Performance",
-    "Rehabilitation",
-    "Stress Relief",
-  ]),
+  fitnessGoal: z.enum(MEMBER_GOAL_TYPES).optional(),
   injuries: z.string().optional(),
   staffNotes: z.string().optional(),
   idDocument: z.any().optional(),
 });
-
-// Goals are stored in English; shown in the reader's language.
-const GOAL_KEYS: Record<string, string> = {
-  "Weight Loss": "weightLoss",
-  "Muscle Gain": "muscleGain",
-  "General Fitness": "general",
-  "Athletic Performance": "athletic",
-  "Rehabilitation": "rehab",
-  "Stress Relief": "stress",
-};
 
 interface EditMemberModalProps {
   isOpen: boolean;
@@ -104,7 +83,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
       gender: "Male",
       email: "",
       phone: "",
-      fitnessGoal: "General Fitness",
+      fitnessGoal: undefined,
       injuries: "",
       staffNotes: "",
       idDocument: null,
@@ -121,9 +100,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
         gender: (member.gender as "Male" | "Female" | "Other") || "Male",
         email: member.email || "",
         phone: member.phone || "",
-        fitnessGoal:
-          (member.fitnessGoal as EditMemberForm["fitnessGoal"]) ||
-          "General Fitness",
+        fitnessGoal: isMemberGoalType(member.fitnessGoal) ? member.fitnessGoal : undefined,
         injuries: Array.isArray(member.injuries)
           ? member.injuries.join(", ")
           : member.injuries || "",
@@ -153,6 +130,9 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
         : undefined;
       const updatedData: Partial<Member> = {
         ...data,
+        // Only a changed goal is sent: it starts a new goal (member_goal_save), and
+        // its target, date and weigh-ins are kept in the profile's Goals & progress.
+        fitnessGoal: data.fitnessGoal && data.fitnessGoal !== member?.fitnessGoal ? data.fitnessGoal : undefined,
         injuries,
         idDocument: uploadedFile || undefined,
       };
@@ -373,70 +353,26 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 name="fitnessGoal"
                 control={control}
                 render={({ field }) => (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {[
-                      {
-                        value: "Weight Loss",
-                        icon: "⚖️",
-                        description: t("members.editForm.goalDesc.weightLoss"),
-                      },
-                      {
-                        value: "Muscle Gain",
-                        icon: "💪",
-                        description: t("members.editForm.goalDesc.muscleGain"),
-                      },
-                      {
-                        value: "General Fitness",
-                        icon: "🏃",
-                        description: t("members.editForm.goalDesc.general"),
-                      },
-                      {
-                        value: "Athletic Performance",
-                        icon: "🏆",
-                        description: t("members.editForm.goalDesc.athletic"),
-                      },
-                      {
-                        value: "Rehabilitation",
-                        icon: "🩺",
-                        description: t("members.editForm.goalDesc.rehab"),
-                      },
-                      {
-                        value: "Stress Relief",
-                        icon: "🧘",
-                        description: t("members.editForm.goalDesc.stress"),
-                      },
-                    ].map((goal) => (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {MEMBER_GOAL_TYPES.map((goal) => (
                       <button
-                        key={goal.value}
+                        key={goal}
                         type="button"
-                        onClick={() => field.onChange(goal.value)}
-                        className={`p-4 border-2 rounded-xl text-left transition-all ${
-                          field.value === goal.value
-                            ? "border-green-500 bg-green-50 dark:bg-green-900/20"
+                        aria-pressed={field.value === goal}
+                        onClick={() => field.onChange(goal)}
+                        className={`p-3 border-2 rounded-xl text-start text-sm font-medium transition-all text-gray-900 dark:text-white ${
+                          field.value === goal
+                            ? "border-green-600 bg-green-50 dark:bg-green-900/20"
                             : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
                         }`}
                       >
-                        <div className="flex items-center space-x-3">
-                          <span className="text-2xl">{goal.icon}</span>
-                          <div>
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {GOAL_KEYS[goal.value] ? t(`members.editForm.goalNames.${GOAL_KEYS[goal.value]}`) : goal.value}
-                            </div>
-                            <div className="text-sm text-gray-600 dark:text-gray-400">
-                              {goal.description}
-                            </div>
-                          </div>
-                        </div>
+                        {t(`memberGoals.types.${goal}`)}
                       </button>
                     ))}
                   </div>
                 )}
               />
-              {getError("fitnessGoal") && (
-                <p className="text-red-500 text-sm mt-1">
-                  {getError("fitnessGoal")}
-                </p>
-              )}
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-3">{t("memberGoals.editMemberHint")}</p>
             </motion.div>
             {/* Medical Info Section */}
             <motion.div

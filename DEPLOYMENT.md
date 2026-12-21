@@ -1587,8 +1587,7 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     not part of what a shared log shows. If Open Food Facts lacks too many
     regional products, a paid database (Nutritionix, FatSecret, Edamam) can be
     put behind an Edge Function later; keep its key in Edge Function secrets.
-  - There is no web view of a member's training log in this dashboard yet; it
-    lives in the app.
+  - On the web, the log is in the member's profile (**Goals and progress for staff**, below).
 - **Look around first.** The app's sign-in screen links to `/explore`, the same
   Discover screens without an account; asking to join sends the person to sign
   in.
@@ -1850,6 +1849,53 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     with Accept and Keep my targets (`portal_week_checkin_decide`), the disclaimer
     underneath. Without personal tracking these show read-only, and logging explains
     the subscription in MTDRB Go (no web purchase).
+- **Goals and progress for staff** (migration `20270101090000_member_goals.sql`).
+  What a business and its member are working towards, kept by the business.
+  - **Two records, never mixed.** `member_goals` and `member_measurements` belong to the
+    tenant: staff write them and the linked customer can read them. The customer's own goal,
+    profile, food and weigh-ins (`fitness_*`) stay theirs, and staff see them only while
+    `fitness_shares` holds. Nothing is copied from one to the other.
+  - **Goals** (`lose_weight`, `gain_muscle`, `maintain`, `get_stronger`, `endurance`,
+    `flexibility`, `general_fitness`, `rehab`, `sport`): one active goal per member, with a
+    start and target weight, target date, weekly sessions target and a note the customer can
+    read. Saving another type closes the old one as `replaced`; staff can mark one `achieved`
+    or `abandoned`. A target date may not need losing more than 1 kg or 1% of body weight a
+    week, or gaining more than 0.5%.
+  - **Measurements**: weight, body fat, muscle mass and waist, by hand or from an InBody
+    print-out, one row a day. Saving a day replaces it whole, so a screen must open the day
+    with the values it already has (the web does).
+  - **How a goal reads** (`progress`, worked out by the database): `reached`, `on_track`,
+    `behind`, `moving_away` or `not_enough_data`. A weight goal is on track up to 10 points
+    under the straight line to its date; a sessions goal at 75% of its weekly target over the
+    last four full weeks. A session is a day with a workout the business logged, an accepted
+    check-in or, while shared, the customer's own workout. It earns no XP, badge or streak.
+  - **Functions.** Staff (trainer tier + `members.manage`; writing also needs an active plan):
+    `member_progress`, `member_goal_save`, `member_goal_close`, `member_goal_import`,
+    `member_measurement_save`, `member_measurement_delete` and `member_goal_summary` (counts,
+    no names). The browser can only read the two tables (the list's goal filter), narrowed by
+    `member_goals_perm_sel` and `member_measurements_perm_sel`.
+  - **`member_fitness`** now also returns, only while shared, `profile` (sex, age, height,
+    activity, experience, training set-up; never the birth date or anything about pregnancy),
+    `goal`, `goal_progress`, the carbs and fat targets, and `weights` / `measurements`.
+  - **On the web**: Members -> a member's profile -> **Goals & progress** and **Training log**
+    (7 / 30 / 90 days, sessions can be added, changed and deleted), a goal filter on Members
+    (`?goal=lose_weight` opens it), a goal in Add and Edit Member, and **Members by goal** on
+    the dashboard (analytics: hidden on Starter).
+  - **Intake goals.** `metadata.primary_goals` (Add Member), `metadata.fitness_goal` (Edit
+    Member) and `metadata.goals` (CSV import) became each member's first goal and are no
+    longer read. The old form saved three sessions a week for everyone without asking, so a 3
+    was not carried over. A CSV import now sets goals from its Goals column
+    (`weight_loss;strength`; the first one known is used).
+  - **What the app should do.** On a membership's screen, call `portal_member_goals()`: one
+    entry per linked membership (`member_id`, `business`, `business_kind`, `goal` with
+    `progress`, `history`, `measurements` newest first, `week`, `weeks`). Show it read-only,
+    labelled with the business's name: start -> now -> target bar, the status in plain words,
+    sessions this week and the measurements. During set-up it can offer the business's goal as
+    a starting suggestion; the customer confirms it, and it is saved with `portal_goal_set`.
+    The app's business side can use the same staff functions, and could offer sharing to gym
+    members as it does to a trainer's clients (`portal_fitness_share` already allows it).
+  - Tests: `supabase/tests/member_goals.test.sql`, `custom_roles.test.sql`,
+    `e2e/member-goals.spec.ts`.
 - **First launch.** The app shows its welcome slides once per phone before the first
   sign-in, and a customer's first-run setup once per account. Finishing it sets
   `onboarded_at` in the account's user metadata (`supabase.auth.updateUser`); since

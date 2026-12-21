@@ -189,6 +189,8 @@ export const DEMO_MEMBERS = [
     join_date: dateOnly(-60),
     expiry_date: dateOnly(305),
     trainer_id: DEMO_TRAINERS[4].id,
+    // Connected to MTDRB Go and sharing his own log with the gym (see memberGoalsMock.ts).
+    user_id: "demo-customer-4",
     assigned_branch_id: DEMO_BRANCHES[0].id,
     created_at: d(-60),
   },
@@ -1185,6 +1187,146 @@ export const DEMO_SUBSCRIPTIONS = [
   },
 ];
 
+
+// Goals and weigh-ins the demo gym keeps for its members, and sessions its
+// coaches logged (supabase/migrations/20270101090000_member_goals.sql). Progress
+// is worked out from these by src/mocks/memberGoalsMock.ts, as the database does.
+export const DEMO_MEMBER_GOALS = [
+  {
+    id: "mg000000-0000-0000-0000-000000000001",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    goal_type: "lose_weight",
+    start_weight_kg: 78,
+    target_weight_kg: 70,
+    target_date: dateOnly(84),
+    weekly_sessions_target: 3,
+    notes: "Wedding in the spring. Keep two strength days.",
+    status: "active",
+    started_on: dateOnly(-84),
+    ended_on: null,
+    created_at: d(-84),
+    updated_at: d(-84),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000002",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[1].id,
+    goal_type: "gain_muscle",
+    start_weight_kg: 72,
+    target_weight_kg: 76,
+    target_date: dateOnly(200),
+    weekly_sessions_target: 4,
+    notes: "",
+    status: "active",
+    started_on: dateOnly(-56),
+    ended_on: null,
+    created_at: d(-56),
+    updated_at: d(-56),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000003",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[2].id,
+    goal_type: "endurance",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 3,
+    notes: "First 10 km race in March.",
+    status: "active",
+    started_on: dateOnly(-28),
+    ended_on: null,
+    created_at: d(-28),
+    updated_at: d(-28),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000004",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[3].id,
+    goal_type: "get_stronger",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 2,
+    notes: "",
+    status: "active",
+    started_on: dateOnly(-40),
+    ended_on: null,
+    created_at: d(-40),
+    updated_at: d(-40),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000005",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    goal_type: "general_fitness",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 2,
+    notes: "",
+    status: "replaced",
+    started_on: dateOnly(-180),
+    ended_on: dateOnly(-84),
+    created_at: d(-180),
+    updated_at: d(-84),
+  },
+];
+
+// Fortnightly weigh-ins: Fatima is losing about 0.4 kg a week, Mohammed gaining slowly.
+export const DEMO_MEMBER_MEASUREMENTS = [
+  ...[0, 1, 2, 3, 4, 5, 6].map((n) => ({
+    id: `mm000000-0000-0000-0000-00000000010${n}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    measured_on: dateOnly(-84 + n * 14),
+    weight_kg: Math.round((78 - n * 0.8) * 10) / 10,
+    body_fat_pct: Math.round((31 - n * 0.4) * 10) / 10,
+    muscle_mass_kg: null,
+    waist_cm: 84 - n,
+    source: n % 2 === 0 ? "inbody" : "manual",
+    note: "",
+    created_at: d(-84 + n * 14),
+  })),
+  ...[0, 1, 2, 3, 4].map((n) => ({
+    id: `mm000000-0000-0000-0000-00000000020${n}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[1].id,
+    measured_on: dateOnly(-56 + n * 14),
+    weight_kg: Math.round((72 + n * 0.2) * 10) / 10,
+    body_fat_pct: null,
+    muscle_mass_kg: Math.round((34 + n * 0.1) * 10) / 10,
+    waist_cm: null,
+    source: "inbody",
+    note: "",
+    created_at: d(-56 + n * 14),
+  })),
+];
+
+// Sessions the gym's coaches logged (fitness_workouts with tenant_id and member_id).
+export const DEMO_COACHED_WORKOUTS = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((week) =>
+  [DEMO_MEMBERS[0], DEMO_MEMBERS[3]].map((member, i) => ({
+    id: `fw000000-0000-0000-0000-0000000${i}0${String(week).padStart(2, "0")}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: member.id,
+    performed_on: dateOnly(-week * 7 - 1 - i),
+    title: i === 0 ? "Strength circuit" : "Lower body",
+    notes: "",
+    duration_min: 50,
+    sets: i === 0
+      ? [
+          { exercise: "Goblet squat", reps: 12, weight_kg: 16 },
+          { exercise: "Dumbbell row", reps: 10, weight_kg: 12 },
+        ]
+      : [
+          { exercise: "Back squat", reps: 5, weight_kg: 80 + week * 2.5 },
+          { exercise: "Romanian deadlift", reps: 8, weight_kg: 70 },
+        ],
+    created_at: d(-week * 7 - 1 - i, 18),
+  })),
+);
+
 /** All demo tables keyed by Supabase table name */
 // Requests sent from the MTDRB Go customer app (join from the marketplace;
 // renew / freeze / cancel from members who connected the app).
@@ -1245,6 +1387,9 @@ export const DEMO_TABLES: Record<string, unknown[]> = {
   branches: DEMO_BRANCHES,
   trainers: DEMO_TRAINERS,
   members: DEMO_MEMBERS,
+  member_goals: DEMO_MEMBER_GOALS,
+  member_measurements: DEMO_MEMBER_MEASUREMENTS,
+  fitness_workouts: DEMO_COACHED_WORKOUTS,
   plans: DEMO_PLANS,
   subscriptions: DEMO_SUBSCRIPTIONS,
   classes: DEMO_CLASSES,

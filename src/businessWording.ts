@@ -87,6 +87,36 @@ export const TRAINER_WORDING: Record<string, Words> = {
   "members.newMembersNoActivity": { en: "New clients with no activity", ar: "عملاء جدد بلا نشاط" },
   "members.acrossAllTrainers": { en: "Your rating", ar: "تقييمك" },
 
+  "memberGoals.noGoal": { en: "No goal set for this client yet.", ar: "لم يُحدَّد هدف لهذا العميل بعد." },
+  "memberGoals.notesHint": {
+    en: "The client can read this in MTDRB Go once their account is connected.",
+    ar: "يستطيع العميل قراءة هذا في MTDRB Go بعد ربط حسابه.",
+  },
+  "memberGoals.editMemberHint": {
+    en: "Choosing another goal starts it today. Its target, date and weigh-ins are in the client's profile, under Goals & progress.",
+    ar: "اختيار هدف آخر يبدأه اليوم. تجد الوزن المستهدف والموعد والقياسات في ملف العميل ضمن الأهداف والتقدّم.",
+  },
+  "memberGoals.summary.title": { en: "Clients by goal", ar: "العملاء حسب الهدف" },
+  "memberGoals.summary.withGoal": {
+    en: "{{count}} of {{total}} active clients have a goal",
+    ar: "العملاء النشطون الذين لديهم هدف: {{count}} من {{total}}",
+  },
+  "memberGoals.summary.members": { en: "Clients: {{count}}", ar: "العملاء: {{count}}" },
+  "memberGoals.summary.empty": {
+    en: "No goals yet. Set one from a client's profile, under Goals & progress.",
+    ar: "لا توجد أهداف بعد. حدّد هدفًا من ملف العميل ضمن الأهداف والتقدّم.",
+  },
+  "memberGoals.summary.failed": { en: "Clients by goal couldn't be loaded.", ar: "تعذّر تحميل العملاء حسب الهدف." },
+  "memberGoals.log.notLinked": {
+    en: "This client hasn't connected MTDRB Go, so only the sessions you log are here.",
+    ar: "لم يربط هذا العميل تطبيق MTDRB Go، لذلك تظهر هنا الجلسات التي تسجّلها فقط.",
+  },
+  // The app offers sharing to a trainer's clients, so only they are told how.
+  "memberGoals.log.notShared": {
+    en: "This client uses MTDRB Go but doesn't share their own log with you. They can turn sharing on in the app. Only the sessions you log are here.",
+    ar: "يستخدم هذا العميل MTDRB Go لكنه لا يشارك سجله الخاص معك. يمكنه تفعيل المشاركة في التطبيق. تظهر هنا الجلسات التي تسجّلها فقط.",
+  },
+
   "classes.smartClassManagement": { en: "Sessions", ar: "الجلسات" },
   "classes.intelligentScheduling": { en: "Your schedule and bookings.", ar: "جدولك وحجوزاتك." },
   "classes.title": { en: "Sessions", ar: "الجلسات" },

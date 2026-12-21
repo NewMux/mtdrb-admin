@@ -61,6 +61,9 @@ import { monthBoundary } from "../utils/periodBoundaries";
 import { toLocalDateString } from "../utils/analyticsRange";
 import { useGymConfig } from "../contexts/gym-config-context";
 import Can from "../components/auth/Can";
+import { saveMeasurement, saveMemberGoal } from "../api/memberGoals";
+import { describeError } from "../components/members/goalFormat";
+import { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
 
 // Raw "members" table row as returned by Supabase (select("*"))
 
@@ -106,7 +109,10 @@ const Members: React.FC = () => {
   // The top bar's search arrives as ?search=…: open the list with it.
   const [searchParams] = useSearchParams();
   const searchFromUrl = searchParams.get("search");
-  const [activeTab, setActiveTab] = React.useState(searchFromUrl ? "list" : "dashboard");
+  // The dashboard's members-by-goal tile links here with ?goal=….
+  const goalParam = searchParams.get("goal");
+  const goalFromUrl = isMemberGoalType(goalParam) ? goalParam : null;
+  const [activeTab, setActiveTab] = React.useState(searchFromUrl || goalFromUrl ? "list" : "dashboard");
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
 
@@ -123,6 +129,7 @@ const Members: React.FC = () => {
   }, [searchFromUrl]);
   const [search, setSearch] = React.useState("");
   const [selectedFilter, setSelectedFilter] = React.useState<MemberFilter>("all");
+  const [goalFilter, setGoalFilter] = React.useState<MemberGoalType | "">(goalFromUrl ?? "");
   const [loading, setLoading] = React.useState(true);
   const { tenantId } = useAuth();
   const { isTrainer } = useBusinessKind();
@@ -282,6 +289,7 @@ const Members: React.FC = () => {
       search,
       filter: selectedFilter,
       newSince: getNewSince(),
+      goal: goalFilter || null,
     })
       .then(({ rows, total }) => {
         if (cancelled) return;
@@ -304,7 +312,7 @@ const Members: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, refreshKey]);
+  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, refreshKey]);
 
   // The newest few, for the dashboard tab.
   React.useEffect(() => {
@@ -639,7 +647,6 @@ const Members: React.FC = () => {
             fitness_level: memberData.fitness_level || "Beginner",
             medical_conditions: memberData.medical_conditions || [],
             injuries: memberData.injuries || [],
-            primary_goals: memberData.primary_goals || memberData.goals || [],
             health_conditions: memberData.health_conditions || [],
             date_of_birth: memberData.date_of_birth || null,
             national_id: memberData.national_id || null,
@@ -651,7 +658,6 @@ const Members: React.FC = () => {
             height: memberData.height || null,
             consent_signed: memberData.consent_signed || false,
             previous_gym_experience: memberData.previous_gym_experience || false,
-            workout_frequency_goal: memberData.workout_frequency_goal || 3,
             preferred_workout_times: memberData.preferred_workout_times || [],
             staff_notes: memberData.staff_notes || null,
             medical_notes: memberData.medical_notes || null,
@@ -687,9 +693,33 @@ const Members: React.FC = () => {
           }
         }
 
+        // The intake goal becomes the member's first goal, starting from the weight
+        // given (also kept as the first weigh-in, so the progress chart has a start).
+        let goalError: string | null = null;
+        if (data?.id && (memberData.goal_type || memberData.weight)) {
+          try {
+            if (memberData.weight) {
+              await saveMeasurement(data.id, { day: toLocalDateString(new Date()), weightKg: memberData.weight });
+            }
+            if (memberData.goal_type) {
+              await saveMemberGoal(data.id, {
+                goalType: memberData.goal_type,
+                startWeightKg: memberData.weight ?? null,
+                targetWeightKg: WEIGHT_GOALS.includes(memberData.goal_type) ? memberData.target_weight ?? null : null,
+                targetDate: memberData.goal_target_date ?? null,
+                weeklySessionsTarget: memberData.workout_frequency_goal ?? null,
+              });
+            }
+          } catch (goalFailure) {
+            goalError = describeError(goalFailure, t);
+          }
+        }
+
         // Success - refresh members list and show toast
         setRefreshKey((prev) => prev + 1);
-        if (planError) {
+        if (goalError) {
+          showError(t("toasts.goalNotSavedTitle"), t("toasts.goalNotSaved", { message: goalError }));
+        } else if (planError) {
           showError(t("toasts.planNotAppliedTitle"), t("membershipPlans.planAddedFailed", { message: planError }));
         } else {
           showSuccess(t("common.success"), t("toasts.memberAdded", { name: `${firstName} ${lastName}`.trim() }));
@@ -730,7 +760,6 @@ const Members: React.FC = () => {
         const updatedMetadata: Record<string, Json> = {
           ...existingMetadata,
           gender: memberData.gender ?? existingMetadata.gender ?? null,
-          fitness_goal: memberData.fitnessGoal ?? existingMetadata.fitness_goal ?? null,
           injuries: (memberData.injuries as Json | undefined) ?? existingMetadata.injuries ?? null,
           staff_notes: memberData.staffNotes ?? existingMetadata.staff_notes ?? null,
           age: memberData.age ?? existingMetadata.age ?? null,
@@ -751,8 +780,19 @@ const Members: React.FC = () => {
 
         if (error) throw error;
 
+        // A goal picked here starts a new goal; its details live in the profile.
+        let goalError: string | null = null;
+        if (isMemberGoalType(memberData.fitnessGoal)) {
+          try {
+            await saveMemberGoal(memberId, { goalType: memberData.fitnessGoal });
+          } catch (goalFailure) {
+            goalError = describeError(goalFailure, t);
+          }
+        }
+
         setRefreshKey((prev) => prev + 1);
-        showSuccess(t("common.success"), t("toasts.memberUpdated"));
+        if (goalError) showError(t("toasts.goalNotSavedTitle"), t("toasts.goalNotSaved", { message: goalError }));
+        else showSuccess(t("common.success"), t("toasts.memberUpdated"));
         handleEditMemberSuccess();
       } catch (error: unknown) {
         console.error("Failed to update member:", error);
@@ -899,7 +939,7 @@ const Members: React.FC = () => {
         return (
           <div className="space-y-6">
             <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-              <div className="flex items-center justify-between gap-4 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div className="text-start">
                   <h2 className="text-base font-semibold text-gray-900 dark:text-white">
                     {t("members.memberManagement")}
@@ -908,7 +948,7 @@ const Members: React.FC = () => {
                     {t("members.manageAllMembers")}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Can permission="members.manage">
                     <button
                       onClick={() => openImportMembersModal()}
@@ -1000,7 +1040,7 @@ const Members: React.FC = () => {
           </div>
 
           {/* Filters */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label={t("common.filter")}
               value={selectedFilter}
@@ -1014,6 +1054,27 @@ const Members: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            <Can permission="members.manage">
+              <select
+                aria-label={t("memberGoals.filterLabel")}
+                value={goalFilter}
+                onChange={(e) => {
+                  setGoalFilter(isMemberGoalType(e.target.value) ? e.target.value : "");
+                  setCurrentPage(1);
+                  setActiveTab("list");
+                }}
+                className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                dir={isRTL ? "rtl" : "ltr"}
+              >
+                <option value="">{t("memberGoals.filterAll")}</option>
+                {MEMBER_GOAL_TYPES.map((goal) => (
+                  <option key={goal} value={goal}>
+                    {t(`memberGoals.types.${goal}`)}
+                  </option>
+                ))}
+              </select>
+            </Can>
 
             <button
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}

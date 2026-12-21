@@ -10,6 +10,8 @@ import { SmartDashboardOverview } from "./SmartDashboardOverview";
 import { LiveKPITracker } from "./LiveKPITracker";
 import MemberEngagement from "./MemberEngagement";
 import BusinessOverview from "./BusinessOverview";
+import MembersByGoal from "./MembersByGoal";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 import { SetTargetsModal } from "./SetTargetsModal";
 import { StatStrip } from "../ui/StatStrip";
 import { supabase } from "../../supabaseClient";
@@ -73,6 +75,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   const { tenantId } = useAuth();
   const { t } = useTranslation();
+  const { canUseAnalytics } = useSubscription();
   const [showTargetsModal, setShowTargetsModal] = useState(false);
   const [savedTargets, setSavedTargets] = useState<DashboardTargets | null>(null);
   const [currency, setCurrency] = useState(gymConfig.currency);
@@ -383,6 +386,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <SmartDashboardOverview refreshKey={refreshKey} />
         <BusinessOverview />
         <LiveKPITracker />
+        {/* Members by goal is analytics: Pro and above. */}
+        {canUseAnalytics && <MembersByGoal refreshKey={refreshKey} />}
         <MemberEngagement />
       </div>
 
