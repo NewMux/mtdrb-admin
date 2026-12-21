@@ -229,6 +229,15 @@ trainers, customer app and marketplace"). When touching it:
   reset each season; lifetime XP, badges and records never do). A
   challenge leaderboard shows only the opted-in count, and a name only when
   `show_name` is on, for admins too; never return the log behind it.
+- Goals and targets (`fitness_profiles`, `fitness_goals`, `fitness_goal_history`;
+  `DEPLOYMENT.md` "Fitness profile, goals and targets"): `auto` targets are worked out
+  only by `fitness_targets()` in the database, with its safe limits (1200 / 1500 kcal
+  floors, at most 1 kg and 1% of body weight a week, a deficit of at most 25% of TDEE,
+  maintenance only under 18 or when pregnant or nursing, no weight loss under BMI 18.5);
+  keep those limits, and the refusals in `manual` mode too. Previews write nothing.
+  The profile and goal are set-up, so they stay outside the tracking gate, and they never
+  earn XP, a badge or a streak. Wherever targets are shown, the apps show the
+  not-medical-advice disclaimer.
 - Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
   `portal_meal_*`): the database works an entry's totals out from its ingredients, so
   never accept totals from the app for an ingredient entry. The ingredient memory

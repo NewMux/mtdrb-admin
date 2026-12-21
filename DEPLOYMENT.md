@@ -1543,8 +1543,9 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   sets of reps × kg, with an exercise's history and best set. A trainer logs the
   sets of a session from the client's profile (**Training log**); the customer
   sees those read-only, labelled with the business's name.
-  - The five tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
-    `fitness_goals`, `fitness_shares`) have **no browser privileges at all**.
+  - The tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
+    `fitness_goals`, `fitness_shares`, and later `fitness_profiles` and
+    `fitness_goal_history`) have **no browser privileges at all**.
     Customers reach their own log only through the `portal_fitness_*`,
     `portal_food_*`, `portal_workout_*` and `portal_exercise_history` functions
     (which read `auth.uid()`), and staff through `member_fitness`,
@@ -1668,11 +1669,100 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   person's own past ingredients only. The app also ships a short list of common foods with
   typical values (`mtdrb-go/lib/food-staples.ts`), which the person can change; nothing
   they type goes into a shared list. The table is closed; the functions are signed-in only.
+- **Fitness profile, goals and targets** (migration `20261229090000_fitness_profile_and_goals.sql`).
+  A customer's set-up now lives in the database, so targets are worked out from who
+  they are and what they want instead of typed in.
+  - **Profile** (`fitness_profiles`, one row per account): sex (`female` / `male`),
+    birth date (13 to 100 years old), height (100-250 cm), the weight given at set-up
+    (30-300 kg), activity level (`sedentary`, `light`, `moderate`, `active`,
+    `very_active`), experience (`beginner`, `intermediate`, `advanced`), training days a
+    week (1-7), session length (15-180 min), equipment (any of `full_gym`, `dumbbells`,
+    `barbell`, `machines`, `bands`, `bodyweight`), where they train (`gym`, `home`,
+    `outdoors`, `mixed`), units (`metric` / `imperial`: display only, everything is
+    stored metric) and pregnant or nursing (kept only for women). Every field may be
+    left empty. `portal_fitness_profile()` returns `{ onboarded, profile (with age),
+    latest_weight_kg, missing, goal, targets }`: `missing` lists what targets still
+    need (sex, birth_date, height_cm, weight_kg, activity_level) and `targets` is the
+    calculator's breakdown for the current goal. `portal_fitness_profile_save(...)`
+    replaces the whole profile (a left-out field is cleared) and returns the same
+    object. Its first save is the end of onboarding: it sets `onboarded_at` on the
+    profile and, if the account's user metadata has none, there too, so a person who
+    set up on one device or on the web is not asked again by older app builds.
+  - **Goals** (on `fitness_goals`): `goal_type` is `lose_weight`, `gain_muscle`,
+    `maintain`, `recomp`, `get_stronger`, `endurance` or `general_fitness`, with a
+    target weight and weekly pace for losing or gaining, the start weight and date,
+    calorie / protein / carbs / fat / water / steps targets and `targets_mode`:
+    `auto` (worked out here) or `manual` (the person's own numbers). A new goal type
+    or target weight starts the goal again from today's weight; a new pace or new
+    numbers keep its start. `portal_goal_preview(goal, target, pace, [profile values])`
+    shows what a goal would give and writes nothing (profile values passed to it are
+    used instead of the saved ones, so onboarding can show "Your plan" before
+    saving); it returns the breakdown below plus `complete`, `missing` and
+    `projected_date`. `portal_goal_set(goal, target, pace, mode, [calories, protein,
+    carbs, fat], water, steps)` saves it and returns `portal_fitness_profile()`.
+    `portal_fitness_goal_set` (typing a calorie / protein target, as before) still
+    works and makes the targets `manual`; `portal_weekly_goal_set` is unchanged.
+    Every change adds a version to `fitness_goal_history` (`portal_goal_history()`,
+    newest first; `end_reason` is `changed`, or `recomputed` when `auto` targets
+    followed a new profile or weight). `auto` targets are worked out again whenever
+    the profile is saved, and `fitness_goal_refresh(user, weight, false)` does it
+    for a weigh-in that moves more than 1 kg (for the weight log to call).
+  - **The calculator** (`fitness_targets`, internal and pure). BMR is Mifflin-St Jeor
+    (10 × kg + 6.25 × cm - 5 × age, + 5 for men, - 161 for women); TDEE is BMR × 1.2 /
+    1.375 / 1.55 / 1.725 / 1.9 by activity. Losing: 7,700 kcal per kg, 0.5 kg a week
+    by default, at most 1 kg and 1% of body weight a week, a deficit of at most 25% of
+    TDEE, and never under 1,200 kcal (women) / 1,500 kcal (men), or under TDEE when
+    that is lower. Gaining muscle: 0.25% to 0.5% of body weight a week (0.25% by
+    default), a surplus of at most 500 kcal. Recomposition: TDEE - 10%, same floor.
+    Other goals: TDEE. Protein per kg: 2.0 losing, 2.2 recomposition, 1.8 gaining and
+    strength, 1.6 maintaining and general fitness, 1.4 endurance; over BMI 30, per kg
+    of the target weight (or the weight at BMI 25). Fat: the larger of 0.8 g per kg
+    and 20% of calories; carbs the rest; water 35 ml per kg. Calories are rounded to
+    10 kcal. Under 18, or pregnant or nursing: maintenance calories whatever the goal
+    (`maintenance_only`, `maintenance_reason` `under_18` / `pregnant_or_nursing`).
+    Refused (`allowed: false` in the preview, an error from `portal_goal_set`, even
+    in `manual` mode): losing weight under BMI 18.5 (`underweight`), a loss target
+    under BMI 18.5 (`target_below_healthy_bmi`), and a target on the wrong side of
+    today's weight (`target_not_below` / `target_not_above`). The breakdown also has
+    `bmi`, `bmr`, `activity_factor`, `tdee`, `adjustment`, `requested_rate_kg`,
+    `weekly_rate_kg` (what the targets deliver), `rate_capped`, `deficit_capped`,
+    `surplus_capped`, `floor_applied`, `protein_per_kg`, `protein_basis_kg` and
+    `weeks_to_target`, so the apps can explain every number in plain words.
+  - **Health disclaimer.** Wherever targets are shown or set (onboarding's "Your
+    plan", the goal editor), the apps show, translated: "These targets are estimates
+    from general formulas, not medical advice. Talk to a doctor or dietitian before
+    changing how you eat, especially if you are pregnant or nursing, under 18, or have
+    a health condition." (App Store guideline 1.4.1.)
+  - **Macros over time.** `portal_fitness_range` days now carry `carbs_g` and `fat_g`,
+    and it returns the protein, carbs and fat targets with the calorie one;
+    `portal_fitness_day` adds the carbs, fat and water targets and the goal type.
+    `portal_fitness_weeks(from, to)` gives Monday-to-Sunday weeks (up to 53) with the
+    average calories and macros over the days with food logged (an empty day is not
+    a day of eating nothing), and the week's workouts, sets and calories burned, for
+    trend screens past the 93-day day view. `member_fitness` adds the carbs and fat
+    targets, still only while the log is shared.
+  - Rules: set-up is free (none of these tables has the tracking gate), nothing here
+    earns XP, a badge or a streak (no reward for a deficit, a lower target or weight
+    lost), the tables are closed and reached only through these `portal_*` functions,
+    staff see none of it beyond `member_fitness`, and the stored values are English
+    (the apps translate labels). Tests: `supabase/tests/fitness_profile_goals.test.sql`.
+  - **What the app should do.** First run: welcome, then about you (sex, birth date,
+    height, weight, units), activity level, goal (cards for the seven goals), target
+    and pace for losing or gaining (offer the range the preview allows; show
+    `maintenance_reason` and a refusal `reason` as friendly explanations), training
+    (experience, days, session length, equipment, location), then "Your plan" from
+    `portal_goal_preview` (calories, protein / carbs / fat, BMR and TDEE in plain
+    words, the disclaimer), and save with `portal_fitness_profile_save` then
+    `portal_goal_set`. Every step can be skipped; without the profile's basics the
+    goal is saved with `p_mode => 'manual'` and no numbers. Today's screen shows
+    every target from `portal_fitness_day`; the goal and profile can be edited any
+    time from Account (`portal_fitness_profile`, `portal_goal_history`).
 - **First launch.** The app shows its welcome slides once per phone before the first
-  sign-in, and a customer's first-run setup (name if missing, weekly workout goal, food
-  targets, connect a gym or coach) once per account. Finishing it sets `onboarded_at` in
-  the account's user metadata (`supabase.auth.updateUser`), so nothing new is stored in a
-  table and a second phone skips it.
+  sign-in, and a customer's first-run setup once per account. Finishing it sets
+  `onboarded_at` in the account's user metadata (`supabase.auth.updateUser`); since
+  `20261229090000_fitness_profile_and_goals.sql` the set-up is the fitness profile and
+  goal above, and `portal_fitness_profile_save` sets that metadata itself, so a second
+  phone or the web skips it.
 - **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
   the six Gulf countries: a new trainer business, a listing and Discover offer only
   Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows
