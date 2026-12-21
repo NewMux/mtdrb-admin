@@ -319,6 +319,23 @@ SELECT test.ok((SELECT h ->> 'end_reason' FROM jsonb_array_elements(public.porta
                'the goal history says the check-in changed it');
 SELECT test.expect_err($q$SELECT public.portal_week_checkin_decide(test.ws(), false)$q$, '22023', 'already answered', 'a week is answered once');
 SELECT test.ok((public.portal_week_summary(test.ws()) -> 'checkin' ->> 'current_calories')::integer = 2500, 'the answer keeps what the target was');
+-- From 'auto' targets, the week before: the water target worked out from the
+-- weight keeps following it, while one the person chose stays.
+SELECT public.portal_goal_set('lose_weight', 80, 0.5);
+SELECT test.ok((public.portal_fitness_profile() -> 'goal' ->> 'water_target_ml') IS NOT NULL
+           AND public.portal_fitness_profile() -> 'goal' ->> 'targets_mode' = 'auto', 'auto targets carry a worked-out water target');
+SELECT public.portal_week_checkin_decide(test.ws() - 7, true);
+SELECT test.ok(public.portal_fitness_profile() -> 'goal' ->> 'targets_mode' = 'manual'
+           AND public.portal_fitness_profile() -> 'goal' ->> 'water_target_ml' IS NULL
+           AND (public.portal_fitness_day(current_date) ->> 'water_target_ml')::integer
+               = least(6000, greatest(1000, round(35 * (public.portal_fitness_profile() -> 'profile' ->> 'weight_kg')::numeric / 50) * 50)),
+               'accepting a check-in leaves the water target following the weight');
+RESET ROLE;
+DELETE FROM public.fitness_checkin_weeks WHERE user_id = '00000000-0000-0000-0000-0000000000c1' AND week_start = test.ws() - 7;
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT public.portal_goal_set('lose_weight', 80, 0.5, 'auto', p_water_target_ml => 3300);
+SELECT public.portal_week_checkin_decide(test.ws() - 7, true);
+SELECT test.ok((public.portal_fitness_profile() -> 'goal' ->> 'water_target_ml')::integer = 3300, 'but a water target the person chose stays');
 
 -- Declining keeps the targets (c3 with a week of data).
 RESET ROLE;
