@@ -84,6 +84,7 @@ interface NewMemberPayload {
   join_date: string;
   expiry_date: string | null;
   trainer_id: string | null;
+  reminders_ok?: boolean;
   metadata: Record<string, unknown>;
 }
 
@@ -766,6 +767,7 @@ const Members: React.FC = () => {
             memberData.assigned_trainer_id ||
             memberData.trainer_id ||
             (isTrainer ? await ownerTrainerId(tenantId) : null),
+          reminders_ok: memberData.reminders_ok ?? true,
           metadata: {
             gender: memberData.gender || "Other",
             fitness_level: memberData.fitness_level || "Beginner",
@@ -890,6 +892,8 @@ const Members: React.FC = () => {
           gender: memberData.gender ?? existingMetadata.gender ?? null,
           injuries: (memberData.injuries as Json | undefined) ?? existingMetadata.injuries ?? null,
           address: memberData.address ?? existingMetadata.address ?? null,
+          date_of_birth: memberData.date_of_birth !== undefined ? memberData.date_of_birth : existingMetadata.date_of_birth ?? null,
+          language: memberData.language ?? existingMetadata.language ?? "English",
           staff_notes: memberData.staffNotes ?? existingMetadata.staff_notes ?? null,
           age: memberData.age ?? existingMetadata.age ?? null,
         };
@@ -900,6 +904,7 @@ const Members: React.FC = () => {
           email: memberData.email || undefined,
           phone: memberData.phone || undefined,
           metadata: updatedMetadata,
+          ...(memberData.reminders_ok === undefined ? {} : { reminders_ok: memberData.reminders_ok }),
         };
 
         const { error } = await supabase

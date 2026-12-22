@@ -173,6 +173,23 @@ function/table near them:
 - One login belongs to one gym (the app opens the oldest membership), so invites
   refuse an email that already has an account.
 
+## Automations and follow-ups
+
+`DEPLOYMENT.md`, "Automations and follow-ups". When touching them:
+
+- `automation_rules` and `automation_deliveries` are written only by their functions. The
+  unique key on `automation_deliveries` (business, kind, member, period) is what stops anyone
+  being told twice: never delete a row to send again, and never send outside it.
+- Everything that reaches a member automatically respects `members.reminders_ok`, and only the
+  member can undo their own "no" (`members_reminders_guard`). These are service messages: no
+  offers in the default texts.
+- A new kind needs a start and an end in `automation_due()`, words in both languages in
+  `automation_kinds()`, the same in `src/mocks/automationsMock.ts` and `AUTOMATION_KINDS`, and a
+  case in `supabase/tests/automations.test.sql`. Use the date of birth staff keep on the member,
+  never the customer's own profile or log.
+- The `member-automations` function only sends what `member_automations_claim()` gives it, with
+  the row's id as Resend's idempotency key, and answers with counts only.
+
 ## Time zones
 
 A business or customer with no time zone, or one that does not exist, is on `Asia/Riyadh`

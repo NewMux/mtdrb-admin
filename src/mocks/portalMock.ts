@@ -58,6 +58,9 @@ interface DemoState {
   waiting: string[];
   /** Late cancellations made in the demo. */
   strikes: number;
+  /** Whether the gym may send reminders, and whether its message was read. */
+  reminders?: boolean;
+  inboxRead?: boolean;
   requests: Row[];
 }
 
@@ -676,6 +679,24 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         community: { communities: [] },
       };
     }
+    case "portal_inbox":
+      return {
+        unread: state.connected && !state.inboxRead ? 1 : 0,
+        messages: state.connected
+          ? [{
+              id: "demo-message", kind: "welcome", member_id: MEMBER_ID, business: GYM, language: "en", title: "Welcome",
+              body: `Welcome to ${GYM}! We're glad you joined. Ask us anything, any time.`,
+              at: `${addDays(today(), -2)}T09:00:00Z`, read: state.inboxRead === true,
+            }]
+          : [],
+        reminders: state.connected ? [{ member_id: MEMBER_ID, business: GYM, on: state.reminders !== false }] : [],
+      };
+    case "portal_inbox_read":
+      state.inboxRead = true;
+      return null;
+    case "portal_reminders_set":
+      state.reminders = a.p_on === true;
+      return null;
     case "portal_member_goals":
       return state.connected
         ? [{ member_id: MEMBER_ID, business: GYM, business_kind: "gym", goal: { goal_type: "get_stronger", weekly_sessions_target: 3, target_weight_kg: null, target_date: null, progress: { status: "on_track" } } }]

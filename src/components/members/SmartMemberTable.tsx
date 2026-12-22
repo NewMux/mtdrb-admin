@@ -27,6 +27,7 @@ import { usePermissions } from "../../hooks/usePermissions";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import type { MemberActivity } from "../../api/memberActivity";
+import { whatsAppLink } from "../../utils/whatsappLink";
 import { whatsAppTemplate, type WhatsAppTemplate } from "./whatsAppTemplate";
 import RiskTags from "./RiskTags";
 
@@ -102,8 +103,7 @@ export const WhatsAppButton: React.FC<{
       toast.error(i18n.t("toasts.noExpiry", { name: member.name }));
       return;
     }
-    const digitsOnly = (member.phone || "").replace(/[^\d]/g, "");
-    if (!digitsOnly) {
+    if (!whatsAppLink(member.phone, "")) {
       toast.error(i18n.t("toasts.noPhone", { name: member.name }));
       return;
     }
@@ -118,7 +118,7 @@ export const WhatsAppButton: React.FC<{
           ? t("members.whatsapp.expiry", { name: member.name, gym, count: daysLeft })
           : t("members.whatsapp.expiryToday", { name: member.name, gym })
         : t(`members.whatsapp.${template}`, { name: member.name, gym });
-    window.open(`https://wa.me/${digitsOnly}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    window.open(whatsAppLink(member.phone, message) ?? undefined, "_blank", "noopener,noreferrer");
   };
 
   const label = t(`members.whatsapp.buttons.${template}`);

@@ -11,6 +11,7 @@ import { bookingRuleLines } from "../../utils/bookingRuleLines";
 import { formatMoney } from "../../utils/formatMoney";
 import { MEMBER_GOAL_TYPES } from "../../utils/memberGoalTypes";
 import Loadable from "../../components/portal/Loadable";
+import MessagesCard from "../../components/portal/MessagesCard";
 import { Card } from "../../components/portal/cards";
 import { useBodyFormat, usePortal, usePortalError } from "../../components/portal/portalContext";
 import { inputClass, labelClass, linkButton, mutedClass, noteClass, primaryButton, secondaryButton } from "../../components/portal/styles";
@@ -63,6 +64,8 @@ export default function Memberships() {
                 shared={sharing.data === null ? null : sharing.data.includes(m.memberId)}
               />
             ))}
+
+            {o.memberships.length > 0 && <MessagesCard time={format.time} />}
 
             {o.memberships.length > 0 && (
               <Card title={t("portal.bookings.title")}>

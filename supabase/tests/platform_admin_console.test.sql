@@ -280,7 +280,9 @@ DECLARE
     'platform_list_communities', 'platform_delete_community', 'platform_list_listings', 'platform_hide_listing',
     'platform_show_listing', 'platform_list_announcements', 'platform_save_announcement', 'platform_end_announcement',
     'platform_business_settings', 'platform_update_business', 'platform_confirm_email', 'platform_record_sign_in_email',
-    'platform_list_owners'
+    'platform_list_owners',
+    -- 20270115090000_automations_and_follow_ups.sql
+    'platform_reminders_summary'
   ];
   seen integer := 0;
 BEGIN

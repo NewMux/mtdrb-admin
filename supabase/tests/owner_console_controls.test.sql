@@ -143,6 +143,7 @@ BEGIN
   FOREACH who IN ARRAY ARRAY['00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1']::uuid[] LOOP
     FOREACH c IN ARRAY ARRAY[
       $q$SELECT public.platform_list_switches()$q$,
+      $q$SELECT public.platform_reminders_summary()$q$,
       $q$SELECT public.platform_set_switch('communities', false, 'because')$q$,
       $q$SELECT public.platform_list_reports()$q$,
       $q$SELECT public.platform_resolve_report('eeeeeeee-0000-0000-0000-000000000001', 'remove_post', 'because')$q$,
@@ -238,8 +239,9 @@ SELECT test.ok(public.marketplace_is_listed('aaaaaaaa-0000-0000-0000-00000000000
 -- 5. Switches
 -- --------------------------------------------------------------------------
 SELECT test.become_anon();
-SELECT test.ok(public.app_switches() = '{"gym_signups": true, "trainer_signups": true, "marketplace": true, "communities": true, "ai_connector": true}'::jsonb, 'everything starts on, and says nothing else');
+SELECT test.ok(public.app_switches() = '{"gym_signups": true, "trainer_signups": true, "marketplace": true, "communities": true, "ai_connector": true, "reminders": true}'::jsonb, 'everything starts on, and says nothing else');
 SELECT test.owner();
+SELECT test.ok(public.platform_reminders_summary() @> '{"email_ready": false, "businesses": 0, "emailed_7d": 0, "waiting_email": 0}', 'reminders: counts, and that email is not set up');
 SELECT test.expect_err($$SELECT public.platform_set_switch('everything', false, 'because')$$, '22023', NULL, 'an unknown switch is refused');
 SELECT public.platform_set_switch('marketplace', false, 'Checking listings');
 SELECT public.platform_set_switch('communities', false, 'Cleaning up');

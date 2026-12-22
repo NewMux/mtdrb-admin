@@ -431,6 +431,9 @@ select p.oid::regprocedure,
        has_function_privilege('authenticated', p.oid, 'execute') as authenticated
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname = 'public' and p.proname = 'platform_list_tenants';
+
+-- within 15 minutes: member-automations has reported in, and says whether it can send email
+select email_ready, seen_at, built_at from public.automation_status;
 ```
 
 Manual pass as the owner: the Overview shows the *App Store*, *MTDRB Go customers*
@@ -490,8 +493,8 @@ select has_function_privilege('authenticated', 'public.platform_today_items()', 
        has_function_privilege('authenticated', 'public.platform_record_billing_event(jsonb)', 'execute') as record_event,
        has_table_privilege('authenticated', 'public.platform_billing_events', 'select')                as events_select;
 
--- both schedules exist (needs pg_cron and pg_net enabled)
-select jobname, schedule from cron.job where jobname in ('platform-daily-snapshot', 'platform-alerts', 'prune-rate-limits');
+-- these schedules exist (needs pg_cron and pg_net enabled)
+select jobname, schedule from cron.job where jobname in ('platform-daily-snapshot', 'platform-alerts', 'prune-rate-limits', 'member-automations');
 
 -- the alert job calls THIS project: expect its own ref in the address (no row = the job does nothing)
 select decrypted_secret as alerts_address from vault.decrypted_secrets where name = 'platform_alerts_url';

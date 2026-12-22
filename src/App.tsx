@@ -30,6 +30,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const SharedPage = lazy(() => import("./pages/SharedPage"));
 const Legal = lazy(() => import("./pages/Legal"));
+const Reminders = lazy(() => import("./pages/Reminders"));
 const Support = lazy(() => import("./pages/Support"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -44,6 +45,7 @@ const Billing = lazy(() => import("./pages/Billing"));
 const POS = lazy(() => import("./pages/POS"));
 const Plans = lazy(() => import("./pages/Plans"));
 const Tasks = lazy(() => import("./pages/Tasks"));
+const FollowUps = lazy(() => import("./pages/FollowUps"));
 const Branches = lazy(() => import("./pages/Branches"));
 const Insights = lazy(() => import("./pages/Insights"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -181,6 +183,8 @@ const App = () => {
                       <Route path="/support" element={<Support />} />
                       {/* A page a trainer sent to a client: no sign-in. */}
                       <Route path="/s/:token" element={<SharedPage />} />
+                      {/* The "stop these reminders" link in a business's emails: works signed out. */}
+                      <Route path="/reminders" element={<Reminders />} />
                       <Route path="/oauth/consent" element={<OAuthConsent />} />
 
                       {/* Customers (no staff membership). Outside AuthSetup on purpose: that is what sets up a business. */}
@@ -342,6 +346,15 @@ const App = () => {
                               <Plans />
                             </PermissionGuard>
                           } 
+                        />
+                        {/* Follow-ups - employee or higher who manage members */}
+                        <Route
+                          path="follow-ups"
+                          element={
+                            <PermissionGuard requiredRole="employee" requiredPermission="members.manage" fallbackPath="/dashboard">
+                              <FollowUps />
+                            </PermissionGuard>
+                          }
                         />
                         {/* Tasks - requires trainer or higher */}
                         <Route 

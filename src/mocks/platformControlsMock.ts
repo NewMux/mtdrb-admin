@@ -39,7 +39,7 @@ const ok = (data: unknown): MockResult => ({ data, error: null });
 
 /** sessionStorage key: { off: SwitchKey[], changed: SwitchKey[], announcements: MockAnnouncement[] } */
 export const DEMO_CONTROLS_KEY = "mtdrb.demoControls";
-const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector"];
+const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector", "reminders"];
 
 interface MockAnnouncement {
   id: string;
@@ -356,6 +356,9 @@ export function mockPlatformControls(name: string, args: Record<string, unknown>
         })),
       );
     }
+
+    case "platform_reminders_summary":
+      return ok({ email_ready: true, seen_at: back(6 * MIN), businesses: 7, emailed_7d: 184, in_app_7d: 61, by_hand_7d: 23, waiting_email: 4, failed_7d: 2 });
 
     case "platform_set_switch": {
       const bad = badReason(args);

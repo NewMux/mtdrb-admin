@@ -57,6 +57,32 @@ export const TRAINER_WORDING: Record<string, Words> = {
   "setupChecklist.items.class.title": { en: "Schedule a session", ar: "جدول جلسة" },
   "setupChecklist.items.class.hint": { en: "Put your sessions in so clients can book.", ar: "أضف جلساتك حتى يتمكن العملاء من الحجز." },
 
+  "automations.consent": {
+    en: "These are service messages, not adverts, so please don't put offers in them. Clients can turn them off, and you can do it for them on their record.",
+    ar: "هذه رسائل خدمة لا إعلانات، فنرجو ألا تضع فيها عروضًا. يستطيع العملاء إيقافها، وتستطيع إيقافها لهم من سجلهم.",
+  },
+  "automations.optedOut_one": { en: "{{count}} client has turned them off.", ar: "أوقفها عميل واحد." },
+  "automations.optedOut_other": { en: "{{count}} clients have turned them off.", ar: "أوقفها {{count}} عميل." },
+  "automations.optedOut_two": { ar: "أوقفها عميلان." },
+  "automations.optedOut_few": { ar: "أوقفها {{count}} عملاء." },
+  "automations.optedOut_many": { ar: "أوقفها {{count}} عميلًا." },
+  "automations.fields.class": { en: "session name", ar: "اسم الجلسة" },
+  "automations.kinds.renewal.title": { en: "Package ending soon", ar: "قرب انتهاء الباقة" },
+  "automations.kinds.expired.title": { en: "Package ended", ar: "انتهاء الباقة" },
+  "automations.kinds.birthday.hint": { en: "To current clients with a date of birth on their record.", ar: "للعملاء الحاليين المسجّل تاريخ ميلادهم." },
+  "automations.kinds.inactive.hint": {
+    en: "Once for each time they stay away. Not to anyone frozen or with a session booked.",
+    ar: "مرة واحدة لكل غياب. لا تذهب لمن جمّد باقته أو حجز جلسة.",
+  },
+  "automations.kinds.inactive.days": { en: "Days since their last session", ar: "عدد الأيام منذ آخر جلسة" },
+  "automations.kinds.welcome.hint": { en: "To new clients. Not to people you import.", ar: "للعملاء الجدد. لا تذهب لمن تستوردهم." },
+  "automations.kinds.class_reminder.title": { en: "Session reminder", ar: "تذكير بالجلسة" },
+  "automations.kinds.class_reminder.days": { en: "Days before the session", ar: "عدد الأيام قبل الجلسة" },
+  "members.reminders.hint": {
+    en: "About their package, payments and sessions. Turn it off if they ask you to.",
+    ar: "عن باقته ومدفوعاته وجلساته. أوقفها إذا طلب ذلك.",
+  },
+
   "tour.steps.members.title": { en: "Clients", ar: "العملاء" },
   "tour.steps.members.body": {
     en: "Everyone you train: their package, goals, payments and app access.",

@@ -35,6 +35,11 @@ export const SWITCHES: SwitchInfo[] = [
     label: "ChatGPT and Claude",
     whenOff: "Connected AI apps get no data and can log nothing. People’s connections are kept.",
   },
+  {
+    key: "reminders",
+    label: "Automatic reminders",
+    whenOff: "No new reminders go out for any business, by email, in the app or onto a Follow-ups list. Their settings are kept.",
+  },
 ];
 
 export function switchLabel(key: string | undefined): string {

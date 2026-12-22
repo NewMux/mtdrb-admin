@@ -102,3 +102,9 @@ verify_jwt = false
 # no session, so verify_jwt is off. The 64-character token in the address is the
 # key; the database keeps only its hash (calendar_feeds).
 verify_jwt = false
+
+[functions.member-automations]
+# Sends the emails of a business's automations. Called by the database every 15 minutes
+# like platform-alerts above, with the same x-cron-secret (PLATFORM_ALERTS_CRON_SECRET,
+# compared in constant time; 503 while it isn't set) and no user session.
+verify_jwt = false

@@ -513,7 +513,7 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 
 ### Tax and currency tab
 
-What new invoices and sales are worked out with (tax, whether prices include it, registration number, currency), read-only, with a link to Settings, where admins change it. There is no automatic invoicing or payment reminder.
+What new invoices and sales are worked out with (tax, whether prices include it, registration number, currency), read-only, with a link to Settings, where admins change it. There is no automatic invoicing; reminders about unpaid invoices are in Settings → Automations (section 18).
 
 ### Additional billing components
 
@@ -773,6 +773,14 @@ Settings lists English, Arabic, Spanish, French as **gym preference** options. O
 ---
 
 ## 18. Automation, Realtime & AI
+
+### Automations (Settings → Automations, admins)
+
+Messages sent when their moment comes, once for each occasion, all off until turned on: membership ending soon, membership ended, unpaid invoice, birthday, not been for a while, welcome and class reminder. For each: the number of days, the English and Arabic message (sent in the member's language) with an example, and how it goes: email, the MTDRB Go inbox, or the Follow-ups list. Members can turn reminders off (the link in an email, My account → Memberships, or by asking staff).
+
+### Follow-ups (`/dashboard/follow-ups`, staff who manage members)
+
+The messages nothing else could deliver, written and ready: **Send on WhatsApp**, **Already told them**, **Not needed**, each with Put back. Someone who paid, renewed or came back drops off by themselves. The last 30 days are kept beside it, however they were sent.
 
 ### Realtime service (`realtimeService.ts`)
 

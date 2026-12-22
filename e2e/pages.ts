@@ -14,11 +14,13 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard/insights", name: "Insights" },
   { path: "/dashboard/plans", name: "Plans" },
   { path: "/dashboard/tasks", name: "Tasks" },
+  { path: "/dashboard/follow-ups", name: "Follow-ups" },
   { path: "/dashboard/branches", name: "Branches" },
   { path: "/dashboard/settings", name: "Settings" },
   { path: "/dashboard/settings?tab=business", name: "Settings: business" },
   { path: "/dashboard/settings?tab=team", name: "Settings: team" },
   { path: "/dashboard/settings?tab=marketplace", name: "Settings: marketplace" },
+  { path: "/dashboard/settings?tab=automations", name: "Settings: automations" },
   { path: "/superadmin", name: "Owner console: dashboard" },
   { path: "/superadmin/needs-you", name: "Owner console: needs you" },
   { path: "/superadmin/money", name: "Owner console: money" },
@@ -55,6 +57,7 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/s/demo-month-ar", name: "Shared month (Arabic)" },
   { path: "/s/demo-invoice", name: "Shared invoice" },
   { path: "/s/closed", name: "Shared page that is closed" },
+  { path: "/reminders?m=00000000-0000-4000-8000-00000000a001", name: "Stop reminders" },
   // The demo user is a gym admin, so this shows the "use a personal account" refusal.
   { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
 ];

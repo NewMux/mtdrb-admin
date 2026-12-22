@@ -83,6 +83,8 @@ export function importedMemberRow(
     join_date: today,
     ...(coachId ? { trainer_id: coachId } : {}),
     metadata: {
+      // They did not just join: the welcome message is not for them.
+      imported: true,
       gender: member.gender || "other",
       address: member.address || "",
       emergency_contact: member.emergency_contact || "",

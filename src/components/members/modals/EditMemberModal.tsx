@@ -26,6 +26,9 @@ type EditMemberForm = {
   injuries?: string;
   staffNotes?: string;
   address?: string;
+  dateOfBirth?: string;
+  language: "English" | "Arabic";
+  remindersOk: boolean;
 };
 
 // The messages are translation keys: the schema is made once, the language can change.
@@ -42,6 +45,9 @@ const schema = z.object({
   injuries: z.string().optional(),
   staffNotes: z.string().optional(),
   address: z.string().max(300).optional(),
+  dateOfBirth: z.string().optional(),
+  language: z.enum(["English", "Arabic"]),
+  remindersOk: z.boolean(),
 });
 
 interface EditMemberModalProps {
@@ -84,6 +90,9 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
       injuries: "",
       staffNotes: "",
       address: "",
+      dateOfBirth: "",
+      language: "English",
+      remindersOk: true,
     },
   });
 
@@ -103,6 +112,9 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
           : member.injuries || "",
         staffNotes: member.staffNotes || "",
         address: member.address || "",
+        dateOfBirth: member.date_of_birth?.slice(0, 10) || "",
+        language: member.language ?? "English",
+        remindersOk: member.reminders_ok ?? true,
       });
     }
   }, [isOpen, member, reset]);
@@ -116,8 +128,12 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
             .map((item) => item.trim())
             .filter(Boolean)
         : [];
+      const { dateOfBirth, remindersOk, ...rest } = data;
       const updatedData: Partial<Member> = {
-        ...data,
+        ...rest,
+        date_of_birth: dateOfBirth || null,
+        // Only a change is sent: the database refuses to undo a member's own "no".
+        reminders_ok: remindersOk === (member?.reminders_ok ?? true) ? undefined : remindersOk,
         // Only a changed goal is sent: it starts a new goal (member_main_goal_save), and
         // its target, date and weigh-ins are kept in the profile's Goals & progress.
         fitnessGoal: data.fitnessGoal && data.fitnessGoal !== member?.fitnessGoal ? data.fitnessGoal : undefined,
@@ -138,6 +154,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
   };
 
   if (!member) return null;
+  const ownChoice = member.reminders_ok === false && member.reminders_off_by === "member";
 
   return (
     <AnimatePresence>
@@ -330,6 +347,64 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         maxLength={300}
                         className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
                       />
+                    )}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-member-birth" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    {t("members.dateOfBirth")}
+                  </label>
+                  <Controller
+                    name="dateOfBirth"
+                    control={control}
+                    render={({ field }) => (
+                      <input
+                        {...field}
+                        id="edit-member-birth"
+                        type="date"
+                        className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
+                      />
+                    )}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-member-language" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    {t("members.preferredLanguage")}
+                  </label>
+                  <Controller
+                    name="language"
+                    control={control}
+                    render={({ field }) => (
+                      <select
+                        {...field}
+                        id="edit-member-language"
+                        className="w-full ps-4 pe-9 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
+                      >
+                        <option value="English">{t("members.english")}</option>
+                        <option value="Arabic">{t("members.arabic")}</option>
+                      </select>
+                    )}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <Controller
+                    name="remindersOk"
+                    control={control}
+                    render={({ field: { value, onChange, ...field } }) => (
+                      <label className="flex items-start gap-3 text-sm text-gray-900 dark:text-white">
+                        <input
+                          {...field}
+                          type="checkbox"
+                          checked={value}
+                          onChange={(e) => onChange(e.target.checked)}
+                          disabled={ownChoice}
+                          className="mt-0.5 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>
+                          {t("members.reminders.label")}
+                          <span className="block text-gray-600 dark:text-gray-400">{t(ownChoice ? "members.reminders.ownChoice" : "members.reminders.hint")}</span>
+                        </span>
+                      </label>
                     )}
                   />
                 </div>

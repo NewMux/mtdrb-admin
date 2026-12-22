@@ -830,7 +830,7 @@ export interface PlatformListingList {
   rows: PlatformListing[];
 }
 
-export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector";
+export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders";
 
 export interface PlatformSwitch {
   key: SwitchKey;
@@ -838,6 +838,19 @@ export interface PlatformSwitch {
   updated_at: string;
   /** False until the owner has ever changed it. */
   changed: boolean;
+}
+
+/** Automatic reminders across every business: counts only. */
+export interface PlatformRemindersSummary {
+  email_ready: boolean;
+  /** When the function that sends the emails last called. */
+  seen_at: string | null;
+  businesses: number;
+  emailed_7d: number;
+  in_app_7d: number;
+  by_hand_7d: number;
+  waiting_email: number;
+  failed_7d: number;
 }
 
 export type AnnouncementAudience = "everyone" | "gyms" | "trainers" | "customers";

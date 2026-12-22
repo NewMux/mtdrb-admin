@@ -22,6 +22,8 @@ export interface MemberRowMetadata {
   tags?: string[];
   membership_type?: string;
   address?: string | null;
+  date_of_birth?: string | null;
+  language?: string | null;
   emergency_contact?: string | null;
   injuries?: string[] | null;
   staff_notes?: string | null;
@@ -94,6 +96,10 @@ export function toTableMember(m: MemberRow): TableMember {
     // For the profile and the edit form, which start from this row: anything missing here
     // looks unset there, and saving the form would then clear what was on record.
     address: metadata.address || undefined,
+    date_of_birth: metadata.date_of_birth || undefined,
+    language: metadata.language === "Arabic" || metadata.language === "English" ? metadata.language : undefined,
+    reminders_ok: m.reminders_ok ?? true,
+    reminders_off_by: m.reminders_off_by ?? null,
     emergency_contact: metadata.emergency_contact || undefined,
     injuries: texts(metadata.injuries),
     staffNotes: metadata.staff_notes || undefined,

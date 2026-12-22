@@ -23,6 +23,7 @@ import type {
   PlatformOverview,
   PlatformOwner,
   PlatformReportList,
+  PlatformRemindersSummary,
   PlatformSwitch,
   PlatformTenantDetail,
   PlatformTenantList,
@@ -448,6 +449,13 @@ export async function showListing(tenantId: string, reason: string): Promise<voi
 
 export async function listSwitches(): Promise<PlatformSwitch[]> {
   return expectList<PlatformSwitch>(await call("platform_list_switches"), "switches");
+}
+
+/** Automatic reminders over the last seven days, for every business together. */
+export async function fetchRemindersSummary(): Promise<PlatformRemindersSummary> {
+  return expectObject<PlatformRemindersSummary>(
+    await call("platform_reminders_summary"), "reminders", ["businesses", "emailed_7d", "in_app_7d", "by_hand_7d", "waiting_email", "failed_7d"],
+  );
 }
 
 export async function setSwitch(key: SwitchKey, enabled: boolean, reason: string): Promise<void> {

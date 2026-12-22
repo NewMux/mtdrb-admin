@@ -121,7 +121,10 @@ export interface Member {
 
   // Communication & Automation Features
   preferred_contact_method?: "email" | "sms" | "whatsapp" | "app";
-  workout_reminders?: boolean;
+  /** The business may send them reminders (automations). */
+  reminders_ok?: boolean;
+  /** Who turned reminders off. */
+  reminders_off_by?: "member" | "staff" | null;
   progress_tracking_consent?: boolean;
   marketing_consent?: boolean;
   auto_schedule_intro?: boolean;

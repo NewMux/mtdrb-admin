@@ -1,6 +1,7 @@
 import React from "react";
 import AnnouncementsPanel from "../../components/superadmin/AnnouncementsPanel";
 import OwnersPanel from "../../components/superadmin/OwnersPanel";
+import RemindersPanel from "../../components/superadmin/RemindersPanel";
 import SwitchesPanel from "../../components/superadmin/SwitchesPanel";
 
 /** What the owner controls for the whole product: switches, announcements and who has access. */
@@ -14,6 +15,7 @@ export default function Controls() {
         </p>
       </div>
       <SwitchesPanel />
+      <RemindersPanel />
       <AnnouncementsPanel />
       <OwnersPanel />
     </div>
