@@ -306,6 +306,11 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
+                        ? "ما قد يحتفظ به ناديك أو مدربك: ملفك لديه، ومنه إجاباتك عن الاستبيان الصحي، وإقرار إخلاء المسؤولية الذي وقّعته، والبرامج التدريبية التي أعدّها لك وما أنجزته منها، والأهداف والقياسات التي سجّلها، وملاحظاته والإصابات التي ذكرتها وصور التقدم. نحفظ ذلك نيابةً عنه ولا يراه إلا طاقمه المخوّل. وتشمل نسخة بياناتك كل ذلك ما عدا الملاحظات وسجل الإصابات والصور، فاطلبها منه مباشرة. وقد يرسل لك المدرب رابطًا لفاتورة أو لملخص تقدمك يحمل اسمك الأول؛ يفتحه كل من لديه الرابط إلى أن تنتهي مدته."
+                        : "What your gym or coach may keep: a client file with your health questionnaire answers, the waiver you signed, the training programmes they set for you and what you completed, the targets and measurements they record, and their own notes, injuries you told them about and progress photos. We store it for them, and only their authorised staff see it. Your copy of your data includes all of it except the notes, the injury log and the photos: ask them directly for those. A coach may also send you a link to an invoice or a summary of your progress with your first name on it; anyone who has the link can open it until it expires."}
+                    </li>
+                    <li>
+                      {isArabic
                         ? "بعض ذلك معلومات صحية. نستخدمها لحساب أهدافك اليومية ضمن حدود آمنة ولعرض تقدمك عليك. لا نبيعها ولا نستخدمها للإعلانات. ويمكنك ترك معظمها فارغًا، لكننا لا نستطيع حينها حساب الأهداف لك."
                         : "Some of this is information about your health. We use it to work out your daily targets within safe limits and to show you your progress. We do not sell it or use it for advertising. You can leave most of it out, but then we cannot work out targets for you."}
                     </li>
@@ -326,8 +331,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلات العضوية والفواتير والجلسات الخاصة به. ألغِ اشتراك التتبع من إعدادات معرّف Apple أولًا، فالحذف لا يلغيه."
-                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own membership, invoice and session records. Cancel a tracking subscription in your Apple ID settings first, because deleting does not."}
+                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلاته عنك (العضوية والفواتير والجلسات وملفك لديه). ألغِ اشتراك التتبع من إعدادات معرّف Apple أولًا، فالحذف لا يلغيه."
+                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own records about you (membership, invoices, sessions and the client file). Cancel a tracking subscription in your Apple ID settings first, because deleting does not."}
                     </li>
                   </ul>
 
