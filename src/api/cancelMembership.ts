@@ -100,7 +100,9 @@ export async function cancelMembership(input: CancelMembershipInput): Promise<{ 
     if (ids.length > 0) {
       const { data: freed, error: cancelError } = await supabase.from("class_bookings").update({ status: "cancelled" }).in("id", ids).select("id");
       if (cancelError) throw cancelError;
-      cancelledBookings = freed?.length ?? 0;
+      // As with the member: refused rows are left out of the answer, not reported.
+      if ((freed?.length ?? 0) < ids.length) throw new Error("Some bookings were not cancelled");
+      cancelledBookings = ids.length;
     }
   } catch (error) {
     // Half a cancellation would leave someone who has left holding places: put the member back.
@@ -111,6 +113,19 @@ export async function cancelMembership(input: CancelMembershipInput): Promise<{ 
       .eq("tenant_id", tenantId);
     throw new CancelMembershipError("bookings", (error as { message?: string }).message ?? "The bookings could not be cancelled");
   }
+
+  // Nor may they be given a place they were waiting for: until the last day they still count
+  // as a member, so the waitlist would book them into a class after it.
+  const { data: queued, error: queueError } = await supabase
+    .from("class_waitlist")
+    .select("id, classes!inner(start_time)")
+    .eq("tenant_id", tenantId)
+    .eq("member_id", memberId)
+    .gte("classes.start_time", end.bookingsFrom.toISOString());
+  const waiting = (queued ?? []).map((w) => w.id);
+  const { error: leaveError } = waiting.length > 0 ? await supabase.from("class_waitlist").delete().in("id", waiting) : { error: null };
+  // The bookings are gone by now, so this can't undo the cancellation.
+  if (queueError || leaveError) console.error("Leaving the waitlists failed:", queueError ?? leaveError);
 
   // The activity list is a convenience: failing to write to it doesn't undo a cancellation.
   await supabase.from("activities").insert({

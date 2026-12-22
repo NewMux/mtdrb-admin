@@ -1076,7 +1076,8 @@ Members → Cancel membership (`src/api/cancelMembership.ts`) offers two endings
   "Cancelled: the last day is ...", and only bookings after that day are cancelled. It is
   offered only while there is a paid period left.
 
-Cancelled bookings give their places back, so the waitlist moves up. Who left, why and when
+Cancelled bookings give their places back, so the waitlist moves up; the member leaves the
+waitlists of those classes too. Who left, why and when
 is kept in `members.metadata.cancellation`. If the bookings cannot be cancelled the
 membership is put back as it was, so the two never disagree.
 

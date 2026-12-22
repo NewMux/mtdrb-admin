@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { FiArchive, FiTrash2 } from "react-icons/fi";
-import type { TeamPerson } from "../../../api/team";
+import { personName, type TeamPerson } from "../../../api/team";
 import { formatDay } from "../../members/goalFormat";
 import { SmartButton } from "../../ui/DesignSystem";
 import { SmartTaskModal } from "./SmartTaskModal";
@@ -27,7 +27,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({ open, onClose,
     [t("tasks.completeForm.priorityLabel"), t(`tasks.${task.priority}`)],
     [t("tasks.deleteForm.statusLabel"), t(`tasks.statuses.${task.status}`)],
   ];
-  if (task.assignedTo) facts.push([t("tasks.deleteForm.assignedLabel"), team.find((p) => p.userId === task.assignedTo)?.name ?? t("tasks.formerStaff")]);
+  if (task.assignedTo) facts.push([t("tasks.deleteForm.assignedLabel"), personName(team, task.assignedTo, t)]);
   if (task.dueDate) facts.push([t("tasks.completeForm.dueLabel"), formatDay(task.dueDate, i18n.language)]);
 
   const option = (value: boolean, Icon: typeof FiArchive, title: string, hint: string) => (

@@ -36,7 +36,9 @@ const Tasks: React.FC = () => {
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [tasks, setTasks] = React.useState<TaskRow[] | null>(null);
   const [failed, setFailed] = React.useState(false);
-  const [team, setTeam] = React.useState<TeamPerson[]>([]);
+  // null until the names have loaded (or failed to), so nobody is shown without theirs first.
+  const [loadedTeam, setTeam] = React.useState<TeamPerson[] | null>(null);
+  const team = React.useMemo(() => loadedTeam ?? [], [loadedTeam]);
   const refresh = React.useCallback(() => setRefreshKey((n) => n + 1), []);
 
   React.useEffect(() => {
@@ -61,7 +63,10 @@ const Tasks: React.FC = () => {
     if (!tenantId) return;
     let current = true;
     // Without the names the tasks still show, and can still be saved.
-    fetchTeam().then((people) => current && setTeam(people)).catch((error) => console.error("Loading the team failed:", error));
+    fetchTeam().then((people) => current && setTeam(people)).catch((error) => {
+      console.error("Loading the team failed:", error);
+      if (current) setTeam([]);
+    });
     return () => {
       current = false;
     };
@@ -123,7 +128,7 @@ const Tasks: React.FC = () => {
             {t("messages.tryAgain")}
           </button>
         </div>
-      ) : tasks === null ? (
+      ) : tasks === null || loadedTeam === null ? (
         <TabFallback />
       ) : activeTab === "analytics" && canUseAnalytics ? (
         <React.Suspense fallback={<TabFallback />}>

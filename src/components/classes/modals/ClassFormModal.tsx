@@ -61,7 +61,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
       trainer_id: classData.trainer_id ?? "",
       room: classData.room_id ?? "",
       capacity: String(classData.capacity),
-      price: classData.price ? String(classData.price) : "",
+      price: classData.price != null ? String(classData.price) : "",
       start: classData.start_time,
       end: classData.end_time,
       ...(mode === "edit" ? { date: classData.date } : { weekdays: [weekdayOf(classData.date)] }),

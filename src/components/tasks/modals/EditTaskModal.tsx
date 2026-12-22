@@ -10,7 +10,7 @@ import {
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { useSmartTaskModal, type Task } from "./useSmartTaskModal";
-import type { TeamPerson } from "../../../api/team";
+import { personName, type TeamPerson } from "../../../api/team";
 import { isTaskOverdue } from "../../../utils/tasks";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { useGymConfig } from "../../../contexts/gym-config-context";
@@ -317,7 +317,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
               >
                 <option value="">{t("tasks.unassigned")}</option>
                 {task.assignedTo && !team.some((p) => p.userId === task.assignedTo) && (
-                  <option value={task.assignedTo}>{t("tasks.formerStaff")}</option>
+                  <option value={task.assignedTo}>{personName(team, task.assignedTo, t)}</option>
                 )}
                 {team.map((p) => (
                   <option key={p.userId} value={p.userId}>{p.name}</option>
@@ -353,7 +353,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdBy")}</span>
                     <span className="font-medium text-gray-900 dark:text-gray-100">
-                      {team.find((p) => p.userId === task.createdBy)?.name ?? t("tasks.formerStaff")}
+                      {personName(team, task.createdBy, t)}
                     </span>
                   </div>
                 )}

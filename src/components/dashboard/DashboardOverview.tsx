@@ -87,6 +87,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const [currency, setCurrency] = useState(gymConfig.currency);
   const [primaryStats, setPrimaryStats] = useState<PrimaryStat[]>([
     {
+      money: true,
       name: t("dashboard.totalRevenue"),
       value: "$0",
       change: t("common.loading"),

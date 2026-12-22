@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { TeamPerson } from "../../api/team";
+import { personName, type TeamPerson } from "../../api/team";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { taskAnalytics, type TaskRow } from "../../utils/tasks";
@@ -44,7 +44,7 @@ export default function SmartTaskAnalytics({ tasks, team }: { tasks: TaskRow[]; 
 
   const shortDay = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" });
   const sum = (key: "created" | "completed") => a.days.reduce((n, d) => n + d[key], 0);
-  const name = (id: string) => team.find((p) => p.userId === id)?.name ?? t("tasks.formerStaff");
+  const name = (id: string) => personName(team, id, t);
 
   return (
     <div className="space-y-6">

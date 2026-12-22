@@ -5,6 +5,7 @@ const calls: Call[] = [];
 let member: Record<string, unknown>;
 let bookingsError: { message: string } | null = null;
 let memberRowsChanged = 1;
+let bookingRowsFreed = 2;
 
 vi.mock("../supabaseClient", () => ({
   supabase: {
@@ -15,14 +16,16 @@ vi.mock("../supabaseClient", () => ({
         if (table === "members") return call.verb === "select" ? { data: member, error: null } : { data: Array(memberRowsChanged).fill({ id: "m1" }), error: null };
         if (table === "class_bookings") {
           if (bookingsError) return { data: null, error: bookingsError };
-          return { data: [{ id: "b1" }, { id: "b2" }], error: null };
+          return { data: [{ id: "b1" }, { id: "b2" }].slice(0, call.verb === "update" ? bookingRowsFreed : 2), error: null };
         }
+        if (table === "class_waitlist") return { data: [{ id: "w1" }], error: null };
         return { data: null, error: null };
       };
       const q: Record<string, unknown> = {
         select: () => q,
         update: (values: Record<string, unknown>) => Object.assign(call, { verb: "update", values }) && q,
         insert: (values: Record<string, unknown>) => Object.assign(call, { verb: "insert", values }) && q,
+        delete: () => Object.assign(call, { verb: "delete" }) && q,
         single: () => Promise.resolve(answer()),
         then: (resolve: (v: unknown) => unknown) => Promise.resolve(answer()).then(resolve),
       };
@@ -43,6 +46,7 @@ beforeEach(() => {
   calls.length = 0;
   bookingsError = null;
   memberRowsChanged = 1;
+  bookingRowsFreed = 2;
   member = { first_name: "Sara", last_name: "Hassan", status: "active", membership_status: "active", expiry_date: "2026-06-30", metadata: { address: "Road 12" } };
 });
 
@@ -85,6 +89,19 @@ describe("cancelMembership", () => {
     await expect(cancelMembership({ ...input, type: "immediate" })).rejects.toMatchObject({ code: "bookings" });
     const updates = calls.filter((c) => c.table === "members" && c.verb === "update");
     expect(updates[1].values).toEqual({ status: "active", membership_status: "active", expiry_date: "2026-06-30", metadata: { address: "Road 12" } });
+  });
+
+  it("puts the member back when the database quietly leaves bookings uncancelled", async () => {
+    bookingRowsFreed = 0;
+    await expect(cancelMembership({ ...input, type: "immediate" })).rejects.toMatchObject({ code: "bookings" });
+    expect(calls.filter((c) => c.table === "members" && c.verb === "update")[1].values).toMatchObject({ status: "active" });
+  });
+
+  it("leaves the waitlists of classes after the last day, so no place is given to someone who is leaving", async () => {
+    await cancelMembership({ ...input, type: "end_of_period" });
+    const [asked, left] = calls.filter((c) => c.table === "class_waitlist");
+    expect(asked.filters).toContainEqual(["gte", "classes.start_time", "2026-06-30T21:00:00.000Z"]);
+    expect(left).toMatchObject({ verb: "delete", filters: [["in", "id", ["w1"]]] });
   });
 
   it("says so when the database refuses the change", async () => {

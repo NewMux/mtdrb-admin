@@ -2864,6 +2864,7 @@ const resources = {
         },
         noMatches: "No tasks match your search or filters.",
         formerStaff: "Someone who has left",
+        nameUnknown: "Name not available",
         noDueDate: "No due date",
         loadFailed: "Your tasks could not be loaded.",
         editNamed: "Edit {{title}}",

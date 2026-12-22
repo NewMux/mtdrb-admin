@@ -236,9 +236,9 @@ export function NewInvoiceModal({
         status: editingInvoice.status || "pending",
         member_id: editingInvoice.member?.id || "",
         issue_date: editingInvoice.issue_date || dayjs().format("YYYY-MM-DD"),
-        due_date:
-          editingInvoice.due_date || dayjs().add(7, "day").format("YYYY-MM-DD"),
-        payment_method: editingInvoice.payment_method || "other",
+        // What it doesn't say stays blank: a made-up due date would also be saved.
+        due_date: editingInvoice.due_date || "",
+        payment_method: (editingInvoice.payment_method || "") as PaymentMethodType,
         paid_amount: editingInvoice.paid_amount || 0,
         currency: editingInvoice.currency || currency,
         notes: editingInvoice.notes || "",
@@ -408,7 +408,7 @@ export function NewInvoiceModal({
         status: saveAsDraft ? "draft" : invoiceData.status,
         member_id: selectedClient.id,
         issue_date: invoiceData.issue_date,
-        due_date: invoiceData.due_date,
+        due_date: invoiceData.due_date || null,
         payment_method: invoiceData.payment_method || null,
         paid_amount: invoiceData.paid_amount,
         currency: invoiceData.currency,

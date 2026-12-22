@@ -2796,6 +2796,7 @@ const ar = {
         },
         noMatches: "لا توجد مهام تطابق البحث أو عوامل التصفية.",
         formerStaff: "شخص غادر الفريق",
+        nameUnknown: "الاسم غير متاح",
         noDueDate: "بلا تاريخ استحقاق",
         loadFailed: "تعذر تحميل المهام.",
         editNamed: "تعديل {{title}}",

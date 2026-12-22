@@ -3,7 +3,7 @@ import { FiCalendar, FiCheck, FiCheckSquare, FiEdit, FiTrash2, FiUser } from "re
 import { useTranslation } from "react-i18next";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { EmptyState } from "../ui/DesignSystem";
-import type { TeamPerson } from "../../api/team";
+import { personName, type TeamPerson } from "../../api/team";
 import { isTaskOpen, isTaskOverdue, type TaskRow } from "../../utils/tasks";
 import { toZonedDateString } from "../../utils/periodBoundaries";
 import { formatDay } from "../members/goalFormat";
@@ -37,7 +37,6 @@ const TaskTable: React.FC<TaskTableProps> = ({ tasks, team, filtered, onChanged 
   const [dialog, setDialog] = React.useState<{ kind: "edit" | "delete" | "complete"; id: string } | null>(null);
 
   const today = toZonedDateString(new Date(), config.timezone);
-  const names = React.useMemo(() => Object.fromEntries(team.map((p) => [p.userId, p.name])), [team]);
 
   if (tasks.length === 0) {
     return (
@@ -81,7 +80,7 @@ const TaskTable: React.FC<TaskTableProps> = ({ tasks, team, filtered, onChanged 
                     <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
                       <FiUser className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" aria-hidden="true" />
                       {/* Someone who has left the business keeps their old tasks, but no longer has a name here. */}
-                      {task.assigned_to ? names[task.assigned_to] ?? t("tasks.formerStaff") : t("tasks.unassigned")}
+                      {task.assigned_to ? personName(team, task.assigned_to, t) : t("tasks.unassigned")}
                     </span>
                   </td>
                   <td className="px-6 py-4">

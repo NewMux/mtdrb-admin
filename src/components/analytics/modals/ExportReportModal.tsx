@@ -27,6 +27,8 @@ import type { Database } from "../../../types/supabase";
 import { toLocalDateString } from "../../../utils/analyticsRange";
 import { fetchAllRows, pagedResult } from "../../../utils/fetchAllRows";
 import { isPaidStatus } from "../../../utils/invoiceStatus";
+import { getCurrencyDecimals, roundMoney } from "../../../utils/invoiceMath";
+import { useGymConfig } from "../../../contexts/gym-config-context";
 
 interface ExportReportModalProps {
   open: boolean;
@@ -139,6 +141,9 @@ export default function ExportReportModal({
   isPro,
 }: ExportReportModalProps) {
   const { tenantId } = useAuth();
+  const { config } = useGymConfig();
+  /** Added-up amounts, without the stray digits of binary fractions, in the currency's decimals. */
+  const money = (value: number) => roundMoney(value, getCurrencyDecimals(config.currency));
   const { t } = useTranslation();
   const reportName = (id: string) =>
     t(`analytics.exportReport.reports.r${id}.name`, { quarter: currentQuarter, year: now.getFullYear() });
@@ -243,7 +248,7 @@ export default function ExportReportModal({
             "Join Date": member.created_at
               ? new Date(member.created_at).toLocaleDateString()
               : "N/A",
-            "Total Spent": totalSpent,
+            "Total Spent": money(totalSpent),
             "Total Bookings": memberBookings.length,
             "Attendance Rate": `${attendanceRate}%`,
           };
@@ -301,10 +306,10 @@ export default function ExportReportModal({
         exportData = [
           {
             Period: `Q${currentQuarter} ${now.getFullYear()}`,
-            "Total Revenue": totalRevenue,
-            "Total Expenses": totalExpenses,
-            "Total VAT": totalVAT,
-            "Net Profit": totalRevenue - totalExpenses,
+            "Total Revenue": money(totalRevenue),
+            "Total Expenses": money(totalExpenses),
+            "Total VAT": money(totalVAT),
+            "Net Profit": money(totalRevenue - totalExpenses),
             "Profit Margin": totalRevenue > 0
               ? `${(((totalRevenue - totalExpenses) / totalRevenue) * 100).toFixed(2)}%`
               : "0%",

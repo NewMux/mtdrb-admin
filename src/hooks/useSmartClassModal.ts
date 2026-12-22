@@ -115,7 +115,7 @@ export const useSmartClassModal = ({ classId }: { classId?: string }) => {
         location: row.room || "",
         room_id: row.room || "",
         trainer_id: row.trainer_id,
-        price: row.price || 0,
+        price: row.price ?? undefined,
         cost: row.metadata?.cost || 0,
         color: row.metadata?.color,
         metadata: row.metadata || {},
