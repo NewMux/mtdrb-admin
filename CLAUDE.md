@@ -19,6 +19,9 @@ reopened plans and subscriptions to every staff role and broke invoice updates.
 
 - Change the live database only through a migration file committed here first, applied in
   filename order. Never run DDL in the SQL editor, and never apply SQL that is not in a file.
+- A new migration's version must be greater than every one on `origin/main`:
+  `node scripts/check-migrations.mjs` (also in CI). Never rename or remove one that is
+  already there.
 - `supabase/tests/live_alignment.test.sql` recreates that drift and checks the repair;
   keep it passing.
 - `supabase/tests/database_health.test.sql` checks the whole schema: a function that
@@ -72,6 +75,20 @@ for subscriptions it billed before, and every one of those paths is limited to
   (client-safe) and `PADDLE_*` (server secret) vars this integration
   needs.
 
+## Gym set-up wizard, checklist and tour
+
+`DEPLOYMENT.md`, "Gym set-up wizard and dashboard tour". When touching them:
+
+- Whether a gym is set up is the gym's record, `gym_settings.metadata.setup`
+  (`src/utils/gymOnboarding.ts`), never a flag on a login. Every route into the dashboard
+  asks `needsGymOnboarding()`, which must keep failing open.
+- The wizard is for the admin of a paid gym. It never creates a business, never writes an
+  invented email or price, merges `tenants.metadata` and `gym_settings.metadata`, and keeps
+  opening hours in `branches.metadata.business_hours` in `EditBranchModal`'s shape.
+- A checklist tick is always worked out from real data. A new step gets a row in
+  `SETUP_PAGES` (`e2e/pages.ts`).
+- `user_metadata.tour_seen_at` is a preference; never decide access from it.
+
 ## Platform owner console
 
 The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
@@ -81,6 +98,11 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `memberships.role` or `has_tenant_role()` — the platform owner is a separate
   concept (`platform_admins` allowlist), and `roles.test.ts` asserts an unknown
   role string degrades to trainer.
+- Deleting a business goes through the `platform-delete-business` Edge Function, which
+  calls `platform_delete_gym()` as the owner and then removes the uploaded files.
+- Never write a Supabase project's address into a migration, a page or a function: the alert job
+  reads the Vault secret `platform_alerts_url`, and the console's logs links come from
+  `VITE_SUPABASE_URL`.
 - Never store platform/owner state in `platform_subscriptions.metadata`: the
   Paddle webhook replaces that object on every event. Manual grants use
   `payment_provider = 'manual'`.
@@ -98,6 +120,25 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `'complimentary'`, and `portal_tracking_status()` reports that as `via: 'purchase'`
   plus `free_access`, because apps already in people's hands know only `purchase` and
   `business`. The customer pages show account facts only, never the food or workout log.
+
+## Freezes, cancellations and booking rules
+
+`DEPLOYMENT.md`, "Freezing and cancelling a membership" and "Booking rules and the waitlist".
+
+- `members.freeze_from`, `freeze_until` and `cancel_at` are written only by the `member_*`
+  functions and the `member-lifecycle` job (`members_lifecycle_guard`), and
+  `member_status_history` stays closed. Never end or freeze a membership by updating the row.
+- Whether someone may check in or book on a day is `member_can_book_on()` and
+  `member_away_on()`; use them rather than comparing `status` or `expiry_date` again.
+- The booking rules are `gym_settings.metadata.booking`, written only by
+  `booking_rules_save()`, with a class's own in `classes.metadata.booking`. 0 means no rule,
+  and nothing restricts anybody until an admin saves one. They bind the `portal_*` functions
+  only: never the front desk. Keep the limits in `src/utils/bookingRules.ts` and
+  `booking_rules_of()` in step.
+- Late cancellations are recorded, never refused, and strikes are worked out from bookings,
+  never stored.
+- A demo stand-in (`src/mocks/`) must not import from `src/api/`: that imports the Supabase
+  client, which imports the stand-ins. Share pure code through `src/utils/`.
 
 ## Custom staff roles
 
@@ -119,8 +160,19 @@ function/table near them:
 - Role and team changes go through the admin-only `staff_*` functions; the browser
   has no write privileges on the role tables. The UI (`can()`, `<Can>`,
   `requiredPermission`) only hides things - the database is the guarantee.
+- Two-step sign-in for staff is `gym_settings.require_staff_mfa`, written only by
+  `staff_mfa_set()`. The guarantee is `has_tenant_role(…, 'admin')`, which needs
+  `tenant_mfa_ok()`: keep admin-only functions going through it. `StaffMfaGuard` only
+  chooses the screen, and MTDRB Go reads `mfa_required` from `my_staff_access()`.
 - One login belongs to one gym (the app opens the oldest membership), so invites
   refuse an email that already has an account.
+
+## Time zones
+
+A business or customer with no time zone, or one that does not exist, is on `Asia/Riyadh`
+everywhere: `DEFAULT_TIMEZONE` (`src/config/runtimeConfig.ts`) and
+`public.fitness_time_zone()`. Never fall back to UTC or the browser's zone when working out
+a business's day; `supabase/tests/platform_hygiene.test.sql` checks the database side.
 
 ## Accessibility and browser tests
 
@@ -206,6 +258,15 @@ trainers, customer app and marketplace"). When touching it:
   two in step. Opening the dashboard never makes a business for an account that didn't sign
   up here as a gym: trainers, customers' MTDRB Go accounts and anyone else go to `/welcome`
   (`setupKindFor()`).
+- Customers have the web area `/me` (`DEPLOYMENT.md`, "Customers on the web"). It calls
+  `portal_*` functions only, through `src/api/portal.ts`; never read a tenant table there,
+  never make a business from it, and never show a price or a link to buy tracking.
+  `CustomerGuard` sends staff and platform owners away. Its set-up steps are shared with the
+  app: change both. A new screen gets a row in `CUSTOMER_PAGES` (`e2e/pages.ts`).
+- `portal_export()` is the customer's own copy of everything kept about them (*Download my
+  data*). A new table holding something about a customer is added to it and to section 9 of
+  the privacy page (`src/pages/Legal.tsx`), in both languages; never put other
+  members' names or a business's own notes on the member record in it.
 - Gym staff can run their gym from the app's business side. The app mirrors this
   dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
   keep the two in step when a guard or permission changes here, and remember the app
@@ -229,6 +290,29 @@ trainers, customer app and marketplace"). When touching it:
   reset each season; lifetime XP, badges and records never do). A
   challenge leaderboard shows only the opted-in count, and a name only when
   `show_name` is on, for admins too; never return the log behind it.
+- Goals and targets (`fitness_profiles`, `fitness_goals`, `fitness_goal_history`;
+  `DEPLOYMENT.md` "Fitness profile, goals and targets"): `auto` targets are worked out
+  only by `fitness_targets()` in the database, with its safe limits (1200 / 1500 kcal
+  floors, at most 1 kg and 1% of body weight a week, a deficit of at most 25% of TDEE,
+  maintenance only under 18 or when pregnant or nursing, no weight loss under BMI 18.5);
+  keep those limits, and the refusals in `manual` mode too. Previews write nothing.
+  The profile and goal are set-up, so they stay outside the tracking gate, and they never
+  earn XP, a badge or a streak. Wherever targets are shown, the apps show the
+  not-medical-advice disclaimer.
+- Body tracking (`fitness_weights`, `fitness_measurements`, `fitness_water`,
+  `fitness_checkin_weeks`; `DEPLOYMENT.md` "Body tracking and goal progress"): a new day's
+  weigh-in, measurements or water meets the tracking gate, while correcting an existing day,
+  deleting and the weekly check-in answer stay free (the writers update before they insert).
+  Weight change, measurements and calorie adherence are shown, never rewarded: keep these
+  tables out of `fitness_xp_facts` and badges. A check-in suggestion keeps the calculator's
+  safe limits (`fitness_adaptive_calories`), and staff see the body log only while shared.
+- A business's main goal for a member (`member_main_goals`, one active) and its weigh-ins
+  (`member_body_checks`, a view of the client file's `member_measurements`; `DEPLOYMENT.md`
+  "Goals and progress for staff") are written only by the `member_main_goal_*` /
+  `member_body_check_*` functions. The client file's `member_goals` is something else: a
+  coach's list of targets, which MTDRB Go writes with `member_goal_save`. Never copy the customer's own
+  `fitness_*` goal, profile or weight into them, or show those to staff without a share; keep
+  the safe-pace limits, and keep both tables out of XP and badges.
 - Food from ingredients (`fitness_food.ingredients`, `fitness_meals`, `portal_food_save`,
   `portal_meal_*`): the database works an entry's totals out from its ingredients, so
   never accept totals from the app for an ingredient entry. The ingredient memory
@@ -247,7 +331,12 @@ trainers, customer app and marketplace"). When touching it:
   in both the function and the page, and
   keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
   tool returns goes to the AI app's maker: never return other members' or customers'
-  names or contact details (their own gym's and coach's names, as the app shows them, are fine).
+  names or contact details (their own gym's and coach's names, as the app shows them, are fine),
+  nor the profile behind the targets (birth date, sex, pregnancy, or why someone is kept at
+  maintenance). `set_goal` saves only what `preview_goal` showed (`agreed_calories` and the target weight), figures
+  the calculator worked out are called estimates, and every request passes the per-person rate
+  limit before the account checks. The service-role client there is for that limit and the
+  error log only.
 - App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
   rows with `payment_provider = 'apple'` for trainers and gyms (always `plan_tier` `pro` and
   `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row

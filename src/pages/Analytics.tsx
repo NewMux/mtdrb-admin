@@ -1,4 +1,3 @@
-import i18n from "../i18n";
 import React, { useState, useEffect, useCallback } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -9,7 +8,6 @@ import {
   FiDollarSign,
   FiDownload,
   FiFilter,
-  FiTarget,
   FiCheckCircle,
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
@@ -19,9 +17,7 @@ import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { supabase } from "../supabaseClient";
-import { getSmartInsights as fetchSmartInsights } from "../api/automation";
 import type { Member, Invoice } from "../types";
-import type { SmartInsight } from "../api/automation";
 import { useRTL } from "../hooks/useRTL";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 
@@ -29,8 +25,6 @@ import { useBusinessKind } from "../hooks/useBusinessKind";
 import MemberAnalytics from "../components/analytics/MemberAnalytics";
 import RevenueOverview from "../components/analytics/RevenueOverview";
 const ClassAnalyticsTab = React.lazy(() => import("../components/classes/tabs/ClassAnalyticsTab"));
-// Report Components
-import SmartInsightCards from "../components/reports/SmartInsightCards";
 
 type MemberAnalyticsData = React.ComponentProps<typeof MemberAnalytics>;
 type RevenueOverviewData = React.ComponentProps<typeof RevenueOverview>;
@@ -63,25 +57,9 @@ import { fetchAllRows, pagedResult } from "../utils/fetchAllRows";
 import { resolveAnalyticsRange, toLocalDateString } from "../utils/analyticsRange";
 import { contextSubscriptionToEntitlement, isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 
-type AnalyticsView =
-  | "overview"
-  | "members"
-  | "revenue"
-  | "classes"
-  | "insights"
-  | "generator"
-  | "scheduled"
-  | "automation";
+type AnalyticsView = "overview" | "members" | "revenue" | "classes";
 
-const ANALYTICS_URL_TABS: readonly AnalyticsView[] = [
-  "overview",
-  "members",
-  "revenue",
-  "classes",
-  "insights",
-  "generator",
-  "scheduled",
-];
+const ANALYTICS_URL_TABS: readonly AnalyticsView[] = ["overview", "members", "revenue", "classes"];
 
 export default function Analytics() {
   usePageThemeContext();
@@ -99,7 +77,6 @@ export default function Analytics() {
   // Track loading state
   const [loading, setLoading] = useState(false);
   const [activeView, setActiveView] = useState<AnalyticsView>("overview");
-  const [insights, setInsights] = useState<SmartInsight[]>([]);
   const [filters, setFilters] = useState({
     dateRange: "last-30-days",
     customStartDate: toLocalDateString(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
@@ -110,19 +87,7 @@ export default function Analytics() {
     maxRevenue: "",
   });
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-  const [modalState, setModalState] = useState({
-    settings: false,
-    export: false,
-    scheduleReport: false,
-    downloadReport: false,
-    shareReport: false,
-    vatReport: false,
-    smartInsights: false,
-    customReport: false,
-    printReport: false,
-    askSystem: false,
-    viewDetails: false,
-  });
+  const [showExport, setShowExport] = useState(false);
 
   // The figures are kept as numbers and worded when drawn, so a language change (or a
   // trainer's words, businessWording.ts) shows at once without loading the data again.
@@ -151,7 +116,6 @@ export default function Analytics() {
     { id: "members", name: t("analytics.members"), icon: FiUsers },
     { id: "revenue", name: t("analytics.revenue"), icon: FiDollarSign },
     { id: "classes", name: t("analytics.classes"), icon: FiCalendar },
-    { id: "insights", name: t("analytics.insights"), icon: FiTarget },
   ], [t]);
 
   const dateFilters = React.useMemo(() => [
@@ -161,23 +125,6 @@ export default function Analytics() {
     { id: "this-year", name: t("members.thisYear"), count: 0 },
     { id: "custom", name: t("analytics.customRange") || "Custom Range", count: 0 },
   ], [t]);
-
-
-  /**
-   * Fetch smart insights from Supabase.
-   */
-  const fetchInitialData = useCallback(async () => {
-    if (!tenantId) {
-      return;
-    }
-    try {
-      const insightsData = await fetchSmartInsights(tenantId);
-      setInsights(insightsData);
-    } catch (error) {
-      console.error("Error fetching smart insights:", error);
-      toast.error(i18n.t("toasts.insightsFailed"));
-    }
-  }, [tenantId]);
 
   /**
    * Fetch analytics data and prepare dashboard datasets.
@@ -799,16 +746,10 @@ export default function Analytics() {
     // Analytics requires an active subscription, regardless of stale auth metadata.
     if (!hasActiveSubscription) {
       navigate("/subscribe");
-      return;
     }
 
-    // User is authenticated and subscribed, fetch initial data.
-    if (tenantId) {
-      fetchInitialData();
-    }
   }, [
     authLoading,
-    fetchInitialData,
     hasActiveSubscription,
     navigate,
     subscriptionLoading,
@@ -820,10 +761,12 @@ export default function Analytics() {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get("tab");
+    // Insights used to be a tab here; they are worked out on their own page.
+    if (tabParam === "insights") navigate("/dashboard/insights", { replace: true });
     if (tabParam && ANALYTICS_URL_TABS.includes(tabParam as AnalyticsView)) {
       setActiveView(tabParam as AnalyticsView);
     }
-  }, []);
+  }, [navigate]);
 
   // Fetch dashboard data when tenantId is available or filters change
   useEffect(() => {
@@ -866,69 +809,6 @@ export default function Analytics() {
     }
     return undefined;
   }, [loading]);
-
-  const mapInsightPriority = (priority: number): "high" | "medium" | "low" => {
-    if (priority >= 80) return "high";
-    if (priority >= 50) return "medium";
-    return "low";
-  };
-
-  const mapInsightCategory = (
-    insightType: SmartInsight["insight_type"],
-  ): "revenue" | "members" | "operations" => {
-    switch (insightType) {
-      case "opportunity":
-        return "revenue";
-      case "trend":
-        return "members";
-      case "automation_suggestion":
-        return "operations";
-      case "critical_alert":
-      default:
-        return "operations";
-    }
-  };
-
-  // An insight's stored action (English, from the database) and the screen it opens.
-  // Anything else gets no button rather than one that does nothing.
-  const INSIGHT_ACTIONS: Record<string, { label: string; path: string }> = React.useMemo(
-    () => ({
-      "Create Task": { label: t("analytics.insightActions.createTask"), path: "/dashboard/tasks" },
-      "View Members": { label: t("analytics.insightActions.viewMembers"), path: "/dashboard/members" },
-      "Create Campaign": { label: t("analytics.insightActions.contactMembers"), path: "/dashboard/members" },
-      "Schedule Class": { label: t("analytics.insightActions.scheduleClass"), path: "/dashboard/classes" },
-      "Create Package": { label: t("analytics.insightActions.createPackage"), path: "/dashboard/plans" },
-    }),
-    [t],
-  );
-
-  const uiInsights = React.useMemo(
-    () =>
-      insights.map((insight) => ({
-        id: insight.id,
-        title: insight.title,
-        description: insight.description ?? "",
-        priority: mapInsightPriority(insight.priority),
-        impact: insight.impact ?? insight.potential ?? undefined,
-        actionLabel: insight.action ? INSIGHT_ACTIONS[insight.action]?.label : undefined,
-        action: insight.action ?? "",
-        category: mapInsightCategory(insight.insight_type),
-      })),
-    [insights, INSIGHT_ACTIONS],
-  );
-
-  const handleInsightAction = (action: string) => {
-    const target = INSIGHT_ACTIONS[action];
-    if (target) navigate(target.path);
-  };
-
-  // ExportReportModal shows its own success toast before calling onSuccess, so
-  // this is only the modal-close completion hook.
-  const handleExportReport = async () => {};
-
-  const closeModal = (modalName: keyof typeof modalState) => {
-    setModalState((prev) => ({ ...prev, [modalName]: false }));
-  };
 
   const renderActiveView = () => {
     switch (activeView) {
@@ -1071,49 +951,6 @@ export default function Analytics() {
           </React.Suspense>
         );
 
-      case "insights":
-        return (
-          <div className="space-y-6">
-            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-              <h2 className={`text-xl font-semibold text-gray-900 dark:text-white mb-6 ${isRTL ? 'text-right' : 'text-left'}`}>
-                {t("analytics.smartInsights")}
-              </h2>
-              {loading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-300 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingInsights")}</p>
-                </div>
-              ) : uiInsights.length === 0 ? (
-                <div className={`py-12 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  <FiTarget className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
-                  <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                    {t("analytics.noInsightsTitle")}
-                  </h3>
-                  <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                    {t("analytics.noInsightsBody")}
-                  </p>
-                  <button
-                    onClick={() => {
-                      fetchInitialData();
-                      fetchDashboardData();
-                    }}
-                    className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                  >
-                    {t("analytics.refreshData")}
-                  </button>
-                </div>
-              ) : (
-                <SmartInsightCards
-                  insights={uiInsights}
-                  onActionClick={(insight) => handleInsightAction(insight.action ?? "")}
-                />
-              )}
-            </div>
-          </div>
-        );
-
-
-
       default:
         return null;
     }
@@ -1138,9 +975,7 @@ export default function Analytics() {
         actions={
           <>
             <button
-              onClick={() =>
-                setModalState((prev) => ({ ...prev, export: true }))
-              }
+              onClick={() => setShowExport(true)}
               className="btn btn-secondary"
             >
               <FiDownload className="w-4 h-4" />
@@ -1274,16 +1109,7 @@ export default function Analytics() {
 
       {/* Modals */}
       <AnimatePresence>
-
-        {modalState.export && (
-          <ExportReportModal
-            open={modalState.export}
-            onClose={() => closeModal("export")}
-            onSuccess={handleExportReport}
-            isPro={isPro}
-          />
-        )}
-
+        {showExport && <ExportReportModal open onClose={() => setShowExport(false)} isPro={isPro} />}
       </AnimatePresence>
 
       {/* Filter Modal */}

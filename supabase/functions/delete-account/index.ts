@@ -100,6 +100,12 @@ const deps: DeleteDeps = {
 
     const { data: usage, error: usageError } = await callerClient(token).rpc("get_location_usage");
     if (usageError) throw usageError;
+    // An admin whose business asks for two-step sign-in reads as "not an admin" above until
+    // they give a code. Without this they would pass for staff and could be deleted with a
+    // password alone.
+    const { data: access, error: accessError } = await callerClient(token).rpc("my_staff_access");
+    if (accessError) throw accessError;
+    const staff = access as { role?: unknown; mfa_required?: unknown } | null;
     const row = usage as { tenant_id?: unknown; is_admin?: unknown } | null;
     const tenantId = row && typeof row.tenant_id === "string" ? row.tenant_id : null;
 
@@ -123,6 +129,7 @@ const deps: DeleteDeps = {
       tenant_id: tenantId,
       tenant_name: tenantName,
       is_admin: row?.is_admin === true,
+      admin_needs_code: staff?.role === "admin" && staff.mfa_required === true,
       is_platform_admin: platformAdmin !== null,
     };
   },

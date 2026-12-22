@@ -1,5 +1,6 @@
 import { withTimeout } from "./withTimeout";
 import { getRegionPreset, type RegionPreset } from "../config/regions";
+import { isCustomerAreaPath } from "./customerArea";
 
 /** The few supabase-js calls ensureGym needs, so tests can supply a stub. */
 export interface GymSetupClient {
@@ -214,7 +215,8 @@ export async function existingTenantId(client: Pick<GymSetupClient, "from">, use
 
 /**
  * Pages a signed-in user with no gym may stay on without being sent to
- * /welcome: the auth pages themselves, /welcome, and the legal pages.
+ * /welcome: the auth pages themselves, /welcome, the legal pages, and the
+ * customer area (/me and below), which never makes a business.
  */
 const NO_GYM_ALLOWED_PATHS = [
   "/",
@@ -229,5 +231,5 @@ const NO_GYM_ALLOWED_PATHS = [
 ];
 
 export function needsGymSetupRedirect(pathname: string): boolean {
-  return !NO_GYM_ALLOWED_PATHS.includes(pathname);
+  return !NO_GYM_ALLOWED_PATHS.includes(pathname) && !isCustomerAreaPath(pathname);
 }

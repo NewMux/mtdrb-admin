@@ -1,41 +1,42 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { ownerMfaCopy, type MfaCopy, type MfaErrorKind } from "./mfaCopy";
 
 type Step =
   | { kind: "starting" }
   | { kind: "enroll"; factorId: string; qr: string; secret: string }
   | { kind: "challenge"; factorId: string }
-  | { kind: "fatal"; message: string };
+  | { kind: "fatal"; error: Failure };
+
+interface Failure {
+  kind: MfaErrorKind;
+  detail?: string;
+}
 
 interface MfaGateProps {
   /** Called after a successful verification so the guard can re-check access. */
   onVerified: () => Promise<void> | void;
+  /** The words to use; the platform console's when left out. */
+  copy?: MfaCopy;
+  /** Inside a dialog: no page around it, and a way back instead of signing out. */
+  onCancel?: () => void;
 }
 
 const COOLDOWN_MS = 30_000;
 
-function describeError(err: { message?: string; status?: number; code?: string }): {
-  message: string;
-  rateLimited: boolean;
-} {
-  const message = err.message ?? "Something went wrong.";
-  const rateLimited =
-    err.status === 429 || err.code === "over_request_rate_limit" || /rate limit|too many/i.test(message);
-  if (rateLimited) {
-    return { message: "Too many attempts. Wait a moment before trying again.", rateLimited };
+function describeError(err: { message?: string; status?: number; code?: string }): Failure {
+  const detail = err.message;
+  if (err.status === 429 || err.code === "over_request_rate_limit" || /rate limit|too many/i.test(detail ?? "")) {
+    return { kind: "rateLimited" };
   }
-  if (/invalid totp|invalid code|incorrect/i.test(message)) {
-    return {
-      message: "That code did not match. Wait for the next code in your app and try again.",
-      rateLimited,
-    };
-  }
-  return { message, rateLimited };
+  if (/invalid totp|invalid code|incorrect/i.test(detail ?? "")) return { kind: "wrongCode" };
+  return { kind: "other", detail };
 }
 
 /**
- * Second-factor screen for the platform-owner console.
+ * Second-factor screen for the platform-owner console and for staff of a business that
+ * asks for two-step sign-in (StaffMfaGuard).
  *
  *  - no verified TOTP factor  -> enrol one (QR + manual secret), then verify
  *  - a verified factor exists -> just ask for the current code
@@ -45,12 +46,12 @@ function describeError(err: { message?: string; status?: number; code?: string }
  * access token carries aal2, then the guard re-asks the database - the
  * in-memory state is never trusted.
  */
-export default function MfaGate({ onVerified }: MfaGateProps) {
+export default function MfaGate({ onVerified, copy = ownerMfaCopy(), onCancel }: MfaGateProps) {
   const { signOut, user } = useAuth();
   const [step, setStep] = useState<Step>({ kind: "starting" });
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -58,6 +59,7 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
   // simulated remount cannot swallow the result of the one-time start below.
   const mountedRef = useRef(true);
   const startedRef = useRef(false);
+  const factorName = useRef(copy.factorName);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -69,13 +71,13 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
   const start = useCallback(async () => {
     const mfa = supabase.auth?.mfa;
     if (!mfa) {
-      setStep({ kind: "fatal", message: "Two-factor authentication is not available in this environment." });
+      setStep({ kind: "fatal", error: { kind: "unavailable" } });
       return;
     }
 
     try {
       const { data, error: listError } = await mfa.listFactors();
-      if (listError || !data) throw listError ?? new Error("Could not load your authenticators.");
+      if (listError || !data) throw listError ?? { message: "Could not load your authenticators." };
 
       const verified = data.totp[0];
       if (verified) {
@@ -91,9 +93,9 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
 
       const { data: enrolled, error: enrollError } = await mfa.enroll({
         factorType: "totp",
-        friendlyName: `MTDRB owner ${new Date().toISOString().slice(0, 16)}`,
+        friendlyName: factorName.current,
       });
-      if (enrollError || !enrolled) throw enrollError ?? new Error("Could not start enrolment.");
+      if (enrollError || !enrolled) throw enrollError ?? { message: "Could not start enrolment." };
 
       if (mountedRef.current) {
         setStep({
@@ -105,14 +107,11 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
       }
     } catch (err) {
       // SDK errors are Error subclasses, but accept any object carrying a message.
-      const message =
-        (err as { message?: string } | null)?.message ?? "Could not set up two-factor authentication.";
+      const detail = (err as { message?: string } | null)?.message;
       if (mountedRef.current) {
         setStep({
           kind: "fatal",
-          message: /disabled|not enabled|not allowed/i.test(message)
-            ? "Authenticator-app MFA is switched off for this project. Enable TOTP in Supabase → Authentication → Multi-Factor, then reload."
-            : message,
+          error: /disabled|not enabled|not allowed/i.test(detail ?? "") ? { kind: "disabled" } : { kind: "enrol", detail },
         });
       }
     }
@@ -139,7 +138,7 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
     if (step.kind !== "enroll" && step.kind !== "challenge") return;
     const trimmed = code.replace(/\s+/g, "");
     if (!/^\d{6}$/.test(trimmed)) {
-      setError("Enter the 6-digit code from your authenticator app.");
+      setError({ kind: "format" });
       return;
     }
 
@@ -153,8 +152,8 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
       });
       if (verifyError) {
         const described = describeError(verifyError);
-        setError(described.message);
-        if (described.rateLimited) {
+        setError(described);
+        if (described.kind === "rateLimited") {
           const until = Date.now() + COOLDOWN_MS;
           setCooldownUntil(until);
           setNow(Date.now());
@@ -167,38 +166,30 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
       await supabase.auth.refreshSession();
       await onVerified();
     } catch (err) {
-      setError(describeError(err as Error).message);
+      setError(describeError(err as Error));
     } finally {
       if (mountedRef.current) setSubmitting(false);
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 py-8">
-      <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-6 sm:p-8">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-start">
-          Platform console — verify it’s you
-        </h1>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 text-start">
-          {user?.email ? `Signed in as ${user.email}. ` : ""}
-          This area needs a second factor.
-        </p>
+  const body = (
+    <>
 
         {step.kind === "starting" && (
-          <div className="mt-8 flex justify-center" role="status" aria-label="Loading">
+          <div className="mt-8 flex justify-center" role="status" aria-label={copy.loading}>
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
           </div>
         )}
 
         {step.kind === "fatal" && (
           <div className="mt-6" role="alert">
-            <p className="text-sm text-red-600 dark:text-red-400">{step.message}</p>
+            <p className="text-sm text-red-600 dark:text-red-400">{copy.error(step.error.kind, step.error.detail)}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
             >
-              Reload
+              {copy.reload}
             </button>
           </div>
         )}
@@ -208,15 +199,13 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
             {step.kind === "enroll" && (
               <div className="space-y-3">
                 <p className="text-sm text-gray-700 dark:text-gray-300 text-start">
-                  Scan this with an authenticator app (1Password, Google Authenticator, Authy…),
-                  then enter the 6-digit code it shows. Enrol a second device or keep the
-                  secret below somewhere safe so losing one phone doesn’t lock you out.
+                  {copy.scan}
                 </p>
                 <div className="flex justify-center bg-white rounded-lg p-3 border border-gray-200">
-                  <img src={step.qr} alt="Authenticator QR code" className="w-44 h-44" />
+                  <img src={step.qr} alt={copy.qrAlt} className="w-44 h-44" />
                 </div>
                 <div className="text-start">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Can’t scan? Enter this secret:</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{copy.secretHint}</p>
                   <code
                     className="block mt-1 break-all rounded bg-gray-100 dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 select-all"
                     data-testid="mfa-secret"
@@ -229,13 +218,13 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
 
             {step.kind === "challenge" && (
               <p className="text-sm text-gray-700 dark:text-gray-300 text-start">
-                Enter the current 6-digit code from your authenticator app.
+                {copy.enterCode}
               </p>
             )}
 
             <div className="text-start">
               <label htmlFor="mfa-code" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                6-digit code
+                {copy.codeLabel}
               </label>
               <input
                 id="mfa-code"
@@ -252,12 +241,12 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
 
             {error && (
               <p className="text-sm text-red-600 dark:text-red-400 text-start" role="alert">
-                {error}
+                {copy.error(error.kind, error.detail)}
               </p>
             )}
             {coolingDown && (
               <p className="text-sm text-amber-700 dark:text-amber-400 text-start" role="status">
-                Try again in {secondsLeft}s.
+                {copy.cooldown(secondsLeft)}
               </p>
             )}
 
@@ -266,19 +255,32 @@ export default function MfaGate({ onVerified }: MfaGateProps) {
               disabled={submitting || coolingDown}
               className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? "Verifying…" : step.kind === "enroll" ? "Turn on and continue" : "Verify"}
+              {submitting ? copy.submitting : step.kind === "enroll" ? copy.turnOn : copy.verify}
             </button>
           </form>
         )}
 
         <button
           type="button"
-          onClick={() => void signOut()}
-          className="mt-6 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 underline"
+          onClick={() => (onCancel ? onCancel() : void signOut())}
+          className="mt-6 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 underline"
         >
-          Sign out
+          {onCancel ? copy.cancel : copy.signOut}
         </button>
+    </>
+  );
+
+  if (onCancel) return body;
+  return (
+    <main className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 py-8">
+      <div className="w-full max-w-md bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-6 sm:p-8">
+        <h1 className="text-xl font-bold text-gray-900 dark:text-white text-start">{copy.title}</h1>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 text-start">
+          {user?.email ? `${copy.signedInAs(user.email)} ` : ""}
+          {copy.intro}
+        </p>
+        {body}
       </div>
-    </div>
+    </main>
   );
 }

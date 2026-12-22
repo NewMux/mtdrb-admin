@@ -411,6 +411,19 @@ function fail(message: string, code = "22023"): MockResult {
  */
 const MOCK_TRAINER_COUNTRIES = ["BH", "KW", "OM", "QA", "SA", "AE"];
 
+/** Stand-in for the platform-delete-business Edge Function; the demo has no files to remove. */
+export function mockDeleteBusiness(body: unknown): { data: unknown; error: unknown } {
+  const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const result = mockPlatformRpc("platform_delete_gym", {
+    p_tenant_id: b.tenantId, p_confirm_name: b.confirmName, p_reason: b.reason, p_delete_users: b.deleteUsers,
+  });
+  if (!result || result.error) {
+    const message = result?.error?.message ?? "Could not delete the business.";
+    return { data: null, error: Object.assign(new Error(message), { context: { status: 409, json: async () => ({ error: message }) } }) };
+  }
+  return { data: { deleted: true, deletedUsers: (result.data as { deleted_users: number }).deleted_users, filesRemoved: true }, error: null };
+}
+
 export function mockInviteBusiness(body: unknown): { data: unknown; error: unknown } {
   const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   const refuse = (status: number, message: string) => ({

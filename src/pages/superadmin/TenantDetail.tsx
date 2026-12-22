@@ -422,8 +422,8 @@ export default function TenantDetail() {
               <p className="font-medium text-red-700 dark:text-red-300">This can’t be undone.</p>
               <p>
                 It permanently deletes the {noun} with its {people}
-                {isTrainer ? "" : `, ${count(usage.trainers, "trainer", "trainers")}`}, {sessions}, invoices, expenses
-                and POS records. Files uploaded to storage are not removed.
+                {isTrainer ? "" : `, ${count(usage.trainers, "trainer", "trainers")}`}, {sessions}, invoices, expenses,
+                POS records, and the files uploaded to it.
               </p>
               {paddleManaged && (
                 <p>
@@ -439,9 +439,15 @@ export default function TenantDetail() {
               )}
             </div>
           }
-          action={({ reason, option }) =>
-            deleteGym({ tenantId: tenant.id, confirmName: tenant.name, reason, deleteUsers: option })
-          }
+          action={async ({ reason, option }) => {
+            const { filesRemoved } = await deleteGym({ tenantId: tenant.id, confirmName: tenant.name, reason, deleteUsers: option });
+            if (!filesRemoved) {
+              toast.error(
+                `${tenant.name} is deleted, but some files it uploaded are still in Supabase Storage, in folders named ${tenant.id}. Remove them there.`,
+                { duration: 15_000 },
+              );
+            }
+          }}
         />
       )}
 

@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiCheckCircle, FiCircle, FiX, FiArrowRight } from "react-icons/fi";
 import { useAuth } from "../../contexts/auth-context";
+import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { useSetupProgress } from "../../hooks/useSetupProgress";
+import { ONBOARDING_PATH } from "../../utils/gymOnboarding";
 import { checklistDismissKey, checklistProgress, nextChecklistItem } from "../../utils/setupChecklist";
 
 function readDismissed(key: string): boolean {
@@ -14,12 +16,13 @@ function readDismissed(key: string): boolean {
   }
 }
 
-// A short "get set up" card for a gym that has not finished the basics. It
-// disappears by itself once everything is done, or when dismissed (remembered
-// per gym in this browser only).
+// A short "get set up" card for the admin of a business that has not finished the
+// basics. It disappears by itself once everything is done, or when dismissed
+// (remembered per business in this browser only).
 export default function SetupChecklist({ refreshKey }: { refreshKey?: number }) {
   const { t } = useTranslation();
-  const { tenantId } = useAuth();
+  const { tenantId, userMetadata } = useAuth();
+  const { isTrainer } = useBusinessKind();
   const { items } = useSetupProgress(refreshKey);
   const key = tenantId ? checklistDismissKey(tenantId) : "";
   const [dismissed, setDismissed] = React.useState(() => (key ? readDismissed(key) : false));
@@ -28,7 +31,7 @@ export default function SetupChecklist({ refreshKey }: { refreshKey?: number }) 
     setDismissed(key ? readDismissed(key) : false);
   }, [key]);
 
-  if (!items || !tenantId || dismissed) return null;
+  if (!items || !tenantId || dismissed || userMetadata?.role !== "admin") return null;
   const progress = checklistProgress(items);
   if (progress.complete) return null;
   const next = nextChecklistItem(items);
@@ -108,6 +111,15 @@ export default function SetupChecklist({ refreshKey }: { refreshKey?: number }) 
           </li>
         ))}
       </ul>
+
+      {/* The wizard is a gym's: a trainer's business was set up when it was made. */}
+      {!isTrainer && (
+        <p className="mt-4 text-start text-sm">
+          <Link to={ONBOARDING_PATH} className="font-medium text-sky-700 underline hover:no-underline dark:text-sky-300">
+            {t("setupChecklist.openGuide")}
+          </Link>
+        </p>
+      )}
     </section>
   );
 }

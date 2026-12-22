@@ -50,7 +50,7 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
     "rating" | "availability" | "load" | "rate"
   >("rating");
 
-  const { classData, fetchClass } = useSmartClassModal({ classId, isPro });
+  const { classData, fetchClass } = useSmartClassModal({ classId });
 
   const loadTrainers = useCallback(async () => {
     const { data, error } = await supabase

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../../i18n";
@@ -7,7 +7,9 @@ import SecondStepGate from "../SecondStepGate";
 const h = vi.hoisted(() => ({
   listener: null as null | ((event: string, session: unknown) => void),
   verify: vi.fn(),
+  refreshSession: vi.fn(async () => undefined),
 }));
+vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => ({ refreshSession: h.refreshSession }) }));
 vi.mock("../../../supabaseClient", () => ({
   supabase: {
     auth: {
@@ -40,7 +42,10 @@ const open = (path: string, value: unknown) => {
 };
 
 describe("SecondStepGate", () => {
-  beforeEach(() => h.verify.mockReset());
+  beforeEach(() => {
+    h.verify.mockReset();
+    h.refreshSession.mockClear();
+  });
 
   it("stays out of the way without two-step sign-in, or once the code was given", () => {
     open("/dashboard", session("aal1", "unverified"));
@@ -69,8 +74,14 @@ describe("SecondStepGate", () => {
         h.listener?.("MFA_CHALLENGE_VERIFIED", session("aal2", "verified"));
         return { error: null };
       });
+      // The page waits for the account to be read again, or StaffMfaGuard would ask twice.
+      let reread = () => {};
+      h.refreshSession.mockImplementationOnce(() => new Promise((done) => { reread = () => done(undefined); }));
       type("123456");
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await waitFor(() => expect(h.refreshSession).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText("the page")).toBeNull();
+      act(() => reread());
       expect(await screen.findByText("the page")).toBeInTheDocument();
     },
   );

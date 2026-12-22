@@ -189,13 +189,21 @@ export async function deleteGym(params: {
   confirmName: string;
   reason: string;
   deleteUsers: boolean;
-}): Promise<void> {
-  await call("platform_delete_gym", {
-    p_tenant_id: params.tenantId,
-    p_confirm_name: params.confirmName.trim(),
-    p_reason: params.reason.trim(),
-    p_delete_users: params.deleteUsers,
+}): Promise<{ filesRemoved: boolean }> {
+  // An Edge Function (supabase/functions/platform-delete-business): it calls
+  // platform_delete_gym() as the owner, then removes the files the business uploaded,
+  // which the database cannot.
+  const { data, error } = await (supabase as unknown as FunctionsClient).functions.invoke("platform-delete-business", {
+    body: {
+      tenantId: params.tenantId,
+      confirmName: params.confirmName.trim(),
+      reason: params.reason.trim(),
+      deleteUsers: params.deleteUsers,
+    },
   });
+  if (error) throw new PlatformAdminError(await functionErrorMessage(error, "delete"));
+  const result = expectObject<{ deleted: boolean; filesRemoved: boolean }>(data, "deletion", ["deleted", "filesRemoved"]);
+  return { filesRemoved: result.filesRemoved === true };
 }
 
 // --- Customers (20261225090000_owner_console_customers.sql): MTDRB Go accounts
@@ -364,7 +372,7 @@ type FunctionsClient = {
   };
 };
 
-async function functionErrorMessage(error: unknown): Promise<string> {
+async function functionErrorMessage(error: unknown, service: "invite" | "delete"): Promise<string> {
   const ctx = (error as { context?: { status?: number; json?: () => Promise<unknown> } } | null)?.context;
   if (ctx?.json) {
     try {
@@ -374,8 +382,8 @@ async function functionErrorMessage(error: unknown): Promise<string> {
       // fall through to the generic messages
     }
   }
-  if (ctx?.status === 404) return "The invite service isn't deployed yet.";
-  return "Could not reach the invite service. Try again.";
+  if (ctx?.status === 404) return `The ${service} service isn't deployed yet.`;
+  return `Could not reach the ${service} service. Try again.`;
 }
 
 export async function inviteBusiness(params: InviteBusinessParams): Promise<InviteBusinessResult> {
@@ -394,6 +402,6 @@ export async function inviteBusiness(params: InviteBusinessParams): Promise<Invi
       ? { kind: "trainer", name, country: params.country ?? null, ...common }
       : { kind: "gym", name, gymName: name, ...common };
   const { data, error } = await (supabase as unknown as FunctionsClient).functions.invoke("platform-invite-gym", { body });
-  if (error) throw new PlatformAdminError(await functionErrorMessage(error));
+  if (error) throw new PlatformAdminError(await functionErrorMessage(error, "invite"));
   return expectObject<InviteBusinessResult>(data, "invitation", ["tenantId", "userId", "email"]);
 }

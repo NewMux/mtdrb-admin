@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { User } from "@supabase/supabase-js";
 import { FiArrowRight, FiBriefcase, FiSmartphone, FiUser } from "react-icons/fi";
@@ -20,11 +20,12 @@ import {
   type GymSetupClient,
   type TrainerSetupClient,
 } from "../utils/ensureGym";
+import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
 
 // Where a signed-in account without a business lands: after confirming its email,
 // or from the dashboard (AuthSetup). It makes the business the sign-up asked for (a
 // gym, or a personal trainer's business, the same create_trainer_workspace() call
-// MTDRB Go makes), tells a customer's MTDRB Go account that the app is its home, and
+// MTDRB Go makes), sends a customer's MTDRB Go account to its own area (/me), and
 // asks an account that says neither, instead of giving it a gym it didn't ask for.
 
 type Setup = "gym" | "trainer";
@@ -264,12 +265,15 @@ export default function Welcome() {
           <p className="text-gray-600 dark:text-gray-400 mb-2">{t("welcome.appBody")}</p>
           <p className="text-gray-600 dark:text-gray-400 mb-6">{t("welcome.appOpenOnPhone")}</p>
           <div className="space-y-3">
+            <Link to={CUSTOMER_AREA_PATH} className={primaryButton}>
+              {t("welcome.appOpenHere")}
+            </Link>
             {APP_STORE_URL && (
-              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={primaryButton}>
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={secondaryButton}>
                 {t("welcome.appGet")}
               </a>
             )}
-            <button type="button" className={APP_STORE_URL ? secondaryButton : primaryButton} onClick={() => void leave()}>
+            <button type="button" className={secondaryButton} onClick={() => void leave()}>
               {t("welcome.signOut")}
             </button>
           </div>
@@ -302,6 +306,12 @@ export default function Welcome() {
               </button>
             ))}
           </div>
+          <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
+            {t("welcome.chooseCustomer")}{" "}
+            <Link to={CUSTOMER_AREA_PATH} className="font-medium text-blue-700 underline dark:text-blue-400">
+              {t("welcome.appOpenHere")}
+            </Link>
+          </p>
           <button
             type="button"
             className="mt-6 w-full text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"

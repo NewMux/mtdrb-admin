@@ -14,7 +14,6 @@ import { UIProvider } from "./contexts/UIContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { PageThemeProvider } from "./contexts/PageThemeContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { WorkoutPlansProvider } from "./contexts/WorkoutPlansContext";
 import { Toaster } from "react-hot-toast";
 import { errorHandler } from "./services/errorHandler";
 import { ErrorContext } from "./services/errorHandler";
@@ -40,7 +39,6 @@ const Trainers = lazy(() => import("./pages/Trainers"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Attendance = lazy(() => import("./pages/Attendance"));
 const Kiosk = lazy(() => import("./pages/Kiosk"));
-const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Billing = lazy(() => import("./pages/Billing"));
 const POS = lazy(() => import("./pages/POS"));
@@ -59,12 +57,23 @@ const SuperAdminTenantDetail = lazy(() => import("./pages/superadmin/TenantDetai
 const SuperAdminCustomers = lazy(() => import("./pages/superadmin/Customers"));
 const SuperAdminCustomerDetail = lazy(() => import("./pages/superadmin/CustomerDetail"));
 
+// The customer area (/me): MTDRB Go on the web, for accounts without a business
+const PortalLayout = lazy(() => import("./pages/portal/PortalLayout"));
+const PortalSetup = lazy(() => import("./pages/portal/Setup"));
+const PortalHome = lazy(() => import("./pages/portal/Home"));
+const PortalLog = lazy(() => import("./pages/portal/Log"));
+const PortalMemberships = lazy(() => import("./pages/portal/Memberships"));
+const PortalGoal = lazy(() => import("./pages/portal/Goal"));
+const PortalAccount = lazy(() => import("./pages/portal/Account"));
+
 // Components
 import Layout from "./components/Layout";
 import AuthSetup from "./components/AuthSetup";
 import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
+import StaffMfaGuard from "./components/auth/StaffMfaGuard";
+import CustomerGuard from "./components/auth/CustomerGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
 import SecondStepGate from "./components/auth/SecondStepGate";
 import { GymOnly } from "./components/auth/GymOnly";
@@ -161,7 +170,7 @@ const App = () => {
                       <Route path="/subscribe" element={<Subscribe />} />
                       {/* The old web checkout's return address: gyms now subscribe in MTDRB Go. */}
                       <Route path="/subscribe/callback" element={<Navigate to="/subscribe" replace />} />
-                      <Route path="/onboarding" element={<Onboarding />} />
+                      <Route path="/onboarding" element={<StaffMfaGuard><Onboarding /></StaffMfaGuard>} />
                       <Route path="/welcome" element={<Welcome />} />
                       <Route path="/terms" element={<Legal initialTab="terms" />} />
                       <Route path="/privacy" element={<Legal initialTab="privacy" />} />
@@ -171,14 +180,32 @@ const App = () => {
                       <Route path="/s/:token" element={<SharedPage />} />
                       <Route path="/oauth/consent" element={<OAuthConsent />} />
 
+                      {/* Customers (no staff membership). Outside AuthSetup on purpose: that is what sets up a business. */}
+                      <Route
+                        path="/me"
+                        element={
+                          <CustomerGuard>
+                            <PortalLayout />
+                          </CustomerGuard>
+                        }
+                      >
+                        <Route index element={<PortalHome />} />
+                        <Route path="setup" element={<PortalSetup />} />
+                        <Route path="log" element={<PortalLog />} />
+                        <Route path="memberships" element={<PortalMemberships />} />
+                        <Route path="goal" element={<PortalGoal />} />
+                        <Route path="account" element={<PortalAccount />} />
+                        <Route path="*" element={<Navigate to="/me" replace />} />
+                      </Route>
+
                       {/* Protected routes with AuthSetup wrapper */}
                       <Route
                         path="/dashboard"
                         element={
                           <AuthSetup>
-                            <WorkoutPlansProvider>
+                            <StaffMfaGuard>
                               <Layout />
-                            </WorkoutPlansProvider>
+                            </StaffMfaGuard>
                           </AuthSetup>
                         }
                       >
@@ -273,15 +300,8 @@ const App = () => {
                             </PermissionGuard>
                           } 
                         />
-                        {/* Reports - requires employee or higher */}
-                        <Route 
-                          path="reports" 
-                          element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Reports />
-                            </PermissionGuard>
-                          } 
-                        />
+                        {/* An old address some people bookmarked: the reports are on Analytics. */}
+                        <Route path="reports" element={<Navigate to="/dashboard/analytics" replace />} />
                         {/* Settings - requires admin or higher */}
                         <Route 
                           path="settings" 

@@ -29,6 +29,7 @@ import { SmartModal } from "../ui/SmartModal";
 import { m as motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import { INVOICE_PAYMENT_METHODS, INVOICE_TYPES, newInvoiceNumber } from "../../utils/invoiceFields";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { buildTaxBreakdown, taxRateToApply } from "../../config/gymConfig";
 import { computeLineTotals, computeInvoiceTotals, getCurrencyDecimals } from "../../utils/invoiceMath";
@@ -44,32 +45,32 @@ const SMART_SUGGESTIONS: Record<
 > = {
   PT: {
     description: "Personal Training Session",
-    type: "PT",
+    type: "personal_training",
     unitPrice: 50,
   },
   MEMBERSHIP: {
     description: "Monthly Membership",
-    type: "Membership",
+    type: "membership",
     unitPrice: 100,
   },
   CLASS: {
     description: "Group Fitness Class",
-    type: "Class",
+    type: "class",
     unitPrice: 25,
   },
   EQUIPMENT: {
     description: "Equipment Rental",
-    type: "Facility",
+    type: "other",
     unitPrice: 15,
   },
   CONSULTATION: {
     description: "Fitness Consultation",
-    type: "PT",
+    type: "personal_training",
     unitPrice: 75,
   },
   SUPPLEMENTS: {
     description: "Nutrition Supplements",
-    type: "Other",
+    type: "other",
     unitPrice: 45,
   },
 };
@@ -109,6 +110,8 @@ interface NewInvoiceModalProps {
   tenantId: string;
   onSave: () => void;
   invoice: Invoice | null;
+  /** Shows the invoice without letting anything on it be changed. */
+  readOnly?: boolean;
 }
 
 export function NewInvoiceModal({
@@ -118,9 +121,12 @@ export function NewInvoiceModal({
   tenantId,
   onSave,
   invoice: editingInvoice,
+  readOnly = false,
 }: NewInvoiceModalProps) {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  const nextArrow = isRTL ? "←" : "→";
+  const backArrow = isRTL ? "→" : "←";
 
   // The gym's own tax and currency settings (Settings > Business & tax).
   const { config: gymConfig } = useGymConfig();
@@ -130,7 +136,7 @@ export function NewInvoiceModal({
   // Invoice Details State
   const [invoiceData, setInvoiceData] = useState({
     invoice_number: "",
-    type: "Membership" as InvoiceType,
+    type: "membership" as InvoiceType,
     status: "pending" as InvoiceStatus,
     member_id: "",
     issue_date: dayjs().format("YYYY-MM-DD"),
@@ -226,13 +232,13 @@ export function NewInvoiceModal({
     if (editingInvoice) {
       setInvoiceData({
         invoice_number: editingInvoice.invoice_number || "",
-        type: editingInvoice.type || "Membership",
+        type: editingInvoice.type || "membership",
         status: editingInvoice.status || "pending",
         member_id: editingInvoice.member?.id || "",
         issue_date: editingInvoice.issue_date || dayjs().format("YYYY-MM-DD"),
-        due_date:
-          editingInvoice.due_date || dayjs().add(7, "day").format("YYYY-MM-DD"),
-        payment_method: editingInvoice.payment_method || "card",
+        // What it doesn't say stays blank: a made-up due date would also be saved.
+        due_date: editingInvoice.due_date || "",
+        payment_method: (editingInvoice.payment_method || "") as PaymentMethodType,
         paid_amount: editingInvoice.paid_amount || 0,
         currency: editingInvoice.currency || currency,
         notes: editingInvoice.notes || "",
@@ -244,8 +250,8 @@ export function NewInvoiceModal({
     } else {
       // Reset form with smart defaults
       setInvoiceData({
-        invoice_number: `INV-${Date.now()}`,
-        type: "Membership" as InvoiceType,
+        invoice_number: newInvoiceNumber(dayjs().format("YYYY-MM-DD")),
+        type: "membership" as InvoiceType,
         status: "pending" as InvoiceStatus,
         member_id: "",
         issue_date: dayjs().format("YYYY-MM-DD"),
@@ -270,6 +276,7 @@ export function NewInvoiceModal({
     }
   }, [editingInvoice, calculateItemTotal, defaultVatRate, currency]);
 
+  const editing = Boolean(editingInvoice);
   const loadClientHistory = useCallback(async (clientId: string) => {
     try {
       const { data: lastInvoice, error: lastInvoiceError } = await supabase
@@ -306,7 +313,7 @@ export function NewInvoiceModal({
         overdueInvoices,
       });
 
-      if (lastInvoice?.payment_method) {
+      if (lastInvoice?.payment_method && !editing) {
         setInvoiceData((prev) => ({
           ...prev,
           payment_method: lastInvoice.payment_method as PaymentMethodType,
@@ -322,7 +329,7 @@ export function NewInvoiceModal({
       console.error("Error loading client history:", error);
       toast.error(i18n.t("toasts.billingHistoryFailed"));
     }
-  }, []);
+  }, [editing]);
 
   useEffect(() => {
     if (selectedClient?.id) {
@@ -401,8 +408,8 @@ export function NewInvoiceModal({
         status: saveAsDraft ? "draft" : invoiceData.status,
         member_id: selectedClient.id,
         issue_date: invoiceData.issue_date,
-        due_date: invoiceData.due_date,
-        payment_method: invoiceData.payment_method,
+        due_date: invoiceData.due_date || null,
+        payment_method: invoiceData.payment_method || null,
         paid_amount: invoiceData.paid_amount,
         currency: invoiceData.currency,
         amount: subtotal,
@@ -413,7 +420,7 @@ export function NewInvoiceModal({
         tenant_id: tenantId,
         metadata: {
           ...existingMetadata,
-          invoice_number: invoiceData.invoice_number || `INV-${Date.now()}`,
+          invoice_number: invoiceData.invoice_number || newInvoiceNumber(invoiceData.issue_date),
           notes: invoiceData.notes,
           subtotal,
           discount_total,
@@ -463,7 +470,7 @@ export function NewInvoiceModal({
     <SmartModal
       isOpen={isOpen}
       onClose={onClose}
-      title={editingInvoice ? t("billing.editInvoice", "تعديل الفاتورة") : t("billing.createNewInvoice", "إصدار فاتورة جديدة")}
+      title={readOnly ? t("billing.viewInvoice") : editingInvoice ? t("billing.editInvoice", "تعديل الفاتورة") : t("billing.createNewInvoice", "إصدار فاتورة جديدة")}
       subtitle={t("billing.newInvoiceSubtitle", "إنشاء أو تحديث فاتورة مالية للعميل")}
       size="xl"
       footer={
@@ -481,9 +488,9 @@ export function NewInvoiceModal({
             className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer"
           >
             {(() => {
-              if (activeSection === "details") return `${t("common.next", "التالي")}: ${t("billing.lineItemsTab", "بنود الفاتورة")} ←`;
-              if (activeSection === "items") return `${t("common.next", "التالي")}: ${t("billing.summaryTab", "الملخص")} ←`;
-              return `→ ${t("common.backToDetails", "العودة للتفاصيل")}`;
+              if (activeSection === "details") return `${t("common.next", "التالي")}: ${t("billing.lineItemsTab", "بنود الفاتورة")} ${nextArrow}`;
+              if (activeSection === "items") return `${t("common.next", "التالي")}: ${t("billing.summaryTab", "الملخص")} ${nextArrow}`;
+              return `${backArrow} ${t("common.backToDetails", "العودة للتفاصيل")}`;
             })()}
           </button>
           <div className="flex items-center gap-3">
@@ -492,8 +499,10 @@ export function NewInvoiceModal({
               onClick={onClose}
               disabled={isSaving}
             >
-              {t("common.cancel", "إلغاء")}
+              {readOnly ? t("common.close") : t("common.cancel", "إلغاء")}
             </SmartButton>
+            {!readOnly && (
+              <>
             <SmartButton
               variant="secondary"
               onClick={() => handleSave(true)}
@@ -510,6 +519,8 @@ export function NewInvoiceModal({
             >
               {isSaving ? t("common.saving", "جاري الحفظ...") : t("billing.saveInvoice", "حفظ الفاتورة")}
             </SmartButton>
+              </>
+            )}
           </div>
         </div>
       }
@@ -535,7 +546,7 @@ export function NewInvoiceModal({
       </div>
 
       {/* Main Content */}
-      <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
+      <fieldset disabled={readOnly} className="min-w-0 space-y-6" dir={isRTL ? "rtl" : "ltr"}>
         {/* Invoice Details Section */}
         {activeSection === "details" && (
           <motion.div
@@ -591,21 +602,17 @@ export function NewInvoiceModal({
                     })
                   }
                 >
-                  <option value="Membership">{t("billing.membershipType", "اشتراك عضوية")}</option>
-                  <option value="PT">{t("billing.ptType", "تدريب شخصي")}</option>
-                  <option value="Class">{t("billing.classType", "حصص جماعية")}</option>
-                  <option value="Facility">{t("billing.facilityType", "مرافق وخدمات")}</option>
-                  <option value="Other">{t("billing.otherType", "أخرى")}</option>
+                  {INVOICE_TYPES.map((type) => (
+                    <option key={type} value={type}>{t(`billing.invoiceTypes.${type}`)}</option>
+                  ))}
                 </AppleSelect>
               </div>
 
               {/* Client Selection */}
               <div className="mt-6 text-start">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t("billing.client", "العميل / العضو")} <span className="text-red-500">*</span>
-                </label>
                 <AppleSelect
-                  label=""
+                  label={t("billing.client")}
+                  required
                   value={selectedClient?.id || ""}
                   onChange={(e) => {
                     try {
@@ -687,8 +694,9 @@ export function NewInvoiceModal({
                         {t("billing.preferredPayment", "الدفع المفضل:")}
                       </span>
                       <span className="font-medium mx-2 text-gray-900 dark:text-white">
-                        {clientHistory.preferredPaymentMethod ||
-                          t("billing.notSet", "غير محدد")}
+                        {clientHistory.preferredPaymentMethod
+                          ? t(`billing.paymentMethods.${clientHistory.preferredPaymentMethod}`, clientHistory.preferredPaymentMethod)
+                          : t("billing.notSet", "غير محدد")}
                       </span>
                     </div>
                   </div>
@@ -752,16 +760,14 @@ export function NewInvoiceModal({
                   }
                 >
                   <option value="">{t("billing.selectPaymentMethod", "اختر طريقة الدفع")}</option>
-                  <option value="card">{t("billing.card", "بطاقة ائتمان / خصم")}</option>
-                  <option value="bank_transfer">{t("billing.bankTransfer", "تحويل بنكي")}</option>
-                  <option value="cash">{t("billing.cash", "نقداً")}</option>
-                  <option value="digital_wallet">{t("billing.digitalWallet", "محفظة رقمية (BenefitPay)")}</option>
-                  <option value="cheque">{t("billing.cheque", "شيك")}</option>
+                  {INVOICE_PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>{t(`billing.paymentMethods.${method}`)}</option>
+                  ))}
                 </AppleSelect>
                 <AppleInput
                   label={t("billing.paidAmount", "المبلغ المدفوع")}
                   type="number"
-                  step="0.01"
+                  step={10 ** -currencyDecimals}
                   value={invoiceData.paid_amount}
                   onChange={(e) =>
                     setInvoiceData({
@@ -864,7 +870,7 @@ export function NewInvoiceModal({
                         <AppleInput
                           label={t("billing.unitPrice", "سعر الوحدة")}
                           type="number"
-                          step="0.01"
+                          step={10 ** -currencyDecimals}
                           value={item.unit_price}
                           onChange={(e) =>
                             handleItemChange(
@@ -1013,7 +1019,7 @@ export function NewInvoiceModal({
                   <AppleInput
                     label={t("billing.paidAmount", "المبلغ المدفوع")}
                     type="number"
-                    step="0.01"
+                    step={10 ** -currencyDecimals}
                     value={invoiceData.paid_amount}
                     onChange={(e) =>
                       setInvoiceData({
@@ -1049,7 +1055,7 @@ export function NewInvoiceModal({
             </div>
           </motion.div>
         )}
-      </div>
+      </fieldset>
     </SmartModal>
   );
 }

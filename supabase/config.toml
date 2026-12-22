@@ -19,6 +19,12 @@ verify_jwt = false
 # verified platform admin (allowlist + MFA) before it does anything.
 verify_jwt = false
 
+[functions.platform-delete-business]
+# Called from the browser by a signed-in platform owner, like platform-invite-gym
+# above: verify_jwt stays off for the CORS preflight, and the function verifies the
+# caller's JWT itself and requires a fully verified platform admin.
+verify_jwt = false
+
 [functions.invite-staff]
 # Called from the browser by a signed-in gym admin. verify_jwt stays off so the
 # CORS preflight (no Authorization header) reaches the function; the function

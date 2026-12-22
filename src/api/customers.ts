@@ -280,6 +280,9 @@ export interface MembershipRequest {
   kind: MembershipRequestKind;
   planId: string | null;
   note: string | null;
+  /** The days a freeze was asked for; older apps send only a note. */
+  freezeFrom: string | null;
+  freezeUntil: string | null;
   status: MembershipRequestStatus;
   responseNote: string | null;
   createdAt: string;
@@ -319,6 +322,8 @@ export function parseMembershipRequest(row: unknown, names: Map<string, string>)
     kind,
     planId: str(row.plan_id),
     note: str(row.note),
+    freezeFrom: str(row.freeze_from),
+    freezeUntil: str(row.freeze_until),
     status,
     responseNote: str(row.response_note),
     createdAt: str(row.created_at) ?? "",
@@ -360,6 +365,9 @@ export interface RequestCounts {
   join: number;
   change: number;
 }
+
+/** Fired on window after a request was answered, so the bell and the badges catch up (usePendingRequests). */
+export const REQUESTS_CHANGED_EVENT = "mtdrb:requests-changed";
 
 export async function fetchRequestCounts(): Promise<RequestCounts> {
   const data = await call("customer_request_counts");

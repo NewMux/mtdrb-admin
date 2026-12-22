@@ -9,6 +9,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useRTL } from "../hooks/useRTL";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
+import EmailLinkSignIn from "../components/auth/EmailLinkSignIn";
 import { useCaptcha } from "../hooks/useCaptcha";
 
 // Extract the intended post-login redirect path from router location state,
@@ -357,6 +358,13 @@ export default function Login() {
                 )}
               </motion.button>
             </form>
+
+            {(location.state as { linkExpired?: unknown } | null)?.linkExpired === true && (
+              <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                {t("auth.linkExpired")}
+              </p>
+            )}
+            <EmailLinkSignIn email={email} captcha={captcha} isLocked={isLocked} registerFailure={registerFailure} />
 
             {/* Sign Up Link */}
             <div className="mt-8 text-center">

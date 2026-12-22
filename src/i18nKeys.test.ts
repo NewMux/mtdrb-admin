@@ -49,3 +49,30 @@ describe("text keys", () => {
     expect([...new Set(missing)]).toEqual([]);
   });
 });
+
+describe("the customer area's texts", () => {
+  // Many of its keys are built from stored values (a goal, a meal, an error), which
+  // the scan above cannot see, so the two languages are compared key by key.
+  const keys = (node: unknown, path = ""): string[] =>
+    node && typeof node === "object"
+      ? Object.entries(node).flatMap(([k, v]) => keys(v, path ? `${path}.${k}` : k))
+      : [path.replace(/_(zero|one|two|few|many|other)$/, "")];
+  const same = (a: unknown, b: unknown) => expect([...new Set(keys(a))].sort()).toEqual([...new Set(keys(b))].sort());
+
+  it("exist in both languages", async () => {
+    await i18nReady;
+    const en = i18n.getResourceBundle("en", "translation");
+    same(en.portal, ar.translation.portal);
+    same(en.memberGoals.customerTypes, ar.translation.memberGoals.customerTypes);
+  });
+
+  it("have every Arabic plural form", () => {
+    const flat = (node: unknown, path = ""): string[] =>
+      node && typeof node === "object" ? Object.entries(node).flatMap(([k, v]) => flat(v, `${path}.${k}`)) : [path];
+    const all = new Set(flat(ar.translation.portal));
+    const missing = [...all]
+      .filter((k) => k.endsWith("_other"))
+      .flatMap((k) => ["zero", "one", "two", "few", "many"].map((f) => k.replace(/other$/, f)).filter((f) => !all.has(f)));
+    expect(missing).toEqual([]);
+  });
+});

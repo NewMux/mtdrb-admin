@@ -176,6 +176,46 @@ SELECT test.ok((SELECT count(*) FROM jsonb_array_elements(test.v('recent'))) = 4
 SELECT test.become('00000000-0000-0000-0000-0000000000c2');
 SELECT test.ok(jsonb_array_length(public.portal_ingredient_recents()) = 0, 'nobody else''s ingredients are offered');
 
+-- ==========================================================================
+-- 3b. The barcode memory finds a product logged as an ingredient
+--     (20261229110000_barcode_memory_ingredients.sql)
+-- ==========================================================================
+-- The app logs a scanned product as an ingredient entry (its figures per 100 g
+-- and the amount eaten), so the barcode sits inside the ingredients.
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT test.ok(public.portal_food_barcode('6281007012345') IS NULL, 'a barcode never logged returns nothing');
+INSERT INTO test.ids VALUES ('labneh', public.portal_food_save(NULL, current_date - 1, 'breakfast', 'Labneh with bread', jsonb_build_array(
+  jsonb_build_object('name', 'Labneh', 'amount', 150, 'kcal', 160, 'protein_g', 6, 'carbs_g', 4, 'fat_g', 13, 'barcode', '6281007012345'),
+  jsonb_build_object('name', 'Arabic bread', 'amount', 60, 'kcal', 275))));
+INSERT INTO test.vals VALUES ('bc1', public.portal_food_barcode('6281007012345'));
+SELECT test.ok(test.v('bc1') ->> 'name' = 'Labneh' AND test.v('bc1') ->> 'barcode' = '6281007012345',
+               'a product logged as an ingredient is remembered by its barcode');
+SELECT test.ok((test.v('bc1') ->> 'calories')::integer = 240 AND (test.v('bc1') ->> 'protein_g')::numeric = 9
+           AND (test.v('bc1') ->> 'carbs_g')::numeric = 6 AND (test.v('bc1') ->> 'fat_g')::numeric = 19.5,
+               'with the figures of the amount eaten (150 g), not of the whole entry');
+SELECT test.ok((test.v('bc1') ->> 'amount')::numeric = 150 AND test.v('bc1') ->> 'unit' = 'g'
+           AND test.v('bc1') -> 'per_100g' = '{"kcal": 160, "protein_g": 6, "carbs_g": 4, "fat_g": 13}'::jsonb,
+               'and its amount and figures per 100 g, to log it again');
+SELECT test.ok(test.v('bc1') ->> 'meal' = 'breakfast' AND (test.v('bc1') ->> 'last_eaten')::date = current_date - 1, 'and when it was eaten');
+-- The latest use wins, whichever way it was logged.
+SELECT public.portal_food_add(current_date, 'snack', 'Labneh tub', 200, 8, 5, 17, '6281007012345');
+SELECT test.ok(public.portal_food_barcode('6281007012345') ->> 'name' = 'Labneh tub'
+           AND NOT (public.portal_food_barcode('6281007012345') ? 'per_100g'), 'a quick entry logged later comes back as it was');
+SELECT public.portal_food_save(NULL, current_date, 'dinner', 'Labneh', jsonb_build_array(
+  jsonb_build_object('name', 'Labneh light', 'amount', 50, 'kcal', 120, 'barcode', '6281007012345')));
+SELECT test.ok(public.portal_food_barcode('6281007012345') ->> 'name' = 'Labneh light'
+           AND (public.portal_food_barcode('6281007012345') ->> 'calories')::integer = 60
+           AND public.portal_food_barcode('6281007012345') ->> 'protein_g' IS NULL, 'then an ingredient logged after it, with no macro made up');
+-- A barcode only in a saved meal (a recipe, not something eaten) is not an entry.
+INSERT INTO test.ids VALUES ('hummus', public.portal_meal_save(NULL, 'Hummus bowl', 2, '[{"name": "Hummus", "amount": 200, "kcal": 170, "barcode": "5000112637922"}]'));
+SELECT test.ok(public.portal_food_barcode('5000112637922') IS NULL, 'the memory answers from entries, not saved meals');
+SELECT test.become('00000000-0000-0000-0000-0000000000c2');
+SELECT test.ok(public.portal_food_barcode('6281007012345') IS NULL, 'and never from someone else''s entries');
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT public.portal_meal_delete(test.id('hummus'));
+SELECT test.ok(EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'fitness_food_ingredient_barcodes'),
+               'ingredient barcodes are indexed');
+
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 SELECT public.portal_meal_delete(test.id('machboos'));
 SELECT test.ok(jsonb_array_length(public.portal_meals()) = 0, 'a meal can be deleted');

@@ -3,7 +3,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiCheck, FiRefreshCw, FiSmartphone } from "react-icons/fi";
 import { supabase } from "../supabaseClient";
+import { useAuth } from "../contexts/auth-context";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { needsGymOnboarding } from "../api/onboarding";
+import { ONBOARDING_PATH } from "../utils/gymOnboarding";
 import { withTimeout } from "../utils/withTimeout";
 import {
   APP_STORE_URL,
@@ -40,21 +43,32 @@ export default function Subscribe() {
   const location = useLocation();
   const { isLoading, subscription, refresh } = useSubscription();
   const { isTrainer } = useBusinessKind();
+  const { isLoading: authLoading, tenantId, userMetadata } = useAuth();
+  const role = userMetadata?.role;
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState("");
   const active = isSubscriptionEntitled(
     contextSubscriptionToEntitlement(subscription),
   );
 
-  // Signed out: sign in. Already subscribed (for example, just bought in the app): carry on.
+  // Signed out: sign in. Already subscribed (for example, just bought in the app): carry
+  // on, through the set-up wizard first when the gym has not been set up yet.
   useEffect(() => {
     let cancelled = false;
     void withTimeout(supabase.auth.getUser(), 8000, t("subscribe.authTimeout"))
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         if (cancelled) return;
-        if (!data.user) navigate("/login");
-        else if (!isLoading && active)
-          navigate(getRedirectPath(location.state));
+        if (!data.user) {
+          navigate("/login");
+          return;
+        }
+        if (isLoading || authLoading || !active) return;
+        const unfinished =
+          !isTrainer &&
+          tenantId &&
+          role &&
+          (await needsGymOnboarding({ tenantId, role, user: data.user }));
+        if (!cancelled) navigate(unfinished ? ONBOARDING_PATH : getRedirectPath(location.state));
       })
       .catch(() => {
         if (!cancelled) setMessage(t("subscribe.authTimeout"));
@@ -62,7 +76,7 @@ export default function Subscribe() {
     return () => {
       cancelled = true;
     };
-  }, [active, isLoading, location.state, navigate, t]);
+  }, [active, authLoading, isLoading, isTrainer, location.state, navigate, role, t, tenantId]);
 
   const checkAgain = async () => {
     setChecking(true);

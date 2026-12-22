@@ -1,16 +1,23 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openPage, useAppearance, type Lang } from "./helpers";
-import { MAIN_PAGES, PUBLIC_PAGES } from "./pages";
+import { openPage, useAppearance, useDemoAccount, useDemoNewGym, type Lang } from "./helpers";
+import { CUSTOMER_PAGES, MAIN_PAGES, PUBLIC_PAGES, SETUP_PAGES } from "./pages";
 
 // Runs on the phone (Pixel 5, 393 px) and tablet (768 px) projects. A screen must
 // fit the width without sideways scrolling, and everything tappable must be big
 // enough to hit (WCAG 2.2 target size, checked by axe).
 const LANGS: Lang[] = ["en", "ar"];
+const PAGES: Array<{ path: string; name: string; account?: (typeof CUSTOMER_PAGES)[number]["account"]; newGym?: boolean }> = [
+  ...PUBLIC_PAGES, ...MAIN_PAGES, ...SETUP_PAGES, ...CUSTOMER_PAGES,
+  { path: "/onboarding", name: "A new gym: set-up", newGym: true },
+  { path: "/dashboard", name: "A new gym: dashboard", newGym: true },
+];
 
-for (const lang of LANGS) for (const { path, name } of [...PUBLIC_PAGES, ...MAIN_PAGES]) {
+for (const lang of LANGS) for (const { path, name, account, newGym } of PAGES) {
   test(`${name} fits the screen (${lang})`, async ({ page }) => {
     await useAppearance(page, "light", lang);
+    if (account) await useDemoAccount(page, account);
+    if (newGym) await useDemoNewGym(page);
     await openPage(page, path);
     const overflow = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;

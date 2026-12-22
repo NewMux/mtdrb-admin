@@ -16,10 +16,19 @@
 export interface McpUser {
   userId: string;
   firstName: string | null;
+}
+
+export interface McpAccount {
   /** Gym staff or platform owner: refused (see STAFF_REFUSAL). */
   staff: boolean;
   /** A customer without personal tracking: refused (see LOCKED_REFUSAL). */
-  locked?: boolean;
+  locked: boolean;
+}
+
+export interface RateDecision {
+  allowed: boolean;
+  /** Seconds until it is worth trying again (0 when allowed). */
+  retryAfter: number;
 }
 
 export interface RpcResult {
@@ -34,6 +43,13 @@ export interface McpDeps {
   authorizationServer: string;
   /** Whose token this is, or null when it is not valid. */
   verify: (token: string) => Promise<McpUser | null>;
+  /**
+   * Counts `calls` against this person's limits. Asked before `account` and any
+   * tool, so a looping AI app is stopped before it reaches the database's work.
+   */
+  rateLimit: (userId: string, calls: number) => Promise<RateDecision>;
+  /** Whether the token's owner may use the connector. */
+  account: (token: string) => Promise<McpAccount>;
   /** Runs a database function as the token's owner. */
   rpc: (
     token: string,
@@ -56,6 +72,10 @@ export const STAFF_REFUSAL =
 export const LOCKED_REFUSAL =
   "AI apps come with MTDRB Go's personal tracker subscription. Subscribe in the MTDRB Go app (Account → Personal tracker), then connect again.";
 
+// Shown with every set of targets, as the apps do (CLAUDE.md, goals and targets).
+export const ESTIMATE_NOTE =
+  "These targets are estimates from general formulas, not medical advice. They should talk to a doctor or dietitian before changing how they eat, especially if pregnant or nursing, under 18, or with a health condition.";
+
 export const SUPPORTED_VERSIONS = [
   "2025-11-25",
   "2025-06-18",
@@ -69,9 +89,14 @@ const INSTRUCTIONS = [
   "Log each gym session with one log_workout call that lists every exercise and every set as done.",
   "Log food with log_food. For home-cooked or mixed food, list ingredients with grams and typical figures per 100 g;",
   "say your numbers are estimates. Use total calories only when the person gives them.",
+  "Daily targets, projected dates, body-fat figures and calories used a day are estimates too: always call them estimates, and never present them as medical advice.",
+  "Weights are in kg (convert pounds first) and water in ml.",
+  "To change the goal, call preview_goal, show the person the targets, and call set_goal only after they agree to them.",
+  "Describe weight and calories neutrally: don't praise eating less or weighing less, and don't suggest going under the calorie target.",
   "Dates are YYYY-MM-DD in the person's own time; leave date out for today.",
   "Call get_day before answering questions about what they ate or trained, and never make data up.",
-  "Each log_* result includes the entry's id, which delete_entry needs to remove a mistake.",
+  "log_workout and log_food return the entry's id, which delete_entry needs to remove a mistake; a weigh-in is corrected by logging that date again, and water by a negative amount.",
+  "If a call answers that there were too many requests, wait as long as it says and don't repeat it in a loop.",
 ].join(" ");
 
 // ---------------------------------------------------------------------------
@@ -83,6 +108,32 @@ const DATE = {
   pattern: "^\\d{4}-\\d{2}-\\d{2}$",
   description: "YYYY-MM-DD, the person's local date. Leave out for today.",
 };
+const GOAL_TYPES = [
+  "lose_weight",
+  "gain_muscle",
+  "maintain",
+  "recomp",
+  "get_stronger",
+  "endurance",
+  "general_fitness",
+] as const;
+const GOAL_CHOICE = {
+  goal_type: { type: "string", enum: GOAL_TYPES },
+  target_weight_kg: {
+    type: "number",
+    minimum: 30,
+    maximum: 300,
+    description:
+      "Only for lose_weight and gain_muscle. Leave out to keep the one the current goal of this type has.",
+  },
+  weekly_rate_kg: {
+    type: "number",
+    exclusiveMinimum: 0,
+    maximum: 2,
+    description:
+      "Pace in kg a week, only for lose_weight and gain_muscle; MTDRB Go keeps it within safe limits. Leave out to keep the current goal's pace, or the default for a new goal.",
+  },
+} as const;
 const MEAL = {
   type: "string",
   enum: ["breakfast", "lunch", "dinner", "snack"],
@@ -199,10 +250,155 @@ export const TOOLS = [
     },
   },
   {
+    name: "log_weight",
+    title: "Log a weigh-in",
+    description:
+      "Use this when the person says what they weigh, e.g. “82.4 this morning”. One weigh-in a day: logging a date again corrects it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        weight_kg: {
+          type: "number",
+          minimum: 30,
+          maximum: 300,
+          description: "In kg. Convert pounds first (1 lb = 0.4536 kg).",
+        },
+        body_fat_pct: {
+          type: "number",
+          minimum: 3,
+          maximum: 70,
+          description: "Only when the person gives it.",
+        },
+        date: DATE,
+      },
+      required: ["weight_kg"],
+    },
+    // It replaces a weigh-in already logged for that date.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "log_water",
+    title: "Log water",
+    description:
+      "Use this when the person says they drank water. Adds to the day's total; a negative amount takes a mistake back.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        amount_ml: {
+          type: "integer",
+          minimum: -5000,
+          maximum: 5000,
+          description: "Millilitres to add (a glass is about 250).",
+        },
+        date: DATE,
+      },
+      required: ["amount_ml"],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "get_goal",
+    title: "Read the goal and targets",
+    description:
+      "Use this for “what's my goal / calorie target?” and “how is my cut going?”: the goal, daily calorie, protein, carbs, fat and water targets, and progress towards the target weight.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "preview_goal",
+    title: "Preview a goal's targets",
+    description:
+      "Use this before set_goal: works out the daily targets a goal would give, without saving anything. Show the person the numbers as estimates and ask whether to save them.",
+    inputSchema: {
+      type: "object",
+      properties: GOAL_CHOICE,
+      required: ["goal_type"],
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "set_goal",
+    title: "Set the goal",
+    description:
+      "Use this only after preview_goal, when the person has seen its targets and agreed. Give the goal, target weight (null for none), pace and daily calories the preview showed. Replaces the current goal and targets (the old goal stays in their goal history).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...GOAL_CHOICE,
+        target_weight_kg: {
+          ...GOAL_CHOICE.target_weight_kg,
+          type: ["number", "null"],
+          description:
+            "For lose_weight and gain_muscle: the target weight preview_goal showed, or null when it showed none.",
+        },
+        agreed_calories: {
+          type: "integer",
+          minimum: 800,
+          maximum: 6000,
+          description:
+            "The daily calories from preview_goal that the person agreed to. Nothing is saved if they no longer match.",
+        },
+      },
+      required: ["goal_type", "agreed_calories"],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "get_weight_trend",
+    title: "Read the weight trend",
+    description:
+      "Use this for “how is my weight going?”: recent weigh-ins, the smoothed trend, the weekly rate and progress towards the target weight.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: {
+          type: "integer",
+          minimum: 1,
+          maximum: 730,
+          description: "How many days back to look. 90 when left out.",
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_week_summary",
+    title: "Read a week's summary",
+    description:
+      "Use this to review a week (Monday to Sunday): average food against the targets, workouts, weight change, water, records and, for a finished week, the check-in suggestion.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        weeks_ago: {
+          type: "integer",
+          minimum: 0,
+          maximum: 104,
+          description: "0 for this week (the default), 1 for last week.",
+        },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
     name: "get_day",
     title: "Read a day's log",
     description:
-      "Use this to see what the person ate and trained on a day: calories and protein against their targets, each food and workout with its id.",
+      "Use this to see what the person ate, drank and trained on a day: calories, protein, carbs, fat and water against their targets, the weigh-in, and each food and workout with its id.",
     inputSchema: { type: "object", properties: { date: DATE } },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -210,9 +406,15 @@ export const TOOLS = [
     name: "get_progress",
     title: "Read progress",
     description:
-      "Use this for questions like “how's my week?”: streak, workouts this week against the weekly goal, XP and level this season, recent personal records and badges.",
+      "Use this for questions like “how's my week?”: streak, workouts this week against the weekly goal, XP and level this season, recent personal records, badges and how the goal is going.",
     inputSchema: { type: "object", properties: {} },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    // portal_progress also records the badges and weekly goals it finds reached.
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: "get_exercise_history",
@@ -246,14 +448,22 @@ export const TOOLS = [
     name: "delete_entry",
     title: "Delete a log entry",
     description:
-      "Use this to undo a mistake: deletes one food entry or one of the person's own workouts by its id (from log_* or get_day).",
+      "Use this to undo a mistake: deletes one food entry or one of the person's own workouts by its id (from log_workout, log_food or get_day), or a weigh-in by its date.",
     inputSchema: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: ["food", "workout"] },
-        id: { type: "string", format: "uuid" },
+        kind: { type: "string", enum: ["food", "workout", "weight"] },
+        id: {
+          type: "string",
+          format: "uuid",
+          description: "For food and workout.",
+        },
+        date: {
+          ...DATE,
+          description: "For weight: the weigh-in's date, YYYY-MM-DD.",
+        },
       },
-      required: ["kind", "id"],
+      required: ["kind"],
     },
     annotations: {
       readOnlyHint: false,
@@ -281,8 +491,14 @@ const LEVEL_NAMES = [
   "Elite",
 ];
 
-const isDate = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** A real calendar date, so 2026-02-30 is refused here and not by a crash later. */
+const isDate = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const time = Date.parse(`${v}T00:00:00Z`);
+  return (
+    Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v
+  );
+};
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const n = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -290,6 +506,7 @@ const rec = (v: unknown): Args =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Args) : {};
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const r1 = (v: number) => Math.round(v * 10) / 10;
+const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const ok = (
   text: string,
@@ -308,7 +525,8 @@ export class ToolInputError extends Error {}
 function day(args: Args, deps: McpDeps): string {
   if (args.date === undefined || args.date === null || args.date === "")
     return deps.today();
-  if (!isDate(args.date)) throw new ToolInputError("date must be YYYY-MM-DD");
+  if (!isDate(args.date))
+    throw new ToolInputError("date must be a real date, YYYY-MM-DD");
   return args.date;
 }
 
@@ -401,6 +619,360 @@ function levelOf(xp: number) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Goals, weight and the week, in words
+// ---------------------------------------------------------------------------
+
+const GOAL_NAMES: Record<string, string> = {
+  lose_weight: "lose weight",
+  gain_muscle: "gain muscle",
+  maintain: "maintain weight",
+  recomp: "body recomposition",
+  get_stronger: "get stronger",
+  endurance: "improve endurance",
+  general_fitness: "general fitness",
+};
+const goalName = (v: unknown) => GOAL_NAMES[String(v)] ?? String(v);
+const hasTarget = (goal: unknown) =>
+  goal === "lose_weight" || goal === "gain_muscle";
+
+// The calculator's refusals (fitness_goal_refusal() says the same after saving).
+const REFUSALS: Record<string, string> = {
+  underweight:
+    "with a BMI under 18.5, losing weight is not offered; pick another goal",
+  target_below_healthy_bmi: "pick a target weight with a BMI of at least 18.5",
+  target_not_below: "to lose weight, pick a target below the current weight",
+  target_not_above: "to gain muscle, pick a target above the current weight",
+};
+
+const MISSING: Record<string, string> = {
+  sex: "sex",
+  birth_date: "birth date",
+  height_cm: "height",
+  weight_kg: "weight",
+  activity_level: "activity level",
+};
+const missingText = (missing: unknown) =>
+  `Their MTDRB Go profile still needs ${arr(missing)
+    .map((m) => MISSING[String(m)] ?? String(m))
+    .join(
+      ", ",
+    )} before targets can be worked out. They fill that in themselves in MTDRB Go.`;
+
+// Why is theirs to know: the app explains it. The reason (age, pregnancy) is
+// not sent to the AI app.
+const MAINTENANCE_NOTE =
+  "Because of something in their profile, MTDRB Go keeps their calories at maintenance whatever the goal; the app explains why.";
+
+const signed = (v: number) => `${v > 0 ? "+" : ""}${v}`;
+
+const STATUS: Record<string, string> = {
+  reached: "at the target",
+  on_track: "moving at about the planned pace",
+  ahead: "moving faster than the planned pace",
+  behind: "moving slower than the planned pace",
+  moving_away: "moving away from the target",
+  steady: "holding steady",
+  drifting: "drifting from steady",
+  not_enough_data: "not enough weigh-ins yet to say how it is going",
+};
+
+/** The goal's progress (fitness_goal_progress) in plain, neutral words. */
+function progressLines(value: unknown): string[] {
+  const p = rec(value);
+  if (!p.goal_type) return [];
+  const start = n(p.start_weight_kg);
+  const current = n(p.current_kg);
+  const target = n(p.target_weight_kg);
+  const weights = [
+    start !== null ? `started at ${start} kg` : "",
+    current !== null
+      ? `now ${current} kg${p.current_source === "trend" ? " (trend)" : ""}`
+      : "",
+    target !== null ? `target ${target} kg` : "",
+  ].filter(Boolean);
+  const status = STATUS[String(p.status)];
+  return [
+    `Goal: ${goalName(p.goal_type)}${weights.length ? `; ${weights.join(", ")}` : ""}${status ? `; ${status}` : ""}.`,
+    ...(p.projected_date
+      ? [
+          `At the recent rate the target would be reached around ${p.projected_date} (an estimate).`,
+        ]
+      : []),
+  ];
+}
+
+/** Daily targets as one line, whichever of them are set. */
+function targetText(t: {
+  calories: unknown;
+  protein: unknown;
+  carbs: unknown;
+  fat: unknown;
+  water: unknown;
+}): string {
+  return [
+    n(t.calories) !== null ? `${t.calories} kcal` : "",
+    n(t.protein) !== null ? `${t.protein} g protein` : "",
+    n(t.carbs) !== null ? `${t.carbs} g carbs` : "",
+    n(t.fat) !== null ? `${t.fat} g fat` : "",
+    n(t.water) !== null ? `${t.water} ml water` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const daysBefore = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+/** A whole number within limits, or `fallback` when it was left out. */
+function wholeNumber(
+  value: unknown,
+  label: string,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (value === undefined || value === null) return fallback;
+  const v = n(value);
+  if (v === null || !Number.isInteger(v) || v < min || v > max)
+    throw new ToolInputError(
+      `${label} must be a whole number from ${min} to ${max}`,
+    );
+  return v;
+}
+
+interface GoalPreview {
+  goal: string;
+  target: number | null;
+  rate: number | null;
+  /** The saved goal, for what set_goal has to carry over. */
+  current: Args;
+  /** portal_goal_preview's answer. */
+  plan: Args;
+}
+
+/**
+ * What a goal would give. The same goal type keeps the target weight and pace it
+ * has when they are left out, so "make it 0.4 kg a week" does not lose the target.
+ * exactTarget (for saving) takes the target weight as given, null included.
+ */
+async function previewGoal(
+  args: Args,
+  token: string,
+  deps: McpDeps,
+  exactTarget = false,
+): Promise<GoalPreview> {
+  const goal = str(args.goal_type);
+  if (!(GOAL_TYPES as readonly string[]).includes(goal))
+    throw new ToolInputError(
+      `goal_type must be one of ${GOAL_TYPES.join(", ")}`,
+    );
+  for (const key of ["target_weight_kg", "weekly_rate_kg"])
+    if (args[key] !== undefined && args[key] !== null && n(args[key]) === null)
+      throw new ToolInputError(`${key} must be a number of kg`);
+  const saved = rec(await call(deps, token, "portal_fitness_profile", {}));
+  const current = rec(saved.goal);
+  const kept = current.goal_type === goal ? current : {};
+  const target = hasTarget(goal)
+    ? (n(args.target_weight_kg) ??
+      (exactTarget ? null : n(kept.target_weight_kg)))
+    : null;
+  const rate = hasTarget(goal)
+    ? (n(args.weekly_rate_kg) ?? n(kept.weekly_rate_kg))
+    : null;
+  const plan = rec(
+    await call(deps, token, "portal_goal_preview", {
+      p_goal_type: goal,
+      p_target_weight_kg: target,
+      p_weekly_rate_kg: rate,
+    }),
+  );
+  return { goal, target, rate, current, plan };
+}
+
+/** Why a goal can't be saved, or null when it can. */
+function goalBlocked({ plan }: GoalPreview): string | null {
+  if (plan.complete !== true) return missingText(plan.missing);
+  if (plan.allowed !== true)
+    return `MTDRB Go doesn't offer that goal: ${REFUSALS[String(plan.reason)] ?? "this goal is not available"}.`;
+  return null;
+}
+
+/**
+ * The water target to save: one the person chose stays theirs. The calculator's
+ * own (35 ml per kg) can be a step behind while the weight moves by up to 1 kg.
+ */
+function chosenWater({ current, plan }: GoalPreview): number | null {
+  const water = n(current.water_target_ml);
+  const formula = n(plan.water_ml);
+  return water !== null && formula !== null && Math.abs(water - formula) > 50
+    ? water
+    : null;
+}
+
+function previewText(p: GoalPreview): string[] {
+  const { goal, target, plan, current } = p;
+  const rate = n(plan.weekly_rate_kg) ?? 0;
+  const change = n(plan.adjustment) ?? 0;
+  const limited =
+    plan.rate_capped === true ||
+    plan.deficit_capped === true ||
+    plan.surplus_capped === true ||
+    plan.floor_applied === true;
+  return [
+    `Goal: ${goalName(goal)}${target !== null ? `, target ${target} kg` : hasTarget(goal) ? ", no target weight" : ""}${rate > 0 ? `, about ${rate} kg a week` : ""}.`,
+    `Estimated daily targets: ${targetText({
+      calories: plan.calories,
+      protein: plan.protein_g,
+      carbs: plan.carbs_g,
+      fat: plan.fat_g,
+      water: chosenWater(p) ?? plan.water_ml,
+    })}.`,
+    `Estimated calories used a day: ${plan.tdee} kcal${change !== 0 ? ` (the target is ${signed(change)} kcal from that)` : ""}.`,
+    ...(limited
+      ? ["The pace was limited to keep the targets within safe limits."]
+      : []),
+    ...(plan.maintenance_only === true ? [MAINTENANCE_NOTE] : []),
+    ...(plan.projected_date
+      ? [
+          `At that pace the target would be reached around ${plan.projected_date} (an estimate).`,
+        ]
+      : []),
+    ...(current.targets_mode === "manual" && n(current.calorie_target) !== null
+      ? [
+          `Saving it replaces the numbers they have now (${current.calorie_target} kcal a day).`,
+        ]
+      : []),
+    ESTIMATE_NOTE,
+  ];
+}
+
+const previewData = (p: GoalPreview) => ({
+  goal_type: p.goal,
+  target_weight_kg: p.target,
+  weekly_rate_kg: n(p.plan.weekly_rate_kg),
+  calories: n(p.plan.calories),
+  protein_g: n(p.plan.protein_g),
+  carbs_g: n(p.plan.carbs_g),
+  fat_g: n(p.plan.fat_g),
+  water_ml: chosenWater(p) ?? n(p.plan.water_ml),
+  estimated_calories_used: n(p.plan.tdee),
+  projected_date: p.plan.projected_date ?? null,
+  estimate: true,
+});
+
+const average = (value: unknown, unit: string, target: unknown) =>
+  n(value) !== null
+    ? `${value} ${unit}${n(target) !== null ? ` (target ${target})` : ""}`
+    : "";
+
+// Why a finished week has no check-in suggestion, when the person can change it.
+const NO_CHECKIN: Record<string, string> = {
+  no_goal: "they have no goal set",
+  profile_incomplete: "their profile isn't complete",
+  not_enough_food_days: "it needs food logged on more days",
+  not_enough_weigh_ins: "it needs more regular weigh-ins",
+  implausible: "the food log and weigh-ins don't add up, usually unlogged food",
+};
+
+/**
+ * What of portal_week_summary to pass on. The body measurements and the
+ * profile's training days stay in MTDRB Go: the consent page doesn't name them.
+ * The goal is always as it stands today, so a finished week gets no projected
+ * date (the database counts it from that week's end), and only the last two
+ * finished weeks have a check-in that can still be answered.
+ */
+function weekData(w: Args, weeksAgo: number): Args {
+  const workouts = rec(w.workouts);
+  const answered = rec(w.checkin).decided === true;
+  return {
+    week_start: w.week_start,
+    week_end: w.week_end,
+    complete: w.complete === true,
+    targets: rec(w.targets),
+    food: rec(w.food),
+    workouts: {
+      logged: workouts.logged,
+      active_days: workouts.active_days,
+      weekly_goal: workouts.weekly_goal,
+    },
+    weight: rec(w.weight),
+    water: rec(w.water),
+    prs: arr(w.prs),
+    goal:
+      w.goal && w.complete === true
+        ? { ...rec(w.goal), projected_date: null }
+        : (w.goal ?? null),
+    checkin: answered || weeksAgo <= 2 ? (w.checkin ?? null) : null,
+  };
+}
+
+function weekLines(w: Args): string[] {
+  const targets = rec(w.targets);
+  const food = rec(w.food);
+  const workouts = rec(w.workouts);
+  const weight = rec(w.weight);
+  const water = rec(w.water);
+  const checkin = rec(w.checkin);
+  const prs = arr(w.prs).map(rec);
+  const change = n(weight.change_kg);
+  const days = n(food.days_logged) ?? 0;
+  const waterDays = n(water.days_logged) ?? 0;
+  const goal = n(workouts.weekly_goal);
+  const lines = [
+    `Week ${w.week_start} to ${w.week_end}${w.complete === true ? "" : " (not finished yet)"}.`,
+    days > 0
+      ? `Food, average over the ${days} day${days === 1 ? "" : "s"} logged: ${[
+          average(food.avg_calories, "kcal", targets.calorie_target),
+          average(food.avg_protein_g, "g protein", targets.protein_target_g),
+          average(food.avg_carbs_g, "g carbs", targets.carbs_target_g),
+          average(food.avg_fat_g, "g fat", targets.fat_target_g),
+        ]
+          .filter(Boolean)
+          .join(", ")}.`
+      : "No food logged.",
+    `Workouts: ${workouts.logged ?? 0} logged, active on ${workouts.active_days ?? 0} day${workouts.active_days === 1 ? "" : "s"}${goal ? ` of a goal of ${goal}` : ""}.`,
+    n(weight.trend_end_kg) !== null
+      ? `Weight trend: ${weight.trend_end_kg} kg${change !== null ? ` (${signed(change)} kg)` : ""}, ${weight.weigh_ins} weigh-in${weight.weigh_ins === 1 ? "" : "s"}.`
+      : "No weigh-ins.",
+    ...(waterDays > 0
+      ? [
+          `Water: ${average(water.avg_ml, "ml", targets.water_target_ml)} on average over ${waterDays} day${waterDays === 1 ? "" : "s"}.`,
+        ]
+      : []),
+    ...(prs.length
+      ? [
+          `Records: ${prs.map((r) => `${r.exercise} ${r.weight_kg} kg x ${r.reps}`).join("; ")}.`,
+        ]
+      : []),
+    ...(w.complete === true && (w.goal || n(targets.calorie_target) !== null)
+      ? ["Targets and goal progress here are as they stand today."]
+      : []),
+    ...progressLines(w.goal),
+  ];
+  if (checkin.decided === true)
+    lines.push(
+      `Check-in answered: ${checkin.accepted === true ? `moved to ${checkin.suggested_calories} kcal a day` : "kept the targets as they were"}.`,
+    );
+  else if (checkin.available === true)
+    lines.push(
+      `Check-in: they used an estimated ${checkin.estimated_tdee} kcal a day. ${
+        checkin.suggest_change === true
+          ? `MTDRB Go suggests a target of ${checkin.suggested_calories} kcal a day${n(checkin.current_calories) !== null ? ` instead of ${checkin.current_calories}` : ""} (an estimate); they accept or decline it in MTDRB Go.`
+          : "Their targets still fit."
+      }`,
+    );
+  else if (NO_CHECKIN[String(checkin.reason)])
+    lines.push(
+      `No check-in suggestion: ${NO_CHECKIN[String(checkin.reason)]}.`,
+    );
+  if (n(targets.calorie_target) !== null || checkin.available === true)
+    lines.push(ESTIMATE_NOTE);
+  return lines;
+}
+
 async function call(
   deps: McpDeps,
   token: string,
@@ -456,41 +1028,277 @@ export async function runTool(
         const { ingredients, totals } = foodItems(args);
         const ids: string[] = [];
         let calories = 0;
-        if (ingredients.length) {
-          const dish = (
-            str(args.name) ||
-            ingredients.map((i) => i.name as string).join(" + ")
-          ).slice(0, 80);
-          ids.push(
-            String(
-              await call(deps, token, "portal_food_save", {
-                p_id: null,
-                p_day: date,
-                p_meal: meal,
-                p_name: dish,
-                p_ingredients: ingredients,
-              }),
+        try {
+          if (ingredients.length) {
+            const dish = (
+              str(args.name) ||
+              ingredients.map((i) => i.name as string).join(" + ")
+            ).slice(0, 80);
+            ids.push(
+              String(
+                await call(deps, token, "portal_food_save", {
+                  p_id: null,
+                  p_day: date,
+                  p_meal: meal,
+                  p_name: dish,
+                  p_ingredients: ingredients,
+                }),
+              ),
+            );
+            calories += kcalOf(ingredients);
+          }
+          for (const t of totals) {
+            ids.push(
+              String(
+                await call(deps, token, "portal_food_add", {
+                  p_day: date,
+                  p_meal: meal,
+                  p_name: t.name,
+                  p_calories: t.calories,
+                }),
+              ),
+            );
+            calories += t.calories;
+          }
+        } catch (error) {
+          // Each entry is saved on its own. Say which ones are in already, or a
+          // retry of the whole call would log them twice.
+          if (!ids.length) throw error;
+          const names = [
+            ...(ingredients.length ? ["the dish with ingredients"] : []),
+            ...totals.map((t) => t.name),
+          ];
+          return {
+            ...fail(
+              `Only part of that was saved to ${meal} on ${date}: ${names.slice(0, ids.length).join(", ")} (entry id${ids.length === 1 ? "" : "s"} ${ids.join(", ")}). Not saved: ${names.slice(ids.length).join(", ")}, because: ${error instanceof Error ? error.message : String(error)}. Don't log the saved part again.`,
             ),
-          );
-          calories += kcalOf(ingredients);
-        }
-        for (const t of totals) {
-          ids.push(
-            String(
-              await call(deps, token, "portal_food_add", {
-                p_day: date,
-                p_meal: meal,
-                p_name: t.name,
-                p_calories: t.calories,
-              }),
-            ),
-          );
-          calories += t.calories;
+            structuredContent: { ids, date, meal, calories, partial: true },
+          };
         }
         return ok(
-          `Added to ${meal} on ${date}: about ${calories} kcal. Entry id${ids.length === 1 ? "" : "s"} ${ids.join(", ")}.`,
-          { ids, date, meal, calories },
+          `Added to ${meal} on ${date}: about ${calories} kcal${ingredients.length ? " (an estimate from the figures given)" : ""}. Entry id${ids.length === 1 ? "" : "s"} ${ids.join(", ")}.`,
+          { ids, date, meal, calories, estimate: ingredients.length > 0 },
         );
+      }
+      case "log_weight": {
+        const asked = n(args.weight_kg);
+        // As the database stores it: pounds rarely convert to a round figure.
+        const kg = asked === null ? null : r2(asked);
+        if (kg === null || kg < 30 || kg > 300)
+          throw new ToolInputError("weight_kg must be 30 to 300 kg");
+        const given = n(args.body_fat_pct);
+        if (given !== null && (given < 3 || given > 70))
+          throw new ToolInputError("body_fat_pct must be 3 to 70");
+        const date = day(args, deps);
+        const before = rec(
+          await call(deps, token, "portal_weight_trend", {
+            p_from: daysBefore(date, 60),
+            p_to: date,
+          }),
+        );
+        const entries = arr(before.entries).map(rec);
+        const replaced = entries.find((e) => e.day === date) ?? {};
+        // Compared with an earlier day, not the trend: the trend already holds
+        // the mistake when this call corrects one.
+        const previous = entries.filter((e) => e.day !== date).at(-1) ?? {};
+        const w = rec(
+          await call(deps, token, "portal_weight_log", {
+            p_day: date,
+            p_weight_kg: kg,
+            // Saving replaces the day's whole weigh-in, so the body fat already
+            // logged for it is sent back rather than lost.
+            p_body_fat_pct: given ?? n(replaced.body_fat_pct),
+          }),
+        );
+        const usual = n(previous.weight_kg);
+        const lines = [
+          `Logged ${kg} kg${given !== null ? ` and ${given}% body fat` : ""} on ${date}${n(replaced.weight_kg) !== null ? `, replacing ${replaced.weight_kg} kg` : ""}.`,
+          ...(usual !== null && Math.abs(kg - usual) > 0.1 * usual
+            ? [
+                `That is far from the ${usual} kg on ${previous.day}: check the number and that it is in kg.`,
+              ]
+            : []),
+          ...(n(w.trend_kg) !== null
+            ? [`Trend: ${w.trend_kg} kg (smooths day-to-day swings).`]
+            : []),
+          ...progressLines(w.goal),
+        ];
+        return ok(lines.join("\n"), {
+          date,
+          weight_kg: kg,
+          replaced_kg: n(replaced.weight_kg),
+          trend_kg: n(w.trend_kg),
+          goal: w.goal ?? null,
+        });
+      }
+      case "log_water": {
+        const ml = n(args.amount_ml);
+        if (
+          ml === null ||
+          !Number.isInteger(ml) ||
+          ml === 0 ||
+          Math.abs(ml) > 5000
+        )
+          throw new ToolInputError(
+            "amount_ml must be a whole number up to 5000, and not 0",
+          );
+        const date = day(args, deps);
+        const w = rec(
+          await call(deps, token, "portal_water_add", {
+            p_day: date,
+            p_delta_ml: ml,
+          }),
+        );
+        return ok(
+          `${ml > 0 ? `Added ${ml} ml` : `Took back ${-ml} ml`}. Water on ${date}: ${w.ml} ml${n(w.target_ml) !== null ? ` of a ${w.target_ml} ml target` : ""}.`,
+          { date, ml: w.ml, target_ml: n(w.target_ml) },
+        );
+      }
+      case "get_goal": {
+        const p = rec(await call(deps, token, "portal_fitness_profile", {}));
+        const g = rec(p.goal);
+        const calc = rec(p.targets);
+        const missing = arr(p.missing);
+        const targets = targetText({
+          calories: g.calorie_target,
+          protein: g.protein_target_g,
+          carbs: g.carbs_target_g,
+          fat: g.fat_target_g,
+          water: g.water_target_ml,
+        });
+        const lines = [
+          ...(g.goal_type
+            ? progressLines(p.progress)
+            : ["No goal picked yet. preview_goal shows what one would give."]),
+          targets
+            ? `Daily targets (${g.targets_mode === "auto" ? "estimates worked out by MTDRB Go" : "their own numbers or an accepted check-in"}): ${targets}.`
+            : "No daily targets set.",
+          ...(n(g.steps_target) !== null
+            ? [`Steps target: ${g.steps_target} a day.`]
+            : []),
+          ...(n(g.weekly_workouts) !== null
+            ? [`Weekly goal: ${g.weekly_workouts} workouts.`]
+            : []),
+          ...(calc.maintenance_only === true && g.targets_mode === "auto"
+            ? [MAINTENANCE_NOTE]
+            : []),
+          ...(missing.length ? [missingText(missing)] : []),
+          ...(targets ? [ESTIMATE_NOTE] : []),
+        ];
+        // Only the goal: the profile itself (birth date, sex, pregnancy) stays
+        // in MTDRB Go, because what a tool returns goes to the AI app's maker.
+        return ok(lines.join("\n"), {
+          goal: p.goal ?? null,
+          progress: p.progress ?? null,
+          latest_weight_kg: n(p.latest_weight_kg),
+          estimated_calories_used: n(calc.tdee),
+          profile_missing: missing,
+          estimate: true,
+        });
+      }
+      case "preview_goal": {
+        const p = await previewGoal(args, token, deps);
+        const blocked = goalBlocked(p);
+        if (blocked)
+          return ok(blocked, { goal_type: p.goal, available: false });
+        return ok(
+          [
+            ...previewText(p),
+            `Nothing is saved yet. If they agree, call set_goal with goal_type ${p.goal}${hasTarget(p.goal) ? `, target_weight_kg ${p.target}` : ""}${p.rate !== null ? `, weekly_rate_kg ${p.rate}` : ""}, agreed_calories ${p.plan.calories}.`,
+          ].join("\n"),
+          { ...previewData(p), available: true, saved: false },
+        );
+      }
+      case "set_goal": {
+        // The calories hardly depend on the target weight, so agreeing to them
+        // says nothing about it: it has to be named, never filled in unseen.
+        if (hasTarget(args.goal_type) && args.target_weight_kg === undefined)
+          throw new ToolInputError(
+            "give target_weight_kg as preview_goal showed it, or null for none; nothing was saved",
+          );
+        const p = await previewGoal(args, token, deps, true);
+        const blocked = goalBlocked(p);
+        if (blocked) return fail(`Not saved. ${blocked}`);
+        // The targets are shown before they are saved: the caller has to name
+        // the calories the person agreed to, and they must still be right.
+        if (n(args.agreed_calories) !== n(p.plan.calories))
+          return {
+            ...fail(
+              [
+                "Not saved: agreed_calories doesn't match what this goal gives now. Show the person these targets and ask first.",
+                ...previewText(p),
+              ].join("\n"),
+            ),
+            structuredContent: { ...previewData(p), saved: false },
+          };
+        await call(deps, token, "portal_goal_set", {
+          p_goal_type: p.goal,
+          p_target_weight_kg: p.target,
+          p_weekly_rate_kg: p.rate,
+          p_mode: "auto",
+          // portal_goal_set clears what it isn't given.
+          p_water_target_ml: chosenWater(p),
+          p_steps_target: n(p.current.steps_target),
+        });
+        return ok(["Saved.", ...previewText(p)].join("\n"), {
+          ...previewData(p),
+          saved: true,
+        });
+      }
+      case "get_weight_trend": {
+        const days = wholeNumber(args.days, "days", 1, 730, 90);
+        const to = deps.today();
+        const from = daysBefore(to, days - 1);
+        const w = rec(
+          await call(deps, token, "portal_weight_trend", {
+            p_from: from,
+            p_to: to,
+          }),
+        );
+        const entries = arr(w.entries).map(rec);
+        const latest = rec(w.latest);
+        const rate = n(w.rate_28d_kg) ?? n(w.rate_14d_kg);
+        const lines = [
+          n(latest.weight_kg) !== null
+            ? `Latest weigh-in: ${latest.weight_kg} kg on ${latest.day}. Trend: ${w.trend_kg} kg${rate !== null ? `, ${signed(rate)} kg a week over the ${n(w.rate_28d_kg) !== null ? 28 : 14} days before it` : ""}.`
+            : "No weigh-ins logged yet.",
+          ...(entries.length
+            ? [
+                `Weigh-ins since ${from}${entries.length > 14 ? ` (latest 14 of ${entries.length})` : ""}:`,
+                ...entries
+                  .slice(-14)
+                  .map(
+                    (e) =>
+                      `- ${e.day}: ${e.weight_kg} kg (trend ${e.trend_kg})${n(e.body_fat_pct) !== null ? `, ${e.body_fat_pct}% body fat` : ""}`,
+                  ),
+              ]
+            : n(latest.weight_kg) !== null
+              ? [`None since ${from}.`]
+              : []),
+          ...progressLines(w.goal),
+        ];
+        return ok(lines.join("\n"), {
+          from,
+          to,
+          latest: w.latest ?? null,
+          trend_kg: n(w.trend_kg),
+          rate_14d_kg: n(w.rate_14d_kg),
+          rate_28d_kg: n(w.rate_28d_kg),
+          entries,
+          goal: w.goal ?? null,
+        });
+      }
+      case "get_week_summary": {
+        const ago = wholeNumber(args.weeks_ago, "weeks_ago", 0, 104, 0);
+        const w = weekData(
+          rec(
+            await call(deps, token, "portal_week_summary", {
+              p_week_start: daysBefore(deps.today(), 7 * ago),
+            }),
+          ),
+          ago,
+        );
+        return ok(weekLines(w).join("\n"), w);
       }
       case "get_day": {
         const date = day(args, deps);
@@ -503,8 +1311,18 @@ export async function runTool(
         const protein = r1(
           food.reduce((sum, f) => sum + (n(f.protein_g) ?? 0), 0),
         );
+        const grams = (key: string) =>
+          r1(food.reduce((sum, f) => sum + (n(f[key]) ?? 0), 0));
+        const weighed = rec(d.weight);
+        const water = n(d.water_ml) ?? 0;
+        const of = (target: unknown, unit: string) =>
+          n(target) !== null ? ` of ${target} ${unit}` : "";
         const lines = [
           `${date}: ${kcal} kcal eaten${n(d.calorie_target) ? ` of a ${d.calorie_target} kcal target` : ""}, ${protein} g protein${n(d.protein_target_g) ? ` of ${d.protein_target_g} g` : ""}.`,
+          `Carbs ${grams("carbs_g")} g${of(d.carbs_target_g, "g")}, fat ${grams("fat_g")} g${of(d.fat_target_g, "g")}, water ${water} ml${of(d.water_target_ml, "ml")}.`,
+          ...(n(weighed.weight_kg) !== null
+            ? [`Weigh-in: ${weighed.weight_kg} kg (trend ${weighed.trend_kg}).`]
+            : []),
           ...(food.length
             ? [
                 "Food:",
@@ -526,11 +1344,23 @@ export async function runTool(
                 }),
               ]
             : ["No workouts logged."]),
+          ...(n(d.calorie_target) !== null ? [ESTIMATE_NOTE] : []),
         ];
         return ok(lines.join("\n"), {
           date,
           calories: kcal,
           protein_g: protein,
+          carbs_g: grams("carbs_g"),
+          fat_g: grams("fat_g"),
+          water_ml: water,
+          weight: d.weight ?? null,
+          targets: {
+            calories: n(d.calorie_target),
+            protein_g: n(d.protein_target_g),
+            carbs_g: n(d.carbs_target_g),
+            fat_g: n(d.fat_target_g),
+            water_ml: n(d.water_target_ml),
+          },
           food,
           workouts,
         });
@@ -554,6 +1384,7 @@ export async function runTool(
             ? `Recent records: ${prs.map((r) => `${r.exercise} ${r.weight_kg} kg x ${r.reps} (${r.day})`).join("; ")}.`
             : "No new records in the last two weeks.",
           `Badges: ${arr(p.badges).length}.`,
+          ...progressLines(p.goal),
         ];
         return ok(lines.join("\n"), { ...p, level: level.name });
       }
@@ -634,11 +1465,23 @@ export async function runTool(
       }
       case "delete_entry": {
         const kind = str(args.kind);
+        if (kind === "weight") {
+          // Never today by default: a deletion names its date.
+          if (!isDate(args.date))
+            throw new ToolInputError(
+              "date must be the weigh-in's date, YYYY-MM-DD",
+            );
+          await call(deps, token, "portal_weight_delete", { p_day: args.date });
+          return ok(`Deleted the weigh-in on ${args.date}.`, {
+            date: args.date,
+            kind,
+          });
+        }
         const id = str(args.id);
         if (!/^[0-9a-f-]{36}$/i.test(id))
           throw new ToolInputError("id must be an entry id");
         if (kind !== "food" && kind !== "workout")
-          throw new ToolInputError("kind must be food or workout");
+          throw new ToolInputError("kind must be food, workout or weight");
         await call(
           deps,
           token,
@@ -669,7 +1512,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
   "Access-Control-Allow-Headers":
     "authorization, content-type, mcp-protocol-version, mcp-session-id, accept",
-  "Access-Control-Expose-Headers": "www-authenticate, mcp-session-id",
+  "Access-Control-Expose-Headers":
+    "www-authenticate, mcp-session-id, retry-after",
 };
 
 const json = (
@@ -729,7 +1573,7 @@ async function answer(
           ? asked
           : DEFAULT_VERSION,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "mtdrb-go", title: "MTDRB Go", version: "1.0.0" },
+        serverInfo: { name: "mtdrb-go", title: "MTDRB Go", version: "1.1.0" },
         instructions: `${INSTRUCTIONS}${user.firstName ? ` You are helping ${user.firstName}.` : ""}`,
       });
     }
@@ -779,16 +1623,6 @@ export function createMcpHandler(
     if (!token) return challenge();
     const user = await deps.verify(token).catch(() => null);
     if (!user) return challenge("invalid_token");
-    if (user.staff)
-      return json(
-        { error: "insufficient_scope", error_description: STAFF_REFUSAL },
-        403,
-      );
-    if (user.locked)
-      return json(
-        { error: "insufficient_scope", error_description: LOCKED_REFUSAL },
-        403,
-      );
 
     // Streamable HTTP: no server-sent stream or sessions here.
     if (req.method !== "POST")
@@ -797,30 +1631,116 @@ export function createMcpHandler(
         headers: { ...CORS, Allow: "POST, OPTIONS" },
       });
 
-    let body: unknown;
-    try {
-      body = await req.json();
-    } catch {
-      return json(
-        {
-          jsonrpc: "2.0",
-          id: null,
-          error: { code: -32700, message: "Parse error" },
-        },
+    const problem = (
+      status: number,
+      code: number,
+      message: string,
+      id: RpcMessage["id"] = null,
+      extra: Record<string, string> = {},
+    ) => json({ jsonrpc: "2.0", id, error: { code, message } }, status, extra);
+
+    const body: unknown = await req.json().catch(() => undefined);
+    const messages = (Array.isArray(body) ? body : [body]).map(
+      (m) => rec(m) as RpcMessage,
+    );
+    if (messages.length > MAX_BATCH)
+      return problem(
         400,
+        -32600,
+        `Send at most ${MAX_BATCH} messages in one request`,
       );
-    }
-    const messages = Array.isArray(body)
-      ? (body as RpcMessage[])
-      : [body as RpcMessage];
+
+    // Every request counts once, and a batch once for each tool it calls, so
+    // batching is no way round the limit. Nothing has run yet when it refuses.
+    const calls = messages.filter((m) => m.method === "tools/call").length;
+    const { allowed, retryAfter } = await deps.rateLimit(
+      user.userId,
+      Math.max(1, calls),
+    );
+    if (!allowed)
+      return problem(
+        429,
+        -32000,
+        `Too many requests to MTDRB Go from this account. Nothing was done; try again in ${retryAfter} seconds.`,
+        Array.isArray(body) ? null : (messages[0]!.id ?? null),
+        { "Retry-After": String(retryAfter) },
+      );
+    if (body === undefined) return problem(400, -32700, "Parse error");
+
+    const account = await deps.account(token).catch(() => null);
+    // Not a 401: the sign-in is fine, and a 401 would make the AI app ask for it again.
+    if (!account)
+      return problem(
+        503,
+        -32603,
+        "MTDRB Go couldn't check this account just now. Try again in a minute.",
+        Array.isArray(body) ? null : (messages[0]!.id ?? null),
+        { "Retry-After": "60" },
+      );
+    if (account.staff)
+      return json(
+        { error: "insufficient_scope", error_description: STAFF_REFUSAL },
+        403,
+      );
+    if (account.locked)
+      return json(
+        { error: "insufficient_scope", error_description: LOCKED_REFUSAL },
+        403,
+      );
+
     const answers = (
-      await Promise.all(
-        messages.map((m) => answer(rec(m) as RpcMessage, token, user, deps)),
-      )
+      await Promise.all(messages.map((m) => answer(m, token, user, deps)))
     ).filter((a) => a !== undefined);
     if (!answers.length)
       return new Response(null, { status: 202, headers: CORS });
     return json(Array.isArray(body) ? answers : answers[0]);
+  };
+}
+
+// Per person, whichever AI app is asking. A conversation makes a few requests
+// before its first tool call, and a person logging a day by chat makes a handful;
+// only a loop gets near these. (The database has its own limit on new entries.)
+export const RATE_LIMITS = [
+  { name: "minute", max: 60, seconds: 60 },
+  { name: "hour", max: 600, seconds: 3600 },
+] as const;
+
+/** The most JSON-RPC messages one request may carry. */
+export const MAX_BATCH = 20;
+
+/** McpDeps.rateLimit over check_rate_limit()'s fixed windows. */
+export function createRateLimiter(options: {
+  /** check_rate_limit(): counts one, and says whether it is within the limit. */
+  check: (key: string, max: number, seconds: number) => Promise<boolean>;
+  /** When the key's current window began (ISO), or null when unknown. */
+  windowStart: (key: string) => Promise<string | null>;
+  onError: (error: unknown) => void;
+  now?: () => number;
+}): McpDeps["rateLimit"] {
+  const now = options.now ?? Date.now;
+  return async (userId, calls) => {
+    try {
+      for (let i = 0; i < calls; i++)
+        for (const { name, max, seconds } of RATE_LIMITS) {
+          const key = `mcp:${name}:${userId}`;
+          if (await options.check(key, max, seconds)) continue;
+          const started = Date.parse(
+            (await options.windowStart(key).catch(() => null)) ?? "",
+          );
+          const left = Math.ceil((started + seconds * 1000 - now()) / 1000);
+          return {
+            allowed: false,
+            retryAfter: Number.isFinite(left)
+              ? Math.min(seconds, Math.max(1, left))
+              : seconds,
+          };
+        }
+    } catch (error) {
+      // A broken counter is recorded, not a reason to lock everyone out of
+      // their own log: every tool still runs under the database's own limits.
+      options.onError(error);
+    }
+    return { allowed: true, retryAfter: 0 };
   };
 }
 

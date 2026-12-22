@@ -18,6 +18,8 @@ import {
 } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { useGymConfig } from "../contexts/gym-config-context";
+import { gymLogoUrl } from "../api/settings";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import type { BusinessKind } from "../types/business";
 import { BrandMark } from "./BrandMark";
@@ -26,6 +28,8 @@ import type { TFunction } from "i18next";
 
 interface SidebarProps {
   onClose?: () => void;
+  /** Requests from MTDRB Go nobody has answered yet: a badge on Members. */
+  requestsWaiting?: number;
 }
 
 interface NavItem {
@@ -88,6 +92,8 @@ const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] =
       { name: t("sidebar.members"), href: "/dashboard/members", icon: FiUsers },
       { name: t("sidebar.classes"), href: "/dashboard/classes", icon: FiCalendar },
       { name: t("sidebar.trainers"), href: "/dashboard/trainers", icon: FiUser },
+      // The page is admin-only; it had no link, so a gym could only reach it by its address.
+      { name: t("sidebar.plans"), href: "/dashboard/plans", icon: FiPackage, adminOnly: true },
       { name: t("sidebar.attendance"), href: "/dashboard/attendance", icon: FiActivity },
     ],
   },
@@ -125,10 +131,6 @@ function getActiveSidebarItem(pathname: string): string {
   if (pathname.startsWith("/dashboard/insights")) return "/dashboard/insights";
   if (pathname.startsWith("/dashboard/settings")) return "/dashboard/settings";
   if (pathname.startsWith("/dashboard")) return "/dashboard";
-  // Handle reports redirect to analytics
-  if (pathname.startsWith("/dashboard/reports") || pathname.startsWith("/reports")) {
-    return "/dashboard/analytics";
-  }
   // Handle home/landing page
   if (pathname === "/" || pathname === "") return "/";
   // fallback: try to match top-level
@@ -137,11 +139,12 @@ function getActiveSidebarItem(pathname: string): string {
     : pathname;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0 }) => {
   const location = useLocation();
   const { signOut, user, isLoading, can, userMetadata } = useAuth();
   const { canUseAnalytics } = useSubscription();
   const { kind } = useBusinessKind();
+  const { logoPath } = useGymConfig().config;
   const isAdmin = userMetadata?.role === "admin";
   const { t, i18n } = useTranslation();
   const activeItem = getActiveSidebarItem(location.pathname);
@@ -197,8 +200,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       className={`mac-sidebar h-full ${isRTL ? "border-l" : "border-r"} border-black/10 dark:border-black/60 flex flex-col w-60 lg:w-56 select-none`}
     >
       {/* Header: sits in the title-bar row, same height as the toolbar. */}
-      <div className="flex items-center h-[52px] px-4 shrink-0">
+      <div className="flex items-center justify-between gap-2 h-[52px] px-4 shrink-0">
         <BrandMark className="text-[15px] text-gray-900 dark:text-white" />
+        {logoPath && (
+          <img
+            key={logoPath}
+            src={gymLogoUrl(logoPath)}
+            alt={t("sidebar.gymLogo")}
+            className="h-8 max-w-[80px] rounded object-contain"
+          />
+        )}
       </div>
 
       {/* Source list */}
@@ -213,13 +224,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
             <ul className="space-y-px">
               {section.items.map((item) => {
                 const isActive = item.href === activeItem;
+                const badge = item.href === "/dashboard/members" ? requestsWaiting : 0;
                 return (
                   <li key={item.href}>
                     <NavLink
                       to={item.href}
-                      aria-label={item.name}
+                      data-tour={item.href}
                       aria-current={isActive ? "page" : undefined}
-                      className={`flex items-center gap-2 h-7 px-2 rounded-md text-sm text-start transition-colors duration-75 ${
+                      className={`relative flex items-center gap-2 h-7 px-2 rounded-md text-sm text-start transition-colors duration-75 ${
                         isActive
                           ? "bg-black/[0.08] dark:bg-white/[0.12] text-gray-900 dark:text-white font-medium"
                           : "text-gray-800 dark:text-gray-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
@@ -231,6 +243,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                         aria-hidden="true"
                       />
                       <span className="flex-1 truncate">{item.name}</span>
+                      {badge > 0 && (
+                        <>
+                          <span aria-hidden="true" className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white">
+                            {badge > 99 ? "99+" : badge}
+                          </span>
+                          <span className="sr-only">{t("sidebar.requestsWaiting", { count: badge })}</span>
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 );

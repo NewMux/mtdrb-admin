@@ -29,7 +29,7 @@ import { useRTL } from "../../hooks/useRTL";
 import { toLocalDateString } from "../../utils/analyticsRange";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { taxRateToApply } from "../../config/gymConfig";
-import { getCurrencyDecimals } from "../../utils/invoiceMath";
+import { getCurrencyDecimals, roundMoney } from "../../utils/invoiceMath";
 
 interface AddExpenseModalProps {
   isOpen: boolean;
@@ -37,6 +37,8 @@ interface AddExpenseModalProps {
   onExpenseAdded: () => void;
   tenantId: string | null;
   expense: Expense | null;
+  /** Shows the expense without letting anything on it be changed. */
+  readOnly?: boolean;
 }
 
 // Smart categorization patterns
@@ -69,19 +71,20 @@ const SMART_CATEGORIZATION = {
   ACCOUNTING: { category: "Other", description: "Accounting Services" },
 };
 
-// Validation schema
+// Validation schema. The messages are looked up when shown, in the language of the screen.
+const required = { error: () => i18n.t("billing.requiredField") };
 const expenseSchema = z.object({
   title: z
     .string()
-    .min(1, "Title is required")
-    .max(100, "Title must be less than 100 characters"),
-  amount: z.coerce.number<number>().min(0.01, "Amount must be greater than 0"),
-  date: z.string().min(1, "Date is required"),
-  category: z.string().min(1, "Category is required"),
-  payment_method: z.string().min(1, "Payment method is required"),
+    .min(1, required)
+    .max(100, { error: () => i18n.t("billing.titleTooLong") }),
+  amount: z.coerce.number<number>().positive({ error: () => i18n.t("billing.amountPositive") }),
+  date: z.string().min(1, required),
+  category: z.string().min(1, required),
+  payment_method: z.string().min(1, required),
   vendor: z.string().optional(),
   description: z.string().optional(),
-  status: z.string().min(1, "Status is required"),
+  status: z.string().min(1, required),
   recurring: z.boolean().default(false),
   recurring_frequency: z.string().optional(),
   vat_included: z.boolean().default(false),
@@ -98,6 +101,7 @@ export function AddExpenseModal({
   onClose,
   onExpenseAdded,
   expense: editingExpense,
+  readOnly = false,
 }: AddExpenseModalProps) {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
@@ -149,6 +153,7 @@ export function AddExpenseModal({
 
   // Auto-categorization based on title and description
   useEffect(() => {
+    if (editingExpense) return; // Keep the category it was saved with.
     if (watchedTitle || watchedDescription) {
       const text = `${watchedTitle} ${watchedDescription}`.toUpperCase();
       for (const [key, suggestion] of Object.entries(SMART_CATEGORIZATION)) {
@@ -161,11 +166,14 @@ export function AddExpenseModal({
         }
       }
     }
-  }, [watchedTitle, watchedDescription, setValue]);
+  }, [watchedTitle, watchedDescription, setValue, editingExpense]);
 
   // Load editing expense data
   useEffect(() => {
     if (editingExpense && isOpen) {
+      // The tax it was saved with, as the rate this form works it out from.
+      const net = Number(editingExpense.amount) || 0;
+      const vat = Number(editingExpense.vat_amount) || 0;
       reset({
         title: editingExpense.title || "",
         amount: typeof editingExpense.amount === 'number' ? editingExpense.amount : parseFloat(String(editingExpense.amount)) || 0,
@@ -177,8 +185,8 @@ export function AddExpenseModal({
         status: editingExpense.status || "pending",
         recurring: editingExpense.recurring || false,
         recurring_frequency: editingExpense.recurring_frequency || "monthly",
-        vat_included: false,
-        vat_rate: defaultVatRate,
+        vat_included: vat > 0,
+        vat_rate: vat > 0 && net > 0 ? Math.round((vat / net) * 100_000) / 1000 : defaultVatRate,
         internal_notes: editingExpense.internal_notes || "",
         public_notes: editingExpense.public_notes || "",
       });
@@ -260,7 +268,7 @@ export function AddExpenseModal({
         : parseFloat(String(watchedAmount)) || 0;
     const enteredRate = Number(watch("vat_rate"));
     const vatRate = Number.isFinite(enteredRate) ? enteredRate : defaultVatRate;
-    return watchedVatIncluded ? (amount * vatRate) / 100 : 0;
+    return watchedVatIncluded ? roundMoney((amount * vatRate) / 100, currencyDecimals) : 0;
   };
 
   // Handle form submission
@@ -341,9 +349,7 @@ export function AddExpenseModal({
   // Handle modal close with data preservation
   const handleClose = () => {
     if (isDirty) {
-      const shouldClose = window.confirm(
-        "You have unsaved changes. Are you sure you want to close?",
-      );
+      const shouldClose = window.confirm(t("billing.unsavedConfirm"));
       if (!shouldClose) return;
     }
     onClose();
@@ -366,9 +372,9 @@ export function AddExpenseModal({
   const footer = (
     <div className="flex items-center justify-end gap-3 w-full">
       <SmartButton variant="secondary" onClick={handleClose} disabled={isSubmitting}>
-        {t("common.cancel", "إلغاء")}
+        {readOnly ? t("common.close") : t("common.cancel", "إلغاء")}
       </SmartButton>
-      <SmartButton
+      {!readOnly && <SmartButton
         variant="primary"
         onClick={handleSubmit(onSubmit)}
         loading={isSubmitting}
@@ -380,7 +386,7 @@ export function AddExpenseModal({
           : editingExpense
             ? t("billing.updateExpense", "تحديث المصروف")
             : t("billing.addExpense", "إضافة المصروف")}
-      </SmartButton>
+      </SmartButton>}
     </div>
   );
 
@@ -388,7 +394,7 @@ export function AddExpenseModal({
     <UnifiedModal
       isOpen={isOpen}
       onClose={handleClose}
-      title={editingExpense ? t("billing.editExpense", "تعديل المصروف") : t("billing.addExpenseTitle", "إضافة مصروف جديد")}
+      title={readOnly ? t("billing.viewExpense") : editingExpense ? t("billing.editExpense", "تعديل المصروف") : t("billing.addExpenseTitle", "إضافة مصروف جديد")}
       subtitle={t("billing.addExpenseSubtitle", "تسجيل وتصنيف المصروفات التشغيلية بخيارات متقدمة")}
       footer={footer}
       maxWidth="4xl"
@@ -400,6 +406,7 @@ export function AddExpenseModal({
         dir={isRTL ? "rtl" : "ltr"}
         onKeyDown={handleKeyDown}
       >
+        <fieldset disabled={readOnly} className="min-w-0 space-y-8">
         {/* Expense Details Section */}
         <section className="space-y-6">
           <div className="flex items-center gap-3">
@@ -418,7 +425,7 @@ export function AddExpenseModal({
                 <AppleInput
                   label={t("billing.amount", "المبلغ الإجمالي")}
                   type="number"
-                  step="0.01"
+                  step={10 ** -currencyDecimals}
                   {...register("amount")}
                   error={errors.amount?.message}
                   required
@@ -627,7 +634,6 @@ export function AddExpenseModal({
                 >
                   <option value="">{t("billing.selectStatus", "اختر الحالة")}</option>
                   <option value="pending">{t("billing.pending", "قيد الانتظار")}</option>
-                  <option value="paid">{t("billing.paid", "مدفوع")}</option>
                   <option value="approved">{t("billing.approved", "معتمد")}</option>
                   <option value="rejected">{t("billing.rejected", "مرفوض")}</option>
                 </AppleSelect>
@@ -669,6 +675,8 @@ export function AddExpenseModal({
                 />
               </div>
         </section>
+
+        </fieldset>
 
         {/* Error Display */}
         {Object.keys(errors).length > 0 && (

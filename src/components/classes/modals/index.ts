@@ -1,20 +1,7 @@
-// Smart Class Management Modals
-export { default as AddClassModal } from "./AddClassModal";
-export { default as EditClassModal } from "./EditClassModal";
+export { default as ClassFormModal } from "./ClassFormModal";
 export { default as DeleteClassModal } from "./DeleteClassModal";
-export { default as ScheduleClassModal } from "./ScheduleClassModal";
 export { default as CancelClassModal } from "./CancelClassModal";
-export { default as ProcessWaitlistModal } from "./ProcessWaitlistModal";
 export { default as AssignTrainerModal } from "./AssignTrainerModal";
 export { default as ViewClassDetailsModal } from "./ViewClassDetailsModal";
 export { default as ExportClassDataModal } from "./ExportClassDataModal";
 export { default as UpdateClassSettingsModal } from "./UpdateClassSettingsModal";
-
-// Base Components
-export {
-  FormField,
-  SelectField,
-  FormSection,
-  SmartRecommendationCard,
-  ConflictAlert,
-} from "./SmartFormComponents";

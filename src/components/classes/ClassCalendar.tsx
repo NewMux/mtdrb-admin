@@ -19,7 +19,9 @@ import {
 } from 'react-icons/fi';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
-import { AddClassModal, EditClassModal } from './modals';
+import { useAuth } from '../../contexts/AuthContext';
+import { fetchAllRows } from '../../utils/fetchAllRows';
+import { ClassFormModal, ViewClassDetailsModal } from './modals';
 import './FullCalendar.css';
 import { useTranslation } from 'react-i18next';
 
@@ -51,14 +53,20 @@ interface CalendarFilters {
 
 const emptyClasses: CalendarEvent[] = [];
 
-const ClassCalendar: React.FC = () => {
+/** How far back the calendar goes. */
+const PAST_DAYS = 60;
+
+const ClassCalendar: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
   const { t } = useTranslation();
+  const { can, tenantId } = useAuth();
+  const canSchedule = can("classes.manage");
   const [events, setEvents] = useState<CalendarEvent[]>(emptyClasses);
   // The gym's own trainers, for the trainer filter (matched on trainer id).
   const [trainerOptions, setTrainerOptions] = useState<Array<{ id: string; name: string }>>([]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  // Clicking a class opens its roster; its Edit button swaps to the form.
+  const [openAs, setOpenAs] = useState<'roster' | 'edit'>('roster');
   const [view, setView] = useState<'timeGridWeek' | 'timeGridDay' | 'dayGridMonth'>('timeGridWeek');
   const [filters, setFilters] = useState<CalendarFilters>({
     classType: [],
@@ -112,43 +120,47 @@ const ClassCalendar: React.FC = () => {
     const event = events.find(e => e.id === info.event.id);
     if (event) {
       setSelectedEvent(event);
-      setIsEditModalOpen(true);
+      setOpenAs('roster');
     }
   }, [events]);
 
   const handleDateClick = useCallback((info: DateClickArg) => {
     void info;
-    setIsCreateModalOpen(true);
-  }, []);
+    if (canSchedule) setIsCreateModalOpen(true);
+  }, [canSchedule]);
 
-  const handleEventDrop = useCallback((info: EventDropArg) => {
-    const { event } = info;
-    const updatedEvents = events.map(e => 
-      e.id === event.id 
-        ? { ...e, start: event.startStr, end: event.endStr }
-        : e
-    );
-    setEvents(updatedEvents);
-    toast.success(i18n.t("toasts.classRescheduled"));
-  }, [events]);
-
-  const handleEventResize = useCallback((info: EventResizeDoneArg) => {
-    const { event } = info;
-    const updatedEvents = events.map(e => 
-      e.id === event.id 
-        ? { ...e, start: event.startStr, end: event.endStr }
-        : e
-    );
-    setEvents(updatedEvents);
-    toast.success(t('classes.classDurationUpdated'));
-  }, [events, t]);
+  // Dragging or stretching a class saves its new time; if that fails it goes back.
+  const saveTimes = async (
+    event: { id: string; start: Date | null; end: Date | null },
+    revert: () => void,
+    done: string,
+  ) => {
+    if (!event.start || !event.end) return revert();
+    const start = event.start.toISOString();
+    const end = event.end.toISOString();
+    const { data, error } = await supabase
+      .from("classes")
+      .update({ start_time: start, end_time: end })
+      .eq("id", event.id)
+      .select("id");
+    if (error || !data?.length) {
+      revert();
+      toast.error(i18n.t("toasts.classUpdateFailed"));
+      return;
+    }
+    setEvents((current) => current.map((e) => (e.id === event.id ? { ...e, start, end } : e)));
+    onChanged?.();
+    toast.success(done);
+  };
+  const handleEventDrop = (info: EventDropArg) => void saveTimes(info.event, info.revert, i18n.t("toasts.classRescheduled"));
+  const handleEventResize = (info: EventResizeDoneArg) => void saveTimes(info.event, info.revert, t('classes.classDurationUpdated'));
 
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsCreateModalOpen(false);
-        setIsEditModalOpen(false);
+        setSelectedEvent(null);
       }
     };
 
@@ -156,79 +168,65 @@ const ClassCalendar: React.FC = () => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Load events from Supabase
-  useEffect(() => {
-    const loadEvents = async () => {
-      setIsLoading(true);
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          setIsLoading(false);
-          return;
-        }
-
-        const { data: membership } = await supabase
-          .from("memberships")
-          .select("tenant_id")
-          .eq("user_id", user.id)
-          .single();
-
-        if (!membership?.tenant_id) {
-          setIsLoading(false);
-          return;
-        }
-
-        const [{ data: classes, error }, { data: trainerRows }] = await Promise.all([
+  // The gym's classes from the last two months on: the front desk ticks people off after a
+  // class too. Changes reload quietly, so the calendar stays where it was.
+  const loadEvents = useCallback(async () => {
+    if (!tenantId) {
+      setIsLoading(false);
+      return;
+    }
+    try {
+      const since = new Date(Date.now() - PAST_DAYS * 86_400_000).toISOString();
+      const [classes, { data: trainerRows }] = await Promise.all([
+        fetchAllRows((from, to) =>
           supabase
             .from("classes")
             .select("*")
-            .eq("tenant_id", membership.tenant_id)
-            .gte("start_time", new Date().toISOString())
-            .order("start_time", { ascending: true }),
-          supabase
-            .from("trainers")
-            .select("id, first_name, last_name, email")
-            .eq("tenant_id", membership.tenant_id),
-        ]);
-        setTrainerOptions(
-          (trainerRows || []).map((row) => ({
-            id: String(row.id),
-            name: `${row.first_name || ""} ${row.last_name || ""}`.trim() || String(row.email || ""),
-          })),
-        );
+            .eq("tenant_id", tenantId)
+            .gte("start_time", since)
+            .order("start_time", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+        supabase.from("trainers").select("id, first_name, last_name, email").eq("tenant_id", tenantId),
+      ]);
+      setTrainerOptions(
+        (trainerRows || []).map((row) => ({
+          id: String(row.id),
+          name: `${row.first_name || ""} ${row.last_name || ""}`.trim() || String(row.email || ""),
+        })),
+      );
+      setEvents(
+        classes.map((cls) => ({
+          id: cls.id,
+          title: `${cls.name} (${cls.current_bookings || 0}/${cls.capacity})`,
+          start: cls.start_time,
+          end: cls.end_time,
+          trainer: cls.trainer_id || "",
+          type: (cls.metadata as { type?: string } | null)?.type || "class",
+          capacity: cls.capacity,
+          enrolled: cls.current_bookings || 0,
+          branch: tenantId,
+          room: cls.room ?? undefined,
+        })),
+      );
+    } catch (error) {
+      console.error("Error loading events:", error);
+      toast.error(i18n.t("toasts.classesFetchFailed"));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [tenantId]);
 
-        if (error) {
-          console.error("Error loading classes:", error);
-          setIsLoading(false);
-          return;
-        }
+  useEffect(() => {
+    setIsLoading(true);
+    void loadEvents();
+  }, [loadEvents]);
 
-        if (classes) {
-          const calendarEvents: CalendarEvent[] = classes.map((cls) => ({
-            id: cls.id,
-            title: cls.name,
-            start: cls.start_time,
-            end: cls.end_time,
-            trainer: cls.trainer_id || "Unassigned",
-            type: cls.metadata?.type as string || "class",
-            capacity: cls.capacity,
-            enrolled: cls.current_bookings || 0,
-            branch: membership.tenant_id,
-            room: cls.room,
-            description: cls.description,
-          }));
-
-          setEvents(calendarEvents);
-        }
-      } catch (error) {
-        console.error("Error loading events:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadEvents();
-  }, []);
+  const changed = () => {
+    void loadEvents();
+    onChanged?.();
+  };
 
   return (
     <>
@@ -387,7 +385,7 @@ const ClassCalendar: React.FC = () => {
               ref={calendarRef}
               plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
               initialView={view}
-              editable={true}
+              editable={canSchedule}
               selectable={true}
               events={filteredEvents}
               headerToolbar={false}
@@ -437,98 +435,29 @@ const ClassCalendar: React.FC = () => {
         </div>
       </div>
 
-      <AddClassModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={() => {
-          setIsCreateModalOpen(false);
-          // Reload events
-          const loadEvents = async () => {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) return;
+      {isCreateModalOpen && (
+        <ClassFormModal isOpen mode="add" onClose={() => setIsCreateModalOpen(false)} onSuccess={changed} />
+      )}
 
-            const { data: membership } = await supabase
-              .from("memberships")
-              .select("tenant_id")
-              .eq("user_id", user.id)
-              .single();
-
-            if (!membership?.tenant_id) return;
-
-            const { data: classes } = await supabase
-              .from("classes")
-              .select("*")
-              .eq("tenant_id", membership.tenant_id)
-              .gte("start_time", new Date().toISOString())
-              .order("start_time", { ascending: true });
-
-            if (classes) {
-              const calendarEvents: CalendarEvent[] = classes.map((cls) => ({
-                id: cls.id,
-                title: cls.name,
-                start: cls.start_time,
-                end: cls.end_time,
-                trainer: cls.trainer_id || "Unassigned",
-                type: cls.metadata?.type as string || "class",
-                capacity: cls.capacity,
-                enrolled: cls.current_bookings || 0,
-                branch: membership.tenant_id,
-                room: cls.room,
-                description: cls.description,
-              }));
-              setEvents(calendarEvents);
-            }
-          };
-          loadEvents();
-        }}
-      />
-
-      {selectedEvent && (
-      <EditClassModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
+      {selectedEvent && openAs === "roster" && (
+        <ViewClassDetailsModal
+          isOpen
+          onClose={() => setSelectedEvent(null)}
+          classId={selectedEvent.id}
+          initialTab="members"
+          onRosterChanged={changed}
+          onEdit={() => setOpenAs("edit")}
+        />
+      )}
+      {selectedEvent && openAs === "edit" && (
+        <ClassFormModal
+          isOpen
+          mode="edit"
+          onClose={() => setSelectedEvent(null)}
           classId={selectedEvent.id}
           onSuccess={() => {
-            setIsEditModalOpen(false);
             setSelectedEvent(null);
-            // Reload events
-            const loadEvents = async () => {
-              const { data: { user } } = await supabase.auth.getUser();
-              if (!user) return;
-
-              const { data: membership } = await supabase
-                .from("memberships")
-                .select("tenant_id")
-                .eq("user_id", user.id)
-                .single();
-
-              if (!membership?.tenant_id) return;
-
-              const { data: classes } = await supabase
-                .from("classes")
-                .select("*")
-                .eq("tenant_id", membership.tenant_id)
-                .gte("start_time", new Date().toISOString())
-                .order("start_time", { ascending: true });
-
-              if (classes) {
-                const calendarEvents: CalendarEvent[] = classes.map((cls) => ({
-                  id: cls.id,
-                  title: cls.name,
-                  start: cls.start_time,
-                  end: cls.end_time,
-                  trainer: cls.trainer_id || "Unassigned",
-                  type: cls.metadata?.type as string || "class",
-                  capacity: cls.capacity,
-                  enrolled: cls.current_bookings || 0,
-                  branch: membership.tenant_id,
-                  room: cls.room,
-                  description: cls.description,
-                }));
-                setEvents(calendarEvents);
-              }
-            };
-            loadEvents();
+            changed();
           }}
         />
       )}

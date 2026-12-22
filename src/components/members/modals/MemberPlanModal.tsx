@@ -8,6 +8,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import {
   assignMemberPlan,
+  MembershipPlanError,
   listActivePlans,
   type ActivePlan,
   type PlanAssignment,
@@ -93,7 +94,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
       );
       onDone(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("membershipPlans.failed"));
+      setError(e instanceof MembershipPlanError && e.frozen ? t("members.lifecycle.errors.member_frozen") : e instanceof Error ? e.message : t("membershipPlans.failed"));
     } finally {
       setSaving(false);
     }

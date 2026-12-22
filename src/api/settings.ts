@@ -26,6 +26,18 @@ export interface SettingsResponse {
   error: Error | null;
 }
 
+export const GYM_LOGOS_BUCKET = "gym-logos";
+
+/** Where the gym's logo (general.logo_url, a path in a public bucket) is shown from. */
+export const gymLogoUrl = (path: string): string =>
+  supabase.storage.from(GYM_LOGOS_BUCKET).getPublicUrl(path).data.publicUrl;
+
+/** What the business was called when it signed up (tenants.name), or "" if it cannot be read. */
+export const fetchBusinessName = async (tenantId: string): Promise<string> => {
+  const { data } = await supabase.from("tenants").select("name").eq("id", tenantId).maybeSingle();
+  return ((data as { name?: string | null } | null)?.name ?? "").trim();
+};
+
 /**
  * Fetch gym settings for a specific tenant
  */
@@ -130,7 +142,6 @@ export const createDefaultSettings = async (
           dark_mode: false,
         },
         security: {
-          two_factor_auth: false,
           password_expiry: 90,
           session_timeout: 30,
           min_password_length: 8,

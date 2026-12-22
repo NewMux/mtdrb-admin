@@ -2,6 +2,8 @@
 export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard", name: "Dashboard" },
   { path: "/dashboard/members", name: "Members" },
+  { path: "/dashboard/members?goal=lose_weight", name: "Members by goal" },
+  { path: "/dashboard/members?segment=at_risk", name: "Members needing attention" },
   { path: "/dashboard/classes", name: "Classes" },
   { path: "/dashboard/trainers", name: "Trainers" },
   { path: "/dashboard/attendance", name: "Attendance" },
@@ -30,6 +32,11 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/superadmin/customers/demo-c-1", name: "Owner console: subscribed customer" },
 ];
 
+// The gym set-up wizard, as a gym that has been through it sees each step.
+export const SETUP_PAGES: Array<{ path: string; name: string }> = [
+  "gym", "location", "team", "plans", "members", "checkIn", "listing", "app",
+].map((step) => ({ path: `/onboarding?step=${step}`, name: `Gym set-up: ${step}` }));
+
 export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/", name: "Landing" },
   { path: "/login", name: "Sign in" },
@@ -45,4 +52,15 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/s/closed", name: "Shared page that is closed" },
   // The demo user is a gym admin, so this shows the "use a personal account" refusal.
   { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
+];
+
+// The customer area. "free" is a customer without personal tracking.
+export const CUSTOMER_PAGES: Array<{ path: string; name: string; account: "customer" | "free" | "new_customer" }> = [
+  { path: "/me", name: "My account: home", account: "customer" },
+  { path: "/me", name: "My account: home without tracking", account: "free" },
+  { path: "/me/setup", name: "My account: set-up", account: "new_customer" },
+  { path: "/me/log", name: "My account: log", account: "customer" },
+  { path: "/me/goal", name: "My account: goal", account: "customer" },
+  { path: "/me/memberships", name: "My account: memberships", account: "customer" },
+  { path: "/me/account", name: "My account: account", account: "free" },
 ];

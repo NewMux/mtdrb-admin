@@ -5,9 +5,6 @@ import {
   FiCalendar,
   FiClock,
   FiTrendingUp,
-  FiCheck,
-  FiX,
-  FiAlertCircle,
   FiDollarSign,
 } from "react-icons/fi";
 import {
@@ -27,6 +24,9 @@ import { useTranslation } from "react-i18next";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { formatMoney } from "../../../utils/formatMoney";
 import { useSmartClassModal } from "../../../hooks/useSmartClassModal";
+import { useAuth } from "../../../contexts/AuthContext";
+import ClassRosterPanel from "../ClassRosterPanel";
+import type { ClassRoster } from "../../../api/classRoster";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { supabase } from "../../../supabaseClient";
 import { toLocalDateString } from "../../../utils/analyticsRange";
@@ -42,18 +42,10 @@ ChartJS.register(
   Legend,
 );
 
-interface ClassMember {
-  id: string;
-  name: string;
-  email: string;
-  status: "enrolled" | "waitlist" | "attended" | "no-show";
-  joined_date: string;
-  attendance_history: number;
-}
+const FOOTER_BUTTON =
+  "whitespace-nowrap rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700";
 
 interface ClassAnalytics {
-  total_enrolled: number;
-  total_waitlist: number;
   attendance_rate: number;
   revenue: number;
   capacity_utilization: number;
@@ -75,8 +67,12 @@ interface ViewClassDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   classId: string;
-  onSuccess?: () => void;
-  isPro?: boolean;
+  /** Which tab opens first; "members" is the roster. */
+  initialTab?: "overview" | "members" | "analytics";
+  /** After any booking, check-in or waitlist change. */
+  onRosterChanged?: () => void;
+  /** Shows an Edit button to those who may schedule classes. */
+  onEdit?: () => void;
 }
 
 // classData.start_time/end_time are "HH:mm" strings on the same day
@@ -92,9 +88,9 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
   isOpen,
   onClose,
   classId,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  onSuccess,
-  isPro = false,
+  initialTab = "overview",
+  onRosterChanged,
+  onEdit,
 }) => {
   const { t, i18n } = useTranslation();
   const { config: gymConfig } = useGymConfig();
@@ -102,20 +98,18 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
   const statusLabel = (status: string) =>
     i18n.exists(`classes.detailsView.statuses.${status}`) ? t(`classes.detailsView.statuses.${status}`) : status;
   const { isDark } = useTheme();
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [_loading, setLoading] = useState(false);
-  const [members, setMembers] = useState<ClassMember[]>([]);
-  const [memberFilter, setMemberFilter] = useState<
-    "all" | "enrolled" | "waitlist"
-  >("all");
+  const { can } = useAuth();
   const [analytics, setAnalytics] = useState<ClassAnalytics | null>(null);
   const [enrollmentTrend, setEnrollmentTrend] = useState<EnrollmentTrendPoint[]>([]);
   const [attendancePattern, setAttendancePattern] = useState<AttendancePatternPoint[]>([]);
   const [activeTab, setActiveTab] = useState<
     "overview" | "members" | "analytics"
-  >("overview");
+  >(initialTab);
 
-  const { classData, fetchClass } = useSmartClassModal({ classId, isPro });
+  // Once the roster has loaded, the header and the footer show its counts, not their own.
+  const [roster, setRoster] = useState<ClassRoster | null>(null);
+
+  const { classData, fetchClass } = useSmartClassModal({ classId });
 
   // Load class data when modal opens
   useEffect(() => {
@@ -136,70 +130,17 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
 
       const { data: bookingRows } = await supabase
         .from("class_bookings")
-        .select("member_id, status, check_in_time, created_at, members(first_name, last_name, email)")
+        .select("status, created_at")
         .eq("class_id", classId)
         .neq("status", "cancelled");
 
-      const { data: waitlistRows } = await supabase
-        .from("class_waitlist")
-        .select("member_id, created_at, members(first_name, last_name, email)")
-        .eq("class_id", classId)
-        .order("position", { ascending: true });
-
-      const memberName = (m: { first_name?: string | null; last_name?: string | null } | null) =>
-        `${m?.first_name || ""} ${m?.last_name || ""}`.trim() || t("classes.detailsView.unknownMember");
-
-      const bookedMembers: ClassMember[] = (bookingRows || []).map((b) => ({
-        id: b.member_id,
-        name: memberName(b.members as { first_name?: string; last_name?: string } | null),
-        email: (b.members as { email?: string } | null)?.email || "",
-        status: b.status === "attended" ? "attended" : b.status === "no-show" ? "no-show" : "enrolled",
-        joined_date: b.created_at,
-        attendance_history: 0,
-      }));
-
-      const waitlistedMembers: ClassMember[] = (waitlistRows || []).map((w) => ({
-        id: w.member_id,
-        name: memberName(w.members as { first_name?: string; last_name?: string } | null),
-        email: (w.members as { email?: string } | null)?.email || "",
-        status: "waitlist",
-        joined_date: w.created_at,
-        attendance_history: 0,
-      }));
-
-      // Real per-member historical attendance rate across all their bookings
-      const memberIds = Array.from(
-        new Set(bookedMembers.map((m) => m.id).filter(Boolean)),
-      );
-      if (memberIds.length > 0) {
-        const { data: historyRows } = await supabase
-          .from("class_bookings")
-          .select("member_id, check_in_time")
-          .in("member_id", memberIds);
-
-        const totals = new Map<string, { total: number; checkedIn: number }>();
-        (historyRows || []).forEach((r) => {
-          const entry = totals.get(r.member_id) || { total: 0, checkedIn: 0 };
-          entry.total += 1;
-          if (r.check_in_time) entry.checkedIn += 1;
-          totals.set(r.member_id, entry);
-        });
-
-        bookedMembers.forEach((m) => {
-          const entry = totals.get(m.id);
-          m.attendance_history = entry && entry.total > 0
-            ? Math.round((entry.checkedIn / entry.total) * 100)
-            : 0;
-        });
-      }
-
-      setMembers([...bookedMembers, ...waitlistedMembers]);
-
       const capacity = classRow?.capacity || 0;
       const price = classRow?.price || 0;
-      const enrolledCount = bookedMembers.length;
-      const checkedInCount = bookedMembers.filter((m) => m.status === "attended").length;
-      const noShowCount = bookedMembers.filter((m) => m.status === "no-show").length;
+      const statuses = (bookingRows || []).map((b) => b.status);
+      const checkedInCount = statuses.filter((s) => s === "checked_in" || s === "completed").length;
+      const noShowCount = statuses.filter((s) => s === "no_show").length;
+      // A no-show gives the place back; attendance is out of everyone who should have come.
+      const enrolledCount = statuses.length - noShowCount;
 
       let trainerRating = 0;
       if (classRow?.trainer_id) {
@@ -212,10 +153,8 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
       }
 
       setAnalytics({
-        total_enrolled: enrolledCount,
-        total_waitlist: waitlistedMembers.length,
         attendance_rate:
-          enrolledCount > 0 ? Math.round((checkedInCount / enrolledCount) * 100) : 0,
+          statuses.length > 0 ? Math.round((checkedInCount / statuses.length) * 100) : 0,
         revenue: price * enrolledCount,
         capacity_utilization:
           capacity > 0 ? Math.round((enrolledCount / capacity) * 100) : 0,
@@ -235,7 +174,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
       );
 
       setAttendancePattern([
-        { status: "enrolled", count: enrolledCount - checkedInCount - noShowCount },
+        { status: "booked", count: enrolledCount - checkedInCount },
         { status: "attended", count: checkedInCount },
         { status: "no_show", count: noShowCount },
       ]);
@@ -244,34 +183,10 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "enrolled":
-        return "bg-green-100 text-green-800";
-      case "waitlist":
-        return "bg-yellow-100 text-yellow-800";
-      case "attended":
-        return "bg-blue-100 text-blue-800";
-      case "no-show":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "enrolled":
-        return <FiCheck className="h-3 w-3" />;
-      case "waitlist":
-        return <FiClock className="h-3 w-3" />;
-      case "attended":
-        return <FiTrendingUp className="h-3 w-3" />;
-      case "no-show":
-        return <FiX className="h-3 w-3" />;
-      default:
-        return <FiAlertCircle className="h-3 w-3" />;
-    }
+  const handleRosterChanged = () => {
+    fetchClass();
+    loadClassDetails();
+    onRosterChanged?.();
   };
 
   if (!classData) {
@@ -291,6 +206,11 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
     );
   }
 
+  const counts =
+    roster?.id === classId
+      ? { taken: roster.taken, waiting: roster.waitlist.length, capacity: roster.capacity }
+      : { taken: classData.enrolled_count, waiting: classData.waitlist_count, capacity: classData.capacity };
+
   return (
     <UnifiedModal
       isOpen={isOpen}
@@ -300,27 +220,37 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
       maxWidth="5xl"
       slideFrom="right"
       footer={
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 px-3 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3" data-testid="class-details-footer">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-200 dark:border-blue-800">
               <FiUsers className="h-4 w-4 text-blue-700 dark:text-blue-300" />
               <span className="text-sm font-medium text-blue-800 dark:text-blue-200">
-                {analytics?.total_enrolled || 0} enrolled
+                {t("classes.roster.enrolledCount", { count: counts.taken })}
               </span>
             </div>
-            {(analytics?.total_waitlist ?? 0) > 0 && (
-              <div className="flex items-center space-x-2 px-3 py-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg border border-amber-200 dark:border-amber-800">
+            {counts.waiting > 0 && (
+              <div className="flex items-center gap-2 px-3 py-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg border border-amber-200 dark:border-amber-800">
                 <FiClock className="h-4 w-4 text-amber-700 dark:text-amber-300" />
                 <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                  {analytics?.total_waitlist ?? 0} on waitlist
+                  {t("classes.roster.waitingCount", { count: counts.waiting })}
                 </span>
               </div>
             )}
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-3">
+            {onEdit && can("classes.manage") && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className={FOOTER_BUTTON}
+              >
+                {t("classes.editClass")}
+              </button>
+            )}
             <button
+              type="button"
               onClick={onClose}
-              className="px-6 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 font-medium"
+              className={FOOTER_BUTTON}
             >
               {t("common.close")}
             </button>
@@ -349,12 +279,12 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                 <FiClock className="h-4 w-4" />
                 <span className="font-medium">{classData.start_time} - {classData.end_time}</span>
                 <span className="text-blue-200">•</span>
-                <span className="font-medium">{classData.trainer_name || "No trainer assigned"}</span>
+                <span className="font-medium">{classData.trainer_name || t("classes.noTrainer")}</span>
               </p>
             </div>
-            <div className="text-right">
-              <div className="text-2xl font-bold text-white drop-shadow-sm">
-                {classData.enrolled_count}/{classData.capacity}
+            <div className="text-end">
+              <div className="text-2xl font-bold text-white drop-shadow-sm" data-testid="class-places">
+                {counts.taken}/{counts.capacity}
               </div>
               <div className="text-blue-100 text-sm font-medium">{t("classes.detailsView.enrolled")}</div>
               <div className="mt-2">
@@ -362,7 +292,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                   <div 
                     className="h-full bg-white rounded-full transition-all duration-300 shadow-sm"
                     style={{ 
-                      width: `${Math.min((classData.enrolled_count / classData.capacity) * 100, 100)}%` 
+                      width: `${Math.min((counts.taken / Math.max(counts.capacity, 1)) * 100, 100)}%` 
                     }}
                   ></div>
                 </div>
@@ -396,7 +326,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                 onClick={() => setActiveTab(tab.id as "overview" | "members" | "analytics")}
                 className={`flex items-center space-x-2 py-3 px-1 border-b-2 font-medium text-sm transition-all duration-200 ${
                   activeTab === tab.id
-                    ? "border-blue-500 text-blue-600 bg-blue-50 dark:bg-blue-900/10"
+                    ? "border-blue-500 text-blue-700 bg-blue-50 dark:text-blue-300 dark:bg-blue-900/10"
                     : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300"
                 }`}
               >
@@ -459,7 +389,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
 
               {/* Class Details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="p-5 bg-whitebg-dark-800 rounded-xl border border-light-200 dark:border-dark-600 shadow-sm hover:shadow-md transition-all duration-200">
+                <div className="p-5 bg-white dark:bg-dark-800 rounded-xl border border-light-200 dark:border-dark-600 shadow-sm hover:shadow-md transition-all duration-200">
                   <div className="flex items-center space-x-2 mb-4">
                     <div className=" [&_svg]:w-4 [&_svg]:h-4">
                       <FiCalendar className="h-4 w-4 text-brand-600" />
@@ -496,7 +426,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-5 bg-whitebg-dark-800 rounded-xl border border-light-200 dark:border-dark-600 shadow-sm hover:shadow-md transition-all duration-200">
+                <div className="p-5 bg-white dark:bg-dark-800 rounded-xl border border-light-200 dark:border-dark-600 shadow-sm hover:shadow-md transition-all duration-200">
                   <div className="flex items-center space-x-2 mb-4">
                     <div className=" [&_svg]:w-4 [&_svg]:h-4">
                       <FiDollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
@@ -534,88 +464,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
               animate={{ opacity: 1, y: 0 }}
               className="space-y-4"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-                  Class Members ({members.length})
-                </h3>
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs text-light-600 dark:text-dark-400">
-                    {t("classes.detailsView.filter")}
-                  </span>
-                  <select
-                    aria-label={t("classes.detailsView.filter")}
-                    className="text-xs border border-light-200 dark:border-dark-600 rounded-lg ps-2 pe-9 py-1 bg-light-50 dark:bg-dark-700"
-                    value={memberFilter}
-                    onChange={(e) =>
-                      setMemberFilter(e.target.value as "all" | "enrolled" | "waitlist")
-                    }
-                  >
-                    <option value="all">{t("classes.detailsView.allMembers")}</option>
-                    <option value="enrolled">{t("classes.detailsView.enrolled")}</option>
-                    <option value="waitlist">{t("classes.detailsView.waitlist")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {members
-                  .filter((member) => {
-                    if (memberFilter === "all") return true;
-                    if (memberFilter === "waitlist") return member.status === "waitlist";
-                    return member.status !== "waitlist";
-                  })
-                  .map((member, index) => (
-                  <motion.div
-                    key={member.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.1 }}
-                    className="p-4 border border-light-200 dark:border-dark-600 rounded-xl bg-light-50 dark:bg-dark-700"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="flex items-center space-x-2">
-                          {getStatusIcon(member.status)}
-                          <span
-                            className={`text-xs px-2 py-1 rounded-full ${getStatusColor(member.status)}`}
-                          >
-                            {statusLabel(member.status)}
-                          </span>
-                        </div>
-                        <div>
-                          <div className="flex items-center space-x-2">
-                            <h4 className="text-sm font-semibold text-dark-900 dark:text-white">
-                              {member.name}
-                            </h4>
-                          </div>
-                          <p className="text-xs text-light-600 dark:text-dark-400">
-                            {member.email}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center space-x-4 text-xs">
-                        <div className="text-center">
-                          <div className="text-light-600 dark:text-dark-400">
-                            {t("classes.detailsView.joined")}
-                          </div>
-                          <div className="font-medium text-dark-900 dark:text-white">
-                            {new Date(member.joined_date).toLocaleDateString(i18n.language)}
-                          </div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-light-600 dark:text-dark-400">
-                            {t("classes.detailsView.attendance")}
-                          </div>
-                          <div className="font-medium text-dark-900 dark:text-white">
-                            {member.attendance_history}%
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
+              <ClassRosterPanel classId={classId} onShown={setRoster} onChanged={handleRosterChanged} />
             </motion.div>
           )}
 

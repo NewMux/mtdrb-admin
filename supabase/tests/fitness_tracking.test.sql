@@ -351,11 +351,16 @@ SELECT test.ok(NOT EXISTS (
   SELECT 1 FROM pg_proc AS p
   WHERE p.pronamespace = 'public'::regnamespace
     AND (p.proname LIKE 'portal\_fitness%' OR p.proname LIKE 'portal\_food%' OR p.proname LIKE 'portal\_workout%'
+         OR p.proname LIKE 'portal\_goal%' OR p.proname LIKE 'portal\_weight%' OR p.proname LIKE 'portal\_measurements%'
+         OR p.proname LIKE 'portal\_water%' OR p.proname LIKE 'portal\_week%'
          OR p.proname = 'portal_exercise_history' OR p.proname LIKE 'member\_fitness%' OR p.proname LIKE 'member\_workout%')
     AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR NOT has_function_privilege('authenticated', p.oid, 'EXECUTE'))
 ), 'the portal and member functions are for signed-in people only');
 SELECT test.ok((SELECT bool_and(c.relrowsecurity) FROM pg_class AS c
-                WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN ('fitness_workouts', 'fitness_sets', 'fitness_food', 'fitness_goals', 'fitness_shares')), 'row level security is on for every fitness table');
+                WHERE c.relnamespace = 'public'::regnamespace AND c.relname IN ('fitness_workouts', 'fitness_sets', 'fitness_food', 'fitness_goals', 'fitness_shares',
+                                                                                    'fitness_profiles', 'fitness_goal_history',
+                                                                                    'fitness_weights', 'fitness_measurements', 'fitness_water',
+                                                                                    'fitness_checkin_weeks')), 'row level security is on for every fitness table');
 
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;

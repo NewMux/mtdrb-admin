@@ -7,10 +7,12 @@ const h = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   fetch: vi.fn(),
   save: vi.fn(),
+  name: vi.fn(async () => "Signed-up Gym"),
 }));
 
 vi.mock("../auth-context", () => ({ useAuth: () => ({ tenantId: h.tenantId }) }));
 vi.mock("../../api/settings", () => ({
+  fetchBusinessName: () => h.name(),
   fetchGymSettings: (...a: unknown[]) => h.fetch(...a),
   saveGymSettings: (...a: unknown[]) => h.save(...a),
 }));
@@ -60,6 +62,16 @@ describe("GymConfigProvider", () => {
     h.row = null;
     await mount();
     expect(ctx.config.configured).toBe(false);
+  });
+
+  it("goes by the name in Settings, else the one it signed up with", async () => {
+    await mount();
+    await waitFor(() => expect(ctx.config.name).toBe("Signed-up Gym"));
+    h.name.mockClear();
+    h.row = { tenant_id: "t1", metadata: { general: { gym_name: " Iron House " } } };
+    await act(async () => ctx.refresh());
+    expect(ctx.config.name).toBe("Iron House");
+    expect(h.name).not.toHaveBeenCalled();
   });
 
   it("does not load anything without a gym", async () => {

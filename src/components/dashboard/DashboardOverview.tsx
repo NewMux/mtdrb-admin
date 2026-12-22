@@ -4,12 +4,15 @@ import {
   FiDollarSign,
   FiCalendar,
   FiStar,
-  FiEdit2,
+  FiTarget,
 } from "react-icons/fi";
 import { SmartDashboardOverview } from "./SmartDashboardOverview";
 import { LiveKPITracker } from "./LiveKPITracker";
 import MemberEngagement from "./MemberEngagement";
 import BusinessOverview from "./BusinessOverview";
+import MembersByGoal from "./MembersByGoal";
+import NeedsAttention from "./NeedsAttention";
+import { useSubscription } from "../../contexts/SubscriptionContext";
 import { SetTargetsModal } from "./SetTargetsModal";
 import { StatStrip } from "../ui/StatStrip";
 import { supabase } from "../../supabaseClient";
@@ -18,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { monthBoundary, toZonedDateString } from "../../utils/periodBoundaries";
 import { fetchAllRows } from "../../utils/fetchAllRows";
+import { usePermissions } from "../../hooks/usePermissions";
 
 // Color mappings for KPI cards to ensure Tailwind classes work properly
 const kpiColorMap = {
@@ -63,6 +67,8 @@ interface PrimaryStat {
   /** null = the gym has not set a target for this KPI: none is invented. */
   target: string | null;
   progress: number | undefined;
+  /** Money figures are left out for staff who may not see them. */
+  money?: true;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ 
@@ -73,11 +79,15 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   const { tenantId } = useAuth();
   const { t } = useTranslation();
+  const { canUseAnalytics } = useSubscription();
+  // gym_settings, where the targets are kept, is the admin's to change.
+  const { canSeeMoney, isAdmin } = usePermissions();
   const [showTargetsModal, setShowTargetsModal] = useState(false);
   const [savedTargets, setSavedTargets] = useState<DashboardTargets | null>(null);
   const [currency, setCurrency] = useState(gymConfig.currency);
   const [primaryStats, setPrimaryStats] = useState<PrimaryStat[]>([
     {
+      money: true,
       name: t("dashboard.totalRevenue"),
       value: "$0",
       change: t("common.loading"),
@@ -145,10 +155,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             .order("id", { ascending: true })
             .range(from, to),
         );
-      const [currentInvoices, previousInvoices] = await Promise.all([
-        invoicesIn(currentMonth),
-        invoicesIn(previousMonth),
-      ]);
+      const [currentInvoices, previousInvoices] = canSeeMoney
+        ? await Promise.all([invoicesIn(currentMonth), invoicesIn(previousMonth)])
+        : [[], []];
 
       // Members: only the counts are used, so ask the database to count (a
       // plain select would be capped at 1000 rows and under-report big gyms).
@@ -281,6 +290,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
       setPrimaryStats([
         {
+          money: true,
           name: t("dashboard.totalRevenue"),
           value: `${currencySymbol} ${currentRevenue.toLocaleString()}`,
           change: revenueChange >= 0
@@ -329,7 +339,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [tenantId, t, timezone, gymConfig.currency]);
+  }, [tenantId, t, timezone, gymConfig.currency, canSeeMoney]);
 
   useEffect(() => {
     fetchStats();
@@ -350,39 +360,47 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
       )}
 
-      {/* Primary Stats */}
-      <StatStrip
-        items={primaryStats.map((stat) => ({
-          label: stat.name,
-          value: stat.value,
-          meter: stat.progress,
-          meterClass: kpiColorMap[stat.color].progressBar,
-          detail: stat.change,
-          accessory: (
+      {/* Primary Stats. The targets are set for all of them in one place, so there is one
+          button: repeated on every card it left no room for the titles. */}
+      <div className="space-y-2">
+        <StatStrip
+          items={primaryStats
+            .filter((stat) => canSeeMoney || !stat.money)
+            .map((stat) => ({
+              label: stat.name,
+              value: stat.value,
+              meter: stat.progress,
+              meterClass: kpiColorMap[stat.color].progressBar,
+              detail: (
+                <>
+                  {stat.target && <span className="block">{`${t("dashboard.target")} ${stat.target}`}</span>}
+                  <span className="block">{stat.change}</span>
+                </>
+              ),
+            }))}
+        />
+        {isAdmin && (
+          <div className="flex justify-end">
             <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setShowTargetsModal(true);
-              }}
-              className="group inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 flex-shrink-0"
-              title={t("dashboard.targets.setTargets")}
               type="button"
+              onClick={() => setShowTargetsModal(true)}
+              className="inline-flex min-h-6 items-center gap-1.5 rounded px-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
             >
-              <span className="whitespace-nowrap">
-                {stat.target ? `${t("dashboard.target")} ${stat.target}` : t("dashboard.targets.setTargets")}
-              </span>
-              <FiEdit2 className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <FiTarget className="h-4 w-4" aria-hidden="true" />
+              {t("dashboard.targets.setTargets")}
             </button>
-          ),
-        }))}
-      />
+          </div>
+        )}
+      </div>
 
       {/* Main Content - Enhanced Single Column Layout */}
       <div className="space-y-6">
+        <NeedsAttention refreshKey={refreshKey} />
         <SmartDashboardOverview refreshKey={refreshKey} />
         <BusinessOverview />
-        <LiveKPITracker />
+        <LiveKPITracker refreshKey={refreshKey} />
+        {/* Members by goal is analytics: Pro and above. */}
+        {canUseAnalytics && <MembersByGoal refreshKey={refreshKey} />}
         <MemberEngagement />
       </div>
 

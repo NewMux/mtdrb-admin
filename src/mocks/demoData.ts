@@ -5,6 +5,10 @@
 
 export const DEMO_TENANT_ID = "00000000-0000-0000-0000-000000000000";
 
+// The rows below call these while the module loads. Marked free of side effects, so the
+// production build drops the rows with the rest of the demo (scripts/check-dist-no-mock.mjs).
+// A list that reads another one ([0].id) is built inside a marked function for the same reason.
+// @__NO_SIDE_EFFECTS__
 const d = (offsetDays: number, hour = 9, minute = 0) => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -12,6 +16,7 @@ const d = (offsetDays: number, hour = 9, minute = 0) => {
   return date.toISOString();
 };
 
+// @__NO_SIDE_EFFECTS__
 const dateOnly = (offsetDays: number) => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -119,7 +124,7 @@ export const DEMO_TRAINERS = [
   },
 ];
 
-export const DEMO_MEMBERS = [
+export const DEMO_MEMBERS = /* @__PURE__ */ (() => [
   {
     id: "30000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -131,6 +136,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 100 1001",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-180),
     expiry_date: dateOnly(185),
@@ -149,6 +155,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 200 2002",
     status: "active",
     membership_type: "vip",
+    plan_id: "90000000-0000-0000-0000-000000000003",
     membership_status: "active",
     join_date: dateOnly(-150),
     expiry_date: dateOnly(215),
@@ -167,6 +174,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 300 3003",
     status: "active",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "active",
     join_date: dateOnly(-30),
     expiry_date: dateOnly(335),
@@ -185,10 +193,13 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 400 4004",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-60),
     expiry_date: dateOnly(305),
     trainer_id: DEMO_TRAINERS[4].id,
+    // Connected to MTDRB Go and sharing his own log with the gym (see memberGoalsMock.ts).
+    user_id: "demo-customer-4",
     assigned_branch_id: DEMO_BRANCHES[0].id,
     created_at: d(-60),
   },
@@ -203,6 +214,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 500 5005",
     status: "inactive",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "expired",
     join_date: dateOnly(-400),
     expiry_date: dateOnly(-10),
@@ -221,6 +233,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 600 6006",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "trial",
     join_date: dateOnly(-7),
     expiry_date: dateOnly(23),
@@ -239,6 +252,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 700 7007",
     status: "active",
     membership_type: "vip",
+    plan_id: "90000000-0000-0000-0000-000000000003",
     membership_status: "active",
     join_date: dateOnly(-90),
     expiry_date: dateOnly(275),
@@ -257,6 +271,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 800 8008",
     status: "suspended",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "suspended",
     join_date: dateOnly(-200),
     expiry_date: dateOnly(165),
@@ -275,6 +290,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 900 9009",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-14),
     expiry_date: dateOnly(351),
@@ -293,6 +309,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 010 1010",
     status: "active",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "active",
     join_date: dateOnly(-3),
     expiry_date: dateOnly(362),
@@ -300,9 +317,9 @@ export const DEMO_MEMBERS = [
     assigned_branch_id: DEMO_BRANCHES[0].id,
     created_at: d(-3),
   },
-];
+])();
 
-export const DEMO_CLASSES = [
+export const DEMO_CLASSES = /* @__PURE__ */ (() => [
   {
     id: "40000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -313,7 +330,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 7, 0),
     end_time: d(0, 8, 0),
     capacity: 20,
-    current_bookings: 16,
+    current_bookings: 6,
     status: "scheduled",
     room: "Studio A",
     location: "Studio A",
@@ -331,7 +348,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 8, 30),
     end_time: d(0, 9, 30),
     capacity: 15,
-    current_bookings: 12,
+    current_bookings: 4,
     status: "scheduled",
     room: "Studio B",
     location: "Studio B",
@@ -349,7 +366,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 10, 0),
     end_time: d(0, 11, 0),
     capacity: 18,
-    current_bookings: 18,
+    current_bookings: 4,
     status: "in_progress",
     room: "Main Floor",
     location: "Main Floor",
@@ -367,7 +384,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 17, 0),
     end_time: d(0, 18, 0),
     capacity: 25,
-    current_bookings: 20,
+    current_bookings: 4,
     status: "scheduled",
     room: "Spin Room",
     location: "Spin Room",
@@ -403,7 +420,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 19, 0),
     end_time: d(0, 20, 0),
     capacity: 12,
-    current_bookings: 8,
+    current_bookings: 3,
     status: "scheduled",
     room: "Studio B",
     location: "Studio B",
@@ -420,8 +437,8 @@ export const DEMO_CLASSES = [
     trainers: DEMO_TRAINERS[2],
     start_time: d(1, 18, 0),
     end_time: d(1, 19, 0),
-    capacity: 16,
-    current_bookings: 10,
+    capacity: 6,
+    current_bookings: 6,
     status: "scheduled",
     room: "Boxing Ring",
     location: "Boxing Ring",
@@ -439,7 +456,7 @@ export const DEMO_CLASSES = [
     start_time: d(-1, 9, 0),
     end_time: d(-1, 10, 30),
     capacity: 30,
-    current_bookings: 28,
+    current_bookings: 5,
     status: "completed",
     room: "Main Floor",
     location: "Main Floor",
@@ -447,8 +464,9 @@ export const DEMO_CLASSES = [
     type: "hiit",
     created_at: d(-14),
   },
-];
+])();
 
+// @__NO_SIDE_EFFECTS__
 const memberSummary = (id: string) => {
   const m = DEMO_MEMBERS.find((x) => x.id === id);
   if (!m) return null;
@@ -460,7 +478,7 @@ const memberSummary = (id: string) => {
   };
 };
 
-export const DEMO_INVOICES = [
+export const DEMO_INVOICES = /* @__PURE__ */ (() => [
   {
     id: "50000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -606,7 +624,7 @@ export const DEMO_INVOICES = [
     created_at: d(0),
     line_items: [{ description: "Basic Monthly", quantity: 1, unit_price: 299, total: 299 }],
   },
-];
+])();
 
 export const DEMO_EXPENSES = [
   {
@@ -676,24 +694,55 @@ export const DEMO_EXPENSES = [
   },
 ];
 
-export const DEMO_BOOKINGS = DEMO_CLASSES.flatMap((cls, ci) =>
-  DEMO_MEMBERS.slice(0, Math.min(cls.current_bookings, 6)).map((member, mi) => ({
-    id: `70000000-0000-0000-0000-${String(ci * 10 + mi + 1).padStart(12, "0")}`,
-    tenant_id: DEMO_TENANT_ID,
-    class_id: cls.id,
-    member_id: member.id,
-    status: cls.status === "completed" ? "completed" : mi === 0 ? "checked_in" : "booked",
-    check_in_time: mi === 0 && cls.status !== "completed" ? d(0, cls.start_time ? 7 : 7) : null,
-    created_at: d(-ci - mi),
-    classes: {
-      ...cls,
-      trainer_id: cls.trainer_id,
-      trainers: cls.trainers,
-    },
-  })),
+// Who is in each class (positions in DEMO_MEMBERS). classes.current_bookings above is the
+// length of its line here, as the database keeps it.
+const DEMO_ROSTERS = [
+  [0, 1, 2, 3, 5, 9],
+  [0, 2, 5, 8],
+  [0, 1, 3, 5],
+  [0, 1, 2, 5],
+  [3],
+  [0, 2, 5],
+  // Full, with a waitlist (DEMO_WAITLIST).
+  [0, 1, 2, 3, 5, 9],
+  [0, 1, 2, 3, 5],
+];
+
+// PURE lets a production build drop these calls (and the demo rows they read).
+export const DEMO_BOOKINGS = /* @__PURE__ */ DEMO_CLASSES.flatMap((cls, ci) =>
+  DEMO_ROSTERS[ci].map((position, mi) => {
+    // Yesterday's class is over; in the first class of today one person is already in.
+    const came = cls.status === "completed" || (ci === 0 && mi === 0);
+    return {
+      id: `70000000-0000-0000-0000-${String(ci * 10 + mi + 1).padStart(12, "0")}`,
+      tenant_id: DEMO_TENANT_ID,
+      class_id: cls.id,
+      member_id: DEMO_MEMBERS[position].id,
+      status: cls.status === "completed" ? "completed" : came ? "checked_in" : "booked",
+      check_in_time: came ? cls.start_time : null,
+      created_at: d(-ci - mi),
+      classes: {
+        ...cls,
+        trainer_id: cls.trainer_id,
+        trainers: cls.trainers,
+      },
+    };
+  }),
 );
 
-export const DEMO_TASKS = [
+// Waiting for tomorrow's full boxing class. Aisha's membership has ended, so when a place
+// comes free it goes to Emily.
+export const DEMO_WAITLIST = /* @__PURE__ */ [4, 6, 8].map((position, i) => ({
+  id: `71000000-0000-0000-0000-00000000000${i + 1}`,
+  tenant_id: DEMO_TENANT_ID,
+  class_id: "40000000-0000-0000-0000-000000000007",
+  member_id: DEMO_MEMBERS[position].id,
+  status: "waiting",
+  position: i + 1,
+  created_at: d(-2, 10 + i),
+}));
+
+export const DEMO_TASKS = /* @__PURE__ */ (() => [
   {
     id: "80000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -760,7 +809,7 @@ export const DEMO_TASKS = [
     created_at: d(-7),
     updated_at: d(-7),
   },
-];
+])();
 
 // General staff-ops tasks (the "tasks" table, not member-scoped "member_tasks"
 // above) - used by useSmartTaskModal.ts / TaskTable.tsx.
@@ -774,8 +823,8 @@ export const DEMO_GENERAL_TASKS = [
     type: "admin",
     priority: "medium",
     status: "pending",
-    assigned_to: null,
-    created_by: null,
+    assigned_to: "mock-staff-1",
+    created_by: "mock-user-localhost",
     due_date: dateOnly(3),
     completed_at: null,
     tags: ["supplies"],
@@ -792,8 +841,8 @@ export const DEMO_GENERAL_TASKS = [
     type: "maintenance",
     priority: "high",
     status: "in_progress",
-    assigned_to: null,
-    created_by: null,
+    assigned_to: "mock-user-localhost",
+    created_by: "mock-staff-1",
     due_date: dateOnly(1),
     completed_at: null,
     tags: ["equipment"],
@@ -926,36 +975,6 @@ export const DEMO_ACTIVITIES = [
   },
 ];
 
-export const DEMO_NOTIFICATIONS = [
-  {
-    id: "n1000000-0000-0000-0000-000000000001",
-    tenant_id: DEMO_TENANT_ID,
-    title: "Class at capacity",
-    message: "CrossFit WOD is full (18/18)",
-    type: "class_capacity_alert",
-    read: false,
-    created_at: d(0),
-  },
-  {
-    id: "n1000000-0000-0000-0000-000000000002",
-    tenant_id: DEMO_TENANT_ID,
-    title: "Overdue payment",
-    message: "Aisha Rahman has an overdue invoice",
-    type: "payment_received",
-    read: false,
-    created_at: d(-1),
-  },
-  {
-    id: "n1000000-0000-0000-0000-000000000003",
-    tenant_id: DEMO_TENANT_ID,
-    title: "New member check-in",
-    message: "Fatima Al-Saud checked in to Morning HIIT",
-    type: "member_checkin",
-    read: true,
-    created_at: d(0),
-  },
-];
-
 export const DEMO_GYM_SETTINGS = {
   id: "gs000000-0000-0000-0000-000000000001",
   tenant_id: DEMO_TENANT_ID,
@@ -970,13 +989,13 @@ export const DEMO_GYM_SETTINGS = {
       dark_mode: false,
     },
     security: {
-      two_factor_auth: false,
       password_expiry: 90,
       session_timeout: 30,
       min_password_length: 8,
       require_special_chars: true,
       lockout_threshold: 5,
     },
+    setup: { configured_at: d(-365), onboarded_at: d(-365) },
   },
   created_at: d(-365),
   updated_at: d(0),
@@ -1013,40 +1032,7 @@ export const DEMO_VAT_RETURNS = [
   },
 ];
 
-export const DEMO_SMART_INSIGHTS = [
-  {
-    id: "si000000-0000-0000-0000-000000000001",
-    tenant_id: DEMO_TENANT_ID,
-    type: "opportunity",
-    title: "Peak hour opportunity",
-    description: "6–8 PM classes are 95% full. Consider adding a second evening slot.",
-    priority: "high",
-    impact: "Revenue +12%",
-    created_at: d(-2),
-  },
-  {
-    id: "si000000-0000-0000-0000-000000000002",
-    tenant_id: DEMO_TENANT_ID,
-    type: "critical_alert",
-    title: "Churn risk detected",
-    description: "3 premium members haven't visited in 14+ days.",
-    priority: "urgent",
-    impact: "Retention",
-    created_at: d(-1),
-  },
-  {
-    id: "si000000-0000-0000-0000-000000000003",
-    tenant_id: DEMO_TENANT_ID,
-    type: "trend",
-    title: "Yoga growing fast",
-    description: "Yoga class bookings up 28% this month vs last.",
-    priority: "medium",
-    impact: "Growth",
-    created_at: d(-3),
-  },
-];
-
-export const DEMO_ATTENDANCE_CONNECTORS = [
+export const DEMO_ATTENDANCE_CONNECTORS = /* @__PURE__ */ (() => [
   {
     id: "ac000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1060,9 +1046,9 @@ export const DEMO_ATTENDANCE_CONNECTORS = [
     created_at: d(-20),
     updated_at: d(-1),
   },
-];
+])();
 
-export const DEMO_ATTENDANCE_DEVICES = [
+export const DEMO_ATTENDANCE_DEVICES = /* @__PURE__ */ (() => [
   {
     id: "ad000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1077,9 +1063,9 @@ export const DEMO_ATTENDANCE_DEVICES = [
     created_at: d(-20),
     updated_at: d(-1),
   },
-];
+])();
 
-export const DEMO_ATTENDANCE_EVENTS = [
+export const DEMO_ATTENDANCE_EVENTS = /* @__PURE__ */ (() => [
   {
     id: "ae000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1160,7 +1146,39 @@ export const DEMO_ATTENDANCE_EVENTS = [
     status: "accepted",
     metadata: { demo: true },
   },
-];
+])();
+
+// Earlier visits at the front desk, so each kind of member shows up in the demo: Fatima
+// comes all the time, Mohammed far less than last month, Emily not for three weeks, and
+// Rania joined two weeks ago and came once.
+export const DEMO_PAST_VISITS = /* @__PURE__ */ (
+  [
+    [0, [3, 5, 8, 10, 12, 17, 19, 24, 26, 33, 38, 45, 52, 59]],
+    [1, [12, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58]],
+    [2, [4, 9, 16, 23]],
+    [5, [2, 5]],
+    [6, [21, 25, 28, 40]],
+    [8, [12]],
+    [9, [2]],
+  ] as Array<[number, number[]]>
+).flatMap(([position, ago]) =>
+  ago.map((n) => ({
+    id: `ae100000-0000-0000-0000-00000${String(position).padStart(3, "0")}${String(n).padStart(4, "0")}`,
+    tenant_id: DEMO_TENANT_ID,
+    branch_id: DEMO_BRANCHES[0].id,
+    member_id: DEMO_MEMBERS[position].id,
+    connector_id: null,
+    device_id: null,
+    external_event_id: `demo-visit-${position}-${n}`,
+    occurred_at: d(-n, 12),
+    received_at: d(-n, 12),
+    direction: "check_in",
+    method: "staff",
+    source_type: "web",
+    status: "accepted",
+    metadata: { demo: true },
+  })),
+);
 
 export const DEMO_MEMBERSHIPS = [
   {
@@ -1171,7 +1189,7 @@ export const DEMO_MEMBERSHIPS = [
   },
 ];
 
-export const DEMO_SUBSCRIPTIONS = [
+export const DEMO_SUBSCRIPTIONS = /* @__PURE__ */ (() => [
   {
     id: "sub00000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1183,7 +1201,147 @@ export const DEMO_SUBSCRIPTIONS = [
     amount: 499,
     created_at: d(-180),
   },
-];
+])();
+
+
+// Goals and weigh-ins the demo gym keeps for its members, and sessions its
+// coaches logged (supabase/migrations/20270101090000_member_goals.sql). Progress
+// is worked out from these by src/mocks/memberGoalsMock.ts, as the database does.
+export const DEMO_MEMBER_GOALS = /* @__PURE__ */ (() => [
+  {
+    id: "mg000000-0000-0000-0000-000000000001",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    goal_type: "lose_weight",
+    start_weight_kg: 78,
+    target_weight_kg: 70,
+    target_date: dateOnly(84),
+    weekly_sessions_target: 3,
+    notes: "Wedding in the spring. Keep two strength days.",
+    status: "active",
+    started_on: dateOnly(-84),
+    ended_on: null,
+    created_at: d(-84),
+    updated_at: d(-84),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000002",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[1].id,
+    goal_type: "gain_muscle",
+    start_weight_kg: 72,
+    target_weight_kg: 76,
+    target_date: dateOnly(200),
+    weekly_sessions_target: 4,
+    notes: "",
+    status: "active",
+    started_on: dateOnly(-56),
+    ended_on: null,
+    created_at: d(-56),
+    updated_at: d(-56),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000003",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[2].id,
+    goal_type: "endurance",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 3,
+    notes: "First 10 km race in March.",
+    status: "active",
+    started_on: dateOnly(-28),
+    ended_on: null,
+    created_at: d(-28),
+    updated_at: d(-28),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000004",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[3].id,
+    goal_type: "get_stronger",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 2,
+    notes: "",
+    status: "active",
+    started_on: dateOnly(-40),
+    ended_on: null,
+    created_at: d(-40),
+    updated_at: d(-40),
+  },
+  {
+    id: "mg000000-0000-0000-0000-000000000005",
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    goal_type: "general_fitness",
+    start_weight_kg: null,
+    target_weight_kg: null,
+    target_date: null,
+    weekly_sessions_target: 2,
+    notes: "",
+    status: "replaced",
+    started_on: dateOnly(-180),
+    ended_on: dateOnly(-84),
+    created_at: d(-180),
+    updated_at: d(-84),
+  },
+])();
+
+// Fortnightly weigh-ins: Fatima is losing about 0.4 kg a week, Mohammed gaining slowly.
+export const DEMO_MEMBER_MEASUREMENTS = /* @__PURE__ */ (() => [
+  ...[0, 1, 2, 3, 4, 5, 6].map((n) => ({
+    id: `mm000000-0000-0000-0000-00000000010${n}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[0].id,
+    measured_on: dateOnly(-84 + n * 14),
+    weight_kg: Math.round((78 - n * 0.8) * 10) / 10,
+    body_fat_pct: Math.round((31 - n * 0.4) * 10) / 10,
+    muscle_mass_kg: null,
+    waist_cm: 84 - n,
+    source: n % 2 === 0 ? "inbody" : "manual",
+    note: "",
+    created_at: d(-84 + n * 14),
+  })),
+  ...[0, 1, 2, 3, 4].map((n) => ({
+    id: `mm000000-0000-0000-0000-00000000020${n}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: DEMO_MEMBERS[1].id,
+    measured_on: dateOnly(-56 + n * 14),
+    weight_kg: Math.round((72 + n * 0.2) * 10) / 10,
+    body_fat_pct: null,
+    muscle_mass_kg: Math.round((34 + n * 0.1) * 10) / 10,
+    waist_cm: null,
+    source: "inbody",
+    note: "",
+    created_at: d(-56 + n * 14),
+  })),
+])();
+
+// Sessions the gym's coaches logged (fitness_workouts with tenant_id and member_id).
+export const DEMO_COACHED_WORKOUTS = /* @__PURE__ */ [0, 1, 2, 3, 4, 5, 6, 7].flatMap((week) =>
+  [DEMO_MEMBERS[0], DEMO_MEMBERS[3]].map((member, i) => ({
+    id: `fw000000-0000-0000-0000-0000000${i}0${String(week).padStart(2, "0")}`,
+    tenant_id: DEMO_TENANT_ID,
+    member_id: member.id,
+    performed_on: dateOnly(-week * 7 - 1 - i),
+    title: i === 0 ? "Strength circuit" : "Lower body",
+    notes: "",
+    duration_min: 50,
+    sets: i === 0
+      ? [
+          { exercise: "Goblet squat", reps: 12, weight_kg: 16 },
+          { exercise: "Dumbbell row", reps: 10, weight_kg: 12 },
+        ]
+      : [
+          { exercise: "Back squat", reps: 5, weight_kg: 80 + week * 2.5 },
+          { exercise: "Romanian deadlift", reps: 8, weight_kg: 70 },
+        ],
+    created_at: d(-week * 7 - 1 - i, 18),
+  })),
+);
 
 /** All demo tables keyed by Supabase table name */
 // Requests sent from the MTDRB Go customer app (join from the marketplace;
@@ -1229,7 +1387,9 @@ export const DEMO_MEMBERSHIP_REQUESTS = [
     user_id: "demo-customer-3",
     kind: "freeze",
     plan_id: null,
-    note: "Travelling for two weeks in the spring.",
+    note: "Travelling for two weeks.",
+    freeze_from: d(5).slice(0, 10),
+    freeze_until: d(18).slice(0, 10),
     status: "pending",
     response_note: null,
     created_at: d(-2, 9, 40),
@@ -1245,56 +1405,27 @@ export const DEMO_TABLES: Record<string, unknown[]> = {
   branches: DEMO_BRANCHES,
   trainers: DEMO_TRAINERS,
   members: DEMO_MEMBERS,
+  member_main_goals: DEMO_MEMBER_GOALS,
+  member_body_checks: DEMO_MEMBER_MEASUREMENTS,
+  fitness_workouts: DEMO_COACHED_WORKOUTS,
   plans: DEMO_PLANS,
   subscriptions: DEMO_SUBSCRIPTIONS,
   classes: DEMO_CLASSES,
   class_bookings: DEMO_BOOKINGS,
-  class_waitlist: [],
+  class_waitlist: DEMO_WAITLIST,
   invoices: DEMO_INVOICES,
   expenses: DEMO_EXPENSES,
   vat_returns: DEMO_VAT_RETURNS,
   member_tasks: DEMO_TASKS,
   tasks: DEMO_GENERAL_TASKS,
   activities: DEMO_ACTIVITIES,
-  notifications: DEMO_NOTIFICATIONS,
   attendance_connectors: DEMO_ATTENDANCE_CONNECTORS,
   attendance_devices: DEMO_ATTENDANCE_DEVICES,
   attendance_member_identities: [],
-  attendance_events: DEMO_ATTENDANCE_EVENTS,
+  attendance_events: /* @__PURE__ */ (DEMO_ATTENDANCE_EVENTS as unknown[]).concat(DEMO_PAST_VISITS),
   gym_settings: [DEMO_GYM_SETTINGS],
   health_check: [{ id: 1 }],
-  smart_insights: DEMO_SMART_INSIGHTS,
-  automation_workflows: [],
-  automation_settings: [],
-  recent_activities: DEMO_ACTIVITIES,
-  class_categories: [
-    { id: "1", name: "HIIT", tenant_id: DEMO_TENANT_ID },
-    { id: "2", name: "Yoga", tenant_id: DEMO_TENANT_ID },
-    { id: "3", name: "Strength", tenant_id: DEMO_TENANT_ID },
-  ],
-  class_analytics: [],
   financial_insights: [],
   vat_transactions: [],
   trainer_schedule: [],
 };
-
-/** Map DB trainer row to Trainers page UI shape */
-export function mapDbTrainerToUI(t: (typeof DEMO_TRAINERS)[0]) {
-  const statusMap: Record<string, "active" | "inactive" | "busy" | "available"> = {
-    active: "active",
-    inactive: "inactive",
-    on_leave: "busy",
-  };
-  return {
-    id: t.id,
-    name: `${t.first_name} ${t.last_name}`,
-    email: t.email,
-    phone: t.phone ?? "",
-    specialty: (t.specialties as string[])?.[0] ?? "General",
-    rating: Number(t.rating) || 4.5,
-    status: statusMap[t.status] ?? "active",
-    classes: DEMO_CLASSES.filter((c) => c.trainer_id === t.id).length,
-    experience: "3+ years",
-    avatar: "",
-  };
-}

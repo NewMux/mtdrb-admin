@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
+import { useAuth } from "../../contexts/AuthContext";
 import { needsCode } from "../../utils/secondStep";
 
 // Pages anyone can read, and the owner console, which has its own check (MfaGate).
@@ -18,6 +19,7 @@ export default function SecondStepGate({
 }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { refreshSession } = useAuth();
   const [asked, setAsked] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,7 @@ export default function SecondStepGate({
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!asked || OPEN.test(pathname)) return <>{children}</>;
+  if ((!asked && !busy) || OPEN.test(pathname)) return <>{children}</>;
 
   const digits = code.replace(/\D/g, "");
   const submit = async (event: React.FormEvent) => {
@@ -48,9 +50,12 @@ export default function SecondStepGate({
       ? (await supabase.auth.mfa.challengeAndVerify({ factorId, code: digits }))
           .error
       : listError;
+    // Read the account again before the page opens: what was loaded with the password
+    // alone still says the business wants a code, and StaffMfaGuard would ask twice.
+    if (factorId && !failed) await refreshSession();
     setBusy(false);
     setCode("");
-    // Right: the session now says so, and the listener above lets the page through.
+    // Right: the session now says so, and the listener above has let the page through.
     if (failed || !factorId)
       setError(
         t(

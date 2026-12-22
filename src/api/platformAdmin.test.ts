@@ -155,10 +155,12 @@ describe("gym and user controls", () => {
   });
 
   it("passes the typed confirmations and options through for the destructive calls", async () => {
-    await deleteGym({ tenantId: "t1", confirmName: " Iron Temple ", reason: " closing ", deleteUsers: true });
-    expect(rpc).toHaveBeenLastCalledWith("platform_delete_gym", {
-      p_tenant_id: "t1", p_confirm_name: "Iron Temple", p_reason: "closing", p_delete_users: true,
+    invoke.mockResolvedValue({ data: { deleted: true, deletedUsers: 1, filesRemoved: false }, error: null });
+    const deleted = await deleteGym({ tenantId: "t1", confirmName: " Iron Temple ", reason: " closing ", deleteUsers: true });
+    expect(invoke).toHaveBeenLastCalledWith("platform-delete-business", {
+      body: { tenantId: "t1", confirmName: "Iron Temple", reason: "closing", deleteUsers: true },
     });
+    expect(deleted).toEqual({ filesRemoved: false });
     await deleteUser({ userId: "u1", confirmEmail: " sam@x.dev ", reason: " left " });
     expect(rpc).toHaveBeenLastCalledWith("platform_delete_user", {
       p_user_id: "u1", p_confirm_email: "sam@x.dev", p_reason: "left",
@@ -167,6 +169,14 @@ describe("gym and user controls", () => {
     expect(rpc).toHaveBeenLastCalledWith("platform_change_user_role", {
       p_tenant_id: "t1", p_user_id: "u1", p_role: "admin", p_reason: "promoted",
     });
+  });
+
+  it("shows why a business was not deleted", async () => {
+    const params = { tenantId: "t1", confirmName: "x", reason: "closing", deleteUsers: false };
+    invoke.mockResolvedValueOnce({ data: null, error: { context: { status: 409, json: async () => ({ error: "Cancel this gym's Paddle subscription before deleting it" }) } } });
+    await expect(deleteGym(params)).rejects.toThrow("Cancel this gym's Paddle subscription before deleting it");
+    invoke.mockResolvedValueOnce({ data: null, error: { context: { status: 404 } } });
+    await expect(deleteGym(params)).rejects.toThrow("The delete service isn't deployed yet.");
   });
 
   it("surfaces the database's refusal and maps a denial to the generic message", async () => {

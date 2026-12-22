@@ -15,6 +15,7 @@ import { useRTL } from "../../hooks/useRTL";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { resolveInvoiceGrossAmount } from "../../utils/invoiceMath";
 import { countMembersActiveAsOf, isMemberCurrentlyActive } from "../../utils/memberActivity";
+import { usePermissions } from "../../hooks/usePermissions";
 import { monthBoundary, dayBoundary, daysWindow } from "../../utils/periodBoundaries";
 
 /**
@@ -29,7 +30,8 @@ const BusinessOverview: React.FC = () => {
   const { tenantId } = useAuth();
   const { t } = useTranslation();
   const { isRTL } = useRTL();
-  const [kpis, setKpis] = useState<SmartKpiCardProps[]>([
+  const { canSeeMoney } = usePermissions();
+  const [kpis, setKpis] = useState<Array<SmartKpiCardProps & { money?: true }>>([
     {
       label: t("dashboard.activeMembers"),
       value: 0,
@@ -41,6 +43,7 @@ const BusinessOverview: React.FC = () => {
       context: t("common.loading"),
     },
     {
+      money: true, // left out for staff who may not see the business's money
       label: t("dashboard.monthlyRevenueVat"),
       value: "0",
       icon: <FiDollarSign className="h-6 w-6" />,
@@ -216,6 +219,7 @@ const BusinessOverview: React.FC = () => {
               }),
         },
         {
+          money: true,
           label: t("dashboard.monthlyRevenueVat"),
           value: `${currencySymbol} ${currentRevenue.toLocaleString()}`,
           icon: <FiDollarSign className="h-6 w-6" />,
@@ -276,7 +280,7 @@ const BusinessOverview: React.FC = () => {
       </div>
     )}
     <StatStrip
-      items={kpis.map((kpi) => {
+      items={kpis.filter((kpi) => canSeeMoney || !kpi.money).map((kpi) => {
         const up = kpi.trend === "up";
         const TrendIcon = up ? FiArrowUpRight : FiArrowDownRight;
         return {

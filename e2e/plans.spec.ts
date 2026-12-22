@@ -11,7 +11,7 @@ test.describe("Starter plan", () => {
 
   test("has no Analytics or Insights item in the sidebar", async ({ page }) => {
     await openPage(page, "/dashboard");
-    await expect(page.getByRole("navigation").getByRole("link", { name: /^members$/i })).toBeVisible();
+    await expect(page.getByRole("navigation").getByRole("link", { name: /^members\b/i })).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link", { name: /analytics/i })).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("link", { name: /^insights$/i })).toHaveCount(0);
   });
@@ -34,6 +34,21 @@ test.describe("Starter plan", () => {
       await openPage(page, path);
       await expect(page.getByRole("main").getByText(/^analytics$/i), path).toHaveCount(0);
     }
+  });
+});
+
+test.describe("Members by goal", () => {
+  test("is analytics: hidden on Starter", async ({ page }) => {
+    await useDemoPlan(page, "starter");
+    await openPage(page, "/dashboard");
+    await expect(page.getByRole("main")).toContainText(/active members/i);
+    await expect(page.getByTestId("members-by-goal")).toHaveCount(0);
+  });
+
+  test("shows on Pro", async ({ page }) => {
+    await useDemoPlan(page, "pro");
+    await openPage(page, "/dashboard");
+    await expect(page.getByTestId("members-by-goal")).toBeVisible();
   });
 });
 

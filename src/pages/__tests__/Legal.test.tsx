@@ -33,6 +33,17 @@ describe("Legal pages", () => {
     expect(text).toMatch(/provided by MTDRB, a company established in the Kingdom of Bahrain/);
   });
 
+  it("privacy: tells people who train what is kept, who sees it and how to take or delete it", () => {
+    h.language = "en";
+    page("/privacy", "privacy");
+    const text = document.body.textContent ?? "";
+    for (const kept of ["date of birth", "pregnant or nursing", "food, water, workouts", "body measurements"]) expect(text).toContain(kept);
+    expect(text).toMatch(/only if you share it with them/);
+    expect(text).toMatch(/sent to the company that makes it/);
+    expect(text).toMatch(/only its number is sent to Open Food Facts/);
+    expect(text).toContain("My account → Account");
+  });
+
   it("refund: purchases are refunded by Apple, and no retired gateway is named", () => {
     h.language = "en";
     page("/refund", "refund");
@@ -73,7 +84,8 @@ describe("Legal pages", () => {
     const text = document.body.textContent ?? "";
     for (const provider of ["Supabase", "Vercel", "Apple", "RevenueCat", "Cloudflare Turnstile"]) expect(text).toContain(provider);
     expect(text).toContain("الإعدادات ← البيانات والخصوصية");
-    expect(text).toContain("9. التواصل");
+    expect(text).toContain("9. من يتدربون");
+    expect(text).toContain("10. التواصل");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("سياسة الخصوصية");
   });
 });

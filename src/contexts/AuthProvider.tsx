@@ -10,7 +10,10 @@ import { withTimeout } from "../utils/withTimeout";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
 import { isOAuthConsentPath } from "../utils/oauthConsent";
-import { hasSignupBusiness, needsGymSetupRedirect } from "../utils/ensureGym";
+import { CUSTOMER_AREA_PATH, isCustomerAreaPath } from "../utils/customerArea";
+import { needsGymOnboarding } from "../api/onboarding";
+import { mayInterruptForOnboarding, ONBOARDING_PATH } from "../utils/gymOnboarding";
+import { hasSignupBusiness, needsGymSetupRedirect, setupKindFor } from "../utils/ensureGym";
 import {
   AuthContext,
   type AuthErrorState,
@@ -49,6 +52,7 @@ function sameMetadata(a: UserMetadata | null, b: UserMetadata): boolean {
     a.role === b.role &&
     a.subscription_tier === b.subscription_tier &&
     (a.custom_role_name ?? null) === (b.custom_role_name ?? null) &&
+    (a.mfa_required ?? false) === (b.mfa_required ?? false) &&
     (a.business_kind ?? "gym") === (b.business_kind ?? "gym") &&
     JSON.stringify(a.permissions ?? null) === JSON.stringify(b.permissions ?? null)
   );
@@ -203,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       permissions: access?.permissions ?? null,
       custom_role_name: access?.customRoleName ?? null,
       business_kind: businessKind,
+      mfa_required: access?.mfaRequired ?? false,
     };
 
     // Before the screens draw with this login, so a trainer never sees the gym words first.
@@ -291,7 +296,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (loggedIn !== "true") {
-          navigate("/login", { replace: true });
+          // CustomerGuard sends a signed-out visitor to sign in, and keeps the way back.
+          if (!isCustomerAreaPath(location.pathname)) navigate("/login", { replace: true });
           setIsLoading(false);
           return;
         }
@@ -363,6 +369,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      // The customer area belongs to accounts without a business; its own guard
+      // (CustomerGuard) sends staff to the dashboard, which asks for the plan.
+      if (isCustomerAreaPath(location.pathname)) {
+        return;
+      }
+
       // metadata.paid already reflects isSubscriptionEntitled() computed from
       // the RLS-protected platform_subscriptions row in handleUserMetadata.
       // Do not re-derive entitlement here from user_metadata.trial_end: it is
@@ -387,7 +399,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/refund",
         "/oauth/consent",
       ];
-      if (!publicRoutes.includes(location.pathname)) {
+      // CustomerGuard keeps the way back when it sends someone to sign in.
+      if (!publicRoutes.includes(location.pathname) && !isCustomerAreaPath(location.pathname)) {
         navigate("/login", {
           replace: true,
           state: {
@@ -463,18 +476,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             navigate("/subscribe");
             break;
           }
-          // The onboarding wizard sets up a gym (branch, staff, branding); a
-          // personal trainer's business was set up by create_trainer_workspace().
+          // The onboarding wizard sets up a gym, so only its admin is sent there, until
+          // the gym itself says it is done (needsGymOnboarding); a personal trainer's
+          // business was set up by create_trainer_workspace().
           if (
             metadata?.paid &&
             metadata.business_kind !== "trainer" &&
-            !sessionUser.user_metadata?.onboarding_completed
+            mayInterruptForOnboarding(window.location.pathname) &&
+            (await needsGymOnboarding({ tenantId: metadata.tenant_id, role: metadata.role, user: sessionUser }))
           ) {
-            navigate("/onboarding");
+            navigate(ONBOARDING_PATH);
             break;
           }
           if (pathnameRef.current === "/login") {
-            navigate("/dashboard");
+            navigate(!metadata && setupKindFor(sessionUser) === "app_customer" ? CUSTOMER_AREA_PATH : "/dashboard");
           }
           break;
 

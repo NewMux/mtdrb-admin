@@ -4,7 +4,12 @@
 
 import { supabase } from "../supabaseClient";
 
-export class MembershipPlanError extends Error {}
+export class MembershipPlanError extends Error {
+  /** Refused because the plan would run while the membership is frozen. */
+  constructor(message: string, readonly frozen = false) {
+    super(message);
+  }
+}
 
 /** The methods an invoice can be paid with (invoices.payment_method). */
 export const PLAN_PAYMENT_METHODS = ["cash", "card", "bank_transfer", "online", "other"] as const;
@@ -108,7 +113,7 @@ export async function assignMemberPlan(
     p_invoice: options.invoice ?? true,
     p_payment_method: options.paymentMethod ?? "cash",
   } as never);
-  if (error) throw new MembershipPlanError(errorMessage(error));
+  if (error) throw new MembershipPlanError(errorMessage(error), (error as { hint?: string | null }).hint === "member_frozen");
   return parsePlanAssignment(data);
 }
 

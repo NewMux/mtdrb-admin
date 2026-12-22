@@ -1,0 +1,12 @@
+{
+  // The Deno-free part of the Edge Functions (handlers, _shared and their tests).
+  // Each index.ts needs Deno: CI checks those with `deno check`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["supabase/functions/**/*.ts"],
+  "exclude": ["supabase/functions/*/index.ts"],
+  "references": []
+}

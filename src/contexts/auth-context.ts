@@ -26,6 +26,11 @@ export interface UserMetadata {
    * Words and arranges the dashboard like MTDRB Go; the database rules are the same.
    */
   business_kind?: BusinessKind;
+  /**
+   * The business has two-step sign-in on and this session has not passed it: the
+   * dashboard asks for a code first (StaffMfaGuard). The database refuses admin work.
+   */
+  mfa_required?: boolean;
 }
 
 export interface AuthContextType {

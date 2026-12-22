@@ -42,6 +42,8 @@ export interface StaffAccess {
   customRoleName: string | null;
   /** null = a built-in role: everything its tier allows. */
   permissions: StaffPermission[] | null;
+  /** The business asks its staff for a code and this session has not given one. */
+  mfaRequired: boolean;
 }
 
 export function parseStaffAccess(data: unknown): StaffAccess | null {
@@ -56,6 +58,7 @@ export function parseStaffAccess(data: unknown): StaffAccess | null {
     customRoleId: typeof data.custom_role_id === "string" ? data.custom_role_id : null,
     customRoleName: typeof data.custom_role_name === "string" ? data.custom_role_name : null,
     permissions,
+    mfaRequired: data.mfa_required === true,
   };
 }
 

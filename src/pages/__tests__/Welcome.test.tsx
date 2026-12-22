@@ -58,10 +58,11 @@ beforeEach(() => {
 });
 
 describe("Welcome", () => {
-  it("tells a customer's MTDRB Go account that the app is its home, and makes nothing", async () => {
+  it("sends a customer's MTDRB Go account to its own area, and makes nothing", async () => {
     h.metadata = { intent: "client", first_name: "Sara" };
     open();
     expect(await screen.findByRole("heading", { name: "This is an MTDRB Go account" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open my account" })).toHaveAttribute("href", "/me");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(h.signOut).toHaveBeenCalled();
     expect(calls("create_tenant_with_membership")).toHaveLength(0);

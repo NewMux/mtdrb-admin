@@ -25,20 +25,18 @@ import { FormField, SelectField, FormSection } from "./SmartFormComponents";
 import { useSmartClassModal } from "../../../hooks/useSmartClassModal";
 import { SmartButton } from "../../ui/DesignSystem";
 import { toast } from "react-hot-toast";
+import ClassBookingRulesFields from "../ClassBookingRulesFields";
+import { invalidClassRules, readClassRules, writeClassRules, type ClassBookingRules } from "../../../utils/bookingRules";
 import { supabase } from "../../../supabaseClient";
 
 interface ClassSettings {
   capacity: number;
   price: number;
-  duration: number;
   difficulty: "beginner" | "intermediate" | "advanced";
-  class_type: string;
   location: string;
   description: string;
-  auto_waitlist: boolean;
   auto_cancel: boolean;
   min_attendance: number;
-  max_waitlist: number;
   trainer_requirements: string[];
   equipment_needed: string[];
   special_instructions: string;
@@ -49,7 +47,6 @@ interface UpdateClassSettingsModalProps {
   onClose: () => void;
   classId: string;
   onSuccess?: () => void;
-  isPro?: boolean;
 }
 
 const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
@@ -57,7 +54,6 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
   onClose,
   classId,
   onSuccess,
-  isPro = false,
 }) => {
   const { t } = useTranslation();
   const { config: gymConfig } = useGymConfig();
@@ -65,15 +61,11 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
   const [settings, setSettings] = useState<ClassSettings>({
     capacity: 20,
     price: 25,
-    duration: 60,
     difficulty: "intermediate",
-    class_type: "Yoga",
     location: "Studio A",
     description: "",
-    auto_waitlist: true,
     auto_cancel: false,
     min_attendance: 3,
-    max_waitlist: 10,
     trainer_requirements: [],
     equipment_needed: [],
     special_instructions: "",
@@ -81,44 +73,32 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<"basic" | "advanced">("basic");
   const [hasChanges, setHasChanges] = useState(false);
 
-  const { classData, fetchClass } = useSmartClassModal({ classId, isPro });
+  const [rules, setRules] = useState<ClassBookingRules>(() => readClassRules(null));
 
+  const { classData } = useSmartClassModal({ classId });
+
+  // Filled in once the class has arrived: saving the form's own starting values over it
+  // would change its room, its price and how many people fit.
   useEffect(() => {
-    if (isOpen && classId) {
-      fetchClass();
-      loadCurrentSettings();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, classId]);
-
-  const loadCurrentSettings = () => {
     if (classData) {
-      const start = classData.start_time ? new Date(classData.start_time) : null;
-      const end = classData.end_time ? new Date(classData.end_time) : null;
-      const durationMinutes =
-        start && end
-          ? Math.round((end.getTime() - start.getTime()) / 60000)
-          : 60;
       const advanced = (classData.metadata?.advanced as Partial<ClassSettings>) || {};
 
       setSettings({
         capacity: classData.capacity || 20,
         price: classData.price || 0,
-        duration: durationMinutes,
         difficulty: advanced.difficulty || "intermediate",
-        class_type: classData.type || "Yoga",
-        location: classData.location || "",
+        location: classData.room_id || classData.location || "",
         description: classData.description || "",
-        auto_waitlist: advanced.auto_waitlist ?? true,
         auto_cancel: advanced.auto_cancel ?? false,
-        min_attendance: advanced.min_attendance ?? 3,
-        max_waitlist: advanced.max_waitlist ?? 10,
+        // A one-to-one can never have three people, and could then not be saved.
+        min_attendance: advanced.min_attendance ?? Math.min(3, classData.capacity || 3),
         trainer_requirements: advanced.trainer_requirements || [],
         equipment_needed: advanced.equipment_needed || [],
         special_instructions: advanced.special_instructions || "",
       });
+      setRules(readClassRules(classData.metadata?.booking));
     }
-  };
+  }, [classData]);
 
   const handleSettingChange = (key: keyof ClassSettings, value: string | number | boolean | string[]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -133,7 +113,10 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
 
     setLoading(true);
     try {
-      const existingMetadata = classData?.metadata || {};
+      // `advanced` used to hold waitlist settings nothing read: the class's rules replace them.
+      const existingMetadata: Record<string, unknown> = { ...classData?.metadata };
+      delete existingMetadata.booking;
+      const ownRules = writeClassRules(rules);
       const { error } = await supabase
         .from("classes")
         .update({
@@ -143,12 +126,11 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
           description: settings.description,
           metadata: {
             ...existingMetadata,
+            ...(ownRules ? { booking: ownRules } : {}),
             advanced: {
               difficulty: settings.difficulty,
-              auto_waitlist: settings.auto_waitlist,
               auto_cancel: settings.auto_cancel,
               min_attendance: settings.min_attendance,
-              max_waitlist: settings.max_waitlist,
               trainer_requirements: settings.trainer_requirements,
               equipment_needed: settings.equipment_needed,
               special_instructions: settings.special_instructions,
@@ -182,12 +164,12 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
       errors.push(t("classes.settingsForm.errors.price"));
     }
 
-    if (settings.duration < 15) {
-      errors.push(t("classes.settingsForm.errors.duration"));
-    }
-
     if (settings.min_attendance > settings.capacity) {
       errors.push(t("classes.settingsForm.errors.minimum"));
+    }
+
+    if (invalidClassRules(rules).length > 0) {
+      errors.push(t("classes.settingsForm.errors.rules"));
     }
 
     return errors;
@@ -215,7 +197,7 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={t("classes.settingsForm.title")}
-      subtitle={`Configure settings for ${classData.name}`}
+      subtitle={classData.name}
       maxWidth="4xl"
       footer={
         <div className="flex items-center justify-between">
@@ -229,7 +211,7 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
             {validationErrors.length > 0 && (
               <div className="flex items-center space-x-1 text-sm text-red-600">
                 <FiAlertTriangle className="h-4 w-4" />
-                <span>{validationErrors.length} validation errors</span>
+                <span>{t("classes.settingsForm.errorsTitle")}</span>
               </div>
             )}
           </div>
@@ -322,15 +304,6 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
-                    label={t("classes.form.type")}
-                    value={settings.class_type}
-                    onChange={(value) =>
-                      handleSettingChange("class_type", value)
-                    }
-                    placeholder={t("classes.settingsForm.typePlaceholder")}
-                  />
-
-                  <FormField
                     label={t("classes.settingsForm.location")}
                     value={settings.location}
                     onChange={(value) => handleSettingChange("location", value)}
@@ -355,16 +328,6 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
                       handleSettingChange("price", parseFloat(value) || 0)
                     }
                     placeholder={t("classes.settingsForm.pricePlaceholder")}
-                  />
-
-                  <FormField
-                    label={t("classes.settingsForm.duration")}
-                    type="number"
-                    value={settings.duration.toString()}
-                    onChange={(value) =>
-                      handleSettingChange("duration", parseInt(value) || 0)
-                    }
-                    placeholder={t("classes.settingsForm.durationPlaceholder")}
                   />
 
                   <SelectField
@@ -422,15 +385,17 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
                     }
                     placeholder={t("classes.settingsForm.minimumPlaceholder")}
                   />
+                </div>
 
-                  <FormField
-                    label={t("classes.settingsForm.waitlist")}
-                    type="number"
-                    value={settings.max_waitlist.toString()}
-                    onChange={(value) =>
-                      handleSettingChange("max_waitlist", parseInt(value) || 0)
-                    }
-                    placeholder={t("classes.settingsForm.waitlistPlaceholder")}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t("classes.settingsForm.rules")}</h4>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{t("classes.settingsForm.rulesHint")}</p>
+                  <ClassBookingRulesFields
+                    value={rules}
+                    onChange={(next) => {
+                      setRules(next);
+                      setHasChanges(true);
+                    }}
                   />
                 </div>
 

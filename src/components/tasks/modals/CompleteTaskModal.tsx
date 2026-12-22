@@ -11,6 +11,10 @@ import {
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { useSmartTaskModal } from "./useSmartTaskModal";
+import { useGymConfig } from "../../../contexts/gym-config-context";
+import { isTaskOverdue } from "../../../utils/tasks";
+import { toZonedDateString } from "../../../utils/periodBoundaries";
+import { formatDay } from "../../members/goalFormat";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../supabaseClient";
 
@@ -18,37 +22,27 @@ interface CompleteTaskModalProps {
   open: boolean;
   onClose: () => void;
   taskId: string;
-  isPro?: boolean;
 }
 
 export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
   open,
   onClose,
   taskId,
-  isPro = false,
 }) => {
   const { t, i18n: lang } = useTranslation();
-  const { loading, task, changeTaskStatus, alerts, clearAlerts } =
-    useSmartTaskModal({ taskId, isPro });
+  const { loading, task, completeTask } = useSmartTaskModal({ taskId });
+  const { config } = useGymConfig();
   const { tenantId } = useAuth();
 
   const [comment, setComment] = React.useState("");
   const [outcomeSummary, setOutcomeSummary] = React.useState("");
   const [uploadedFiles, setUploadedFiles] = React.useState<File[]>([]);
-  const [showLateWarning, setShowLateWarning] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
 
-  // Check if task is late
-  const isLate = task?.dueDate && new Date(task.dueDate) < new Date();
-  const isPastDue =
-    task?.dueDate &&
-    new Date(task.dueDate) < new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-  React.useEffect(() => {
-    if (isLate) {
-      setShowLateWarning(true);
-    }
-  }, [isLate]);
+  const lateOn = (at: Date) =>
+    task ? isTaskOverdue({ status: task.status, due_date: task.dueDate ?? null }, toZonedDateString(at, config.timezone)) : false;
+  const isLate = lateOn(new Date());
+  const isPastDue = lateOn(new Date(Date.now() - 24 * 60 * 60 * 1000));
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -89,35 +83,25 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
       }
     }
 
-    const result = await changeTaskStatus(task.id, "completed", comment, {
-      outcome: outcomeSummary,
-      attachments,
-    });
-    if (result.success) {
-      onClose();
-    }
+    if (await completeTask(task.id, { comment, outcome: outcomeSummary, attachments })) onClose();
   };
 
   const outcomeOptions = [
     {
       value: "success",
       label: t("tasks.completeForm.outcomes.success"),
-      color: "text-green-600 bg-green-50",
     },
     {
       value: "partial",
       label: t("tasks.completeForm.outcomes.partial"),
-      color: "text-yellow-600 bg-yellow-50",
     },
     {
       value: "blocked",
       label: t("tasks.completeForm.outcomes.blocked"),
-      color: "text-red-600 bg-red-50",
     },
     {
       value: "deferred",
       label: t("tasks.completeForm.outcomes.deferred"),
-      color: "text-blue-600 bg-blue-50",
     },
   ];
 
@@ -130,39 +114,13 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
       open={open}
       onClose={onClose}
       title={t("tasks.completeForm.title")}
-      subtitle={`Completing: ${task.title}`}
+      subtitle={task.title}
     >
       <div className="space-y-6">
-        {/* Alerts */}
-        {alerts.length > 0 && (
-          <div className="space-y-2">
-            {alerts.map((alert, index) => (
-              <div
-                key={index}
-                className={`p-3 rounded-lg ${
-                  alert.type === "error"
-                    ? "bg-red-50 text-red-700"
-                    : alert.type === "warning"
-                      ? "bg-yellow-50 text-yellow-700"
-                      : "bg-blue-50 text-blue-700"
-                }`}
-              >
-                {alert.message}
-              </div>
-            ))}
-            <button
-              onClick={clearAlerts}
-              className="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700"
-            >
-              {t("tasks.editForm.clearAlerts")}
-            </button>
-          </div>
-        )}
-
         {/* Late Warning */}
-        {showLateWarning && (
+        {isLate && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 dark:bg-red-900/20 dark:border-red-800">
-            <div className="flex items-start space-x-3">
+            <div className="flex items-start gap-3">
               <FiAlertTriangle className="w-5 h-5 text-red-500 mt-0.5" />
               <div>
                 <h4 className="text-sm font-medium text-red-800 dark:text-red-200">
@@ -184,29 +142,29 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             {t("tasks.completeForm.info")}
           </h3>
           <div className="space-y-2 text-sm">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <span className="text-gray-600 dark:text-gray-400">{t("tasks.completeForm.titleLabel")}</span>
               <span className="font-medium">{task.title}</span>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <span className="text-gray-600 dark:text-gray-400">{t("tasks.completeForm.typeLabel")}</span>
               <span className="font-medium capitalize">
                 {t(`tasks.form.types.${task.type}`)}
               </span>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <span className="text-gray-600 dark:text-gray-400">
                 {t("tasks.completeForm.priorityLabel")}
               </span>
               <span className="font-medium capitalize">{t(`tasks.${task.priority}`)}</span>
             </div>
             {task.dueDate && (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center gap-2">
                 <span className="text-gray-600 dark:text-gray-400">
                   {t("tasks.completeForm.dueLabel")}
                 </span>
                 <span className={`font-medium ${isLate ? "text-red-600 dark:text-red-400" : ""}`}>
-                  {new Date(task.dueDate).toLocaleDateString(lang.language)}
+                  {formatDay(task.dueDate, lang.language)}
                   {isLate && ` (${t("tasks.overdue")})`}
                 </span>
               </div>
@@ -216,16 +174,17 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
 
         {/* Outcome Summary */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-            {t("tasks.completeForm.outcome")}
-          </label>
+          <p className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            {t("tasks.completeForm.outcome")} *
+          </p>
           <div className="grid grid-cols-2 gap-2">
             {outcomeOptions.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 onClick={() => setOutcomeSummary(option.value)}
-                className={`p-3 rounded-lg border text-left transition-all ${
+                aria-pressed={outcomeSummary === option.value}
+                className={`p-3 rounded-lg border text-start transition-all ${
                   outcomeSummary === option.value
                     ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                     : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
@@ -239,10 +198,11 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
 
         {/* Comment */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <label htmlFor="complete-task-comment" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("tasks.completeForm.comment")}
           </label>
           <textarea
+            id="complete-task-comment"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             rows={3}
@@ -253,27 +213,24 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
 
         {/* File Upload */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <p className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("tasks.completeForm.attach")}
-          </label>
-          <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center dark:border-gray-600">
+          </p>
+          <div className="border-2 border-dashed border-gray-300 relative rounded-lg p-4 text-center dark:border-gray-600">
             <FiUpload className="w-8 h-8 text-gray-500 dark:text-gray-400 mx-auto mb-2" />
             <input
               type="file"
               multiple
               onChange={handleFileUpload}
-              className="hidden"
+              className="peer sr-only"
               id="file-upload"
             />
             <label
               htmlFor="file-upload"
-              className="cursor-pointer text-blue-600 hover:text-blue-700 dark:text-blue-400"
+              className="cursor-pointer rounded text-blue-700 hover:text-blue-800 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 dark:text-blue-400"
             >
               {t("tasks.completeForm.chooseFiles")}
             </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              or drag and drop
-            </p>
           </div>
 
           {/* Uploaded Files */}
@@ -284,7 +241,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                   key={index}
                   className="flex items-center justify-between p-2 bg-gray-50 rounded dark:bg-gray-800"
                 >
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center gap-2">
                     <FiFileText className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                     <span className="text-sm">{file.name}</span>
                     <span className="text-xs text-gray-500 dark:text-gray-400">
@@ -296,7 +253,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                     onClick={() => removeFile(index)}
                     className="text-red-500 hover:text-red-700"
                   >
-                    {t("classes.drawer.remove")}
+                    {t("members.remove")}
                   </button>
                 </div>
               ))}
@@ -307,13 +264,13 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
         {/* Sticky Footer */}
         <div className="sticky bottom-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 -mx-6 px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-2">
               <FiZap className="w-4 h-4 text-blue-500" />
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 {isLate ? t("tasks.completeForm.lateFooter") : t("tasks.completeForm.readyFooter")}
               </span>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={onClose}
@@ -325,7 +282,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                 type="button"
                 onClick={handleCompleteTask}
                 disabled={loading || uploading || !outcomeSummary}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 <FiCheck className="w-4 h-4" />
                 <span>{uploading ? t("tasks.completeForm.uploading") : loading ? t("tasks.completeForm.completing") : t("tasks.completeForm.title")}</span>

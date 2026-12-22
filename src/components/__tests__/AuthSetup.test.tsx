@@ -4,15 +4,17 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const rpc = vi.fn();
 const maybeMembership = vi.fn();
+const rows: Record<string, unknown> = {};
 let userMetadata: Record<string, unknown> = { gym_name: "Test Gym" };
 
 vi.mock("../../supabaseClient", () => {
-  const chain = (result: () => unknown) => {
+  const chain = (table: string, result: () => unknown) => {
     const q: Record<string, unknown> = {};
     q.select = () => q;
     q.eq = () => q;
     q.limit = () => Promise.resolve({ error: null });
     q.single = () => Promise.resolve(result());
+    q.maybeSingle = () => Promise.resolve({ data: rows[table] ?? null, error: null });
     return q;
   };
   return {
@@ -20,8 +22,8 @@ vi.mock("../../supabaseClient", () => {
     supabase: {
       from: (table: string) =>
         table === "tenants"
-          ? chain(() => ({ error: null }))
-          : chain(() => maybeMembership()),
+          ? chain(table, () => ({ error: null }))
+          : chain(table, () => maybeMembership()),
       rpc: (...args: unknown[]) => rpc(...args),
       auth: {
         getSession: async () => ({
@@ -57,6 +59,8 @@ function renderAt() {
         />
         <Route path="/superadmin" element={<div>owner console</div>} />
         <Route path="/welcome" element={<div>business setup</div>} />
+        <Route path="/me" element={<div>customer area</div>} />
+        <Route path="/onboarding" element={<div>set-up wizard</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -68,6 +72,29 @@ beforeEach(() => {
   rpc.mockReset();
   maybeMembership.mockReset();
   userMetadata = { gym_name: "Test Gym" };
+  for (const table of Object.keys(rows)) delete rows[table];
+});
+
+describe("AuthSetup and the set-up wizard", () => {
+  const paid = { status: "active", plan_tier: "pro" };
+
+  it("sends the admin of a paid gym that was never set up to it", async () => {
+    maybeMembership.mockReturnValue(HAS_MEMBERSHIP);
+    rows.platform_subscriptions = paid;
+    renderAt();
+    expect(await screen.findByText("set-up wizard")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the gym has been set up", { gym_settings: { metadata: { setup: { onboarded_at: "2026-12-01T00:00:00Z" } } } }, "admin"],
+    ["the business is a personal trainer's", { tenants: { kind: "trainer" } }, "admin"],
+    ["the person is other staff", {}, "employee"],
+  ])("opens the dashboard when %s", async (_label, more, role) => {
+    maybeMembership.mockReturnValue({ data: { id: "m1", tenant_id: "t1", role }, error: null });
+    Object.assign(rows, { platform_subscriptions: paid }, more);
+    renderAt();
+    expect(await screen.findByText("gym dashboard")).toBeInTheDocument();
+  });
 });
 
 describe("AuthSetup platform-owner routing", () => {
@@ -126,15 +153,15 @@ describe("AuthSetup with accounts that didn't sign up here as a gym", () => {
     name === "platform_admin_status" ? { data: "not_admin", error: null } : { data: "new-tenant", error: null };
 
   it.each([
-    ["a customer's MTDRB Go account", { intent: "client", first_name: "Sara" }],
-    ["a personal trainer without a business yet", { intent: "trainer", first_name: "Sara" }],
-    ["an account that says neither", {}],
-  ])("sends %s to /welcome and makes no gym for it", async (_label, metadata) => {
+    ["a customer's MTDRB Go account", { intent: "client", first_name: "Sara" }, "customer area"],
+    ["a personal trainer without a business yet", { intent: "trainer", first_name: "Sara" }, "business setup"],
+    ["an account that says neither", {}, "business setup"],
+  ])("sends %s to its own page and makes no gym for it", async (_label, metadata, landing) => {
     userMetadata = metadata;
     maybeMembership.mockReturnValue(NO_MEMBERSHIP);
     rpc.mockImplementation(notAdmin);
     renderAt();
-    expect(await screen.findByText("business setup")).toBeInTheDocument();
+    expect(await screen.findByText(landing)).toBeInTheDocument();
     expect(rpcCalls("create_tenant_with_membership")).toHaveLength(0);
     expect(rpcCalls("create_trainer_workspace")).toHaveLength(0);
   });

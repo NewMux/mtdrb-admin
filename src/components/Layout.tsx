@@ -6,13 +6,29 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { PaymentFailedBanner } from "./PaymentFailedBanner";
 import PageThemeDetector from "./PageThemeDetector";
+import ProductTour, { type TourOutletContext } from "./ProductTour";
+import { usePendingRequests } from "../hooks/usePendingRequests";
+import type { RequestCounts } from "../api/customers";
 import { useRTL } from "../hooks/useRTL";
+
+/** What the shell hands to the page inside it (useOutletContext). */
+export interface LayoutContext extends TourOutletContext {
+  pendingRequests: RequestCounts;
+}
 
 const Layout: React.FC = () => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [touring, setTouring] = React.useState(false);
   const location = useLocation();
+  // Read once here for the bell, both sidebars and the Members page.
+  const pendingRequests = usePendingRequests();
+  const waiting = pendingRequests.join + pendingRequests.change;
+  const outletContext = React.useMemo<LayoutContext>(
+    () => ({ startTour: () => setTouring(true), pendingRequests }),
+    [pendingRequests],
+  );
 
   // Close the mobile drawer on every navigation (covers back/forward and
   // any navigation that isn't a direct Sidebar link click, which already
@@ -44,7 +60,7 @@ const Layout: React.FC = () => {
       <div className="flex h-screen">
         {/* Sidebar (desktop: static, always visible) */}
         <div className="hidden lg:block">
-          <Sidebar />
+          <Sidebar requestsWaiting={waiting} />
         </div>
 
         {/* Sidebar (mobile/tablet: slide-in drawer over a backdrop) */}
@@ -69,7 +85,7 @@ const Layout: React.FC = () => {
                 exit={{ x: isRTL ? "100%" : "-100%" }}
                 transition={{ type: "tween", ease: [0.32, 0.72, 0, 1], duration: 0.3 }}
               >
-                <Sidebar onClose={() => setSidebarOpen(false)} />
+                <Sidebar requestsWaiting={waiting} onClose={() => setSidebarOpen(false)} />
               </motion.div>
             </>
           )}
@@ -78,7 +94,7 @@ const Layout: React.FC = () => {
         {/* Main Content */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Unified toolbar */}
-          <TopBar onMenuClick={() => setSidebarOpen(true)} />
+          <TopBar pendingRequests={pendingRequests} onMenuClick={() => setSidebarOpen(true)} />
           <PaymentFailedBanner />
           {/* Page Content. A plain fade on navigation, like switching
               panes in a Mac app; no slide. */}
@@ -87,11 +103,12 @@ const Layout: React.FC = () => {
               key={location.pathname}
               className="px-4 py-5 sm:px-6 lg:px-8 max-w-7xl mx-auto animate-window-in"
             >
-              <Outlet />
+              <Outlet context={outletContext} />
             </div>
           </main>
         </div>
       </div>
+      {touring && <ProductTour onClose={() => setTouring(false)} onSidebar={setSidebarOpen} />}
     </div>
   );
 };

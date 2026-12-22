@@ -208,7 +208,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الخصوصية وحماية البيانات" : "Privacy Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 24 أكتوبر 2026" : "Last updated: October 24, 2026"}
+                  {isArabic ? "آخر تحديث: 22 ديسمبر 2026" : "Last updated: December 22, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -250,8 +250,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "نبني المنصة لتدعم التزامات أصحاب الصالات بموجب قوانين حماية البيانات مثل قانون حماية البيانات الشخصية في مملكة البحرين (القانون رقم 30 لسنة 2018) واللائحة الأوروبية والبريطانية العامة لحماية البيانات وما يماثلها. يمكنك في أي وقت تصدير بياناتك أو حذف حسابك نهائياً من الإعدادات ← البيانات والخصوصية."
-                      : "We build the Platform to support gym owners' obligations under data protection laws such as Bahrain's Personal Data Protection Law (Law No. 30 of 2018), the EU and UK GDPR and similar laws. You can export your data or permanently delete your account at any time from Settings → Data & privacy."}
+                      ? "نبني المنصة لتدعم التزامات أصحاب الصالات بموجب قوانين حماية البيانات مثل قانون حماية البيانات الشخصية في مملكة البحرين (القانون رقم 30 لسنة 2018) واللائحة الأوروبية والبريطانية العامة لحماية البيانات وما يماثلها. يمكنك في أي وقت تصدير بياناتك أو حذف حسابك نهائياً من الإعدادات ← البيانات والخصوصية، أو من حسابي ← الحساب إذا كان حسابك شخصيًا."
+                      : "We build the Platform to support gym owners' obligations under data protection laws such as Bahrain's Personal Data Protection Law (Law No. 30 of 2018), the EU and UK GDPR and similar laws. You can export your data or permanently delete your account at any time from Settings → Data & privacy, or from My account → Account if yours is a personal account."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -291,12 +291,53 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
-                    {isArabic ? "9. التواصل" : "9. Contact"}
+                    {isArabic ? "9. من يتدربون: تطبيق MTDRB Go وصفحة حسابي" : "9. People Who Train: the MTDRB Go App and Your Account Page"}
                   </h2>
                   <p>
                     {isArabic
-                      ? "لأي أسئلة تخص الخصوصية أو لممارسة حقوقك بما لا تتيحه أدوات الإعدادات، راسلنا على legal@mtdrb.net."
-                      : "For privacy questions, or to exercise a right the Settings tools do not cover, write to legal@mtdrb.net."}
+                      ? "ينطبق هذا القسم عليك إذا كان لديك حساب شخصي، لا حساب عمل. نحن من يقرر كيف يُستخدم حسابك وسجلك الشخصي (المتحكم في البيانات). أما السجلات التي يحتفظ بها ناديك أو مدربك عنك فهو المسؤول عنها كما يوضح القسم 6."
+                      : "This section is for you if you have a personal account rather than a business one. We decide how your account and your own log are used (we are the \"controller\"). The records your gym or coach keeps about you are theirs, as section 6 explains."}
+                  </p>
+                  <ul className="list-disc space-y-3 ps-5">
+                    <li>
+                      {isArabic
+                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك."
+                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, and your copy of your data includes them."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "بعض ذلك معلومات صحية. نستخدمها لحساب أهدافك اليومية ضمن حدود آمنة ولعرض تقدمك عليك. لا نبيعها ولا نستخدمها للإعلانات. ويمكنك ترك معظمها فارغًا، لكننا لا نستطيع حينها حساب الأهداف لك."
+                        : "Some of this is information about your health. We use it to work out your daily targets within safe limits and to show you your progress. We do not sell it or use it for advertising. You can leave most of it out, but then we cannot work out targets for you."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "من يراه: سجلك خاص. لا يراه نادٍ أو مدرب إلا إذا شاركته معه، ويمكنك إيقاف المشاركة متى شئت. وعند المشاركة يرى طاقمه سجلك وأهدافك وعمرك وجنسك وطولك وتفضيلات تدريبك، ولا يرى تاريخ ميلادك ولا ما ذكرته عن الحمل أو الرضاعة. ويرى مشرفو المجتمع أسماء أعضائه، ولا يظهر اسمك في لوحة تحدٍّ إلا إذا اخترت ذلك."
+                        : "Who sees it: your log is private. A gym or coach sees it only if you share it with them, and you can stop at any time. While you share, their staff see your log, goals, age, sex, height and training preferences, never your date of birth or what you said about pregnancy or nursing. The admins of a community see its members' names, and a challenge leaderboard shows your name only if you choose it."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "مساعد ذكاء اصطناعي: إذا ربطت حسابك بنفسك بتطبيق مثل ChatGPT أو Claude، فما يطلبه منك ذلك التطبيق من سجلك وأهدافك يُرسل إلى الشركة التي تصنعه، ويخضع لسياستها. لا يحدث شيء من ذلك ما لم تربطه."
+                        : "AI assistants: if you connect an app such as ChatGPT or Claude yourself, whatever it asks for from your log and goals is sent to the company that makes it, under that company's own policy. Nothing is sent unless you connect one."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "جهات أخرى: عند مسح الباركود في التطبيق يُرسل رقمه وحده إلى Open Food Facts للبحث عن المنتج. ويُشترى اشتراك التتبع الشخصي من Apple وتؤكده لنا RevenueCat، ولا نطّلع على بيانات بطاقتك."
+                        : "Others: when you scan a barcode in the app, only its number is sent to Open Food Facts to look the product up. A personal tracking subscription is bought from Apple and confirmed to us by RevenueCat; we never see your card."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلات العضوية والفواتير والجلسات الخاصة به. ألغِ اشتراك التتبع من إعدادات معرّف Apple أولًا، فالحذف لا يلغيه."
+                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own membership, invoice and session records. Cancel a tracking subscription in your Apple ID settings first, because deleting does not."}
+                    </li>
+                  </ul>
+
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
+                    {isArabic ? "10. التواصل" : "10. Contact"}
+                  </h2>
+                  <p>
+                    {isArabic
+                      ? "لأي أسئلة تخص الخصوصية أو لممارسة حقوقك بما لا تتيحه هذه الأدوات، راسلنا على legal@mtdrb.net."
+                      : "For privacy questions, or to exercise a right these tools do not cover, write to legal@mtdrb.net."}
                   </p>
                 </div>
               </article>
@@ -308,7 +349,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الاسترجاع وإلغاء الاشتراكات" : "Refund & Cancellation Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 17 ديسمبر 2026" : "Last updated: December 17, 2026"}
+                  {isArabic ? "آخر تحديث: 22 ديسمبر 2026" : "Last updated: December 22, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -350,8 +391,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تُرد مشتريات App Store من قِبل Apple وفق قواعدها؛ ولا يمكننا رد مبالغ مشتريات App Store بأنفسنا. يؤدي الاسترداد إلى إنهاء الاشتراك، ومنه اشتراك المتتبع الشخصي، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
-                      : "Purchases made in MTDRB Go are refunded by Apple under Apple's rules; we can't issue App Store refunds ourselves. A refund ends the subscription, including the personal tracker subscription, so download your data first from Settings → Data & privacy. This does not affect any rights the law gives you."}
+                      ? "تُرد مشتريات App Store من قِبل Apple وفق قواعدها؛ ولا يمكننا رد مبالغ مشتريات App Store بأنفسنا. يؤدي الاسترداد إلى إنهاء الاشتراك، ومنه اشتراك المتتبع الشخصي، فنزّل بياناتك قبل ذلك من الإعدادات ← البيانات والخصوصية (أو من حسابي ← الحساب إذا كان حسابك شخصيًا)؛ مع عدم المساس بأي حقوق يمنحك إياها القانون."
+                      : "Purchases made in MTDRB Go are refunded by Apple under Apple's rules; we can't issue App Store refunds ourselves. A refund ends the subscription, including the personal tracker subscription, so download your data first from Settings → Data & privacy (or My account → Account for a personal account). This does not affect any rights the law gives you."}
                   </p>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white pt-2">
                     {isArabic ? "كيف تطلب الاسترداد" : "How to request a refund"}

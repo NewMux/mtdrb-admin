@@ -591,16 +591,6 @@ api.branches.delete(id)
 api.branches.getActive()
 ```
 
-#### Automation
-```typescript
-api.automation.getWorkflows()
-api.automation.createWorkflow(data)
-api.automation.updateWorkflow(id, data)
-api.automation.deleteWorkflow(id)
-api.automation.getSettings()
-api.automation.updateSettings(data)
-```
-
 ### Specialized API Modules
 
 #### Member API (`src/api/member.ts`)
@@ -906,20 +896,14 @@ mtdrb-admin-webapp/
 - Priority levels
 - Assignment system
 
-### 10. Automation
-- Workflow system
-- Trigger-based actions
-- Notification preferences
-- Schedule management
-
-### 11. Settings & Configuration
+### 10. Settings & Configuration
 - Gym settings
 - Branding customization
 - User preferences
 - Branch management
 - System configuration
 
-### 12. Internationalization
+### 11. Internationalization
 - i18next integration
 - Arabic (RTL) support
 - Multi-language ready
@@ -1007,7 +991,8 @@ Required environment variables (see `.env.template`):
 - `npm run lint:fix`: Fix ESLint errors
 - `npm run format`: Format code with Prettier
 - `npm run test`: Run tests
-- `npm run typecheck`: Type check without emitting
+- `npm run typecheck`: Type check the app, the tests and the Edge Functions' handlers
+- `npm run check:migrations`: Check that new migrations come after the ones on `main`
 
 ---
 

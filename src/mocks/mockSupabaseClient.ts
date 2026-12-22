@@ -4,13 +4,20 @@
  */
 
 import { mockShareRpc } from "./shareMock";
-import { clearDemoStaleLogin, mockOAuth, mockOAuthRpc } from "./oauthMock";
+import { mockMfa, mockMfaRpc } from "./mfaMock";
+import { clearDemoStaleLogin, mockOAuth } from "./oauthMock";
+import { mockPortalRpc } from "./portalMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
-import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
+import { mockDeleteBusiness, mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
+import { mockAttendanceRpc } from "./attendanceMock";
 import { mockCustomersRpc } from "./customersMock";
+import { mockClassRosterRpc } from "./classRosterMock";
+import { mockMemberActivityRpc, mockSegmentIds } from "./memberActivityMock";
+import { mockMemberGoalsRpc } from "./memberGoalsMock";
+import { mockMemberLifecycleRpc } from "./memberLifecycleMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
 import {
   demoKindFromSignup,
@@ -20,6 +27,7 @@ import {
   withDemoAccountMemberships,
   withDemoKind,
 } from "./demoKind";
+import { DEMO_TOUR_SEEN_AT, withDemoSetup, withDemoSetupUser } from "./demoSetup";
 
 type Filter =
   | { kind: "eq"; field: string; value: unknown }
@@ -49,6 +57,7 @@ const MOCK_USER: User = {
     role: "admin",
     subscription_tier: "enterprise",
     onboarding_completed: true,
+    tour_seen_at: DEMO_TOUR_SEEN_AT,
     name: "Local Dev User",
   },
   identities: [],
@@ -65,7 +74,7 @@ const getMockUser = (): User | null => {
       return null;
     }
     if (loggedIn === "true") {
-      return withDemoAccountIntent(currentMockUser);
+      return withDemoSetupUser(withDemoAccountIntent(currentMockUser));
     }
     
     // If it's not set (first load), check the current path
@@ -77,7 +86,7 @@ const getMockUser = (): User | null => {
     
     // For protected routes, default to logged in (bypass auth)
     sessionStorage.setItem("mock_logged_in", "true");
-    return withDemoAccountIntent(currentMockUser);
+    return withDemoSetupUser(withDemoAccountIntent(currentMockUser));
   }
   return currentMockUser;
 };
@@ -128,7 +137,7 @@ function persistMockTableStore(): void {
 function getMutableTableRows(table: string): MockRow[] {
   const store = getMockTableStore();
   if (!(table in store)) {
-    store[table] = clone(DEMO_TABLES[table] ?? []) as MockRow[];
+    store[table] = clone(withDemoSetup(table, DEMO_TABLES[table] ?? [])) as MockRow[];
   }
   return store[table];
 }
@@ -205,6 +214,12 @@ function matchesOr(row: Record<string, unknown>, expr: string): boolean {
   return splitTopLevel(expr).some((condition) => matchesCondition(row, condition));
 }
 
+/** A column, or one of an embedded row's ("classes.start_time"), as PostgREST filters it. */
+function fieldOf(row: Record<string, unknown>, field: string): unknown {
+  if (!field.includes(".")) return row[field];
+  return field.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], row);
+}
+
 function applyFilters(
   rows: Record<string, unknown>[],
   filters: Filter[],
@@ -213,33 +228,33 @@ function applyFilters(
     filters.every((f) => {
       switch (f.kind) {
         case "eq":
-          return row[f.field] === f.value;
+          return fieldOf(row, f.field) === f.value;
         case "neq":
-          return row[f.field] !== f.value;
+          return fieldOf(row, f.field) !== f.value;
         case "gte": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) >= String(f.value);
         }
         case "lte": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) <= String(f.value);
         }
         case "lt": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) < String(f.value);
         }
         case "gt": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) > String(f.value);
         }
         case "is":
-          return f.value === null ? row[f.field] == null : row[f.field] != null;
+          return f.value === null ? fieldOf(row, f.field) == null : fieldOf(row, f.field) != null;
         case "in":
-          return (f.value as unknown[]).includes(row[f.field]);
+          return (f.value as unknown[]).includes(fieldOf(row, f.field));
         case "or":
           return matchesOr(row, f.expr);
         case "not": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           if (f.operator === "is" && f.value === null) return v != null;
           if (f.operator === "eq") return v !== f.value;
           return true;
@@ -450,7 +465,23 @@ class MockQueryBuilder implements PromiseLike<{ data: unknown; error: unknown; c
       };
     }
 
-    let rows = applyFilters(getTableRows(this.table), this.filters);
+    // `member_main_goals(...)` in a members select embeds each member's goals the way
+    // PostgREST does through the foreign key: filters named "member_main_goals.<column>"
+    // narrow the embedded rows, and `!inner` drops members left with none.
+    const embedGoals = this.table === "members" && /\bmember_main_goals(!inner)?\(/.test(this.columns);
+    const goalFilters = this.filters.filter((f) => "field" in f && f.field.startsWith("member_main_goals."));
+    const ownFilters = this.filters.filter((f) => !goalFilters.includes(f));
+    let rows = applyFilters(getTableRows(this.table), ownFilters);
+    if (embedGoals) {
+      const goals = applyFilters(
+        getTableRows("member_main_goals"),
+        goalFilters.map((f) => ({ ...f, field: (f as { field: string }).field.slice("member_main_goals.".length) }) as Filter),
+      );
+      rows = rows.map((row) => ({ ...row, member_main_goals: goals.filter((g) => g.member_id === row.id) }));
+      if (/\bmember_main_goals!inner\(/.test(this.columns)) {
+        rows = rows.filter((row) => (row.member_main_goals as unknown[]).length > 0);
+      }
+    }
 
     if (this.orders.length > 0) {
       const orders = this.orders;
@@ -584,8 +615,15 @@ export function createMockSupabaseClient() {
 
   return {
     from: (table: string) => new MockQueryBuilder(table),
-    rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockShareRpc(name, args) ?? mockOAuthRpc(name) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+    rpc: (name: string, args?: Record<string, unknown>) => {
+      const tables = { rows: getMutableTableRows, persist: persistMockTableStore };
+      // It returns member rows, so the caller goes on to filter, sort and page them.
+      if (name === "members_in_segment") {
+        const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
+        return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
+      }
+      return Promise.resolve(mockShareRpc(name, args) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
+    },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,
@@ -595,6 +633,8 @@ export function createMockSupabaseClient() {
       invoke: async (name: string, options?: { body?: unknown }) =>
         name === "platform-invite-gym"
           ? mockInviteBusiness(options?.body)
+          : name === "platform-delete-business"
+            ? mockDeleteBusiness(options?.body)
           : name === "invite-staff"
             ? mockInviteStaff(options?.body)
             : name === "paddle-change-plan"
@@ -631,6 +671,7 @@ export function createMockSupabaseClient() {
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
       signInWithOtp: async () => ({ data: {}, error: null }),
       oauth: mockOAuth,
+      mfa: mockMfa,
       updateUser: async (attributes?: UserAttributes) => {
         if (attributes?.data) {
           currentMockUser = {

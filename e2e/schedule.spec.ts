@@ -18,8 +18,13 @@ test("a recurring series previews its sessions for the chosen days", async ({ pa
   await expect(dialog).toBeVisible();
   await dialog.getByLabel(/start date/i).fill(day(1));
   await dialog.getByLabel(/end date/i).fill(day(14));
-  await dialog.getByRole("button", { name: "Monday" }).click();
-  await dialog.getByRole("button", { name: "Wednesday" }).click();
+  // Picking the date picks its weekday too; choose exactly Monday and Wednesday.
+  for (const name of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]) {
+    const button = dialog.getByRole("button", { name });
+    const wanted = String(name === "Monday" || name === "Wednesday");
+    if ((await button.getAttribute("aria-pressed")) !== wanted) await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", wanted);
+  }
   // Two weeks with two days each: four sessions.
-  await expect(dialog.getByText("4 classes will be created")).toBeVisible();
+  await expect(dialog.getByText("Classes to create: 4")).toBeVisible();
 });

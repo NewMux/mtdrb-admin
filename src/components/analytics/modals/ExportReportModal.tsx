@@ -17,19 +17,18 @@ const SECTION_KEYS: Record<string, string> = {
 import {
   FiDownload,
   FiFileText,
-  FiClock,
-  FiCheckCircle,
-  FiAlertTriangle,
-  FiRefreshCw,
 } from "react-icons/fi";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { exportCSV, exportPDF, exportExcel, exportJSON } from "../../../utils/exportData";
 import { toast } from "react-hot-toast";
 import { SmartAnalyticsModal } from "./SmartAnalyticsModal";
-import { useSmartAnalyticsModal } from "./useSmartAnalyticsModal";
 import type { Database } from "../../../types/supabase";
 import { toLocalDateString } from "../../../utils/analyticsRange";
+import { fetchAllRows, pagedResult } from "../../../utils/fetchAllRows";
+import { isPaidStatus } from "../../../utils/invoiceStatus";
+import { getCurrencyDecimals, roundMoney } from "../../../utils/invoiceMath";
+import { useGymConfig } from "../../../contexts/gym-config-context";
 
 interface ExportReportModalProps {
   open: boolean;
@@ -47,20 +46,17 @@ type InvoiceOverviewRow = Pick<
   Database["public"]["Tables"]["invoices"]["Row"],
   "id" | "member_id" | "amount" | "status" | "created_at"
 >;
-// `attended` isn't part of the generated class_bookings Row type, but the
-// query selects it and the code relies on it below.
 type BookingOverviewRow = Pick<
   Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "created_at"
-> & { attended?: boolean | null };
+  "id" | "member_id" | "class_id" | "status" | "created_at"
+>;
 
-// `vat_amount` isn't part of the generated invoices Row type (which only
-// models vat_total), but the query below selects it and the code relies on
-// it - describe the exact shape the query returns.
+const cameToClass = (status: string | null | undefined) => status === "checked_in" || status === "completed";
+
 type FinancialInvoiceRow = Pick<
   Database["public"]["Tables"]["invoices"]["Row"],
-  "id" | "amount" | "status" | "created_at"
-> & { vat_amount?: number | null };
+  "id" | "amount" | "status" | "created_at" | "vat_total"
+>;
 type FinancialExpenseRow = Pick<
   Database["public"]["Tables"]["expenses"]["Row"],
   "id" | "amount" | "category" | "date"
@@ -70,12 +66,10 @@ type CustomMemberRow = Pick<
   Database["public"]["Tables"]["members"]["Row"],
   "id" | "first_name" | "last_name" | "email"
 >;
-// `attended` / `price` aren't part of the generated class_bookings Row type,
-// but the query selects them and the code relies on them below.
 type CustomBookingRow = Pick<
   Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "created_at"
-> & { attended?: boolean | null; price?: number | null };
+  "id" | "member_id" | "class_id" | "status" | "created_at"
+> & { classes?: { price?: number | null } | null };
 
 // The exported rows differ per report but are always a flat map of
 // column-label -> primitive value, matching what exportCSV/exportExcel/
@@ -89,34 +83,27 @@ const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
 const quarterStartMonth = (currentQuarter - 1) * 3;
 const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
 const quarterEnd = new Date(now.getFullYear(), quarterStartMonth + 3, 0);
+/** Invoices are compared by instant: everything before this, so the last day counts. */
+const nextQuarterStart = new Date(now.getFullYear(), quarterStartMonth + 3, 1);
 
-const initialSavedReports = [
+const REPORTS = [
   {
     id: "1",
     name: "Member Overview Report",
     description: "Comprehensive member activity and engagement metrics",
-    lastGenerated: new Date().toISOString(),
-    size: "—",
     sections: ["Attendance", "Payments", "Progress"],
-    isStale: false,
   },
   {
     id: "2",
     name: `Financial Summary Q${currentQuarter}`,
     description: `Revenue, expenses, and profit analysis for Q${currentQuarter} ${now.getFullYear()}`,
-    lastGenerated: new Date().toISOString(),
-    size: "—",
     sections: ["Revenue", "Expenses", "Profit", "VAT"],
-    isStale: false,
   },
   {
     id: "3",
     name: "Custom Report Template",
     description: "Your custom report with attendance and payment data",
-    lastGenerated: new Date().toISOString(),
-    size: "—",
     sections: ["Attendance", "Payment", "Trainer Feedback"],
-    isStale: false,
   },
 ];
 
@@ -154,12 +141,14 @@ export default function ExportReportModal({
   isPro,
 }: ExportReportModalProps) {
   const { tenantId } = useAuth();
+  const { config } = useGymConfig();
+  /** Added-up amounts, without the stray digits of binary fractions, in the currency's decimals. */
+  const money = (value: number) => roundMoney(value, getCurrencyDecimals(config.currency));
   const { t } = useTranslation();
   const reportName = (id: string) =>
     t(`analytics.exportReport.reports.r${id}.name`, { quarter: currentQuarter, year: now.getFullYear() });
   const reportDescription = (id: string) =>
     t(`analytics.exportReport.reports.r${id}.description`, { quarter: currentQuarter, year: now.getFullYear() });
-  const { loading, alerts, clearAlerts } = useSmartAnalyticsModal();
 
   // Default to the safe (non-Pro) state when the caller doesn't pass a
   // value, rather than unlocking Pro-only features by default.
@@ -168,13 +157,6 @@ export default function ExportReportModal({
   const [selectedReport, setSelectedReport] = React.useState<string>("");
   const [exportFormat, setExportFormat] = React.useState("csv");
   const [exporting, setExporting] = React.useState(false);
-  const [savedReports, setSavedReports] = React.useState(initialSavedReports);
-
-  React.useEffect(() => {
-    if (open) {
-      clearAlerts();
-    }
-  }, [open, clearAlerts]);
 
   const handleExport = async () => {
     if (!selectedReport) {
@@ -189,7 +171,7 @@ export default function ExportReportModal({
 
     setExporting(true);
     try {
-      const report = savedReports.find((r) => r.id === selectedReport);
+      const report = REPORTS.find((r) => r.id === selectedReport);
       if (!report) {
         toast.error(i18n.t("toasts.reportNotFound"));
         return;
@@ -201,18 +183,36 @@ export default function ExportReportModal({
       if (report.id === "1") {
         // Member Overview Report
         const [membersResult, invoicesResult, bookingsResult] = await Promise.all([
-          supabase
-            .from("members")
-            .select("id, first_name, last_name, email, status, created_at")
-            .eq("tenant_id", tenantId),
-          supabase
-            .from("invoices")
-            .select("id, member_id, amount, status, created_at")
-            .eq("tenant_id", tenantId),
-          supabase
-            .from("class_bookings")
-            .select("id, member_id, class_id, attended, created_at")
-            .eq("tenant_id", tenantId),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("members")
+                .select("id, first_name, last_name, email, status, created_at")
+                .eq("tenant_id", tenantId)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("invoices")
+                .select("id, member_id, amount, status, created_at")
+                .eq("tenant_id", tenantId)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("class_bookings")
+                .select("id, member_id, class_id, status, created_at")
+                .eq("tenant_id", tenantId)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
         ]);
 
         if (membersResult.error) throw membersResult.error;
@@ -230,13 +230,13 @@ export default function ExportReportModal({
           const memberBookings = bookings.filter(
             (book) => book.member_id === member.id,
           );
-          const totalSpent = memberInvoices.reduce(
+          const totalSpent = memberInvoices.filter((inv) => isPaidStatus(inv.status)).reduce(
             (sum, inv) => sum + (inv.amount || 0),
             0,
           );
           const attendanceRate =
             memberBookings.length > 0
-              ? ((memberBookings.filter((b) => b.attended).length /
+              ? ((memberBookings.filter((b) => cameToClass(b.status)).length /
                   memberBookings.length) *
                   100).toFixed(2)
               : "0";
@@ -248,7 +248,7 @@ export default function ExportReportModal({
             "Join Date": member.created_at
               ? new Date(member.created_at).toLocaleDateString()
               : "N/A",
-            "Total Spent": totalSpent,
+            "Total Spent": money(totalSpent),
             "Total Bookings": memberBookings.length,
             "Attendance Rate": `${attendanceRate}%`,
           };
@@ -256,18 +256,30 @@ export default function ExportReportModal({
       } else if (report.id === "2") {
         // Financial Summary Q4
         const [invoicesResult, expensesResult] = await Promise.all([
-          supabase
-            .from("invoices")
-            .select("id, amount, status, created_at, vat_amount")
-            .eq("tenant_id", tenantId)
-            .gte("created_at", quarterStart.toISOString())
-            .lte("created_at", quarterEnd.toISOString()),
-          supabase
-            .from("expenses")
-            .select("id, amount, category, date")
-            .eq("tenant_id", tenantId)
-            .gte("date", toLocalDateString(quarterStart))
-            .lte("date", toLocalDateString(quarterEnd)),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("invoices")
+                .select("id, amount, status, created_at, vat_total")
+                .eq("tenant_id", tenantId)
+                .gte("created_at", quarterStart.toISOString())
+                .lt("created_at", nextQuarterStart.toISOString())
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("expenses")
+                .select("id, amount, category, date")
+                .eq("tenant_id", tenantId)
+                .gte("date", toLocalDateString(quarterStart))
+                .lte("date", toLocalDateString(quarterEnd))
+                .order("id")
+                .range(from, to),
+            ),
+          ),
         ]);
 
         if (invoicesResult.error) throw invoicesResult.error;
@@ -276,7 +288,9 @@ export default function ExportReportModal({
         const invoices = (invoicesResult.data as FinancialInvoiceRow[]) || [];
         const expenses = (expensesResult.data as FinancialExpenseRow[]) || [];
 
-        const totalRevenue = invoices.reduce(
+        // Revenue is what was paid; drafts, unpaid and cancelled invoices are not income.
+        const paid = invoices.filter((inv) => isPaidStatus(inv.status));
+        const totalRevenue = paid.reduce(
           (sum, inv) => sum + (inv.amount || 0),
           0,
         );
@@ -284,36 +298,49 @@ export default function ExportReportModal({
           (sum, exp) => sum + (exp.amount || 0),
           0,
         );
-        const totalVAT = invoices.reduce(
-          (sum, inv) => sum + (inv.vat_amount || 0),
+        const totalVAT = paid.reduce(
+          (sum, inv) => sum + (inv.vat_total || 0),
           0,
         );
 
         exportData = [
           {
             Period: `Q${currentQuarter} ${now.getFullYear()}`,
-            "Total Revenue": totalRevenue,
-            "Total Expenses": totalExpenses,
-            "Total VAT": totalVAT,
-            "Net Profit": totalRevenue - totalExpenses,
+            "Total Revenue": money(totalRevenue),
+            "Total Expenses": money(totalExpenses),
+            "Total VAT": money(totalVAT),
+            "Net Profit": money(totalRevenue - totalExpenses),
             "Profit Margin": totalRevenue > 0
               ? `${(((totalRevenue - totalExpenses) / totalRevenue) * 100).toFixed(2)}%`
               : "0%",
             "Total Invoices": invoices.length,
+            "Paid Invoices": paid.length,
             "Total Expenses Count": expenses.length,
           },
         ];
       } else if (report.id === "3") {
         // Custom Report Template
         const [membersResult, bookingsResult] = await Promise.all([
-          supabase
-            .from("members")
-            .select("id, first_name, last_name, email")
-            .eq("tenant_id", tenantId),
-          supabase
-            .from("class_bookings")
-            .select("id, member_id, class_id, attended, price, created_at")
-            .eq("tenant_id", tenantId),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("members")
+                .select("id, first_name, last_name, email")
+                .eq("tenant_id", tenantId)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+          pagedResult(() =>
+            fetchAllRows((from, to) =>
+              supabase
+                .from("class_bookings")
+                .select("id, member_id, class_id, status, created_at, classes(price)")
+                .eq("tenant_id", tenantId)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
         ]);
 
         if (membersResult.error) throw membersResult.error;
@@ -327,7 +354,7 @@ export default function ExportReportModal({
             (book) => book.member_id === member.id,
           );
           const totalSpent = memberBookings.reduce(
-            (sum, book) => sum + (book.price || 0),
+            (sum, book) => sum + (["booked", "checked_in", "completed"].includes(book.status ?? "") ? book.classes?.price || 0 : 0),
             0,
           );
 
@@ -336,7 +363,7 @@ export default function ExportReportModal({
             Email: member.email || "",
             "Total Bookings": memberBookings.length,
             "Total Spent": totalSpent,
-            "Attended Classes": memberBookings.filter((b) => b.attended).length,
+            "Attended Classes": memberBookings.filter((b) => cameToClass(b.status)).length,
           };
         });
       }
@@ -369,24 +396,8 @@ export default function ExportReportModal({
     }
   };
 
-  const handleRefreshReport = async (reportId: string) => {
-    setExporting(true);
-    try {
-      setSavedReports((prev) =>
-        prev.map((report) =>
-          report.id === reportId
-            ? { ...report, lastGenerated: new Date().toISOString(), isStale: false }
-            : report,
-        ),
-      );
-      toast.success(i18n.t("toasts.reportRefreshed"));
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const getSelectedReport = () =>
-    savedReports.find((r) => r.id === selectedReport);
+    REPORTS.find((r) => r.id === selectedReport);
 
   function Section({
     title,
@@ -412,28 +423,6 @@ export default function ExportReportModal({
       title={t("analytics.exportReport.title")}
       subtitle={t("analytics.exportReport.subtitle")}
     >
-      {/* Alerts */}
-      {alerts.map((alert, i) => (
-        <div
-          key={i}
-          className={`rounded-lg px-4 py-3 mb-4 text-sm font-medium flex items-center gap-2 ${
-            alert.type === "error"
-              ? "bg-red-50 text-red-700"
-              : alert.type === "warning"
-                ? "bg-yellow-50 text-yellow-700"
-                : "bg-blue-50 text-blue-700"
-          }`}
-        >
-          {alert.type === "warning" && (
-            <FiAlertTriangle className="text-yellow-500" />
-          )}
-          {alert.type === "error" && (
-            <FiAlertTriangle className="text-red-500" />
-          )}
-          {alert.type === "info" && <FiCheckCircle className="text-blue-500" />}
-          {alert.message}
-        </div>
-      ))}
       {!isProUser && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800 text-sm mb-4">
           {t("analytics.exportReport.proOnly")}
@@ -443,7 +432,7 @@ export default function ExportReportModal({
       {/* Saved Reports */}
       <Section title={t("analytics.exportReport.select")}>
         <div className="space-y-3">
-          {savedReports.map((report) => (
+          {REPORTS.map((report) => (
             <label
               key={report.id}
               className="flex items-start gap-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
@@ -459,40 +448,11 @@ export default function ExportReportModal({
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <h4 className="font-semibold text-gray-900">{reportName(report.id)}</h4>
-                  {report.isStale && (
-                    <span className="text-xs px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full flex items-center gap-1">
-                      <FiClock className="w-3 h-3" />
-                      {t("analytics.exportReport.stale")}
-                    </span>
-                  )}
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">
                   {reportDescription(report.id)}
                 </p>
-                <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-                  <span>Size: {report.size}</span>
-                  <span>
-                    Last generated:{" "}
-                    {new Date(report.lastGenerated).toLocaleDateString()}
-                  </span>
-                  <span>Sections: {report.sections.join(", ")}</span>
-                </div>
               </div>
-              {report.isStale && (
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleRefreshReport(report.id);
-                  }}
-                  className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-100 rounded-lg transition-colors"
-                  title={t("analytics.exportReport.refresh")}
-                  aria-label={t("analytics.exportReport.refresh")}
-                >
-                  <FiRefreshCw
-                    className={`w-4 h-4 ${exporting ? "animate-spin" : ""}`}
-                  />
-                </button>
-              )}
             </label>
           ))}
         </div>
@@ -549,17 +509,6 @@ export default function ExportReportModal({
                   </div>
                 ))}
               </div>
-              {getSelectedReport()?.isStale && (
-                <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                  <div className="flex items-center gap-2 text-sm text-yellow-700">
-                    <FiAlertTriangle className="text-yellow-500" />
-                    <span>
-                      {t("analytics.exportReport.staleHint")}
-                      
-                    </span>
-                  </div>
-                </div>
-              )}
             </div>
           </Section>
         </>
@@ -571,14 +520,14 @@ export default function ExportReportModal({
           <button
             className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold px-6 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition"
             onClick={onClose}
-            disabled={loading || exporting}
+            disabled={exporting}
           >
             {t("common.cancel")}
           </button>
           <button
             className="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg shadow hover:bg-blue-700 transition disabled:opacity-60 flex items-center gap-2"
             onClick={handleExport}
-            disabled={loading || exporting || !selectedReport || !isProUser}
+            disabled={exporting || !selectedReport || !isProUser}
           >
             {exporting ? (
               <>

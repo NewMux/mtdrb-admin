@@ -24,6 +24,14 @@ module.exports = {
     "react/react-in-jsx-scope": "off",
     "react/prop-types": "off"
   },
+  overrides: [
+    {
+      // Run by Node: command-line tools talk through the console.
+      files: ['scripts/**/*.mjs', 'e2e/**/*.ts', 'playwright.config.ts'],
+      env: { browser: true, node: true },
+      rules: { 'no-console': 'off', 'react-hooks/rules-of-hooks': 'off' },
+    },
+  ],
   settings: {
     react: {
       version: 'detect'

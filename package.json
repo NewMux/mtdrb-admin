@@ -8,12 +8,13 @@
     "build": "tsc && vite build",
     "build:deploy": "npm run typecheck && node scripts/check-env.mjs && vite build && node scripts/check-dist-no-mock.mjs",
     "preview": "vite preview",
-    "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "lint": "eslint src e2e scripts playwright.config.ts --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint src --ext ts,tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "test": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p e2e/tsconfig.json && tsc --noEmit -p tsconfig.functions.json",
+    "check:migrations": "node scripts/check-migrations.mjs",
     "validate": "npm run lint && npm run typecheck && npm run test -- --run",
     "e2e": "playwright test"
   },
@@ -32,7 +33,7 @@
     "dayjs": "1.11.13",
     "framer-motion": "^11.18.2",
     "gsap": "^3.13.0",
-    "i18next": "^25.2.1",
+    "i18next": "^26.7.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "qrcode": "^1.5.4",
@@ -63,7 +64,7 @@
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "@vitejs/plugin-react": "^4.2.1",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.4.21",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.2",
@@ -75,8 +76,8 @@
     "prettier": "^3.2.5",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.3.3",
-    "vite": "^7.3.6",
-    "vitest": "^3.2.7"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=18.x"
@@ -86,11 +87,14 @@
     "eslint": {
       "minimatch": "3.1.5",
       "flatted": "3.4.4",
-      "js-yaml": "4.3.1"
+      "js-yaml": "4.3.2"
     },
     "eslint-plugin-react": {
       "minimatch": "3.1.5"
     },
-    "playwright-core": "1.56.1"
+    "playwright-core": "1.56.1",
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "6.1.6"
+    }
   }
 }

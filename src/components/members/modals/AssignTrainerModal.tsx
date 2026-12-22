@@ -15,6 +15,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../supabaseClient";
 import type { Database } from "../../../types/supabase";
 import { useTranslation } from "react-i18next";
+import { isMemberGoalType } from "../../../utils/memberGoalTypes";
 import { useRTL } from "../../../hooks/useRTL";
 
 interface AssignTrainerModalProps {
@@ -378,10 +379,9 @@ const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
                           </span>
                         );
                       })()}
-                      {member.goals && member.goals.length > 0 && (
+                      {isMemberGoalType(member.fitnessGoal) && (
                         <span className="text-xs text-gray-500 dark:text-gray-400">
-                          Goals: {member.goals.slice(0, 2).join(", ")}
-                          {member.goals.length > 2 && "..."}
+                          {t(`memberGoals.types.${member.fitnessGoal}`)}
                         </span>
                       )}
                     </div>

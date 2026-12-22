@@ -278,6 +278,60 @@ SELECT test.expect_err($q$SELECT public.membership_request_resolve('00000000-000
 SELECT test.expect_err($q$SELECT public.join_request_accept('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'not found', 'front desk: passes the permission check for join requests');
 SELECT test.ok((public.member_fitness('11111111-0000-0000-0000-000000000001', current_date, current_date) ->> 'linked') = 'false', 'front desk (members.manage): can read a member''s training log');
 SELECT test.ok(public.member_workout_save('11111111-0000-0000-0000-000000000001', NULL, current_date, 'Intro', '[{"exercise": "Row", "reps": 10}]'::jsonb) IS NOT NULL, 'front desk: can log a session');
+
+-- The class roster (classes.manage or members.manage) and member activity (members.manage).
+SELECT test.ok(jsonb_array_length(public.class_roster('c0000000-0000-0000-0000-000000000001') -> 'bookings') = 1, 'front desk: can read a class roster');
+SELECT test.ok(public.class_booking_set_status((SELECT id FROM public.class_bookings LIMIT 1), 'checked_in') #>> '{bookings,0,status}' = 'checked_in', 'front desk: can check someone in');
+SELECT test.ok(public.member_attention() -> 'overdue' = 'null'::jsonb, 'front desk: sees who needs attention, without the money');
+SELECT test.ok((SELECT count(*) FROM public.members_in_segment('lapsed')) = 0, 'front desk: can open a member list');
+SELECT test.become('00000000-0000-0000-0000-0000000000a5');
+SELECT test.ok(jsonb_array_length(public.class_roster('c0000000-0000-0000-0000-000000000001') -> 'bookings') = 1, 'coach (classes.manage): can read a class roster');
+SELECT test.expect_err($q$SELECT public.member_attention()$q$, '42501', 'manage members', 'coach: cannot read who needs attention');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.class_roster('c0000000-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot read a class roster');
+SELECT test.expect_err($q$SELECT public.class_staff_book('c0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot book a member');
+SELECT test.expect_err($q$SELECT public.class_booking_set_status('00000000-0000-0000-0000-00000000dead', 'cancelled')$q$, '42501', 'manage classes or members', 'accountant: cannot change a booking');
+SELECT test.expect_err($q$SELECT public.class_waitlist_add('c0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot add to a waitlist');
+SELECT test.expect_err($q$SELECT public.class_waitlist_remove('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage classes or members', 'accountant: cannot take someone off a waitlist');
+SELECT test.expect_err($q$SELECT public.class_waitlist_promote('c0000000-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot give a waiting member a place');
+SELECT test.expect_err($q$SELECT public.member_activity(ARRAY['11111111-0000-0000-0000-000000000001']::uuid[])$q$, '42501', 'manage members', 'accountant: cannot read member visits');
+SELECT test.expect_err($q$SELECT * FROM public.members_in_segment('at_risk')$q$, '42501', 'manage members', 'accountant: cannot list members at risk');
+SELECT test.expect_err($q$SELECT public.member_attention()$q$, '42501', 'manage members', 'accountant: cannot read who needs attention');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+
+-- Member goals and measurements (20270101090000_member_goals.sql) follow members.manage too.
+SELECT test.ok(public.member_main_goal_save('11111111-0000-0000-0000-000000000001', 'get_stronger', NULL, NULL, 3) ->> 'goal_type' = 'get_stronger', 'front desk: can set a member''s goal');
+SELECT test.ok(public.member_body_check_save('11111111-0000-0000-0000-000000000001', current_date, 80) ->> 'weight_kg' = '80.00', 'front desk: can record a measurement');
+SELECT test.ok(public.member_progress('11111111-0000-0000-0000-000000000001') -> 'goal' ->> 'goal_type' = 'get_stronger', 'front desk: can read a member''s progress');
+SELECT test.ok(jsonb_typeof(public.member_main_goal_summary() -> 'by_goal') = 'array', 'front desk: can read the members-by-goal counts');
+SELECT test.ok((SELECT count(*) FROM public.member_main_goals) = 1, 'front desk: can read the goal tables');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.member_main_goal_save('11111111-0000-0000-0000-000000000001', 'lose_weight')$q$, '42501', 'manage members', 'accountant: cannot set a goal');
+SELECT test.expect_err($q$SELECT public.member_main_goal_close('11111111-0000-0000-0000-000000000001', 'achieved')$q$, '42501', 'manage members', 'accountant: cannot close a goal');
+SELECT test.expect_err($q$SELECT public.member_body_check_save('11111111-0000-0000-0000-000000000001', current_date, 80)$q$, '42501', 'manage members', 'accountant: cannot record a measurement');
+SELECT test.expect_err($q$SELECT public.member_body_check_delete('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot delete a measurement');
+SELECT test.expect_err($q$SELECT public.member_progress('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot read a member''s progress');
+SELECT test.expect_err($q$SELECT public.member_main_goal_import(ARRAY['11111111-0000-0000-0000-000000000001']::uuid[])$q$, '42501', 'manage members', 'accountant: cannot import goals');
+SELECT test.expect_err($q$SELECT public.member_main_goal_summary()$q$, '42501', 'manage members', 'accountant: cannot read the members-by-goal counts');
+SELECT test.ok((SELECT count(*) FROM public.member_main_goals) = 0, 'accountant: the goal tables read empty (restrictive policy)');
+
+-- Freezing and cancelling (20270110090000_member_freeze_and_cancellation.sql) follow
+-- members.manage; excusing a missed class (20270111090000) is roster work; the booking
+-- rules are the admin's.
+SELECT test.expect_err($q$SELECT public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel')$q$, '42501', 'manage members', 'accountant: cannot freeze a membership');
+SELECT test.expect_err($q$SELECT public.member_unfreeze('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot end a freeze');
+SELECT test.expect_err($q$SELECT public.member_cancel('11111111-0000-0000-0000-000000000001', 'end_of_period', 'other')$q$, '42501', 'manage members', 'accountant: cannot cancel a membership');
+SELECT test.expect_err($q$SELECT public.member_cancel_undo('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot take a cancellation back');
+SELECT test.expect_err($q$SELECT public.member_history('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot read a membership''s history');
+SELECT test.expect_err($q$SELECT public.member_cancellation_summary()$q$, '42501', 'manage members', 'accountant: cannot see why people left');
+SELECT test.expect_err($q$SELECT public.class_booking_excuse('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage classes or members', 'accountant: cannot excuse a missed class');
+SELECT test.become('00000000-0000-0000-0000-0000000000a5');
+SELECT test.expect_err($q$SELECT public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel')$q$, '42501', 'manage members', 'coach (classes.manage only): cannot freeze a membership');
+SELECT test.expect_err($q$SELECT public.class_booking_excuse('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'no strike', 'coach: passes the permission check for excusing a missed class');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+SELECT test.ok(public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel') ->> 'status' = 'suspended', 'front desk: can freeze a membership');
+SELECT test.ok(public.member_unfreeze('11111111-0000-0000-0000-000000000001') ->> 'status' = 'active', 'front desk: and end it');
+SELECT test.expect_err($q$SELECT public.booking_rules_save('{}')$q$, '42501', 'Only an admin', 'front desk: cannot change the booking rules');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------
@@ -364,6 +418,7 @@ INSERT INTO public.memberships (user_id, tenant_id, role, custom_role_id) VALUES
 SELECT test.become('00000000-0000-0000-0000-0000000000d2');
 SELECT test.ok(test.rls_refused($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('invoice-files', 'invoices/dddddddd-dddd-4ddd-8ddd-dddddddddddd/x.pdf')$q$), 'a custom role without billing cannot upload an invoice file');
 SELECT test.ok(test.rls_refused($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('expense-receipts', 'receipts/dddddddd-dddd-4ddd-8ddd-dddddddddddd/x.pdf')$q$), 'nor an expense receipt');
+SELECT test.ok(jsonb_array_length(public.team_directory()) = 2 AND public.team_directory()::text NOT LIKE '%@%', 'every custom role can see who a task can go to, by name');
 SELECT test.become('00000000-0000-0000-0000-0000000000d1');   -- a built-in employee
 INSERT INTO storage.objects (bucket_id, name) VALUES ('invoice-files', 'invoices/dddddddd-dddd-4ddd-8ddd-dddddddddddd/y.pdf');
 INSERT INTO storage.objects (bucket_id, name) VALUES ('expense-receipts', 'receipts/dddddddd-dddd-4ddd-8ddd-dddddddddddd/y.pdf');
@@ -393,7 +448,7 @@ SELECT test.ok(NOT has_function_privilege('authenticated', 'public.tenant_roles_
 SELECT test.ok(NOT has_table_privilege('anon', 'public.tenant_roles', 'SELECT')
            AND NOT has_table_privilege('authenticated', 'public.tenant_roles', 'INSERT,UPDATE,DELETE')
            AND has_table_privilege('authenticated', 'public.tenant_roles', 'SELECT'), 'tenant_roles: read-only for the browser');
-SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 56, 'the restrictive overlay is in place');
+SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 57, 'the restrictive overlay is in place');
 
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;

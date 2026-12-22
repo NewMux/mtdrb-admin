@@ -85,8 +85,8 @@ SELECT test.ok(public.get_lockout_threshold('Strict-Admin@Test.dev') = 3, 'the e
 SELECT test.ok(public.get_lockout_threshold('other-admin@test.dev') = 5, 'a gym without a setting gets the default');
 SELECT test.ok(public.get_lockout_threshold('nobody@test.dev') = 5, 'an unknown email gets the same default');
 RESET ROLE;
-SELECT test.ok((SELECT count = 1 FROM public.rate_limits WHERE key = 'lockout_threshold:nobody@test.dev'),
-               'each lookup is counted');
+SELECT test.ok((SELECT count = 1 FROM public.rate_limits WHERE key = 'lockout_threshold:' || substr(md5('nobody@test.dev'), 1, 4)),
+               'each lookup is counted, without keeping the email');
 
 -- --------------------------------------------------------------------------
 -- 2. Policies work out the signed-in user once per statement

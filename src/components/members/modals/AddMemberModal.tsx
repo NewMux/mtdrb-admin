@@ -11,6 +11,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { listActivePlans, PLAN_PAYMENT_METHODS, type ActivePlan, type PaymentMethod } from "../../../api/membershipPlans";
 import { getCurrencyDecimals } from "../../../utils/invoiceMath";
+import { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../../../utils/memberGoalTypes";
 
 interface AddMemberModalProps {
   isOpen: boolean;
@@ -55,7 +56,9 @@ interface AddMemberFormData {
   consent_signed: boolean;
   previous_gym_experience: boolean;
   primary_goals: string[];
-  workout_frequency_goal: number;
+  goal_type: MemberGoalType | "";
+  goal_target_date: string;
+  workout_frequency_goal: number | null;
   preferred_workout_times: string[];
   medical_conditions: string[];
   injuries: string[];
@@ -159,8 +162,10 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
     previous_gym_experience: false,
     // Goals & Preferences
     primary_goals: [] as string[],
+    goal_type: "",
+    goal_target_date: "",
     goal_timeline: "3_months" as const,
-    workout_frequency_goal: 3,
+    workout_frequency_goal: null,
     preferred_workout_times: [] as string[],
     // Membership Setup
     access_level: "Basic" as const,
@@ -192,15 +197,6 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
   const [errors, setErrors] = React.useState<Record<string, string>>({});
 
-  const goalOptions = [
-    { value: "weight_loss", label: t("members.goalOptions.weight_loss") },
-    { value: "muscle_gain", label: t("members.goalOptions.muscle_gain") },
-    { value: "strength", label: t("members.goalOptions.strength") },
-    { value: "endurance", label: t("members.goalOptions.endurance") },
-    { value: "flexibility", label: t("members.goalOptions.flexibility") },
-    { value: "general_fitness", label: t("members.goalOptions.general_fitness") },
-  ];
-
   const healthConditionOptions = [
     { value: "asthma", label: t("members.conditionOptions.asthma") },
     { value: "heart_condition", label: t("members.conditionOptions.heart_condition") },
@@ -214,21 +210,21 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
     const newErrors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = "Name is required";
+      newErrors.name = t("members.validation.nameRequired");
     }
 
     if (!formData.email.trim()) {
-      newErrors.email = "Email is required";
+      newErrors.email = t("members.validation.emailRequired");
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Please enter a valid email address";
+      newErrors.email = t("members.validation.emailInvalid");
     }
 
     if (!formData.phone.trim()) {
-      newErrors.phone = "Phone number is required";
+      newErrors.phone = t("members.validation.phoneRequired");
     }
 
     if (!formData.membershipType) {
-      newErrors.membershipType = "Membership type is required";
+      newErrors.membershipType = t("members.validation.typeRequired");
     }
 
     setErrors(newErrors);
@@ -265,6 +261,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
         status: formData.status,
         membership_type: formData.membershipType,
         gender: normalizedGender,
+        address: formData.address.trim() || undefined,
         emergency_contact: formData.emergency_contact || null,
         assigned_trainer_id:
           formData.assigned_trainer_id || formData.trainer_id || null,
@@ -274,7 +271,8 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
           ...formData.medical_conditions,
         ],
         injuries: formData.injuries,
-        primary_goals: formData.goals,
+        goal_type: formData.goal_type || null,
+        goal_target_date: formData.goal_type ? formData.goal_target_date || null : null,
         notes: formData.notes,
         date_of_birth: formData.date_of_birth || null,
         national_id: formData.national_id || null,
@@ -292,7 +290,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
         height: formData.height,
         consent_signed: formData.consent_signed,
         previous_gym_experience: formData.previous_gym_experience,
-        workout_frequency_goal: formData.workout_frequency_goal,
+        workout_frequency_goal: formData.goal_type ? formData.workout_frequency_goal : null,
         preferred_workout_times: formData.preferred_workout_times,
       };
 
@@ -352,8 +350,10 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
       previous_gym_experience: false,
       // Goals & Preferences
       primary_goals: [],
+      goal_type: "",
+      goal_target_date: "",
       goal_timeline: "3_months",
-      workout_frequency_goal: 3,
+      workout_frequency_goal: null,
       preferred_workout_times: [],
       // Membership Setup
       access_level: "Basic",
@@ -717,24 +717,46 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {goalOptions.map((goal) => (
-              <label
-                key={goal.value}
-                className="flex items-center space-x-2 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={formData.goals.includes(goal.value)}
-                  onChange={(e) =>
-                    handleArrayChange("goals", goal.value, e.target.checked)
-                  }
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                />
-                <span className="text-sm text-gray-700 dark:text-gray-300">{goal.label}</span>
-              </label>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <AppleSelect
+              label={t("memberGoals.fields.goal")}
+              name="goal_type"
+              value={formData.goal_type}
+              onChange={(e) =>
+                handleInputChangeDirect("goal_type", isMemberGoalType(e.target.value) ? e.target.value : "")
+              }
+            >
+              <option value="">{t("memberGoals.noGoalOption")}</option>
+              {MEMBER_GOAL_TYPES.map((goal) => (
+                <option key={goal} value={goal}>
+                  {t(`memberGoals.types.${goal}`)}
+                </option>
+              ))}
+            </AppleSelect>
+            <AppleInput
+              label={t("memberGoals.fields.sessions")}
+              name="workout_frequency_goal"
+              type="number"
+              min={1}
+              max={14}
+              disabled={!formData.goal_type}
+              value={formData.workout_frequency_goal ?? ""}
+              onChange={(e) =>
+                handleInputChangeDirect("workout_frequency_goal", e.target.value ? parseInt(e.target.value, 10) : null)
+              }
+            />
+            <AppleInput
+              label={t("memberGoals.fields.targetDate")}
+              name="goal_target_date"
+              type="date"
+              disabled={!formData.goal_type}
+              value={formData.goal_target_date}
+              onChange={(e) => handleInputChangeDirect("goal_target_date", e.target.value)}
+            />
           </div>
+          {formData.goal_type && WEIGHT_GOALS.includes(formData.goal_type) && (
+            <p className="text-sm text-gray-600 dark:text-gray-400">{t("memberGoals.intakeWeightHint")}</p>
+          )}
         </section>
         {/* Health Conditions Section */}
         <section className="space-y-6">

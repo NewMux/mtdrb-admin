@@ -9,18 +9,25 @@ import {
   listJoinRequests,
   listMembershipRequests,
   resolveMembershipRequest,
+  REQUESTS_CHANGED_EVENT,
   type JoinRequest,
   type MembershipRequest,
 } from "../../../api/customers";
 import { listActivePlans } from "../../../api/membershipPlans";
+import { fetchLifecycleMember, type LifecycleMember } from "../../../api/memberLifecycle";
 import { useAuth } from "../../../contexts/AuthContext";
+import CancelMembershipModal from "../modals/CancelMembershipModal";
+import FreezeMemberModal from "../modals/FreezeMemberModal";
+import { formatDay } from "../goalFormat";
 
 // Members > Requests: what customers sent from the MTDRB Go app.
 //   * Join requests - people who found the gym in the marketplace. Accepting
 //     creates a member linked to their app account (then put them on a plan as
 //     usual, which records the sale).
-//   * Membership requests - members asking to renew, freeze or cancel. The answer
-//     is recorded and shown to them; the change itself is made on the member.
+//   * Membership requests - members asking to renew, freeze or cancel. Approving
+//     a freeze or a cancellation opens it filled in, and makes the change and the answer
+//     in one step. For a renewal the answer is recorded, and the plan is put on the
+//     member as usual, so the payment is too.
 
 const statusTone: Record<string, string> = {
   pending: "bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
@@ -49,18 +56,40 @@ export default function RequestsTab({ onMembersChanged }: Props) {
   }, [tenantId]);
   const [notes, setNotes] = React.useState<Record<string, string>>({});
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [answering, setAnswering] = React.useState<{ request: MembershipRequest; member: LifecycleMember } | null>(null);
 
+  const answered = (id: string) => {
+    setNotes((n) => ({ ...n, [id]: "" }));
+    window.dispatchEvent(new Event(REQUESTS_CHANGED_EVENT));
+    refresh();
+  };
   const run = async (id: string, action: () => Promise<void>) => {
     setBusy(id);
     try {
       await action();
-      setNotes((n) => ({ ...n, [id]: "" }));
-      refresh();
+      answered(id);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));
     } finally {
       setBusy(null);
     }
+  };
+
+  const openChange = async (request: MembershipRequest) => {
+    setBusy(request.id);
+    try {
+      setAnswering({ request, member: await fetchLifecycleMember(request.memberId) });
+    } catch {
+      toast.error(t("members.lifecycle.errors.failed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const changeDone = () => {
+    if (!answering) return;
+    answered(answering.request.id);
+    setAnswering(null);
+    onMembersChanged?.();
   };
 
   if (!data && loading) return <p className="p-6 text-sm text-gray-500 dark:text-gray-400">…</p>;
@@ -157,6 +186,11 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         </div>
         {badge(r.status)}
       </div>
+      {r.freezeFrom && r.freezeUntil && (
+        <p className="text-sm font-medium text-gray-900 dark:text-white">
+          {t("members.lifecycle.fromTo", { from: formatDay(r.freezeFrom, i18n.language), until: formatDay(r.freezeUntil, i18n.language) })}
+        </p>
+      )}
       {r.note && <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-gray-300">{r.note}</p>}
       {r.responseNote && r.status !== "pending" && (
         <p className="text-xs text-gray-600 dark:text-gray-400">“{r.responseNote}”</p>
@@ -165,11 +199,15 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           {noteField(r.id, r.memberName)}
           <button type="button" className={primary} disabled={busy === r.id}
-            onClick={() => void run(r.id, async () => {
-              await resolveMembershipRequest(r.id, true, notes[r.id]);
-              toast.success(t("toasts.membershipRequestAnswered"));
-            })}>
-            {t("customers.requests.approve")}
+            onClick={() =>
+              void (r.kind === "renew"
+                ? run(r.id, async () => {
+                    await resolveMembershipRequest(r.id, true, notes[r.id]);
+                    toast.success(t("toasts.membershipRequestAnswered"));
+                  })
+                : openChange(r))
+            }>
+            {t(r.kind === "renew" ? "customers.requests.approve" : `customers.requests.approveKind.${r.kind}`)}
           </button>
           <button type="button" className={secondary} disabled={busy === r.id}
             onClick={() => void run(r.id, async () => {
@@ -207,6 +245,27 @@ export default function RequestsTab({ onMembersChanged }: Props) {
           </ul>
         )}
       </section>
+
+      {answering?.request.kind === "freeze" && (
+        <FreezeMemberModal
+          member={answering.member}
+          request={{
+            id: answering.request.id, from: answering.request.freezeFrom, until: answering.request.freezeUntil,
+            note: answering.request.note, response: notes[answering.request.id] ?? "",
+          }}
+          onClose={() => setAnswering(null)}
+          onDone={changeDone}
+        />
+      )}
+      {answering?.request.kind === "cancel" && (
+        <CancelMembershipModal
+          isOpen
+          member={answering.member}
+          request={{ id: answering.request.id, note: answering.request.note, response: notes[answering.request.id] ?? "" }}
+          onClose={() => setAnswering(null)}
+          onSuccess={changeDone}
+        />
+      )}
     </div>
   );
 }

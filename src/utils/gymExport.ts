@@ -178,7 +178,7 @@ export async function exportMemberData(
   };
 }
 
-export function exportFileName(kind: "gym" | "member", now: Date = new Date()): string {
+export function exportFileName(kind: "gym" | "member" | "my", now: Date = new Date()): string {
   return `mtdrb-${kind}-export-${now.toISOString().slice(0, 10)}.json`;
 }
 

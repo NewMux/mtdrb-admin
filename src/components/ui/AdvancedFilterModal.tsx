@@ -1,6 +1,7 @@
 import * as React from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { FiX } from "react-icons/fi";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { useRTL } from "../../hooks/useRTL";
 import { useTranslation } from "react-i18next";
 
@@ -34,6 +35,8 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
 }) => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, isOpen);
 
   // Handle escape key
   React.useEffect(() => {
@@ -93,6 +96,10 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
 
           {/* Filter Panel */}
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             initial={{ x: isRTL ? "-100%" : "100%" }}
             animate={{ x: 0 }}
             exit={{ x: isRTL ? "-100%" : "100%" }}

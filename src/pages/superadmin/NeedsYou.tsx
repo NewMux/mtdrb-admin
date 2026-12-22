@@ -19,14 +19,8 @@ import type {
   TodayItem,
 } from "../../types/platformAdmin";
 import { formatDateTime } from "../../utils/platformAdmin";
+import { functionLogsUrl } from "../../utils/supabaseProject";
 import type { SuperAdminOutletContext } from "./SuperAdminLayout";
-
-/** Where a server function's own logs are, in the Supabase dashboard. */
-const FUNCTION_LOGS_URL = "https://supabase.com/dashboard/project/dewplojbsxyytqixwfkb/functions";
-
-function functionLogsUrl(name: string): string {
-  return `${FUNCTION_LOGS_URL}/${encodeURIComponent(name)}/logs`;
-}
 
 /** The secrets the alert job checks for (names only; it never reads a value). */
 const REQUIRED_SECRETS: ReadonlyArray<{ name: string; label: string }> = [
@@ -41,6 +35,7 @@ const FUNCTION_PURPOSE: Readonly<Record<string, string>> = {
   "delete-account": "Account deletion",
   "invite-staff": "Gym staff invites",
   "mtdrb-mcp": "ChatGPT and Claude connector",
+  "platform-delete-business": "Delete a business and its files",
   "platform-invite-gym": "Invite a gym or trainer",
   "platform-alerts": "These checks and alert emails",
 };
@@ -54,6 +49,19 @@ const NOT_CONNECTED: ReadonlyArray<{ title: string; detail: string }> = [
   { title: "Support inbox", detail: "Unanswered emails to support@mtdrb.net. Needs incoming mail set up." },
   { title: "Email delivery", detail: "Bounced and undelivered sign-up emails. Needs Resend’s delivery reports." },
 ];
+
+/** A function's name, linked to its logs when this build's Supabase project has a dashboard page. */
+function FunctionName({ name, failing }: { name: string; failing: boolean }) {
+  const url = functionLogsUrl(name);
+  const weight = failing ? "font-semibold" : "";
+  if (!url) return <span className={`text-gray-900 dark:text-white ${weight}`}>{name}</span>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={`text-sky-700 hover:underline dark:text-sky-400 ${weight}`}>
+      {name}
+      <span className="sr-only"> (logs, opens in a new tab)</span>
+    </a>
+  );
+}
 
 /** The alert job runs every 15 minutes; with nothing for an hour it has stopped. */
 const ALERT_JOB_STALE_MS = 60 * 60_000;
@@ -128,6 +136,7 @@ function ItemRow({ item, actions }: { item: TodayItem; actions: ItemActions }) {
   const titleId = useId();
   const urgent = item.urgency === "urgent";
   const functionName = item.key.startsWith("function:") ? item.key.slice("function:".length) : null;
+  const logsUrl = functionName ? functionLogsUrl(functionName) : null;
   const stuck = item.key.startsWith("stuck:");
   return (
     <li className="relative flex flex-wrap items-start gap-x-4 gap-y-2 py-3.5 text-start">
@@ -155,9 +164,9 @@ function ItemRow({ item, actions }: { item: TodayItem; actions: ItemActions }) {
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {functionName ? (
+        {logsUrl ? (
           <a
-            href={functionLogsUrl(functionName)}
+            href={logsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className={linkButton}
@@ -569,15 +578,7 @@ function FunctionsCard({ functions }: { functions: FunctionHealth[] }) {
               {functions.map((f) => (
                 <tr key={f.name}>
                   <th scope="row" className="py-2 pe-3 text-start font-normal">
-                    <a
-                      href={functionLogsUrl(f.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`text-sky-700 hover:underline dark:text-sky-400 ${f.errors_24h > 0 ? "font-semibold" : ""}`}
-                    >
-                      {f.name}
-                      <span className="sr-only"> (logs, opens in a new tab)</span>
-                    </a>
+                    <FunctionName name={f.name} failing={f.errors_24h > 0} />
                   </th>
                   <td className="py-2 pe-3 text-start text-gray-600 dark:text-gray-300">{FUNCTION_PURPOSE[f.name] ?? "—"}</td>
                   <td className={`py-2 pe-3 text-end tabular-nums text-gray-900 dark:text-white ${f.errors_24h > 0 ? "font-semibold" : ""}`}>

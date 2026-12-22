@@ -39,16 +39,27 @@ export interface Class {
   attachment_url?: string;
   reminders?: string;
   created_at: string;
+  status?: string;
+  room?: string | null;
+  /** Places taken (booked, checked in or completed); the database keeps it. */
+  current_bookings?: number | null;
+  metadata?: { type?: string | null } | null;
+  /** The joined trainer, when the query asks for it. */
+  trainers?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null;
 }
 
 export type PaymentMethodType =
   | "cash"
   | "card"
   | "bank_transfer"
+  | "online"
+  | "other"
+  // Expenses only: an invoice takes the methods in utils/invoiceFields.ts.
   | "cheque"
   | "digital_wallet";
 
-export type InvoiceType = "Membership" | "PT" | "Class" | "Facility" | "Other";
+// The values the `invoices_type_check` CHECK constraint accepts.
+export type InvoiceType = "membership" | "personal_training" | "class" | "product" | "other";
 
 // Matches the live database's `invoices_status_check` CHECK constraint
 // exactly - see src/utils/invoiceStatus.ts. Any other casing (e.g.
@@ -195,7 +206,7 @@ export interface ClassBooking {
   id: string;
   class_id: string;
   member_id: string;
-  status: "booked" | "cancelled" | "attended" | "no-show";
+  status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
   created_at: string;
 }
 
@@ -353,49 +364,6 @@ export interface FinancialMetrics {
   }[];
 }
 
-export interface AutomationWorkflow {
-  id: string;
-  tenant_id: string;
-  name: string;
-  type: "member" | "trainer" | "class" | "billing";
-  trigger: {
-    event: string;
-    conditions: Record<string, unknown>;
-  };
-  actions: {
-    type: string;
-    params: Record<string, unknown>;
-  }[];
-  status: "active" | "paused" | "draft";
-  created_at: string;
-  last_run?: string;
-  stats?: {
-    runs: number;
-    successes: number;
-    failures: number;
-  };
-}
-
-export interface AutomationSettings {
-  id: string;
-  tenant_id: string;
-  enabled_workflows: string[];
-  notification_preferences: {
-    email: boolean;
-    sms: boolean;
-    push: boolean;
-  };
-  schedule_preferences: {
-    timezone: string;
-    quiet_hours: {
-      start: string;
-      end: string;
-    };
-  };
-  created_at: string;
-  updated_at: string;
-}
-
 export interface Task {
   id: string;
   tenant_id: string;
@@ -433,29 +401,6 @@ export interface BusinessHours {
 }
 
 /** Booking policies configuration */
-export interface BookingPolicies {
-  /** Minimum hours before class start to allow booking */
-  min_booking_hours: number;
-  /** Maximum days in advance to allow booking */
-  max_advance_booking_days: number;
-  /** Hours before class to allow cancellation without penalty */
-  cancellation_hours: number;
-  /** Enable waitlist when class is full */
-  enable_waitlist: boolean;
-  /** Maximum waitlist size (0 = unlimited) */
-  max_waitlist_size: number;
-  /** Automatically move waitlist to booking when spot opens */
-  auto_promote_waitlist: boolean;
-  /** Allow same-day bookings */
-  allow_same_day_booking: boolean;
-  /** Require payment at booking time */
-  require_payment_on_booking: boolean;
-  /** Maximum bookings per member per day */
-  max_bookings_per_day: number;
-  /** No-show penalty (e.g., restrict bookings for X days) */
-  no_show_penalty_days: number;
-}
-
 export interface Branch {
   id: string;
   tenant_id: string;
@@ -466,7 +411,6 @@ export interface Branch {
   manager_name?: string;
   is_active: boolean;
   business_hours?: BusinessHours;
-  booking_policies?: BookingPolicies;
   created_at?: string;
   updated_at?: string;
 }

@@ -27,6 +27,16 @@ and includes every migration below it. Don't substitute either
 independently verified it produces an equivalent end state; they haven't
 been validated against what's actually running in production.
 
+**A new migration's version (the digits its filename starts with) must be greater
+than every version already on `main`.** The live database has already run those, so a
+lower number would never run there with `supabase db push`, or would run after
+migrations written to follow it. `node scripts/check-migrations.mjs` (`npm run
+check:migrations`, and the first step of the `validate` job in CI) compares the branch
+with `origin/main` and fails on a lower or repeated version, on an existing migration
+that was renamed or removed, and on a name that is not `<14 digits>_<name>.sql`. When
+it fails because `main` moved on, rename your own, unapplied file to a later version;
+never rename one that has been applied.
+
 Migrations of particular note (not exhaustive — see the directory for the
 full, current list):
 
@@ -75,7 +85,6 @@ these deliberately rather than relying on the defaults for a real launch:
 
 - `VITE_APP_NAME` — the product name shown in the app shell. Falls back to "MTDRB Fitness".
 - `VITE_DEFAULT_LANGUAGE` — use `en` or `ar`; the language switcher persists the user’s choice. Falls back to `en`.
-- `VITE_DEFAULT_TIMEZONE` — falls back to the browser's timezone.
 - `VITE_DEFAULT_CURRENCY` — falls back to `USD`.
 - `VITE_DEFAULT_COUNTRY_CODE` — falls back to empty.
 - `VITE_DEFAULT_VAT_RATE` — falls back to `0`.
@@ -320,8 +329,10 @@ The database rules are tested in SQL (`supabase/tests/*.test.sql`): row level
 security and cross-tenant isolation (`tenant_isolation`), the platform console,
 subscription and billing guards (`cancel_subscription`, `past_due_grace`,
 `extra_locations`, `self_serve_entitlement`, `account_deletion`,
-`multiple_taxes`), POS money (`pos_currency_decimals`) and the MTDRB Go side
-(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`). CI runs them on every
+`multiple_taxes`), the names staff see of each other (`team_directory`), POS money (`pos_currency_decimals`) and the MTDRB Go side
+(`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`, and
+`progress_performance`, which fails if `portal_progress` reads the log more than once or
+two years of logs take 3 seconds). CI runs them on every
 pull request in a throwaway Postgres 16; locally:
 
 ```
@@ -339,6 +350,12 @@ check, so a new table or function cannot bring the warnings back:
   limit with `check_rate_limit()` included) fails. `get_lockout_threshold()` was
   `STABLE` until December 2026, so the sign-in page never got a gym's own lockout
   setting and always used 5.
+- **Rate-limit counters do not pile up.** `prune_rate_limits()` runs every hour
+  (pg_cron, job `prune-rate-limits`) and deletes counters whose window started over two
+  days ago; the longest window in use is one day, so raise it before using a longer one.
+  The sign-in page's lockout lookup, which anyone can call, counts by a short hash of
+  the email: a script cannot grow the table without end and no address is stored
+  (`supabase/tests/platform_hygiene.test.sql`).
 - **Every foreign key has an index** that starts with its columns, so deleting a
   member, product or sale does not scan the tables that point at it.
 - **Policies call `(SELECT auth.uid())`**, not `auth.uid()`, so it is worked out once
@@ -709,8 +726,9 @@ in the repo and the app cannot check them):
 - Authentication → Providers → Email: **Confirm email ON**. Without it anyone
   can register with someone else's address.
 - Authentication → URL Configuration: **Site URL** = the production URL, and add
-  `<production URL>/welcome` (and the preview URL pattern if you test there) to
-  **Redirect URLs**. A confirmation link to an unlisted URL falls back to the
+  `<production URL>/welcome` and `<production URL>/me` (and the preview URL pattern
+  if you test there) to **Redirect URLs**. `/me` is where the "Email me a sign-in
+  link" button on the sign-in page returns to. A confirmation link to an unlisted URL falls back to the
   Site URL and the user lands on the wrong page.
 - Authentication → SMTP: configure **custom SMTP**. Supabase's built-in mailer is
   heavily rate-limited (a handful of emails per hour) and meant for testing; at
@@ -760,6 +778,44 @@ in the repo and the app cannot check them):
 - A user who signs up and never confirms leaves an unconfirmed Auth user and no
   gym — nothing to clean up on the app side.
 
+## Gym set-up wizard and dashboard tour
+
+**The wizard** (`/onboarding`, `src/pages/Onboarding.tsx`, one component per step in
+`src/components/onboarding/`) is for the admin of a gym with an active plan: gym details
+and tax, main location and opening hours, team, first membership plans, member import,
+check-in, marketplace listing, and connecting members to MTDRB Go.
+
+- **When it opens.** Signing in, opening the dashboard (`AuthSetup`) and `/subscribe`
+  all ask `needsGymOnboarding()` (`src/api/onboarding.ts`). It is false for other staff,
+  a personal trainer's business and a gym without a plan, and also when the check fails or
+  takes over four seconds: a slow read never keeps someone out of the dashboard. The front-desk
+  screen is never interrupted. The wizard never creates a business.
+- **Where it is remembered.** On the gym, so any admin can continue it and nobody is asked
+  twice: `gym_settings.metadata.setup` holds `onboarding_step` (where to pick up),
+  `onboarded_at` (finished or skipped) and `onboarding_skipped`. Gyms set up by the earlier
+  wizard count as done (`setup.configured_at` with no step, or the old
+  `onboarding_completed` flag, which is no longer written). No migration.
+- **What it saves.** Each step saves as it is left; every step but the first can be
+  skipped, and so can the whole wizard. Opening hours go into
+  `branches.metadata.business_hours`, the shape Branches edits; `tenants.metadata` is merged,
+  never replaced; staff are invited through `invite-staff` to an address the admin typed; a
+  plan is created only for a length that was given a price (30, 90 or 365 days); the logo goes
+  to the `gym-logos` bucket and is shown at the top of the sidebar. A failed save is shown
+  and the wizard stays on the step; going back, to another step or out asks first when
+  something typed is not saved.
+- After it is done the wizard stays open to the admin from the dashboard checklist
+  ("Open the set-up guide") and `/onboarding?step=<id>`. Changing the gym's details then never
+  puts a step back on record, which would send a gym the old wizard set up through it again.
+
+**The tour.** A person who has not been asked yet is offered a short tour on the dashboard:
+one card at a time beside the sidebar links they have and the search box. Either answer is
+remembered for that person (`user_metadata.tour_seen_at` and this browser), and Profile can
+start it again. It is a preference only: nothing is decided from it.
+
+**Trying it without a backend.** `sessionStorage["mtdrb.demoSetup"] = "new"` makes the demo
+gym one that has only just subscribed (`src/mocks/demoSetup.ts`; `useDemoNewGym()` in
+`e2e/helpers.ts`).
+
 ## Gym configuration (region, currency, tax)
 
 Each gym configures itself in the setup wizard (first step) and afterwards in
@@ -776,8 +832,12 @@ point, not tax advice, and the owner can change every value).
   `src/config/gymConfig.ts` is the only code that reads or writes them, and a
   save merges into the stored metadata so other keys are kept. `vat_rate` is
   `numeric(5,2)`, so rates have at most two decimals (7.5 is fine).
-- **Env defaults** (`VITE_DEFAULT_CURRENCY`, `VITE_DEFAULT_TIMEZONE`,
-  `VITE_DEFAULT_VAT_RATE`, `VITE_DEFAULT_COUNTRY_CODE`) now only seed a gym that
+- **No time zone saved** (or one that does not exist) means `Asia/Riyadh`, everywhere:
+  `DEFAULT_TIMEZONE` in the dashboard and `public.fitness_time_zone()` in the database,
+  which bookings, check-in, expiry, activity, goals and the customer's log all use. It is
+  a constant, not a setting, because the two sides have to agree on what day it is.
+- **Env defaults** (`VITE_DEFAULT_CURRENCY`, `VITE_DEFAULT_VAT_RATE`,
+  `VITE_DEFAULT_COUNTRY_CODE`) now only seed a gym that
   has not configured itself. For a global product leave them unset: a new gym is
   then pre-filled from the country its browser timezone points to.
 - **Everything else follows the gym's own values**: invoice and expense
@@ -816,11 +876,12 @@ point, not tax advice, and the owner can change every value).
   `supabase/tests/pos_currency_decimals.test.sql`. This is a working figure for the gym, not a filed
   return - check it with the gym's accountant.
 
-**Setup checklist.** A gym that has not finished the basics sees a "Get your gym
-set up" card on its dashboard (configure region and tax, create a plan, add a
-member, schedule a class, create an invoice). Each tick is computed from real
-data, not stored; the card hides itself when all five are done or when
-dismissed (remembered per gym in that browser only).
+**Setup checklist.** The admin of a gym that has not finished the basics sees a "Get
+your gym set up" card on the dashboard: region and tax, logo, a plan, the team, a member,
+a class, check-in (a credential made or a visit recorded), a published marketplace listing
+and an invoice. A personal trainer's list is a package, a client, a session and the
+listing. Each tick is computed from real data, not stored; the card hides itself when
+everything is done or when dismissed (remembered per business in that browser only).
 
 ## Membership plans and expense categories
 
@@ -966,6 +1027,36 @@ refused, because the app opens a person's oldest membership. A gym can have at
 most 50 staff accounts and 20 custom roles. An invited person shows as "Invited,
 not signed in yet" until they set a password.
 
+**Two-step sign-in for staff.** Settings → Security → *Two-step sign-in* asks everyone
+on the business's team for a code from an authenticator app. It is
+`gym_settings.require_staff_mfa`, off by default, changed only by `staff_mfa_set()`
+(`supabase/migrations/20270108090000_staff_mfa.sql`).
+
+- Turning it on or off needs an admin whose own session has passed the second step, so
+  an admin proves their authenticator works before anyone depends on it, and a stolen
+  password alone cannot turn it off.
+- While it is on, `has_tenant_role(…, 'admin')` is false for a session without the
+  second step, in the browser, in MTDRB Go and straight against the API. Everything
+  admin-only follows from that: settings, branches, plans, roles, invitations and
+  deleting the business. Work open to employees and trainers, reading members and
+  invoices included, is held back by the screens only, so a till or a door scanner that is
+  already signed in keeps working.
+- The `delete-account` Edge Function refuses such an admin both the business and their own
+  account until they give a code. Redeploy it with this migration
+  (`supabase functions deploy delete-account`): the older version would take them for
+  ordinary staff and let a password alone delete their account.
+- The dashboard shows the code screen (`StaffMfaGuard`) when `my_staff_access()` answers
+  `mfa_required: true`. Someone with no authenticator yet sets one up there, the next time
+  they open the dashboard. **MTDRB Go** gets the same field: until it asks for a code too,
+  an admin of a business that turned this on is refused the admin-only parts of the app.
+- Someone who lost their phone: the platform owner resets it with *Reset MFA* in the
+  console (`platform_reset_user_mfa`).
+- The switch that was here before saved a preference nothing read
+  (`metadata.security.two_factor_auth`). It was not carried over: nobody had set up an
+  authenticator, so treating it as "on" would have surprised people at sign-in.
+- Supabase → Authentication → Multi-Factor must have authenticator apps (TOTP) on; the
+  owner's console already needs that. `supabase/tests/staff_mfa.test.sql` covers the rules.
+
 **Deploy:** apply `supabase/migrations/20261026090000_custom_roles.sql` BEFORE the
 frontend (it is also safe to deploy the frontend first: the screens fall back to
 today's behaviour, but the Team tab will show an error), then
@@ -978,6 +1069,195 @@ supabase secrets set STAFF_ALLOWED_ORIGINS=https://app.example.com STAFF_APP_URL
 and in Supabase Auth: add `<app>/reset-password` to **Redirect URLs** (the
 platform invitations already need it) and edit the **Invite user** email template
 so it reads sensibly for a gym staff member.
+
+## Class roster
+
+Classes → **Roster** (also a click on a class in the calendar) is the front desk's list for
+one class: who is booked, who is here, who did not come, and who is waiting. Anyone whose
+role has `classes.manage` or `members.manage` can work it, and it shows names, phone, plan
+and whether the membership is current, never invoices.
+
+It reads and writes only through functions (`20270102090000_class_roster.sql`), each of
+which answers with the new roster:
+
+| Function | Does |
+|----------|------|
+| `class_roster` | The class, its bookings and its waitlist |
+| `class_staff_book` | Books a member, or books and checks in at once |
+| `class_booking_set_status` | Check in, no-show, cancel, or undo any of them |
+| `class_waitlist_add` / `class_waitlist_remove` | The waitlist |
+| `class_waitlist_promote` | Gives a place to the next person, or to a chosen one |
+| `class_booking_excuse` | Takes a no-show or a late cancellation out of the count, or puts it back |
+
+The rules:
+
+- **A place** is taken by `booked`, `checked_in` and `completed`. A trigger keeps
+  `classes.current_bookings` equal to that count, whoever changes a booking.
+- **A place that comes free before the class starts goes to the first person waiting whose
+  membership is current**, in the same trigger, so a customer cancelling in the app fills it
+  too. Promotion removes the waitlist row. Someone whose membership has ended is passed over
+  and keeps their turn; staff can still give them a place by hand.
+- **The roster shows the booking rules** customers are held to in that class, late
+  cancellations, and who has booking paused ("Booking rules and the waitlist" below).
+- **Staff may book a member whose membership has ended.** The screen warns; the desk decides.
+  Customers in the app may not.
+- **Check-in opens 12 hours before the class**; no-show opens when it starts. Neither closes,
+  so yesterday's roster can be corrected.
+- **Checking in also records a visit** in `attendance_events` (external id
+  `class-booking-<booking id>`), unless the member already has one that day. Undoing the
+  check-in removes that visit and no other; if they were checked in to another class that
+  day, the visit moves to that one. After the class has ended the visit is recorded
+  at the class's start and as `access`, so nobody appears to be in the gym now.
+
+## Repeating classes
+
+Add Class and Edit Class are one form (`ClassFormModal`). A new class can repeat every day,
+on chosen weekdays, on chosen weekdays every two weeks, or monthly, until a date or for a
+number of sessions, up to 366 (`src/utils/classSeries.ts`). Times are the gym's time zone
+(Settings), whatever the browser's, so a clock change does not move a session. Monthly keeps
+the day of the month and uses the last day of a shorter month. Each session is an ordinary
+row in `classes`; `metadata.series_id` records which were made together. Editing or
+cancelling still acts on one session.
+
+## Booking rules and the waitlist
+
+`20270111090000_booking_rules_and_waitlist.sql`. The rules used to be a "Booking Policies"
+form on each branch that nothing read. They now belong to the business, in
+`gym_settings.metadata.booking`, and the database applies them.
+
+Settings → Business has the form (`BookingRulesCard`, admins only). `booking_rules_save()`
+is the only writer; it refuses a number outside its limits, and other settings screens keep
+the block because they merge the metadata. A class can have its own opening, closing and
+cancellation times and its own waitlist setting (Classes → Class settings → Advanced, kept in
+`classes.metadata.booking`; empty means "same as the business").
+
+| Rule | Meaning | Nothing set |
+|------|---------|-------------|
+| `open_days` | Booking opens at midnight, this many days before (business's time zone) | Always open |
+| `close_hours` | Booking closes this many hours before the start | At the start |
+| `cancel_hours` | Cancelling later than this is recorded as late | Never late |
+| `per_day` | Most classes one person books on one day | No limit |
+| `waitlist`, `waitlist_max` | Customers may join a full class's waitlist, and its length | On, no limit |
+| `promote_hours` | Nobody is moved up automatically later than this before the start | Until the start |
+| `strike_limit`, `strike_days`, `block_days` | That many late cancellations and no-shows within the days pause booking for some days | Off, 30, 7 |
+
+- **They bind people booking for themselves**, in the app and on `/me` (`portal_book_class`,
+  `portal_waitlist_join`). The front desk can always book, cancel and promote; the roster
+  shows the rules, and the desk decides.
+- **A late cancellation is never refused.** The place is worth more to the next person than
+  an empty mat, so it goes through and is recorded. Without a strike limit it has no
+  consequence.
+- **Strikes are worked out from the bookings**, never stored. Turning the limit on counts
+  from that moment, not backwards. **Excuse** on the roster (`class_booking_excuse`) takes
+  one no-show or late cancellation out of the count, and can put it back. A class the
+  business cancels is never late, nor is a place that came from the waitlist after the
+  free-cancellation time had passed.
+- **The waitlist.** Customers join and leave a full class themselves. A place that comes
+  free, or is added by a bigger capacity, goes to the first person who can take it: someone
+  frozen, leaving before the class, or with as many bookings that day as allowed is passed
+  over and keeps their turn.
+- **Existing gyms.** The migration carries a branch's old form over only where it had been
+  changed from its defaults, and removes it from the branches. Nothing else changes for
+  anybody until an admin saves a rule.
+
+Tests: `supabase/tests/booking_rules.test.sql`.
+
+## Freezing and cancelling a membership
+
+`20270110090000_member_freeze_and_cancellation.sql`; the web client is
+`src/api/memberLifecycle.ts`. Everything goes through functions that need `members.manage`,
+in one step each, so the dates, the bookings and the history cannot disagree:
+
+| Function | Does |
+|----------|------|
+| `member_freeze` / `member_unfreeze` | Freezes from a day to a day (both included), ends a freeze early, or calls off a planned one |
+| `member_cancel` / `member_cancel_undo` | Ends a membership now or on its last paid day, and takes that back |
+| `member_history` | What happened to one membership, newest first |
+| `member_cancellation_summary` | Why people left, for the Analytics tab |
+| `portal_request_freeze` | The customer's request, with its days |
+
+- **Freeze.** While frozen a member cannot check in at the door or book. The paid period
+  moves out by the length of the freeze when it starts; ended early, only the days used are
+  kept. Class places inside the freeze are given back, so the waitlist moves up. It starts at
+  most a year ahead and lasts at most a year. A plan cannot be assigned while it runs.
+- **Cancel now** ends the membership today and cancels every future booking. **At the end of
+  the period** the member stays active, `members.cancel_at` holds the last day, the lists show
+  "Cancelled: the last day is ...", and only bookings after it are cancelled. It is offered
+  only while a paid period is left, and renewing clears it.
+- **Reasons are a fixed list** (freeze: travel, health, work, financial, other), with an
+  optional note for staff. The note is never shown to the customer, nor included in their
+  data download; the dates and reasons are.
+- **Requests from the app.** Approving a freeze or a cancellation in Members → Requests opens
+  the form filled in from the request, and saving it approves the request in the same step.
+- **The job.** pg_cron runs `member_lifecycle_run()` every 15 minutes (`member-lifecycle`):
+  it starts and ends freezes on their day and ends memberships after `cancel_at`, in each
+  business's time zone. Check in Supabase → Integrations → Cron that it is there after the
+  migration. Check-in and booking read the dates themselves, so they are right even if the
+  job is late.
+- `member_status_history` has no browser privileges, and the three columns
+  (`freeze_from`, `freeze_until`, `cancel_at`) can be changed only by these functions
+  (`members_lifecycle_guard`). Cancellations recorded before are copied into the history.
+
+Apply both migrations before deploying the web app that goes with them.
+Tests: `supabase/tests/member_freeze.test.sql`, and `custom_roles.test.sql` for the
+permission.
+
+## Tasks and the team's names
+
+Tasks are given to staff logins. `team_directory()`
+(`20270104090000_team_directory.sql`) returns the caller's own colleagues: id, name and
+role, never an email address, for any staff tier. The full team list with emails and invites
+stays admin-only (`tenant_staff()`). Apply that migration before deploying the web app that
+goes with it, or the Tasks screen cannot name anyone.
+
+## Requests waiting, and who sees revenue
+
+- Join requests and membership requests from MTDRB Go show as a number on Members in the
+  sidebar, on its Requests tab and on the bell. The bell lists only these; nothing else
+  writes notifications.
+- Trainers, and custom roles without `billing.view` or `billing.manage`, do not see revenue on the dashboard
+  (`canSeeMoney`, `src/hooks/usePermissions.ts`). RLS already kept invoices from them, so the
+  card used to read 0.
+- Billing → **Tax and currency** shows what new invoices use and links to Settings. It
+  replaced switches for automatic invoices, reminders and VAT that saved nothing.
+- Members → Import reads quoted fields with commas, quotes and line breaks (`src/utils/csv.ts`)
+  and names the lines it leaves out.
+
+## Member activity and who needs attention
+
+`20270103090000_member_activity.sql` works out who comes and who has gone quiet. The
+dashboard's **Needs attention** card (every plan), the activity lists in the Members filter,
+the tags on each member and the figures on Members → Analytics all come from the same
+function, so a count always opens a list of that many people. All of it needs
+`members.manage`; overdue invoices also need `billing.view` or `billing.manage`, and are left
+out, not shown as zero, for anyone else.
+
+**A visit** is one day, in the gym's time zone, on which the member had an accepted check-in,
+was checked in to a class, or had a session logged by a coach. What customers log for
+themselves in MTDRB Go, and their own daily check-in there, are private and never counted.
+
+A member whose membership is current **needs attention** for any of these reasons:
+
+| Reason | When |
+|--------|------|
+| No visit | 14 days or more since the last visit (or since joining) |
+| Coming much less | 4 or more visits in the 30 days before, and at most half as many in the last 30 |
+| New, hardly coming | Joined 14 to 30 days ago with fewer than 2 visits |
+| Membership ending | Ends within 7 days |
+| Overdue invoice | An unpaid invoice past its due date |
+
+"Regulars" came on 8 or more days in the last 30. **A business with no visit recorded in the
+last 14 days flags nobody for absence**: it does not check people in, so nothing is known.
+The lists are in the address (`/dashboard/members?segment=no_visit&days=30`), so they can be
+bookmarked.
+
+When changing this: staff change bookings and waitlists only through the `class_*` functions,
+the places and the promotion stay in the trigger, and last visit, visits and at-risk come only
+from `member_activity_facts()`, never worked out again in the browser. The demo's copies of the
+rules are `src/mocks/classRosterMock.ts` and `src/mocks/memberActivityMock.ts`.
+
+The dashboard's live strip counts a member as in the gym from a check-in until a check-out
+the same day, and a class as running by the clock.
 
 ## Go-live runbook (sandbox first, then live)
 
@@ -1052,7 +1332,7 @@ the sandbox, run the smoke test, then repeat steps 3-6 for live.
    | Sign up with a fresh email | "Check your email" panel, resend works after 60 s |
    | Open the email link | `/welcome` creates the gym, lands on `/subscribe` |
    | Subscribe to Starter | Paddle overlay shows USD 49 (plus tax per your setting); after paying, `platform_subscriptions` has `active`, `starter`, `amount 49`, `currency USD`, and the dashboard opens |
-   | Wizard step 1 | Country suggests currency, timezone and tax; finishing saves them |
+   | Wizard step 1 | Country suggests currency, timezone and tax; continuing saves them. Close the tab and sign in again: it opens at the next step |
    | Branches → add an extra location | Paddle subscription shows two items (plan x1, extra x1); `extra_locations = 1`; a second branch can now be created |
    | Settings → Billing → Cancel | Paddle shows it set to cancel at period end; access continues; "Keep subscription" clears it |
    | Pay with a failing card (`4000 0000 0000 0341`) at renewal / dashboard "retry" | Status `past_due`, banner with a 7-day grace, access continues |
@@ -1283,10 +1563,17 @@ Going live, once:
    `PLATFORM_ALERTS_CRON_SECRET` (the cron value). Optional: `ALERTS_FROM`,
    `PLATFORM_APP_URL` (default `https://mtdrb.net`).
 4. **Supabase → Vault** (the Vault screen, not the SQL editor): a secret named
-   `platform_alerts_cron_secret` with the same cron value.
+   `platform_alerts_cron_secret` with the same cron value, and one named
+   `platform_alerts_url` with this project's own address,
+   `https://<project ref>.supabase.co/functions/v1/platform-alerts`. The job calls the
+   address in the Vault of the database it runs in, so a branch or a copy never calls
+   production; without it the job does nothing and Needs you says the alert check is not
+   running. (`20270106090000_alert_job_address.sql` fills it in where alert checks had
+   already been recorded. A copy made by restoring production's data brings the secret
+   with it: change or delete it there.)
 5. `supabase db push`, then deploy `platform-alerts`, `apple-subscription-sync`,
-   `delete-account`, `invite-staff`, `platform-invite-gym`, `attendance-ingest` and
-   `mtdrb-mcp`; then the site.
+   `delete-account`, `invite-staff`, `platform-invite-gym`, `platform-delete-business`,
+   `attendance-ingest` and `mtdrb-mcp`; then the site.
 6. Within 15 minutes Needs you shows the alert check ran and no `setup:` items
    except what you're still setting up; the next morning's email arrives at 07:00.
 
@@ -1307,8 +1594,13 @@ adds, on a business's page in the console:
 - **Delete a business.** Permanent; you type its exact name. Optionally also
   deletes the accounts of people who belong only to that business. Refused while
   a Paddle subscription is live (cancel it in Paddle first) and for any business
-  that contains a platform admin. **Files in Storage (receipts, invoice files,
-  logos) are not removed.**
+  that contains a platform admin. The page calls the `platform-delete-business` Edge
+  Function, which runs `platform_delete_gym()` with the owner's own token (so the rules
+  and the audit row are the database's) and then removes the files the business
+  uploaded (receipts, invoice files, logos, listing photos). If some files could not be
+  removed, the page says so and names the folder; the business is deleted either way.
+  Deploy it **before the site** with `supabase functions deploy platform-delete-business`;
+  it uses the `PLATFORM_ALLOWED_ORIGINS` secret `platform-invite-gym` already has.
 - Neither suspending nor deleting stops an **App Store** subscription: only the
   person who subscribed can cancel it, in their Apple ID settings. The dialogs
   say so for a business that pays through the App Store.
@@ -1510,8 +1802,34 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days)
   and `join_request_accept()`. Customers never read tables directly; the
   `portal_*` functions return only their own memberships, bookings, invoices and
-  requests, and let them book or cancel classes, ask to renew / freeze / cancel,
-  and unlink.
+  requests, and let them book or cancel classes, join a waitlist, ask to renew /
+  freeze / cancel, and unlink.
+- **Booking rules, the waitlist and freezes: what the app has to do** (the database side is
+  "Booking rules and the waitlist" and "Freezing and cancelling a membership"; `/me` is a
+  working example of every one of these). An app that has not been updated keeps working:
+  nothing was taken away, and a refusal still arrives as a sentence with a `HINT`.
+  - **Join waitlist button.** On a class with `spots_left = 0`, no booking and
+    `waitlist_open`, show **Join waitlist** instead of a greyed-out Book: it calls
+    `portal_waitlist_join(p_member_id, p_class_id)`, which answers `{position}`. With
+    `waitlist_position` set, show the place and **Leave** (`portal_waitlist_leave`, same
+    arguments). If the class also has `spots_left` (a place that came free too late to move
+    anyone up), show **Book** beside it: booking takes them off the waitlist.
+  - `portal_classes` also returns `opens_at`, `closes_at`, `cancel_free_until` and
+    `waitlist_count`: say when booking opens or that it has closed.
+  - `portal_overview` has a top-level `waitlists` list. Each upcoming booking has
+    `from_waitlist` and `promoted_at` ("You got a place from the waitlist") and
+    `cancel_free_until`; each membership has `freeze` (`from`, `until`, `active`),
+    `cancel_at`, `booking_rules`, `strikes` and `booking_blocked_until`.
+  - `portal_cancel_booking` answers `{late, strikes, strike_limit, blocked_until}`. After
+    `cancel_free_until`, ask before calling it.
+  - `portal_request_freeze(p_member_id, p_from, p_to, p_note)` replaces
+    `portal_request_change` for a freeze, so the business gets the days.
+  - Hints to translate: `class_gone`, `class_full`, `not_active`, `frozen`, `leaving`,
+    `blocked`, `not_open`, `closed`, `day_limit`, `already_booked`, `no_waitlist`,
+    `has_places`, `waitlist_full`, `booking_gone`, `dates`.
+  - For staff in the app: `member_freeze`, `member_unfreeze`, `member_cancel`,
+    `member_cancel_undo` and `member_history` need `members.manage`. The old way of
+    cancelling, writing the member row directly, is refused for the new columns.
 - **Marketplace.** `marketplace_profiles` is opt-in: a business appears only after
   its admin publishes a listing (**Settings → Marketplace**, or the app's More →
   Marketplace listing), and only while it is entitled and not suspended. `marketplace_search()` and
@@ -1541,8 +1859,9 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   sets of reps × kg, with an exercise's history and best set. A trainer logs the
   sets of a session from the client's profile (**Training log**); the customer
   sees those read-only, labelled with the business's name.
-  - The five tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
-    `fitness_goals`, `fitness_shares`) have **no browser privileges at all**.
+  - The tables (`fitness_workouts`, `fitness_sets`, `fitness_food`,
+    `fitness_goals`, `fitness_shares`, and later `fitness_profiles` and
+    `fitness_goal_history`) have **no browser privileges at all**.
     Customers reach their own log only through the `portal_fitness_*`,
     `portal_food_*`, `portal_workout_*` and `portal_exercise_history` functions
     (which read `auth.uid()`), and staff through `member_fitness`,
@@ -1561,7 +1880,7 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   - Limits: 600 writes an hour per person or business, 100 food entries and 20
     workouts per day, 100 sets per workout, dates from 2000 up to tomorrow, and
     ranges of at most 93 days. Weights are in kilograms, and there is no Apple
-    Health link.
+    Health link yet (see "Body tracking" below).
   - **Barcode scanning (migration `20261213100000_food_barcodes.sql`).** In Add
     food, the customer scans a pack (or types its number). The phone looks the
     barcode up in [Open Food Facts](https://world.openfoodfacts.org), a free,
@@ -1570,15 +1889,21 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     there comes with its figures per 100 g. The customer then picks a portion
     (one serving, 100 g or their own amount), and the app shows the required
     attribution (the data is under the Open Database Licence). Whatever is
-    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits).
-    `portal_food_barcode()` returns the caller's **own** latest entry for a
+    logged is saved with its barcode (`fitness_food.barcode`, 8–14 digits, on a
+    quick entry; inside `fitness_food.ingredients` on an ingredient entry).
+    `portal_food_barcode()` returns the caller's **own** latest use of a
     barcode, so a product missing from Open Food Facts only has to be typed in
-    once. That memory is personal: it is never shared between customers, and is
+    once. Since `20261229110000_barcode_memory_ingredients.sql` that includes a
+    product logged as an ingredient (the way the app logs a scanned product):
+    the answer then has the usual fields (name, meal, calories, protein, carbs,
+    fat and last eaten, worked out for the amount eaten that time) plus
+    `amount`, `unit` and `per_100g` (`kcal`, and `protein_g` / `carbs_g` /
+    `fat_g` when known), so the app can offer the same portion or another
+    amount. Saved meals are recipes and are not searched. That memory is personal: it is never shared between customers, and is
     not part of what a shared log shows. If Open Food Facts lacks too many
     regional products, a paid database (Nutritionix, FatSecret, Edamam) can be
     put behind an Edge Function later; keep its key in Edge Function secrets.
-  - There is no web view of a member's training log in this dashboard yet; it
-    lives in the app.
+  - On the web, the log is in the member's profile (**Goals and progress for staff**, below).
 - **Look around first.** The app's sign-in screen links to `/explore`, the same
   Discover screens without an account; asking to join sends the person to sign
   in.
@@ -1637,6 +1962,19 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   their count on the leaderboard, with their first name only if they turn it on (admins
   see "Member" otherwise too). Leaving or being removed from a community clears its
   challenge entries. Tables are closed; the functions are signed-in only.
+  **Speed** (migration `20261229100000_progress_performance.sql`): `portal_progress`
+  used to ask the log the same questions about thirty times (XP for twelve ranges, each
+  re-working every personal record), which took 3 to 34 seconds for someone with one
+  to two years of logs, past Supabase's 8 second statement timeout. It now reads the
+  history once (`fitness_xp_facts`: active days, workouts per day, records, goal weeks,
+  events, finished challenges) and tallies each range from that in memory
+  (`fitness_xp_tally`); `fitness_prs` picks each day's best set once, and a gym's time
+  zone is checked with `fitness_time_zone` instead of listing every zone on disk. Two
+  years of logs with a record every session take about 50 ms, the output is the same
+  field for field (checked against the old functions on two years of varied logs), and
+  XP is still worked out from the log each time. `progress_performance.test.sql` keeps
+  it that way: it counts the inner calls (records worked out once, the history read
+  once) and fails if two years of logs take 3 seconds. Nothing changes for the app.
 - **Food from ingredients and saved meals** (migration `20261217090000_food_ingredients.sql`).
   A food entry can carry its ingredients (`fitness_food.ingredients`: name, amount in g or
   ml, and kcal / protein / carbs / fat per 100 g); `portal_food_save` works the entry's
@@ -1646,11 +1984,247 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   person's own past ingredients only. The app also ships a short list of common foods with
   typical values (`mtdrb-go/lib/food-staples.ts`), which the person can change; nothing
   they type goes into a shared list. The table is closed; the functions are signed-in only.
+- **Fitness profile, goals and targets** (migration `20261229120000_fitness_profile_and_goals.sql`).
+  A customer's set-up now lives in the database, so targets are worked out from who
+  they are and what they want instead of typed in.
+  - **Profile** (`fitness_profiles`, one row per account): sex (`female` / `male`),
+    birth date (13 to 100 years old), height (100-250 cm), the weight given at set-up
+    (30-300 kg), activity level (`sedentary`, `light`, `moderate`, `active`,
+    `very_active`), experience (`beginner`, `intermediate`, `advanced`), training days a
+    week (1-7), session length (15-180 min), equipment (any of `full_gym`, `dumbbells`,
+    `barbell`, `machines`, `bands`, `bodyweight`), where they train (`gym`, `home`,
+    `outdoors`, `mixed`), units (`metric` / `imperial`: display only, everything is
+    stored metric) and pregnant or nursing (kept only for women). Every field may be
+    left empty. `portal_fitness_profile()` returns `{ onboarded, profile (with age),
+    latest_weight_kg, missing, goal, targets }`: `missing` lists what targets still
+    need (sex, birth_date, height_cm, weight_kg, activity_level) and `targets` is the
+    calculator's breakdown for the current goal. `portal_fitness_profile_save(...)`
+    replaces the whole profile (a left-out field is cleared) and returns the same
+    object. Its first save is the end of onboarding: it sets `onboarded_at` on the
+    profile and, if the account's user metadata has none, there too, so a person who
+    set up on one device or on the web is not asked again by older app builds.
+  - **Goals** (on `fitness_goals`): `goal_type` is `lose_weight`, `gain_muscle`,
+    `maintain`, `recomp`, `get_stronger`, `endurance` or `general_fitness`, with a
+    target weight and weekly pace for losing or gaining, the start weight and date,
+    calorie / protein / carbs / fat / water / steps targets and `targets_mode`:
+    `auto` (worked out here) or `manual` (the person's own numbers). The goal's
+    `weekly_rate_kg` is the pace the person asked for (empty: the default); the safe
+    limits are applied each time targets are worked out, and the breakdown's
+    `weekly_rate_kg` is what today's targets deliver (0 while `maintenance_only`, so a
+    loss goal set at 17 gets its deficit at 18). A water target the person chose stays
+    when `auto` targets are worked out again; a worked-out one follows the weight.
+    Targets typed in before this migration are the first version of the history. A new goal type
+    or target weight starts the goal again from today's weight; a new pace or new
+    numbers keep its start. `portal_goal_preview(goal, target, pace, [profile values])`
+    shows what a goal would give and writes nothing (profile values passed to it are
+    used instead of the saved ones, so onboarding can show "Your plan" before
+    saving); it returns the breakdown below plus `complete`, `missing` and
+    `projected_date`. `portal_goal_set(goal, target, pace, mode, [calories, protein,
+    carbs, fat], water, steps)` saves it and returns `portal_fitness_profile()`.
+    `portal_fitness_goal_set` (typing a calorie / protein target, as before) still
+    works and makes the targets `manual`; `portal_weekly_goal_set` is unchanged.
+    Every change adds a version to `fitness_goal_history` (`portal_goal_history()`,
+    newest first; `end_reason` is `changed`, or `recomputed` when `auto` targets
+    followed a new profile or weight). `auto` targets are worked out again whenever
+    the profile is saved, and `fitness_goal_refresh(user, weight, false)` does it
+    for a weigh-in that moves more than 1 kg (for the weight log to call).
+  - **The calculator** (`fitness_targets`, internal and pure). BMR is Mifflin-St Jeor
+    (10 × kg + 6.25 × cm - 5 × age, + 5 for men, - 161 for women); TDEE is BMR × 1.2 /
+    1.375 / 1.55 / 1.725 / 1.9 by activity. Losing: 7,700 kcal per kg, 0.5 kg a week
+    by default, at most 1 kg and 1% of body weight a week, a deficit of at most 25% of
+    TDEE, and never under 1,200 kcal (women) / 1,500 kcal (men), or under TDEE when
+    that is lower. Gaining muscle: 0.25% to 0.5% of body weight a week (0.25% by
+    default), a surplus of at most 500 kcal. Recomposition: TDEE - 10%, same floor.
+    Other goals: TDEE. Protein per kg: 2.0 losing, 2.2 recomposition, 1.8 gaining and
+    strength, 1.6 maintaining and general fitness, 1.4 endurance; over BMI 30, per kg
+    of the target weight (or the weight at BMI 25). Fat: the larger of 0.8 g per kg
+    and 20% of calories; carbs the rest; water 35 ml per kg. Calories are rounded to
+    10 kcal. Under 18, or pregnant or nursing: maintenance calories whatever the goal
+    (`maintenance_only`, `maintenance_reason` `under_18` / `pregnant_or_nursing`).
+    Refused (`allowed: false` in the preview, an error from `portal_goal_set`, even
+    in `manual` mode): losing weight under BMI 18.5 (`underweight`), a loss target
+    under BMI 18.5 (`target_below_healthy_bmi`), and a target on the wrong side of
+    today's weight (`target_not_below` / `target_not_above`). The breakdown also has
+    `bmi`, `bmr`, `activity_factor`, `tdee`, `adjustment`, `requested_rate_kg`,
+    `weekly_rate_kg` (what the targets deliver), `rate_capped`, `deficit_capped`,
+    `surplus_capped`, `floor_applied`, `protein_per_kg`, `protein_basis_kg` and
+    `weeks_to_target`, so the apps can explain every number in plain words.
+  - **Health disclaimer.** Wherever targets are shown or set (onboarding's "Your
+    plan", the goal editor), the apps show, translated: "These targets are estimates
+    from general formulas, not medical advice. Talk to a doctor or dietitian before
+    changing how you eat, especially if you are pregnant or nursing, under 18, or have
+    a health condition." (App Store guideline 1.4.1.)
+  - **Macros over time.** `portal_fitness_range` days now carry `carbs_g` and `fat_g`,
+    and it returns the protein, carbs and fat targets with the calorie one;
+    `portal_fitness_day` adds the carbs, fat and water targets and the goal type.
+    `portal_fitness_weeks(from, to)` gives Monday-to-Sunday weeks (up to 53) with the
+    average calories and macros over the days with food logged (an empty day is not
+    a day of eating nothing), and the week's workouts, sets and calories burned, for
+    trend screens past the 93-day day view. `member_fitness` adds the carbs and fat
+    targets, still only while the log is shared.
+  - Rules: set-up is free (none of these tables has the tracking gate), nothing here
+    earns XP, a badge or a streak (no reward for a deficit, a lower target or weight
+    lost), the tables are closed and reached only through these `portal_*` functions,
+    staff see none of it beyond `member_fitness`, and the stored values are English
+    (the apps translate labels). Tests: `supabase/tests/fitness_profile_goals.test.sql`.
+  - **What the app should do.** First run: welcome, then about you (sex, birth date,
+    height, weight, units), activity level, goal (cards for the seven goals), target
+    and pace for losing or gaining (offer the range the preview allows; show
+    `maintenance_reason` and a refusal `reason` as friendly explanations), training
+    (experience, days, session length, equipment, location), then "Your plan" from
+    `portal_goal_preview` (calories, protein / carbs / fat, BMR and TDEE in plain
+    words, the disclaimer), and save with `portal_fitness_profile_save` then
+    `portal_goal_set`. Every step can be skipped; without the profile's basics the
+    goal is saved with `p_mode => 'manual'` and no numbers. Today's screen shows
+    every target from `portal_fitness_day`; the goal and profile can be edited any
+    time from Account (`portal_fitness_profile`, `portal_goal_history`).
+- **Body tracking and goal progress** (migration `20261230090000_body_tracking.sql`).
+  A goal can now be followed: weigh-ins with a smoothed trend, measurements, water, a
+  week in numbers and a weekly check-in that adjusts the calorie target from what the
+  person's body actually did.
+  - **Weigh-ins** (`fitness_weights`, one a day, 30-300 kg, optional body fat 3-70%).
+    `portal_weight_log(day, kg, [body_fat_pct])` logs or corrects a day,
+    `portal_weight_delete(day)` removes it, and `portal_weight_trend(from, to)` (up to 730
+    days) returns `latest`, `trend_kg`, `rate_14d_kg` / `rate_28d_kg` (kg a week, negative
+    when losing; NULL until there are 15 / 29 days of history), `weigh_ins`, `entries`
+    (each weigh-in with the trend on its day), `trend` (every day, for the chart's line)
+    and `goal` (below). The trend is an exponentially smoothed average (alpha 0.1), with
+    a day without a weigh-in counted as the straight line between its neighbours, as in
+    MacroFactor, Happy Scale and Libra: a salty dinner barely moves it. Show the raw
+    weigh-ins as dots and the trend as the line, and talk about the trend. Each weigh-in
+    moves the profile's weight to the trend (so `latest_weight_kg`, new goals' start
+    weight and `auto` targets follow it; `auto` targets are worked out again once it has
+    moved more than 1 kg). `portal_fitness_day` has the day's `weight` and
+    `portal_fitness_range` days a `weight_kg`.
+  - **Goal progress** (`goal` in `portal_progress`, `portal_weight_trend`,
+    `portal_week_summary`, and `progress` in `portal_fitness_profile`): `goal_type`,
+    `started_on`, `start_weight_kg`, `current_kg` (`current_source` `trend`, or `profile`
+    before the first weigh-in), `target_weight_kg`, `change_kg`, `remaining_kg`, `percent`
+    (0-100 from start to target), `planned_rate_kg` (what today's targets deliver),
+    `actual_rate_kg` (the trend's, 28 days or else 14), `projected_date` (NULL unless
+    moving towards the target at 0.05 kg a week or more, within five years) and `status`:
+    `reached`, `on_track` (within 25% of the planned pace), `ahead`, `behind`,
+    `moving_away`, `steady` / `drifting` (maintain, recomposition, and maintenance-only
+    goals: within 0.25 kg a week or not) or `not_enough_data`; NULL for goals that are
+    not about weight (get stronger, endurance, general fitness). It describes, nothing more.
+  - **Measurements** (`fitness_measurements`, one set a day: waist, hips, chest, neck,
+    arm, thigh in cm and a body-fat reading). `portal_measurements_save(day, ...)` replaces
+    that day's (at least one value), `portal_measurements_delete(day)`, and
+    `portal_measurements_list(from, to)` (up to 730 days) returns `entries` newest first
+    and `changes` (first to latest, for fields measured twice). Each entry has
+    `navy_body_fat_pct`, the US Navy estimate (Hodgdon and Beckett: neck and waist for men,
+    plus hips for women, and the profile's height; NULL when something is missing).
+    Label it an estimate.
+  - **Water** (`fitness_water`, ml a day, 0-10,000). `portal_water_add(day, ±ml)` adds or
+    takes away up to 5 litres at a time and returns the day's `ml` and `target_ml`. The
+    target is the goal's `water_target_ml` (35 ml per kg for `auto` goals, or the
+    person's own), else 35 ml per kg of the profile's weight. `portal_fitness_day` has
+    `water_ml` and `water_target_ml`; `portal_fitness_range` days have `water_ml`.
+  - **The week in numbers.** `portal_week_summary(any day of the week)` gives the Monday
+    to Sunday week: `food` (days logged, average calories / protein / carbs / fat over the
+    days with food, and `days_within_10pct` of the calorie target), `targets`, `workouts`
+    (logged, active days counting check-ins and gym visits, the weekly goal and the
+    profile's training days), `weight` (weigh-ins and the trend's change), `measurements`
+    (changes since the last set before the week), `water`, `prs`, `goal`, and for a
+    finished week `checkin`.
+  - **Weekly check-in.** For a finished week, the expenditure is worked out from the log
+    (MacroFactor-style): over the 28 days to its Sunday (else 21), with food on at least
+    70% of the days and two weigh-ins a week, energy out = average intake on logged days
+    - trend change × 7,700 kcal per kg / days. An estimate outside 1,000-6,000 kcal is
+    dropped (`implausible`: usually food left unlogged). From it the check-in suggests a
+    calorie target for the goal's pace with the calculator's safe limits (the floors, at
+    most 1 kg and 1% a week, a deficit of at most 25%, +500 kcal at most, maintenance only
+    under 18, pregnant or nursing), the goal's protein, fat at least 0.8 g/kg and 20%, and
+    carbs the rest. `checkin` is `{ available, decided, estimated_tdee, formula_tdee,
+    suggested_calories, current_calories, change, suggest_change (false under 50 kcal),
+    protein_g, carbs_g, fat_g, estimate }`, or `available: false` with `reason`
+    (`no_goal`, `profile_incomplete`, `not_enough_food_days`, `not_enough_weigh_ins`,
+    `implausible`). `portal_week_checkin_decide(week, accept)` answers one of the last two
+    finished weeks, once (`fitness_checkin_weeks`). Accepting sets those targets
+    (`targets_mode` becomes `manual`, so a weigh-in does not put the formula's back; the
+    next check-in keeps adjusting them) and adds a goal version with `end_reason`
+    `checkin`; declining keeps the targets. The app shows the disclaimer with it.
+  - **Rules.** Weigh-ins, measurements and water are personal entries: a new day meets the
+    tracking gate (the trigger, so the app, Log by chat and the AI connector meet it
+    alike); correcting a day that already has one, deleting and reading stay free, as
+    do the check-in answer and the start weight given at set-up. None of it earns XP,
+    a badge or a streak, and calorie adherence and weight change are shown, never rewarded
+    (`fitness_xp_facts` does not read these tables). The tables are closed; staff see
+    weigh-ins (`weights`, with the trend, and `weight`, the status) and `measurements`
+    through `member_fitness` only while the log is shared, and water and weigh-ins in its
+    `days` likewise. Apple Health import is not built: `fitness_weights.source` keeps
+    `health` for it, and synced Health data would be a gated personal entry, never used
+    for ads (App Store 5.1.3). Tests: `supabase/tests/body_tracking.test.sql`.
+  - **What the app should do.** Today: a water card (+250 ml, long-press to take away)
+    and a weigh-in button. A Body screen: the weight chart (dots and trend line, 1M / 3M /
+    1Y / All from `portal_weight_trend`), the goal card (start → current → target bar,
+    percent, the status in plain words, the projected date as "about …"), measurements
+    with the body-fat estimate and its change, and the history. Monday: the week in
+    numbers from `portal_week_summary(last Monday)`, then, when `checkin.available` and
+    `suggest_change`, "Your body used about N kcal a day; to keep your pace, eat M"
+    with Accept and Keep my targets (`portal_week_checkin_decide`), the disclaimer
+    underneath. Without personal tracking these show read-only, and logging explains
+    the subscription in MTDRB Go (no web purchase).
+- **Goals and progress for staff** (migration `20270101090000_member_goals.sql`).
+  What a business and its member are working towards, kept by the business.
+  - **Two records, never mixed.** `member_main_goals` and `member_measurements` belong to the
+    tenant: staff write them and the linked customer can read them. The customer's own goal,
+    profile, food and weigh-ins (`fitness_*`) stay theirs, and staff see them only while
+    `fitness_shares` holds. Nothing is copied from one to the other.
+  - **Goals** (`lose_weight`, `gain_muscle`, `maintain`, `get_stronger`, `endurance`,
+    `flexibility`, `general_fitness`, `rehab`, `sport`): one active goal per member, with a
+    start and target weight, target date, weekly sessions target and a note the customer can
+    read. Saving another type closes the old one as `replaced`; staff can mark one `achieved`
+    or `abandoned`. A target date may not need losing more than 1 kg or 1% of body weight a
+    week, or gaining more than 0.5%, counted from the latest weigh-in for a goal under way.
+  - **Beside the client file** (`20261228090000_client_file.sql`). A member has one main goal
+    here, and a coach can also keep a list of targets in MTDRB Go (`member_goals`: a waist, a
+    lift, a number of sessions); the two are separate and nothing is copied. Readings are one
+    record: `member_body_checks` is a view of `member_measurements` with a row a day for
+    weight, body fat, muscle mass and waist, so a weight typed in either place shows in both.
+    Anything else a coach measures (hips, an arm) shows only in the app.
+  - **Measurements**: weight, body fat, muscle mass and waist, by hand or from an InBody
+    print-out, one row a day. Saving a day replaces it whole, so a screen must open the day
+    with the values it already has (the web does).
+  - **How a goal reads** (`progress`, worked out by the database): `reached`, `on_track`,
+    `behind`, `moving_away` or `not_enough_data`. A weight goal is on track up to 10 points
+    under the straight line to its date; a sessions goal at 75% of its weekly target over the
+    last four full weeks. A session is a day with a workout the business logged, an accepted
+    check-in or, while shared, the customer's own workout. It earns no XP, badge or streak.
+  - **Functions.** Staff (trainer tier + `members.manage`; writing also needs an active plan):
+    `member_progress`, `member_main_goal_save`, `member_main_goal_close`, `member_main_goal_import`,
+    `member_body_check_save`, `member_body_check_delete` and `member_main_goal_summary` (counts,
+    no names). The browser can only read `member_main_goals` (the list's goal filter), narrowed
+    by `member_main_goals_perm_sel`; the readings are closed to it.
+  - **`member_fitness`** now also returns, only while shared, `profile` (sex, age, height,
+    activity, experience, training set-up; never the birth date or anything about pregnancy),
+    `goal`, `goal_progress` (without the planned pace, and with no status where a loss or gain
+    plan is on maintenance, since that would reveal a pregnancy), the carbs and fat targets, and `weights` / `measurements`.
+  - **On the web**: Members -> a member's profile -> **Goals & progress** and **Training log**
+    (7 / 30 / 90 days, sessions can be added, changed and deleted), a goal filter on Members
+    (`?goal=lose_weight` opens it), a goal in Add and Edit Member, and **Members by goal** on
+    the dashboard (analytics: hidden on Starter).
+  - **Intake goals.** `metadata.primary_goals` (Add Member), `metadata.fitness_goal` (Edit
+    Member) and `metadata.goals` (CSV import) became each member's first goal and are no
+    longer read. The old form saved three sessions a week for everyone without asking, so a 3
+    was not carried over. A CSV import now sets goals from its Goals column
+    (`weight_loss;strength`; the first one known is used).
+  - **What the app should do.** On a membership's screen, call `portal_member_goals()`: one
+    entry per linked membership (`member_id`, `business`, `business_kind`, `goal` with
+    `progress`, `history`, `measurements` newest first, `week`, `weeks`). Show it read-only,
+    labelled with the business's name: start -> now -> target bar, the status in plain words,
+    sessions this week and the measurements. During set-up it can offer the business's goal as
+    a starting suggestion; the customer confirms it, and it is saved with `portal_goal_set`.
+    The app's business side can use the same staff functions, and could offer sharing to gym
+    members as it does to a trainer's clients (`portal_fitness_share` already allows it).
+  - Tests: `supabase/tests/member_goals.test.sql`, `custom_roles.test.sql`,
+    `e2e/member-goals.spec.ts`.
 - **First launch.** The app shows its welcome slides once per phone before the first
-  sign-in, and a customer's first-run setup (name if missing, weekly workout goal, food
-  targets, connect a gym or coach) once per account. Finishing it sets `onboarded_at` in
-  the account's user metadata (`supabase.auth.updateUser`), so nothing new is stored in a
-  table and a second phone skips it.
+  sign-in, and a customer's first-run setup once per account. Finishing it sets
+  `onboarded_at` in the account's user metadata (`supabase.auth.updateUser`); since
+  `20261229120000_fitness_profile_and_goals.sql` the set-up is the fitness profile and
+  goal above, and `portal_fitness_profile_save` sets that metadata itself, so a second
+  phone or the web skips it.
 - **Arabic and the Gulf.** MTDRB Go is in English and Arabic (right to left), for
   the six Gulf countries: a new trainer business, a listing and Discover offer only
   Bahrain, Kuwait, Oman, Qatar, Saudi Arabia and the UAE, and the currency follows
@@ -1785,8 +2359,8 @@ screens the way the app does.
   only for an account that signed up here as one (`user_metadata.gym_name`). Every
   other account without a membership goes to `/welcome` (`setupKindFor()`):
   - a trainer finishes setting up;
-  - a customer's MTDRB Go account (`intent: "client"`) is told the app is its home,
-    and can sign out;
+  - a customer's MTDRB Go account (`intent: "client"`) goes to its own area, `/me`
+    ("Customers on the web" below); `/welcome` still explains the account and links there;
   - an account that says neither is asked whether it is a gym or a trainer.
 
   Before this, `AuthSetup` gave each of them a "My Gym", which also made an app
@@ -1800,6 +2374,73 @@ screens the way the app does.
   `e2e/trainer.spec.ts` covers the words, the hidden pages, sign-up and `/welcome`,
   with axe.
 
+### Customers on the web (`/me`)
+
+MTDRB Go is an iPhone app, so a member with an Android phone had nowhere to go. `/me`
+is the customer's side of it in any browser, in English and Arabic, light and dark.
+Every read and write is a `portal_*` function answering for
+`auth.uid()`, and there is no tenant table in it (`src/api/portal.ts` is the only
+client, `src/pages/portal/` the screens).
+
+- **Who gets it** (`CustomerGuard`, `customerAreaRedirect()`). Anyone signed in with no
+  staff membership. Staff are sent to the dashboard and a platform owner to the
+  console. Opening it never makes a business: `setupKindFor()` stays the only gate.
+- **Someone who signed up as a trainer or a gym and never finished** also lands here. A
+  banner says so and takes them to `/welcome` to finish (`setupKindFor()`); ordinary
+  customers never see it.
+- **Signing in.** Email and password, or "Email me a sign-in link" on `/login`
+  (`EmailLinkSignIn`, Supabase's magic link, `shouldCreateUser: false`), because most
+  customers signed up with Apple and have no password. An unknown address gets the same
+  answer as a known one, and a link that has expired or was already used returns to
+  `/login` saying so. It needs `<production URL>/me` in Supabase Auth's Redirect URLs.
+  Sign in with Apple is not offered on the web, and an account that hid its email has to
+  use its relay address.
+- **First-run set-up** (`/me/setup`), until the profile has `onboarded_at`: welcome,
+  about you, activity, goal, target and pace (only for losing weight and gaining
+  muscle), training, then the plan from `portal_goal_preview`. Nothing is written before
+  the last step, which saves the profile and then the goal. Every question can be left
+  empty and the rest can be skipped; if the calculator is missing answers, the goal is
+  kept with no targets and home offers "Finish your plan". Under 18, pregnant or nursing,
+  a BMI under 18.5 and a target below the healthy range are explained on the step where
+  they matter. The limits in `src/utils/customerPlan.ts` mirror the database's and only
+  save a round trip; `fitness_targets()` decides.
+- **Home** (`/me`): today against the targets, goal progress, the weight trend, last
+  week's check-in (accept or keep), this week, and streak, level and the free "I trained
+  today" check-in. Weight is stated, never cheered.
+- **Log** (`/me/log`): food, water, weight and measurements by day. Workouts are read
+  here and logged in the app.
+- **Goal** (`/me/goal`): the goal, targets with how they were worked out, own numbers
+  instead, the profile, the weekly workout goal, and the history of goals.
+- **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
+  invoices to read (never pay), requests to renew, freeze or cancel, the share switch,
+  connecting with a code and disconnecting.
+- **Account** (`/me/account`): personal tracking, *Download my data*, sign out, delete the
+  account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
+  file with the account, profile, goals and their history, the whole log, badges, shares,
+  memberships with their bookings, waitlists, visits, invoices, shop purchases and requests, and communities. It
+  answers for `auth.uid()` only. It leaves out what a business wrote for itself about the
+  person (its own notes on the member record) and other members' names. **A new table that holds something about
+  a customer has to be added to it**, and to the privacy policy's section 9.
+  Memberships and Account open before set-up is done.
+- **Personal tracking** is not sold here. Without it the log is read-only and one
+  sentence says it is a subscription in the app: no price, no button, no link. The lock
+  is the database's `fitness_tracking_gate`; hiding the forms is only a courtesy.
+  Deleting, the check-ins, the goal and memberships stay free. (The database also
+  lets a locked account correct a day it already has; the web shows it read-only.)
+- **Trying it.** In the demo backend `sessionStorage["mtdrb.demoAccount"]` set to
+  `customer`, `free` (no personal tracking) or `new_customer` (`useDemoAccount()` in
+  `e2e/helpers.ts`; the stand-in is `src/mocks/portalMock.ts`).
+
+What the iOS app should mirror, so a person meets the same steps in both:
+
+| Web | iOS |
+| --- | --- |
+| `/me/setup` | First-run set-up with the same steps, order and skip rules, and the plan with its breakdown and disclaimer |
+| `/me` | Today against targets, goal progress, weight trend, last week's check-in |
+| `/me/log` | Water, weight and measurements beside the food and workout log |
+| `/me/goal` | Goal, targets (worked out or own numbers), profile and goal history |
+| `/me/memberships` | The membership, booking, invoice and request screens the app already has |
+
 ### AI connector: ChatGPT, Claude and other AI apps
 
 People can add MTDRB Go as a connector in their own ChatGPT, Claude or any other
@@ -1811,10 +2452,11 @@ ask it about their week. Three pieces:
   `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`,
   `log_food` (ingredients with grams and per-100 g figures go to `portal_food_save`,
   so the database works the totals out; calories-only items go to `portal_food_add`),
-  `get_day`, `get_progress`, `get_exercise_history`, `get_recent`, `get_schedule` and
-  `delete_entry`. Each runs the same `portal_*` function the app uses, as the
-  signed-in person. `handler.ts` holds all of it and is tested by `npm test`;
-  `index.ts` only wires it to Supabase.
+  `log_weight`, `log_water`, `get_goal`, `preview_goal`, `set_goal`,
+  `get_weight_trend`, `get_week_summary`, `get_day`, `get_progress`,
+  `get_exercise_history`, `get_recent`, `get_schedule` and `delete_entry`. Each runs
+  the same `portal_*` function the app uses, as the signed-in person. `handler.ts`
+  holds all of it and is tested by `npm test`; `index.ts` only wires it to Supabase.
 - **`/oauth/consent` on mtdrb.net** (`src/pages/OAuthConsent.tsx`): where the AI
   app sends people to sign in and allow or cancel. It shows the app's name, what
   it can and cannot do, and the host it will send them back to (a dynamically
@@ -1824,6 +2466,35 @@ ask it about their week. Three pieces:
   same three Auth requests itself.
 - **MTDRB Go → Account → AI apps**: the address to copy, steps for Claude and
   ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+
+**Goals, weight, water and the week.**
+
+| Tool | Runs | Notes |
+| --- | --- | --- |
+| `get_goal` | `portal_fitness_profile` | The goal, targets in force and progress. The profile itself (birth date, sex, pregnancy) is not sent; neither is why someone is kept at maintenance |
+| `preview_goal` | `portal_fitness_profile`, `portal_goal_preview` | Saves nothing. A target weight or pace left out stays as the current goal of that type has it |
+| `set_goal` | the same two, then `portal_goal_set` (`auto`) | Needs the target weight the preview showed (`null` for none; it is never filled in unseen) and `agreed_calories`, the calories it showed; if they don't match it answers with the targets and saves nothing. Keeps the steps target and a water target the person chose |
+| `log_weight` | `portal_weight_trend`, `portal_weight_log` | Correcting a day keeps its body fat and names the weight replaced; a weight more than 10% off the previous weigh-in (last 60 days) is questioned (pounds sent as kg) |
+| `get_weight_trend` | `portal_weight_trend` | 90 days unless asked for more (at most 730) |
+| `log_water` | `portal_water_add` | A negative amount takes a mistake back |
+| `get_week_summary` | `portal_week_summary` | `weeks_ago` 0 to 104. A check-in suggestion is read out for the last two finished weeks; the person answers it in the app or at `/me`. The goal and targets are today's, so a finished week has no projected date. Body measurements are left out: the consent page doesn't name them |
+
+`delete_entry` also deletes a weigh-in, by its date. Calculated targets, projected dates,
+estimated calories used and food figures are called estimates, targets come with the
+not-medical-advice note, and the wording stays neutral: no praise for eating or weighing
+less. A profile is filled in by its owner in MTDRB Go, never through an AI app.
+`get_progress` is not marked read-only, because `portal_progress` records the badges and
+weekly goals it finds reached. New weigh-ins and water meet the tracking gate in the
+database, as in the app.
+
+**Rate limit.** Each person has 60 requests a minute and 600 an hour across all their AI
+apps (`RATE_LIMITS` in `handler.ts`), counted by `check_rate_limit()` under
+`mcp:minute:<user id>` and `mcp:hour:<user id>`. A batch counts once per tool call and
+holds at most 20 messages. Over the limit the answer is HTTP 429 with `Retry-After` and a
+JSON-RPC error (`-32000`), before the account checks and with nothing run. If the counter
+itself fails, the request goes through and the fault is recorded in
+`platform_function_errors`. If the account can't be checked the answer is 503, not 401,
+so the AI app doesn't ask the person to sign in again.
 
 **Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
 the token the AI app receives is a whole session for that person, not one limited
@@ -1840,7 +2511,10 @@ function checks (`auth.jwt() ->> 'client_id'`).
 
 1. Apply `20261216090000_progress_and_challenges.sql` and
    `20261217090000_food_ingredients.sql` (`get_progress` and ingredient logging
-   need them). Nothing else in the database is new.
+   need them), and `20261229120000_fitness_profile_and_goals.sql`,
+   `20261230090000_body_tracking.sql` and `20261231090000_body_tracking_fixes.sql`
+   (the goal, weight, water and week tools) before deploying this version of the
+   function. The connector has no migration of its own.
 2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
    authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
    that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
@@ -1850,7 +2524,9 @@ function checks (`auth.jwt() ->> 'client_id'`).
    there, for people who signed up with Apple and have no password).
 4. `supabase functions deploy mtdrb-mcp` (`verify_jwt = false` is already in
    `supabase/config.toml`: the AI app's first call has no token and must get the
-   function's own 401, which says where to sign in). It needs no secrets.
+   function's own 401, which says where to sign in). It needs no secrets of its own
+   (the rate limit uses the service-role key Supabase provides). AI apps connected
+   before a new tool was added show it after they refresh the connector.
 5. Deploy this dashboard so `/oauth/consent` exists.
 6. Try it: in Claude, Settings → Connectors → Add custom connector with the
    address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →
@@ -1897,7 +2573,10 @@ Tests: `supabase/tests/programmes.test.sql`, `client_file.test.sql`, `business_t
 Two-step sign-in is turned on in the app (Account, Security; Supabase Auth TOTP). The app and
 this website (`src/components/auth/SecondStepGate.tsx`) then ask for the code after the
 password, and `/oauth/consent` waits for it too. The check is on these sign-in screens: the
-database itself does not refuse a password-only session, except in the owner console. If
+database itself does not refuse a password-only session, except in the owner console and for
+admins of a business that asks its staff for two steps ("Two-step sign-in for staff"). There,
+`SecondStepGate` asks anyone who has an authenticator and `StaffMfaGuard` sets one up for
+staff who have none, so nobody is asked twice. If
 someone loses their authenticator, confirm who they are, then remove the factor in Supabase
 (Authentication, Users).
 
@@ -1921,6 +2600,7 @@ Run the following before deployment:
 
 ```bash
 npm ci
+npm run check:migrations
 npm run typecheck
 npm run lint
 npm test -- --run
@@ -1929,6 +2609,16 @@ npm run test:coverage
 npm audit --omit=dev
 npm run build:deploy
 ```
+
+`npm run typecheck` covers the app, its tests, the browser tests and the Deno-free part of
+the Edge Functions (`tsconfig.functions.json`). The functions' `index.ts` files need Deno:
+CI's `edge-functions` job runs `deno check` and `deno lint` on them. CI also fails when
+`npm audit --omit=dev` finds a critical or high advisory, and when the demo backend or its
+data is in the production bundle (`scripts/check-dist-no-mock.mjs`). Dependabot
+(`.github/dependabot.yml`) proposes updates weekly.
+
+The dev server listens on this computer only. To open it from a phone or through a proxied
+preview, start it with `VITE_DEV_HOST=1 npm run dev`.
 
 `npm run build:deploy` must be run with the Production values configured in Vercel. A local build without `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` is expected to fail with an actionable configuration message; this prevents a blank production artifact from being published.
 
@@ -1941,6 +2631,9 @@ npm run build:deploy
 | `e2e/a11y.spec.ts` | Every public and signed-in screen scanned with axe against WCAG 2.2 level A/AA, in light and dark mode and in English and Arabic (colour contrast, labels, names, keyboard focus in dialogs, skip link). Any finding fails the run. |
 | `e2e/responsive.spec.ts` | Runs on a phone (393 px) and a tablet (768 px): no sideways scrolling, minimum tap-target size, the menu button opens the navigation. English and Arabic. |
 | `e2e/members.spec.ts`, `pos.spec.ts`, `billing.spec.ts`, `settings.spec.ts`, `app.spec.ts` | The main flows: member search, paging and adding a member on a plan; selling in the shop with a discount and VAT; invoices and expenses; the team, custom roles and expense categories; language, right-to-left layout, dark mode and navigation. |
+| `e2e/onboarding.spec.ts` | The gym set-up wizard from start to finish, picking it up again, skipping it, who it turns away; the checklists of a new gym and a new trainer; the dashboard tour on a computer and a phone. |
+| `e2e/portal.spec.ts` | The customer area at `/me`: set-up from the first question to a saved plan, home, the read-only view without personal tracking, class booking and requests, downloading one's own data, and that staff keep the dashboard. |
+| `e2e/two-step.spec.ts` | Two-step sign-in: the dashboard opens only after the right code, and an admin turns it on in Settings with their own code first (`useDemoStaffMfa()`; the demo's code is 123456). |
 
 Useful variations:
 

@@ -5,7 +5,9 @@
 // The demo user is a gym admin, whom the page refuses. Setting
 // sessionStorage["mtdrb.demoAccount"] = "customer" makes the demo answer as a
 // personal MTDRB Go account instead (my_staff_access null, not a platform admin)
-// with the tracker subscription; "free" is a personal account without it.
+// with the tracker subscription; "free" is a personal account without it, and
+// "new_customer" one that has not been through first-run set-up at /me yet
+// (portalMock.ts answers the portal_* functions for all three).
 // sessionStorage["mtdrb.demoStaleLogin"] = "1" makes the saved login stale, as when
 // its account was deleted: Supabase answers 403 user_not_found until signing out.
 // Two more accounts without a business try /welcome (demoKind.ts): "trainer_signup",
@@ -32,11 +34,14 @@ export function clearDemoStaleLogin(): void {
   }
 }
 
+const isCustomerAccount = (account: string | null): boolean =>
+  account === "customer" || account === "free" || account === "new_customer";
+
 /** What the demo account signed up as when it belongs to no business, else null (the demo gym's admin). */
 export function demoAccountWithoutBusiness(): "client" | "trainer" | "none" | null {
   try {
     const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);
-    if (account === "customer" || account === "free") return "client";
+    if (isCustomerAccount(account)) return "client";
     if (account === "trainer_signup") return "trainer";
     if (account === "no_business") return "none";
     return null;
@@ -58,7 +63,7 @@ export function demoAccountGotBusiness(): void {
 export function isDemoCustomer(): boolean {
   try {
     const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);
-    return account === "customer" || account === "free";
+    return isCustomerAccount(account);
   } catch {
     return false;
   }
@@ -112,25 +117,3 @@ export const mockOAuth = {
   listGrants: async () => ({ data: [], error: null }),
   revokeGrant: async () => ({ data: {}, error: null }),
 };
-
-/** portal_tracking_status for the demo: a "free" account has no tracker subscription. */
-export function mockOAuthRpc(
-  name: string,
-): { data: unknown; error: null } | undefined {
-  if (name !== "portal_tracking_status") return undefined;
-  let free = false;
-  try {
-    free = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY) === "free";
-  } catch {
-    free = false;
-  }
-  return {
-    data: {
-      unlocked: !free,
-      via: free ? null : "purchase",
-      checked_in_today: false,
-      checked_in_yesterday: false,
-    },
-    error: null,
-  };
-}

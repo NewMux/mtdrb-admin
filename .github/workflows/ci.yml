@@ -10,13 +10,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The migration check compares with the base branch.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+      # A new migration has to come after every one already on the base branch.
+      - run: node scripts/check-migrations.mjs "origin/${BASE_BRANCH}"
+        env:
+          BASE_BRANCH: ${{ github.base_ref || 'main' }}
       - run: npm ci
+      # What ships must have no known critical or high advisory.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run validate
       - run: npm run build
+      - run: node scripts/check-dist-no-mock.mjs
+
+  # Each Edge Function's index.ts needs Deno's own types, so `npm run typecheck` covers
+  # only the parts without it (tsconfig.functions.json). DENO_NO_PACKAGE_JSON: they are
+  # deployed on their own, not with the web app's packages.
+  edge-functions:
+    runs-on: ubuntu-latest
+    env:
+      DENO_NO_PACKAGE_JSON: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-config --no-lock supabase/functions/*/index.ts
+      # require-await is off: a handler's callbacks are async because their type is.
+      - run: deno lint --no-config --rules-exclude=require-await --ignore='**/*.test.ts' supabase/functions
 
   # The database rules - row level security, billing and subscription guards,
   # POS money, the platform console - are tested in SQL, not in the unit tests
@@ -49,7 +75,8 @@ jobs:
   # database or accounts needed): the main flows, an accessibility scan (axe, WCAG 2.2
   # AA) of every screen in light/dark and English/Arabic, and phone and tablet layouts.
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright supports a new Ubuntu some time after ubuntu-latest moves to it.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

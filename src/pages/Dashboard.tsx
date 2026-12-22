@@ -6,6 +6,7 @@ import { DashboardTabs } from "../components/dashboard/DashboardTabs";
 import { DashboardOverview } from "../components/dashboard/DashboardOverview";
 import { DashboardAnalytics } from "../components/dashboard/DashboardAnalytics";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
+import TourOffer from "../components/dashboard/TourOffer";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRTL } from "../hooks/useRTL";
@@ -53,8 +54,9 @@ const Dashboard: React.FC = () => {
     <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
       <DashboardHeader onRefresh={handleRefresh} />
 
+      <TourOffer />
       <SetupChecklist refreshKey={refreshKey} />
-      
+
       <DashboardTabs 
         activeTab={activeTab} 
         onTabChange={setActiveTab} 

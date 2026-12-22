@@ -49,7 +49,7 @@ Complete product documentation for every feature, setting, permission, and workf
 - Class scheduling with calendar, waitlist, bookings, and capacity tracking
 - Trainer roster, performance dashboards, and schedule management
 - Invoicing, expenses, profit/loss analytics, and VAT reporting
-- Cross-module analytics with smart/AI-style insights
+- Cross-module analytics and rule-based insights worked out from the gym's own data
 - Staff task tracking tied to members
 - Multi-branch gym locations
 - Configurable gym settings, security policies, and integrations
@@ -69,6 +69,7 @@ Landing (/) → Sign Up → Subscribe → Onboarding → Dashboard
 ### Login (`/login`)
 
 - Email + password via Supabase Auth
+- "Email me a sign-in link" for existing accounts without a password (opens `/me`; staff go on to the dashboard)
 - Redirects authenticated users to dashboard (or prior destination)
 - Unpaid users are sent to `/subscribe`
 - On **localhost**, auth is bypassed with a mock admin user (see [§21](#21-environment--development-mode))
@@ -100,22 +101,30 @@ Gym selects an MTDRB SaaS plan before using the app.
 Each plan includes **one location**. Extra branches are a paid add-on billed with the subscription (Starter +BHD 10/month, Pro +BHD 15/month per extra location); the database refuses a branch beyond the paid number. See `DEPLOYMENT.md` → "Extra locations".
 
 Sets `paid`, `subscription_tier`, and `subscription_start` in user metadata.  
-If onboarding is incomplete → `/onboarding`; otherwise → `/dashboard`.
+If the gym has not been through the set-up wizard → `/onboarding` (its admin only); otherwise → `/dashboard`.
 
 > **Note:** Payment is metadata-based today — no live Stripe checkout in the subscribe flow.
 
 ### Onboarding (`/onboarding`)
 
-Four-step wizard:
+For the admin of a gym with an active plan. Each step saves as it is left, and every step but the first can be skipped:
 
 | Step | Content |
 |------|---------|
-| 1. Gym Info | Gym name, contact details, timezone |
-| 2. Branch Setup | First branch location |
-| 3. Staff Setup | Initial trainer/staff records |
-| 4. Branding | Logo and visual identity |
+| 1. Gym | Name, language, logo, country, currency, timezone, sales tax, business details |
+| 2. Location | Main branch: name, contact details, opening hours |
+| 3. Team | Invite trainers and employees by email |
+| 4. Plans | Monthly, quarterly and annual plans, created only when given a price |
+| 5. Members | Import a CSV file |
+| 6. Check-in | QR codes, cards, the front-desk screen |
+| 7. Listing | Headline, city, description and publishing in the MTDRB Go marketplace |
+| 8. App | Codes that connect members to MTDRB Go |
 
-Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true` and navigates to dashboard with a welcome message.
+Progress and completion are kept on the gym (`gym_settings.metadata.setup`), so any admin can continue it. See `DEPLOYMENT.md` → "Gym set-up wizard and dashboard tour".
+
+### Dashboard tour
+
+Offered once per person on the dashboard; can be started again from Profile.
 
 ### Auth infrastructure
 
@@ -131,7 +140,9 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 |-----------|-------------|
 | Not authenticated on protected route | `/login` |
 | Authenticated but unpaid (past trial) | `/subscribe` |
-| Paid but onboarding incomplete | `/onboarding` |
+| Admin of a paid gym that has not finished or skipped the set-up wizard | `/onboarding` |
+| MTDRB Go customer (no staff membership) | `/me` |
+| Staff or platform owner on `/me` | `/dashboard` or `/superadmin` |
 | Sign out | `/` (landing) |
 
 ---
@@ -157,8 +168,25 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 | Route | Purpose | Min role |
 |-------|---------|----------|
 | `/dashboard/profile` | User profile scaffold | trainer |
-| `/dashboard/plans` | Membership plan management | admin |
-| `/dashboard/reports` | Redirects to `/dashboard/analytics?tab=reports` | employee |
+| `/dashboard/reports` | Old address: redirects to `/dashboard/analytics` | employee |
+
+### Customer area (MTDRB Go customers, no staff role)
+
+| Route | Purpose |
+|-------|---------|
+| `/me/setup` | First-run set-up: about you, activity, goal, target and pace, training, the plan |
+| `/me` | Today against targets, goal progress, weight trend, weekly check-in, streak |
+| `/me/log` | Food, water, weight and measurements (adding needs personal tracking, sold in the iPhone app) |
+| `/me/goal` | Goal, daily targets, profile, goal history |
+| `/me/memberships` | Memberships, class booking and waitlists, invoices (read-only), requests (a freeze with its days), sharing, connect with a code |
+| `/me/account` | Personal tracking status, sign out, delete account |
+
+See `DEPLOYMENT.md`, "Customers on the web".
+
+Customers with personal tracking can also connect ChatGPT, Claude or another AI app
+(approved at `/oauth/consent`) to log workouts, food, weight and water, read their day,
+week, weight trend and progress, and preview and set their goal. See `DEPLOYMENT.md`,
+"AI connector".
 
 ### Legacy redirects
 
@@ -242,7 +270,6 @@ When `isPro` is true, these flags unlock:
 |--------------|-------------|
 | `deepAnalytics` | Advanced analytics views |
 | `advancedReports` | Report generation & scheduling |
-| `automationEngine` | Workflow automation |
 | `memberInsights` | AI/smart member insights |
 | `bulkOperations` | Bulk member operations |
 | `customBranding` | Custom gym branding |
@@ -263,8 +290,10 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 |-----------|----------|
 | `DashboardHeader` | Page title, manual refresh |
 | `DashboardOverview` / `SmartDashboardOverview` | KPI summary cards |
-| `LiveKPITracker` | Live revenue, members, classes, satisfaction metrics |
+| `NeedsAttention` | Members who went quiet, are about to end or owe an invoice, with a link to each list (every plan, `members.manage`) |
+| `LiveKPITracker` | Members in the gym now, visitors today, classes running and still to come |
 | `BusinessOverview` | Revenue trends, member growth, class utilization |
+| `MembersByGoal` | Active members by goal and how many are on track (Pro and above, `members.manage`) |
 | `MemberEngagement` | Engagement scores, at-risk members |
 | `TrainerPerformancePanel` | Top trainer metrics |
 | `LiveActivityFeed` | Recent gym activity stream |
@@ -288,8 +317,11 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 ### Member List features
 
 - Search by name, email
-- Filter by status, membership type
-- Advanced multi-criteria filtering (`AdvancedFilterModal`)
+- Filter by status, plan and trainer
+- Lists by activity: needs attention, no visit in 14/30/60/90 days, ending within 7 or 30 days, membership ended, overdue invoice, regulars. They are in the address, so they can be bookmarked
+- Last visit, visits in 30 days, next class and the reasons a member needs attention on each row
+- WhatsApp message chosen by the reason, in the screen's language
+- Filter by goal (needs `members.manage`)
 - Sortable columns
 - Pagination
 - Export to CSV, Excel, PDF
@@ -310,23 +342,20 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `AddMemberModal` | Create new member |
 | `EditMemberModal` | Update member details |
 | `DeleteMemberModal` | Remove member |
-| `ViewMemberProfileModal` | Read-only profile view |
-| `ImportMembersModal` | Bulk CSV import |
+| `ViewMemberProfileModal` | Profile, app access, **Goals & progress** (goal, sessions a week, weight and measurements) and **Training log** (sessions staff log; the member's own log only while shared) |
+| `ImportMembersModal` | Bulk CSV import, goals included |
 | `AssignTrainerModal` | Link member to trainer |
-| `CancelMembershipModal` | Cancel membership *(component exists, not wired to page)* |
-| `AdvancedFilterModal` | Complex filter builder |
+| `FreezeMemberModal` | Freeze a membership between two days, end the freeze early or call it off |
+| `CancelMembershipModal` | Cancel now or at the end of the paid period, or take a cancellation back |
+| `MemberFilterPanel` | Plan and trainer filters |
 
 ### Analytics tab
 
-- Member growth and churn
+- Member growth
 - Membership type breakdown
-- Retention metrics
-- Engagement scoring
+- Members at risk, by reason, with links to the lists
 - Branch-level member distribution
-
-### Automation (component exists)
-
-`AutomationEngine` — workflows for onboarding, retention, engagement, upsell, reactivation, and payment reminders.
+- Why members left in the last 90 days, who is still to leave and who is frozen
 
 ---
 
@@ -339,19 +368,18 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 ### Dashboard tab
 
 - Class KPI cards (today's classes, capacity, bookings)
-- Upcoming sessions
-- Quick actions
+- **Now and next**: the class that is on and the next ones, each with its Roster button
 
 ### Calendar tab
 
 - Full calendar view (`ClassCalendar` — FullCalendar / React Big Calendar)
 - Month/week/day views
-- Click to view or edit sessions
+- Click a class for its roster, with Edit from there; drag or stretch to change its time
 
 ### Management tab
 
 - `ClassTable` — searchable, filterable class list
-- `ClassDetailsDrawer` — inline detail panel
+- **Roster** on every row
 - Status management (scheduled, in progress, completed, cancelled)
 
 ### Class data fields
@@ -370,33 +398,21 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 
 | Modal | Action |
 |-------|--------|
-| `AddClassModal` | Create class |
-| `EditClassModal` | Update class |
+| `ClassFormModal` | Create or update a class, once or repeating (daily, weekly, every two weeks, monthly) in the gym's time zone |
 | `DeleteClassModal` | Delete class |
-| `ScheduleClassModal` | Schedule new session |
 | `CancelClassModal` | Cancel session |
-| `ViewClassDetailsModal` | View details |
+| `ViewClassDetailsModal` | Details, **Roster** and analytics |
 | `AssignTrainerModal` | Assign/reassign trainer |
-| `ProcessWaitlistModal` | Promote waitlisted members |
 | `ExportClassDataModal` | Export class data |
-| `UpdateClassSettingsModal` | Class-level settings |
-| `SendClassPromotionModal` | Send promotional message |
-| `WaitlistModal` | Manage waitlist entries |
+| `UpdateClassSettingsModal` | Class-level settings, and the class's own booking rules |
 
-### Waitlist API
+### Roster, bookings and waitlist
 
-- `addToWaitlist`, `removeFromWaitlist`, `promoteFromWaitlist`
-- Position tracking and notification status
-
-### Bookings
-
-- Book, cancel, check-in via `class_bookings` table
-- Attendance tracking
-- Capacity enforcement
-
-### Automation (component exists)
-
-`ClassAutomationEngine` — automated reminders, capacity alerts, waitlist promotion.
+- Find a member and book them, or book and check in at once; a warning when their membership has ended
+- Check in, no-show and cancel, each with Undo
+- Waitlist when the class is full; a freed place goes to the next person automatically. Customers join and leave it themselves
+- The booking rules customers are held to, late cancellations, and **Excuse** for one that should not count
+- `src/api/classRoster.ts` calls the `class_*` functions (`DEPLOYMENT.md`, "Class roster")
 
 ---
 
@@ -436,7 +452,6 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `TrainerPaymentsModal` | Payment records |
 | `TrainerAnalyticsModal` | Per-trainer analytics |
 | `TrainerNotesModal` | Internal notes |
-| `TrainerAutomationModal` | Trainer-specific automations |
 | `TrainerRequestsModal` | Trainer requests queue |
 
 ### Analytics tab
@@ -444,17 +459,13 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 - `TrainerPerformanceDashboard` — KPIs per trainer
 - `SmartTrainerAnalytics` — trends, comparisons, member growth per trainer
 
-### Automation (component exists, not rendered)
-
-`TrainerAutomationEngine` — imported but not currently shown on the page.
-
 ---
 
 ## 10. Billing & Finance
 
 **Route:** `/dashboard/billing`  
 **Min role:** employee  
-**Tabs:** Overview | Invoices | Expenses | Analytics | VAT Reports | Settings
+**Tabs:** Overview | Invoices | Expenses | Analytics | VAT Reports | Tax and currency
 
 ### Overview tab
 
@@ -500,17 +511,14 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | Modals | `GenerateVATReportModal`, `VatReportModal` |
 | Compliance audit | Automated compliance checks |
 
-### Billing Settings tab
+### Tax and currency tab
 
-- Auto-invoicing toggle
-- Payment reminder configuration
-- VAT enabled toggle and rate
+What new invoices and sales are worked out with (tax, whether prices include it, registration number, currency), read-only, with a link to Settings, where admins change it. There is no automatic invoicing or payment reminder.
 
 ### Additional billing components
 
 | Component | Purpose |
 |-----------|---------|
-| `BillingAutomationEngine` | Invoice reminders, payment collection workflows |
 | `AddSubscriptionModal` | Member subscription management |
 | `ManagePlansModal` | Plan pricing management |
 | `ExportBillingDataModal` | Export billing data (Pro-gated) |
@@ -521,7 +529,7 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 
 **Route:** `/dashboard/analytics`  
 **Min role:** employee  
-**Tabs:** Overview | Members | Revenue | Classes | Insights
+**Tabs:** Overview | Members | Revenue | Classes (insights have their own page, `/dashboard/insights`)
 
 ### Filters (global)
 
@@ -536,38 +544,10 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | **Members** | `MemberAnalytics` | Growth, retention, demographics, branch breakdown |
 | **Revenue** | `RevenueOverview` | Revenue trends, invoice breakdown, VAT totals |
 | **Classes** | Placeholder UI | Class utilization (partial implementation) |
-| **Insights** | `SmartInsightCards`, `AIInsights` | Smart insights from `smart_insights` table; Pro-gated actions |
 
-### Report modals
+### Report export
 
-| Modal | Purpose |
-|-------|---------|
-| `ExportReportModal` | Export analytics data |
-| `DownloadReportModal` | Download formatted report |
-| `PrintReportModal` | Print-friendly report |
-| `ShareReportModal` | Share report via link/email |
-| `ScheduleReportModal` | Schedule recurring reports |
-| `CreateCustomReportModal` | Build custom report |
-| `GenerateReportModal` | General report generator |
-| `GenerateMemberReportModal` | Member-specific report |
-| `GenerateTrainerReportModal` | Trainer-specific report |
-| `GenerateClassReportModal` | Class-specific report |
-| `CreateFinancialReportModal` | Financial report |
-| `GenerateVATReportModal` | VAT compliance report |
-| `ViewAIInsightsModal` | View smart/AI insights |
-| `ApplyRecommendationModal` | Apply an insight recommendation |
-| `LearnMoreInsightModal` | Insight detail drill-down |
-
-### Report templates (`ReportGenerator` component)
-
-- Monthly Revenue Summary
-- Member Engagement
-- Trainer Performance
-- Class Utilization
-- Financial Forecast
-- Member Health Dashboard
-
-Categories: financial, member, trainer, operational
+`ExportReportModal` downloads a member overview, this quarter's financial summary (paid invoices less expenses) or a member and class report, as CSV, Excel, PDF or JSON (Pro). Nothing is scheduled, shared or e-mailed.
 
 ### Database analytics RPCs
 
@@ -588,7 +568,7 @@ Categories: financial, member, trainer, operational
 ### Task features
 
 - Task list with status, priority, assignee, due date
-- Create, edit, complete, pause, assign tasks
+- Create, edit, complete, delete and assign tasks; names come from `team_directory()`
 - Tied to members via `member_tasks` table
 - Export task data
 
@@ -596,26 +576,14 @@ Categories: financial, member, trainer, operational
 
 | Modal | Action |
 |-------|--------|
-| `AddTaskModal` | Create task *(wired)* |
-| `EditTaskModal` | Update task |
-| `DeleteTaskModal` | Delete task |
-| `StartTaskModal` | Mark in progress |
+| `AddTaskModal` | Create a task and give it to a colleague by name |
+| `EditTaskModal` | Change anything about it, status and assignee included |
 | `CompleteTaskModal` | Mark complete |
-| `PauseTaskModal` | Pause task |
-| `AssignTaskModal` | Reassign task |
-| `ExportTaskDataModal` | Export tasks |
-| `SetupTaskAutomationModal` | Configure automation |
-| `EnableAutoAssignmentModal` | Auto-assign rules |
-| `EnablePrioritySortingModal` | Priority sorting |
-| `EnableDeadlineRemindersModal` | Deadline reminders |
+| `DeleteTaskModal` | Delete task |
 
 ### Analytics tab
 
 `SmartTaskAnalytics` — completion rates, overdue tasks, average completion time, assignee workload.
-
-### Automation (component exists)
-
-`TaskAutomationEngine` — auto-assignment, deadline reminders, priority sorting.
 
 ---
 
@@ -690,6 +658,18 @@ Categories: financial, member, trainer, operational
 | Dark mode | Toggle light/dark theme | off |
 | Language switcher | UI language toggle (EN / AR) | — |
 
+#### Business & tax: booking rules
+
+For customers who book for themselves; 0 means no limit (`DEPLOYMENT.md`, "Booking rules and the waitlist").
+
+| Setting | Default |
+|---------|---------|
+| Booking opens (days before) and closes (hours before) | no limit |
+| Classes a day, per person | no limit |
+| Customers can join the waitlist, places on it, when to stop moving people up | on, no limit, at the start |
+| Free cancellation until (hours before) | never late |
+| Pause booking after so many late cancellations and missed classes, counted over days, for days | off |
+
 #### Profile
 
 | Setting | Description |
@@ -704,7 +684,7 @@ Categories: financial, member, trainer, operational
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Two-factor authentication | 2FA toggle | off |
+| Two-step sign-in | Asks everyone on the team for a code from an authenticator app; saves at once, after the admin gives their own code | off |
 | Password expiry | Days until password expires (30–365) | 90 |
 | Session timeout | Minutes until session expires (5–120) | 30 |
 | Min password length | Characters (6–20) | 8 |
@@ -806,32 +786,12 @@ Supabase Realtime subscriptions for:
 
 Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, `urgent_task`, `payment_received`
 
-### Automation engines (components built)
-
-| Engine | Domain | Workflows |
-|--------|--------|-----------|
-| `AutomationEngine` | Members | Onboarding, retention, engagement, upsell, reactivation, payment |
-| `ClassAutomationEngine` | Classes | Reminders, capacity, waitlist |
-| `TrainerAutomationEngine` | Trainers | Schedule, performance alerts |
-| `BillingAutomationEngine` | Billing | Invoice reminders, collections |
-| `TaskAutomationEngine` | Tasks | Auto-assign, deadlines, priority |
-| `ReportAutomationEngine` | Reports | Scheduled report delivery |
-
-### Automation API (`api/automation.ts`)
-
-- Workflow CRUD on `automation_workflows`
-- Settings on `automation_settings`
-- Smart insight types: `critical_alert`, `opportunity`, `trend`, `automation_suggestion`
-- Class intelligence: `class_categories`, `class_analytics`
-
 ### AI / Smart features
 
 | Feature | Location |
 |---------|----------|
-| Smart Insights | Analytics → Insights tab |
-| AI Insights panel | `AIInsights.tsx` |
+| Insights | `/dashboard/insights`, worked out from the gym's own members, classes and invoices |
 | Smart dashboards | `Smart*` components across billing, trainers, classes, dashboard |
-| Insight actions | Apply recommendation, learn more modals |
 | Pro gating | Deep analytics, automation, member insights require Pro |
 
 ---
@@ -884,6 +844,7 @@ Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, 
 | `trainer_schedule` | Trainer availability |
 | `class_bookings` | Reservations and attendance |
 | `class_waitlist` | Waitlist queue |
+| `member_status_history` | Freezes and cancellations of memberships (functions only) |
 | `invoices` | Billing invoices |
 | `expenses` | Business expenses |
 | `vat_returns` | VAT filing records |
@@ -895,13 +856,14 @@ Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, 
 
 | Layer | File | Purpose |
 |-------|------|---------|
-| Main API | `api/client.ts` | Direct Supabase CRUD for all entities |
+| Main API | `api/client.ts` | Sign-in and branches |
 | Secure API | `api/secureClient.ts` | Auth + tenant + rate limit + Zod validation |
 | Settings API | `api/settings.ts` | Gym settings CRUD with validation |
 | VAT API | `api/vat.ts` | VAT dashboard, returns, compliance |
-| Class API | `api/class.ts` | Classes, bookings, reviews, analytics |
-| Automation API | `api/automation.ts` | Workflows, insights, settings |
-| Waitlist API | `api/waitlist.ts` | Waitlist management |
+| Class API | `api/class.ts` | The list of classes |
+| Team API | `api/team.ts` | Colleagues by name (`team_directory()`) |
+| Freeze and cancellation | `api/memberLifecycle.ts` | Freezes, ends and restores memberships, and their history |
+| Booking rules | `api/bookingRules.ts` | Reads and saves the business's booking rules |
 | Validation | `api/validation.ts` | Zod schemas for all entities |
 
 ### Context providers
@@ -913,7 +875,6 @@ Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, 
 | `UIProvider` | Tabs, dark mode, sidebar, loading, drawer |
 | `ThemeProvider` | Light/dark theme |
 | `PageThemeProvider` | Per-page color theme |
-| `WorkoutPlansProvider` | Cached workout plans (5-min TTL) |
 
 ---
 
@@ -955,16 +916,12 @@ Features that exist as components but are **not fully integrated**:
 |------|--------|
 | `NotificationSettings` | Built, not mounted on Settings page |
 | `IntegrationSettings` | Built, not mounted on Settings page |
-| `CancelMembershipModal` | Built, not wired in Members page |
-| `TrainerAutomationEngine` | Imported in Trainers page but not rendered |
-| Member/Class/Billing/Task automation engines | Built, not integrated into parent pages |
 | `realtimeService` | Defined, limited direct usage in pages |
 | `Insights.tsx`, `Mtdrb.tsx` | Pages exist, no routes |
 | Analytics Classes tab | Placeholder UI |
-| `/dashboard/reports` | Redirects to analytics; reports tab not in tab list |
 | Subscribe flow | No live payment processor — metadata only |
 | Pro gating models | Inconsistent between `SubscriptionContext`, auth metadata, and Subscribe page |
-| Schema drift | Some API tables (`automation_workflows`, `vat_transactions`, `profiles`, etc.) referenced in code but absent from `complete_schema.sql` |
+| Schema drift | Some API tables (such as `vat_transactions`) referenced in code but absent from `complete_schema.sql` |
 
 ---
 

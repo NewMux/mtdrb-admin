@@ -11,6 +11,7 @@ import {
   type GymConfigInput,
 } from "./gymConfig";
 import { REGION_PRESETS, getRegionPreset, isValidTimezone, listCurrencies, listTimezones } from "./regions";
+import { PLATFORM_CONFIG_DEFAULTS } from "../contexts/gym-config-context";
 import { getCurrencyDecimals } from "../utils/invoiceMath";
 
 const defaults: GymConfigDefaults = { currency: "USD", timezone: "UTC", countryCode: "", vatRate: 0 };
@@ -101,6 +102,16 @@ describe("resolveGymConfig", () => {
       business: { legalName: "X", address: "Y", phone: "1", email: "e@x.co", website: "https://x.co" },
       configured: true,
     });
+  });
+
+  it("uses one time zone for a business with none saved, or one that does not exist", () => {
+    const zone = (timezone?: string) => resolveGymConfig({ metadata: { general: { timezone } } }, PLATFORM_CONFIG_DEFAULTS).timezone;
+    // What the database uses for them too: public.fitness_time_zone().
+    expect(zone()).toBe("Asia/Riyadh");
+    expect(zone("Mars/Olympus")).toBe("Asia/Riyadh");
+    expect(resolveGymConfig(null, PLATFORM_CONFIG_DEFAULTS).timezone).toBe("Asia/Riyadh");
+    expect(zone("Asia/Dubai")).toBe("Asia/Dubai");
+    expect(zone("UTC")).toBe("UTC");
   });
 
   it("tolerates junk metadata", () => {

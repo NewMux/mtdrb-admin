@@ -3,12 +3,16 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import GymConfigForm from "./GymConfigForm";
 import ExpenseCategoriesEditor from "./ExpenseCategoriesEditor";
+import BookingRulesCard from "./BookingRulesCard";
+import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { configToInput, type ConfigErrors, type GymConfigInput } from "../../config/gymConfig";
 
-// Settings > Business & tax: the same fields as the setup wizard's first step.
+// Settings > Business & tax: the same fields as the setup wizard's first step, and the
+// booking rules.
 export default function BusinessSettingsTab() {
   const { t } = useTranslation();
+  const { tenantId, userMetadata } = useAuth();
   const { config, loading, save } = useGymConfig();
   const saved = React.useMemo(() => configToInput(config), [config]);
   const [draft, setDraft] = React.useState<GymConfigInput>(saved);
@@ -38,6 +42,7 @@ export default function BusinessSettingsTab() {
   };
 
   return (
+    <div className="space-y-6">
     <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm p-6 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="text-start">
@@ -75,6 +80,8 @@ export default function BusinessSettingsTab() {
         errorCode={errors.expenseCategories}
         disabled={saving || loading}
       />
+    </div>
+    {tenantId && userMetadata?.role === "admin" && <BookingRulesCard tenantId={tenantId} />}
     </div>
   );
 }

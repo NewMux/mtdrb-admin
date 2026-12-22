@@ -46,3 +46,51 @@ export async function useDemoKind(page: Page, kind: "gym" | "trainer") {
     }
   }, kind);
 }
+
+/** Makes the demo gym one that has only just subscribed: nothing set up, the wizard not finished (src/mocks/demoSetup.ts). */
+export async function useDemoNewGym(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem("mtdrb.demoSetup", "new");
+    } catch {
+      // storage unavailable: the demo gym stays set up
+    }
+  });
+}
+
+/** Signs the demo in as an MTDRB Go account instead of the gym's admin (src/mocks/portalMock.ts). */
+export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer" | "trainer_signup") {
+  await page.addInitScript((who) => {
+    try {
+      sessionStorage.setItem("mtdrb.demoAccount", who);
+    } catch {
+      // storage unavailable: the demo stays the gym's admin
+    }
+  }, account);
+}
+
+/** Starts the browser's calendar clock at a time today, and lets it run. Only `Date` moves: a
+ * faked animation clock (page.clock) leaves entrance animations, and so the screen, invisible. */
+export async function startAt(page: Page, hour: number, minute: number) {
+  const at = new Date();
+  at.setHours(hour, minute, 0, 0);
+  await page.addInitScript((shift) => {
+    const Real = Date;
+    class Shifted extends Real {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [Real.now() + shift]) as [number]));
+      }
+      static now() {
+        return Real.now() + shift;
+      }
+    }
+    window.Date = Shifted as DateConstructor;
+  }, at.getTime() - Date.now());
+}
+
+/** The demo gym asks its staff for a code from an authenticator app; the right one is 123456. */
+export async function useDemoStaffMfa(page: Page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("mtdrb.demoStaffMfa")) sessionStorage.setItem("mtdrb.demoStaffMfa", '{"required":true}');
+  });
+}

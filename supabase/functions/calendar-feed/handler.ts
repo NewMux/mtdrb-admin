@@ -33,8 +33,8 @@ export function icsText(value: string): string {
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
     .replace(/\r\n|\r|\n/g, "\\n")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, "");
+    // deno-lint-ignore no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ""); // eslint-disable-line no-control-regex
 }
 
 /** RFC 5545 3.1: lines of at most 75 bytes, never splitting a character. */

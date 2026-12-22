@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error - plain ESM script shared with the build
 import { checkCheckoutConfig, PADDLE_BILLING_CURRENCIES } from "./checkoutConfig.mjs";
 import { getCheckoutAvailability } from "../src/config/checkout";
 

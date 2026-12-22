@@ -28,6 +28,7 @@ vi.mock("../../../api/platformAdmin", () => ({
   revokeAccess: vi.fn(),
   addNote: vi.fn(),
 }));
+import { toast } from "react-hot-toast";
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import TenantDetail from "../TenantDetail";
@@ -105,6 +106,7 @@ describe("TenantDetail gym controls", () => {
     typed("iron temple");
     expect(confirm).toBeDisabled();
     typed("Iron Temple");
+    api.deleteGym.mockResolvedValue({ filesRemoved: true });
     fireEvent.click(screen.getByLabelText(/also delete the accounts/i));
     fireEvent.click(confirm);
     await waitFor(() =>
@@ -113,6 +115,17 @@ describe("TenantDetail gym controls", () => {
       }),
     );
     expect(await screen.findByText("GYM LIST")).toBeInTheDocument(); // leaves the deleted gym's page
+  });
+
+  it("says when files the business uploaded are still in storage", async () => {
+    api.deleteGym.mockResolvedValue({ filesRemoved: false });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /^delete gym$/i }));
+    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "Closing down" } });
+    fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: "Iron Temple" } });
+    fireEvent.click(screen.getByRole("button", { name: /delete gym permanently/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("still in Supabase Storage"), expect.anything()));
+    expect(await screen.findByText("GYM LIST")).toBeInTheDocument();
   });
 
   it("offers no suspend/delete for a gym that contains a platform admin", async () => {

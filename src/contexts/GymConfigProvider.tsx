@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth-context";
-import { fetchGymSettings, saveGymSettings, type GymSettings } from "../api/settings";
+import { fetchBusinessName, fetchGymSettings, saveGymSettings, type GymSettings } from "../api/settings";
 import {
   buildSettingsWrite,
   resolveGymConfig,
@@ -17,6 +17,8 @@ import {
 export function GymConfigProvider({ children }: { children: React.ReactNode }) {
   const { tenantId } = useAuth();
   const [row, setRow] = useState<GymSettings | null>(null);
+  // What the business was called when it signed up, for one with no name in Settings.
+  const [signupName, setSignupName] = useState("");
   const [loading, setLoading] = useState(true);
   // The tenant the current `row` belongs to, so a stale response from the
   // previous gym can never land after a switch.
@@ -26,6 +28,7 @@ export function GymConfigProvider({ children }: { children: React.ReactNode }) {
     if (!tenantId) {
       loadedFor.current = null;
       setRow(null);
+      setSignupName("");
       setLoading(false);
       return;
     }
@@ -35,6 +38,8 @@ export function GymConfigProvider({ children }: { children: React.ReactNode }) {
     if (loadedFor.current !== requested) return;
     setRow(data);
     setLoading(false);
+    const name = resolveGymConfig(data, PLATFORM_CONFIG_DEFAULTS).name ? "" : await fetchBusinessName(requested);
+    if (loadedFor.current === requested) setSignupName(name);
   }, [tenantId]);
 
   useEffect(() => {
@@ -64,7 +69,10 @@ export function GymConfigProvider({ children }: { children: React.ReactNode }) {
     [tenantId],
   );
 
-  const config = useMemo(() => resolveGymConfig(row, PLATFORM_CONFIG_DEFAULTS), [row]);
+  const config = useMemo(() => {
+    const resolved = resolveGymConfig(row, PLATFORM_CONFIG_DEFAULTS);
+    return resolved.name ? resolved : { ...resolved, name: signupName };
+  }, [row, signupName]);
 
   const value = useMemo<GymConfigContextType>(
     () => ({ config, loading, refresh: load, save }),
