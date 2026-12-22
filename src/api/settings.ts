@@ -26,6 +26,12 @@ export interface SettingsResponse {
   error: Error | null;
 }
 
+export const GYM_LOGOS_BUCKET = "gym-logos";
+
+/** Where the gym's logo (general.logo_url, a path in a public bucket) is shown from. */
+export const gymLogoUrl = (path: string): string =>
+  supabase.storage.from(GYM_LOGOS_BUCKET).getPublicUrl(path).data.publicUrl;
+
 /**
  * Fetch gym settings for a specific tenant
  */

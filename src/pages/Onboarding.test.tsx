@@ -53,7 +53,10 @@ vi.mock("../api/onboarding", () => ({ saveOnboardingStep: h.saveStep, completeOn
 vi.mock("../components/onboarding/GymStep", () => ({ default: () => <p>gym step</p> }));
 vi.mock("../components/onboarding/LocationStep", () => ({
   default: ({ onContinue }: { onContinue: (save: () => Promise<boolean | void>) => void }) => (
-    <button type="button" onClick={() => onContinue(h.save)}>save location</button>
+    <form id="onboarding-step-form">
+      <input aria-label="location name" />
+      <button type="button" onClick={() => onContinue(h.save)}>save location</button>
+    </form>
   ),
 }));
 for (const name of ["TeamStep", "PlansStep", "MembersStep", "CheckInStep", "ListingStep", "AppStep"]) {
@@ -122,6 +125,24 @@ describe("the wizard's frame", () => {
     fireEvent.click(await screen.findByText("save location"));
     expect(await screen.findByText("TeamStep")).toBeInTheDocument();
     expect(h.saveStep).toHaveBeenCalledWith("t1", "team");
+  });
+
+  it("asks before going back over something typed and not saved", async () => {
+    h.metadata = atLocation;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    show();
+    const back = { name: "onboarding.previous" };
+    fireEvent.change(await screen.findByLabelText("location name"), { target: { value: "Seef" } });
+    fireEvent.click(screen.getByRole("button", back));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("location name")).toHaveValue("Seef");
+
+    // Saved by moving on, so the next step has nothing to ask about.
+    fireEvent.click(screen.getByText("save location"));
+    expect(await screen.findByText("TeamStep")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", back));
+    expect(await screen.findByLabelText("location name")).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   it("records a skip, and shows an error instead of leaving when it can't", async () => {

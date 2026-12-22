@@ -94,6 +94,16 @@ test.describe("gym set-up wizard", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
+  test("a logo chosen in the wizard is shown in the dashboard", async ({ page }) => {
+    await openPage(page, "/onboarding?step=gym");
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>';
+    await page.locator('input[type="file"]').setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
+    await next(page);
+    await expect(heading(page, "Your main location")).toBeVisible();
+    await page.getByRole("button", { name: "Back to dashboard" }).click();
+    await expect(page.getByRole("img", { name: "Your logo" }).first()).toBeVisible();
+  });
+
   test("a wrong file is refused as a logo", async ({ page }) => {
     await useDemoNewGym(page);
     await openPage(page, "/onboarding");

@@ -57,7 +57,8 @@ describe("where the wizard is", () => {
     expect(finished.setup).toEqual({ onboarded_at: now.toISOString(), onboarding_skipped: false });
   });
 
-  it("never interrupts the front-desk screen", () => {
+  it("never interrupts the front-desk screen, or the wizard itself", () => {
+    expect(mayInterruptForOnboarding("/onboarding")).toBe(false);
     expect(mayInterruptForOnboarding("/dashboard")).toBe(true);
     expect(mayInterruptForOnboarding("/dashboard/attendance/kiosk")).toBe(false);
   });
@@ -95,11 +96,14 @@ describe("opening hours", () => {
 
 describe("plans and logo", () => {
   it("reads a price, and never guesses at a comma", () => {
-    expect(readPrice(" ")).toBeNull();
-    expect(readPrice("12.5")).toBe(12.5);
-    expect(readPrice("١٢٠")).toBe(120);
-    expect(readPrice("0")).toBe(0);
-    for (const text of ["12,500", "abc", "-5", "1e999"]) expect(readPrice(text)).toBeNaN();
+    expect(readPrice(" ", 3)).toBeNull();
+    expect(readPrice("12.5", 3)).toBe(12.5);
+    expect(readPrice("١٢٠", 3)).toBe(120);
+    expect(readPrice("0", 3)).toBe(0);
+    expect(readPrice("19.999", 3)).toBe(19.999);
+    expect(readPrice("19.999", 2)).toBeNaN();
+    expect(readPrice("1.1", 2)).toBe(1.1);
+    for (const text of ["12,500", "abc", "-5", "1e999"]) expect(readPrice(text, 3)).toBeNaN();
   });
 
   it("offers only the lengths the gym has no plan for", () => {

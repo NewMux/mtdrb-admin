@@ -116,6 +116,8 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
   const [furthest, setFurthest] = React.useState(0);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
+  // Something was typed on this step and not saved yet.
+  const unsaved = React.useRef(false);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
 
   const metadata = data?.settings?.metadata;
@@ -132,11 +134,15 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
 
   const goTo = (next: OnboardingStepId) => {
     setError("");
+    unsaved.current = false;
     // Leaving the first step may have changed what the wizard was opened with.
     if (step === "gym") refresh();
     setFurthest(reached);
     setChosenStep(next);
   };
+
+  /** Going anywhere but on (which saves) asks first when it would lose what was typed. */
+  const mayLeave = () => !unsaved.current || window.confirm(t("onboarding.unsavedConfirm"));
 
   // A new step is announced and read from its top.
   React.useEffect(() => {
@@ -192,7 +198,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was loaded: a language change must not reset the form
   }, [data, signupGymName]);
 
-  const props = { tenantId, onContinue };
+  const props = { tenantId, onContinue, onSaved: () => { unsaved.current = false; } };
   const content: Record<OnboardingStepId, () => React.ReactNode> = {
     gym: () => <GymStep {...props} initial={initial} />,
     location: () => <LocationStep {...props} />,
@@ -212,7 +218,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
             <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t("onboarding.title")}</h1>
             <p className="text-sm text-gray-600 dark:text-gray-400">{t("onboarding.subtitle")}</p>
           </div>
-          <button type="button" className={secondaryButton} disabled={busy || !data} onClick={() => void run(() => finish(true))}>
+          <button type="button" className={secondaryButton} disabled={busy || !data} onClick={() => mayLeave() && void run(() => finish(true))}>
             {done ? t("onboarding.backToDashboard") : t("onboarding.skip")}
           </button>
         </div>
@@ -238,7 +244,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
                   <li key={id}>
                     <button
                       type="button"
-                      onClick={() => goTo(id)}
+                      onClick={() => mayLeave() && goTo(id)}
                       disabled={busy || i > reached || current}
                       aria-current={current ? "step" : undefined}
                       title={t(`onboarding.steps.${id}.title`)}
@@ -273,7 +279,15 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
             </h2>
             <p className="mb-6 mt-1 text-start text-gray-600 dark:text-gray-400">{t(`onboarding.steps.${step}.body`)}</p>
 
-            <div key={step}>{content[step]()}</div>
+            <div
+              key={step}
+              onChange={(event) => {
+                // Only the step's own form is saved by Continue; the import and the codes save themselves.
+                if ((event.target as HTMLInputElement).form?.id === STEP_FORM_ID) unsaved.current = true;
+              }}
+            >
+              {content[step]()}
+            </div>
 
             {error && (
               <p role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-start text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
@@ -283,7 +297,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
               {index > 0 ? (
-                <button type="button" className={secondaryButton} disabled={busy} onClick={() => goTo(ONBOARDING_STEPS[index - 1])}>
+                <button type="button" className={secondaryButton} disabled={busy} onClick={() => mayLeave() && goTo(ONBOARDING_STEPS[index - 1])}>
                   <FiArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                   {t("onboarding.previous")}
                 </button>

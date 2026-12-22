@@ -69,9 +69,9 @@ export function withOnboardingDone(metadata: unknown, now: Date, skipped: boolea
   return next;
 }
 
-/** False for the screens an unfinished set-up must not interrupt. */
+/** False for the screens an unfinished set-up must not interrupt, the wizard itself included. */
 export function mayInterruptForOnboarding(pathname: string): boolean {
-  return pathname !== KIOSK_PATH;
+  return pathname !== KIOSK_PATH && pathname !== ONBOARDING_PATH;
 }
 
 // --- Opening hours, in the shape Branches edits (branches.metadata.business_hours) ---
@@ -124,12 +124,12 @@ export type PlanTemplateId = (typeof PLAN_TEMPLATES)[number]["id"];
 /**
  * What was typed as a price: null when left empty, NaN when it is not one. A comma is
  * refused rather than guessed at: "12,500" is twelve thousand to some and twelve and a
- * half dinars to others.
+ * half dinars to others. So is a part smaller than the currency has ("9.999" dollars).
  */
-export function readPrice(text: string): number | null {
+export function readPrice(text: string, decimals: number): number | null {
   const value = text.includes(",") ? NaN : parseNumber(text);
   if (value === null) return null;
-  return Number.isFinite(value) && value >= 0 ? value : NaN;
+  return Number.isFinite(value) && value >= 0 && Number(value.toFixed(decimals)) === value ? value : NaN;
 }
 
 /** The templates the gym has no plan of that length for yet. */

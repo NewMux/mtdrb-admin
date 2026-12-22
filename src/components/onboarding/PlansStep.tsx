@@ -5,6 +5,7 @@ import { useGymConfig } from "../../contexts/gym-config-context";
 import { createPlansFromTemplates, fetchPlanSummaries } from "../../api/onboarding";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { formatMoney } from "../../utils/formatMoney";
+import { getCurrencyDecimals } from "../../utils/invoiceMath";
 import { openPlanTemplates, readPrice, type PlanTemplateId } from "../../utils/gymOnboarding";
 import { FieldError, hintClass, inputClass, labelClass, STEP_FORM_ID, StepData, type StepProps } from "./shared";
 
@@ -18,6 +19,7 @@ export default function PlansStep({ tenantId, onContinue }: StepProps) {
   const [prices, setPrices] = React.useState<Partial<Record<PlanTemplateId, string>>>({});
   const [errors, setErrors] = React.useState<Partial<Record<PlanTemplateId, string>>>({});
 
+  const decimals = getCurrencyDecimals(config.currency);
   const templates = openPlanTemplates(plans ?? []);
   const nameOf = (id: PlanTemplateId) => names[id] ?? t(`onboarding.plans.templates.${id}`);
 
@@ -25,9 +27,9 @@ export default function PlansStep({ tenantId, onContinue }: StepProps) {
     const problems: typeof errors = {};
     const chosen: { id: PlanTemplateId; name: string; price: number }[] = [];
     for (const { id } of templates) {
-      const price = readPrice(prices[id] ?? "");
+      const price = readPrice(prices[id] ?? "", decimals);
       if (price === null) continue;
-      if (Number.isNaN(price)) problems[id] = t("onboarding.plans.priceInvalid");
+      if (Number.isNaN(price)) problems[id] = t("onboarding.plans.priceInvalid", { decimals });
       else if (!nameOf(id).trim()) problems[id] = t("onboarding.plans.nameRequired");
       else chosen.push({ id, name: nameOf(id), price });
     }

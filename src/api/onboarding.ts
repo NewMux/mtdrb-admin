@@ -18,7 +18,7 @@ import {
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { withTimeout } from "../utils/withTimeout";
 import { api } from "./client";
-import { fetchGymSettings, saveGymSettings } from "./settings";
+import { fetchGymSettings, GYM_LOGOS_BUCKET, saveGymSettings } from "./settings";
 
 type Metadata = Record<string, unknown>;
 const asMetadata = (value: unknown): Metadata =>
@@ -112,12 +112,16 @@ export interface GymDetails {
 async function uploadLogo(tenantId: string, file: File): Promise<string> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
   const path = `logos/${tenantId}/${crypto.randomUUID()}_${safeName}`;
-  const { error } = await supabase.storage.from("gym-logos").upload(path, file);
+  const { error } = await supabase.storage.from(GYM_LOGOS_BUCKET).upload(path, file);
   if (error) throw problem(error);
   return path;
 }
 
-/** Saves the gym's name, language, region, tax, business details and logo. `nextStep` is recorded with them. */
+/**
+ * Saves the gym's name, language, region, tax, business details and logo. `nextStep` is
+ * recorded with them, unless the gym is already through the wizard: a step on record
+ * would send a gym the old wizard set up (configured_at only) back to it.
+ */
 export async function saveGymDetails(tenantId: string, details: GymDetails, nextStep: OnboardingStepId): Promise<void> {
   const logoPath = details.logo ? await uploadLogo(tenantId, details.logo) : null;
 
@@ -147,21 +151,16 @@ export async function saveGymDetails(tenantId: string, details: GymDetails, next
 
   await changeSettings(tenantId, (current) => {
     const { metadata, ...columns } = buildSettingsWrite(details.config, current, new Date());
-    return {
-      ...columns,
-      metadata: withOnboardingStep(
-        {
-          ...metadata,
-          general: {
-            ...asMetadata(metadata.general),
-            gym_name: details.name,
-            language: details.language,
-            ...(logoPath ? { logo_url: logoPath } : {}),
-          },
-        },
-        nextStep,
-      ),
+    const next = {
+      ...metadata,
+      general: {
+        ...asMetadata(metadata.general),
+        gym_name: details.name,
+        language: details.language,
+        ...(logoPath ? { logo_url: logoPath } : {}),
+      },
     };
+    return { ...columns, metadata: isGymOnboarded(current) ? next : withOnboardingStep(next, nextStep) };
   });
 }
 

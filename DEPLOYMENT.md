@@ -785,9 +785,12 @@ check-in, marketplace listing, and connecting members to MTDRB Go.
   `branches.metadata.business_hours`, the shape Branches edits; `tenants.metadata` is merged,
   never replaced; staff are invited through `invite-staff` to an address the admin typed; a
   plan is created only for a length that was given a price (30, 90 or 365 days); the logo goes
-  to the `gym-logos` bucket. A failed save is shown and the wizard stays on the step.
+  to the `gym-logos` bucket and is shown at the top of the sidebar. A failed save is shown
+  and the wizard stays on the step; going back, to another step or out asks first when
+  something typed is not saved.
 - After it is done the wizard stays open to the admin from the dashboard checklist
-  ("Open the set-up guide") and `/onboarding?step=<id>`.
+  ("Open the set-up guide") and `/onboarding?step=<id>`. Changing the gym's details then never
+  puts a step back on record, which would send a gym the old wizard set up through it again.
 
 **The tour.** A person who has not been asked yet is offered a short tour on the dashboard:
 one card at a time beside the sidebar links they have and the search box. Either answer is

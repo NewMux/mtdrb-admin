@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { configToInput, resolveGymConfig } from "../config/gymConfig";
-import { startingBusinessHours } from "../utils/gymOnboarding";
+import { isGymOnboarded, startingBusinessHours } from "../utils/gymOnboarding";
 
 // Against the demo backend's table store, as a gym that has only just subscribed.
 const TENANT = "00000000-0000-0000-0000-00000000aaaa";
@@ -50,6 +50,18 @@ describe("saving the gym's details", () => {
       general: { dark_mode: true, gym_name: "Iron House", language: "ar", country: "BH" },
       setup: { onboarding_step: "location", configured_at: expect.any(String) },
     });
+  });
+
+  it.each([
+    ["the old wizard set up", { configured_at: "2026-01-01T00:00:00Z" }],
+    ["that finished the wizard", { onboarded_at: "2026-12-01T00:00:00Z" }],
+  ])("does not send a gym %s back to it when its logo or name is changed", async (_label, setup) => {
+    await client.from("gym_settings").insert({ tenant_id: TENANT, metadata: { setup } });
+    await api.saveGymDetails(TENANT, details, "location");
+    const saved = await settings();
+    expect((saved.general as Row).gym_name).toBe("Iron House");
+    expect(saved.setup).not.toHaveProperty("onboarding_step");
+    expect(isGymOnboarded(saved)).toBe(true);
   });
 
   it("uploads a logo under the gym's own folder and records it", async () => {

@@ -18,6 +18,8 @@ import {
 } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { useGymConfig } from "../contexts/gym-config-context";
+import { gymLogoUrl } from "../api/settings";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import type { BusinessKind } from "../types/business";
 import { BrandMark } from "./BrandMark";
@@ -142,6 +144,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
   const { signOut, user, isLoading, can, userMetadata } = useAuth();
   const { canUseAnalytics } = useSubscription();
   const { kind } = useBusinessKind();
+  const { logoPath } = useGymConfig().config;
   const isAdmin = userMetadata?.role === "admin";
   const { t, i18n } = useTranslation();
   const activeItem = getActiveSidebarItem(location.pathname);
@@ -197,8 +200,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
       className={`mac-sidebar h-full ${isRTL ? "border-l" : "border-r"} border-black/10 dark:border-black/60 flex flex-col w-60 lg:w-56 select-none`}
     >
       {/* Header: sits in the title-bar row, same height as the toolbar. */}
-      <div className="flex items-center h-[52px] px-4 shrink-0">
+      <div className="flex items-center justify-between gap-2 h-[52px] px-4 shrink-0">
         <BrandMark className="text-[15px] text-gray-900 dark:text-white" />
+        {logoPath && (
+          <img
+            key={logoPath}
+            src={gymLogoUrl(logoPath)}
+            alt={t("sidebar.gymLogo")}
+            className="h-8 max-w-[80px] rounded object-contain"
+          />
+        )}
       </div>
 
       {/* Source list */}

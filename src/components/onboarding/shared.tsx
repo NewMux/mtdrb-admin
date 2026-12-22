@@ -10,6 +10,8 @@ export interface StepProps {
    * form needs correcting) and throws when it could not be saved.
    */
   onContinue: (save?: () => Promise<boolean | void>) => void;
+  /** Says that what was typed on this step has been saved without leaving it. */
+  onSaved?: () => void;
 }
 
 export const inputClass =

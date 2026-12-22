@@ -68,6 +68,8 @@ export interface GymConfig {
   business: BusinessProfile;
   /** Expense categories the owner added to the built-in ones (see config/expenseCategories.ts) */
   expenseCategories: string[];
+  /** The gym's logo in the gym-logos bucket, or "" */
+  logoPath: string;
   /** True once the owner has saved this section (setup.configured_at is set) */
   configured: boolean;
 }
@@ -164,6 +166,7 @@ export function resolveGymConfig(
       website: str(business.website),
     },
     expenseCategories: cleanExpenseCategories(obj(meta.expenses).categories),
+    logoPath: str(general.logo_url),
     configured: typeof setup.configured_at === "string" && setup.configured_at.length > 0,
   };
 }

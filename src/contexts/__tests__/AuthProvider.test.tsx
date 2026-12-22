@@ -63,9 +63,10 @@ vi.mock("../../supabaseClient", () => {
 import { AuthProvider } from "../AuthProvider";
 import { useAuth } from "../auth-context";
 
-const seen: { users: Array<User | null>; path: string; go: (to: string) => void } = {
+const seen: { users: Array<User | null>; path: string; search: string; go: (to: string) => void } = {
   users: [],
   path: "",
+  search: "",
   go: () => {},
 };
 
@@ -75,6 +76,7 @@ function Probe() {
   seen.go = useNavigate();
   seen.users.push(user);
   seen.path = location.pathname;
+  seen.search = location.search;
   return null;
 }
 
@@ -119,6 +121,17 @@ describe("AuthProvider session events", () => {
       await h.callback!("SIGNED_IN", { user: makeUser() });
     });
     expect(seen.path).toBe("/dashboard");
+  });
+
+  it("leaves the wizard on the step it was opened at when the tab first regains focus", async () => {
+    window.history.replaceState(null, "", "/onboarding?step=team"); // the live address is what is checked
+    await mount("/onboarding?step=team");
+    await act(async () => {
+      await h.callback!("SIGNED_IN", { user: makeUser() });
+    });
+    window.history.replaceState(null, "", "/");
+    expect(seen.path).toBe("/onboarding");
+    expect(seen.search).toBe("?step=team");
   });
 
   it.each([

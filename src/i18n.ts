@@ -265,6 +265,7 @@ const resources = {
         pricing: "Pricing"
       },
       sidebar: {
+        gymLogo: "Your logo",
         dashboard: "Dashboard",
         members: "Members",
         classes: "Classes",
@@ -3082,6 +3083,7 @@ const resources = {
         saveFailed: "Could not save. Please try again.",
         saveFailedBecause: "Could not save: {{reason}}",
         finished: "Your gym is set up. Welcome to MTDRB!",
+        unsavedConfirm: "What you typed on this step is not saved yet. Leave it anyway?",
         skipped: "Welcome to MTDRB! The checklist on your dashboard shows what is left to set up.",
         steps: {
           gym: { short: "Gym", title: "Your gym", body: "Its name, currency and tax, so prices and invoices are right from the first one." },
@@ -3143,7 +3145,7 @@ const resources = {
           name: "Plan name",
           nameRequired: "Enter a name for this plan.",
           price: "Price ({{currency}})",
-          priceInvalid: "Enter the price as a number, without commas.",
+          priceInvalid: "Enter the price as a number, without commas and with at most {{decimals}} decimal places.",
           hint: "A plan without a price is not created.",
           allSet: "You already have a plan of each of these lengths.",
           templates: { monthly: "Monthly", quarterly: "Quarterly", annual: "Annual" },

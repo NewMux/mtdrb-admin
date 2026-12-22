@@ -7,7 +7,7 @@ import { FieldError, hintClass, inputClass, labelClass, secondaryButton, STEP_FO
 
 // The team is invited by email through invite-staff, which makes each person their own
 // login; nothing is written for someone whose address isn't known.
-export default function TeamStep({ onContinue }: StepProps) {
+export default function TeamStep({ onContinue, onSaved }: StepProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data: staff, error: loadError, refresh } = useRemoteData(listStaff, []);
@@ -17,7 +17,11 @@ export default function TeamStep({ onContinue }: StepProps) {
   const [error, setError] = React.useState<string | null>(null);
   const [sentTo, setSentTo] = React.useState<string | null>(null);
 
+  const inFlight = React.useRef(false);
+
   const send = async (): Promise<boolean> => {
+    // Enter or Continue while an invitation is on its way must not send it twice.
+    if (inFlight.current) return false;
     const address = email.trim();
     setSentTo(null);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
@@ -25,17 +29,20 @@ export default function TeamStep({ onContinue }: StepProps) {
       return false;
     }
     setError(null);
+    inFlight.current = true;
     setSending(true);
     try {
       const sent = await inviteStaff({ email: address, role, customRoleId: null });
       setSentTo(sent.email);
       setEmail("");
+      onSaved?.();
       refresh();
       return true;
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : t("team.inviteFailed"));
       return false;
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   };
