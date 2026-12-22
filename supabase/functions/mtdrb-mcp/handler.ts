@@ -8,71 +8,60 @@
 // portal_* database functions as the MTDRB Go app, as that person, so they see
 // and change only their own log, under the same limits.
 //
+// A personal trainer gets other tools (coach.ts): their clients' sessions and programmes,
+// through coach_ai_* database functions made for an AI app. Which of the two a person gets
+// is the database's answer (my_ai_account()).
+//
 // The protocol is MCP over "streamable HTTP", answered statelessly with plain
 // JSON (no server-sent events, no sessions): initialize, ping, tools/list and
 // tools/call. This file has no Deno or Supabase imports so it can be tested
 // anywhere; index.ts wires it to Supabase.
 
-export interface McpUser {
-  userId: string;
-  firstName: string | null;
-}
+import {
+  DATE,
+  ToolInputError,
+  arr,
+  call,
+  day,
+  fail,
+  isDate,
+  n,
+  ok,
+  r1,
+  r2,
+  rec,
+  str,
+  workoutSets,
+  type Args,
+  type McpDeps,
+  type McpUser,
+  type ToolResult,
+} from "./tool.ts";
+import { COACH_INSTRUCTIONS, COACH_TOOLS, runCoachTool } from "./coach.ts";
 
-export interface McpAccount {
-  /** Gym staff or platform owner: refused (see STAFF_REFUSAL). */
-  staff: boolean;
-  /** A customer without personal tracking: refused (see LOCKED_REFUSAL). */
-  locked: boolean;
-  /** The platform owner has paused the connector for everyone (see PAUSED_REFUSAL). */
-  paused: boolean;
-}
+export { ToolInputError, workoutSets };
+export type { McpAccount, McpDeps, McpUser, RateDecision, RpcResult } from "./tool.ts";
 
-export interface RateDecision {
-  allowed: boolean;
-  /** Seconds until it is worth trying again (0 when allowed). */
-  retryAfter: number;
-}
-
-export interface RpcResult {
-  data: unknown;
-  error: { message: string; code?: string } | null;
-}
-
-export interface McpDeps {
-  /** This connector's public URL (the OAuth "resource"). */
-  resource: string;
-  /** Supabase Auth's issuer, https://<ref>.supabase.co/auth/v1. */
-  authorizationServer: string;
-  /** Whose token this is, or null when it is not valid. */
-  verify: (token: string) => Promise<McpUser | null>;
-  /**
-   * Counts `calls` against this person's limits. Asked before `account` and any
-   * tool, so a looping AI app is stopped before it reaches the database's work.
-   */
-  rateLimit: (userId: string, calls: number) => Promise<RateDecision>;
-  /** Whether the token's owner may use the connector. */
-  account: (token: string) => Promise<McpAccount>;
-  /** Runs a database function as the token's owner. */
-  rpc: (
-    token: string,
-    fn: string,
-    args: Record<string, unknown>,
-  ) => Promise<RpcResult>;
-  /** Today's date for MTDRB Go's people (the Gulf), YYYY-MM-DD. */
-  today: () => string;
-}
-
-// An OAuth access token is a whole Supabase session for its owner, not one
-// limited to this connector's tools. For a customer that is only their own log
-// (portal_* functions); for gym staff it would also be the gym's member data,
-// so staff and platform-owner logins are refused here and on the consent page.
+// An OAuth access token is a whole Supabase session for its owner, not one limited to this
+// connector's tools. The database closes a business's data to any token an AI app holds
+// (from_ai_app()), and gym staff and platform owners are refused here and on the approval
+// page as well.
 export const STAFF_REFUSAL =
-  "This connector is for MTDRB Go customer accounts. Gym staff logins can't connect an AI app, because it would hold the gym's access too. Sign in with a personal account instead.";
+  "AI apps work with MTDRB Go's customer and personal trainer accounts. A gym's staff login can't connect one. Sign in with a personal account instead.";
 
 // Logging from an AI app is part of the customer's yearly personal tracker
 // subscription (app_entitlements; the database refuses new entries without it anyway).
 export const LOCKED_REFUSAL =
   "AI apps come with MTDRB Go's personal tracker subscription. Subscribe in the MTDRB Go app (Account → Personal tracker), then connect again.";
+
+// The trainer's own subscription (platform_subscriptions).
+export const TRAINER_LOCKED_REFUSAL =
+  "AI apps for clients come with MTDRB Go Pro, and this business has no active plan. Subscribe in the MTDRB Go app (Account), then try again.";
+
+// Allowed before they were a trainer, or before trainers could use AI apps: the approval
+// page never asked them about their clients (trainer_ai_allow()).
+export const RECONNECT_REFUSAL =
+  "This AI app hasn't been allowed to help with clients yet. Disconnect it in MTDRB Go (More → AI apps), then connect it again and choose Allow.";
 
 // The owner's switch (platform_switches, ai_connector): nothing is read or logged while it is off.
 export const PAUSED_REFUSAL =
@@ -109,11 +98,6 @@ const INSTRUCTIONS = [
 // Tools
 // ---------------------------------------------------------------------------
 
-const DATE = {
-  type: "string",
-  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-  description: "YYYY-MM-DD, the person's local date. Leave out for today.",
-};
 const GOAL_TYPES = [
   "lose_weight",
   "gain_muscle",
@@ -480,13 +464,6 @@ export const TOOLS = [
   },
 ] as const;
 
-type Args = Record<string, unknown>;
-interface ToolResult {
-  content: { type: "text"; text: string }[];
-  structuredContent?: Record<string, unknown>;
-  isError?: boolean;
-}
-
 const LEVELS = [0, 300, 800, 1600, 2600, 4000];
 const LEVEL_NAMES = [
   "Bronze",
@@ -496,78 +473,6 @@ const LEVEL_NAMES = [
   "Diamond",
   "Elite",
 ];
-
-/** A real calendar date, so 2026-02-30 is refused here and not by a crash later. */
-const isDate = (v: unknown): v is string => {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
-  const time = Date.parse(`${v}T00:00:00Z`);
-  return (
-    Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v
-  );
-};
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const n = (v: unknown) =>
-  typeof v === "number" && Number.isFinite(v) ? v : null;
-const rec = (v: unknown): Args =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as Args) : {};
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const r1 = (v: number) => Math.round(v * 10) / 10;
-const r2 = (v: number) => Math.round(v * 100) / 100;
-
-const ok = (
-  text: string,
-  structured?: Record<string, unknown>,
-): ToolResult => ({
-  content: [{ type: "text", text }],
-  ...(structured ? { structuredContent: structured } : {}),
-});
-const fail = (text: string): ToolResult => ({
-  content: [{ type: "text", text }],
-  isError: true,
-});
-
-export class ToolInputError extends Error {}
-
-function day(args: Args, deps: McpDeps): string {
-  if (args.date === undefined || args.date === null || args.date === "")
-    return deps.today();
-  if (!isDate(args.date))
-    throw new ToolInputError("date must be a real date, YYYY-MM-DD");
-  return args.date;
-}
-
-/** Turns log_workout's arguments into portal_workout_save's sets. */
-export function workoutSets(
-  args: Args,
-): { exercise: string; reps: number; weight_kg: number | null }[] {
-  const sets: { exercise: string; reps: number; weight_kg: number | null }[] =
-    [];
-  for (const ex of arr(args.exercises)) {
-    const e = rec(ex);
-    const name = str(e.name).slice(0, 60);
-    if (!name) throw new ToolInputError("every exercise needs a name");
-    const list = arr(e.sets);
-    if (!list.length)
-      throw new ToolInputError(`${name} needs at least one set`);
-    for (const s of list) {
-      const set = rec(s);
-      const reps = n(set.reps);
-      const kg = n(set.weight_kg);
-      if (reps === null || !Number.isInteger(reps) || reps < 1 || reps > 1000)
-        throw new ToolInputError(
-          `reps for ${name} must be a whole number from 1 to 1000`,
-        );
-      if (kg !== null && (kg < 0 || kg > 1000))
-        throw new ToolInputError(`weight for ${name} must be 0 to 1000 kg`);
-      sets.push({ exercise: name, reps, weight_kg: kg });
-    }
-  }
-  if (!sets.length)
-    throw new ToolInputError("give at least one exercise with its sets");
-  if (sets.length > 100)
-    throw new ToolInputError("a workout holds up to 100 sets");
-  return sets;
-}
 
 /** Splits log_food's items into ingredients (grams + per 100 g) and totals-only foods. */
 export function foodItems(args: Args) {
@@ -977,17 +882,6 @@ function weekLines(w: Args): string[] {
   if (n(targets.calorie_target) !== null || checkin.available === true)
     lines.push(ESTIMATE_NOTE);
   return lines;
-}
-
-async function call(
-  deps: McpDeps,
-  token: string,
-  fn: string,
-  args: Args,
-): Promise<unknown> {
-  const { data, error } = await deps.rpc(token, fn, args);
-  if (error) throw new Error(error.message || "The request failed");
-  return data;
 }
 
 export async function runTool(
@@ -1559,8 +1453,10 @@ async function answer(
   token: string,
   user: McpUser,
   deps: McpDeps,
+  trainer: boolean,
 ): Promise<unknown | undefined> {
   const id = message.id;
+  const tools: readonly { name: string }[] = trainer ? COACH_TOOLS : TOOLS;
   const reply = (result: unknown) => ({ jsonrpc: "2.0", id, result });
   const error = (code: number, text: string) => ({
     jsonrpc: "2.0",
@@ -1579,20 +1475,21 @@ async function answer(
           ? asked
           : DEFAULT_VERSION,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "mtdrb-go", title: "MTDRB Go", version: "1.1.0" },
-        instructions: `${INSTRUCTIONS}${user.firstName ? ` You are helping ${user.firstName}.` : ""}`,
+        serverInfo: { name: "mtdrb-go", title: "MTDRB Go", version: "1.2.0" },
+        instructions: `${trainer ? COACH_INSTRUCTIONS : INSTRUCTIONS}${user.firstName ? ` You are helping ${user.firstName}.` : ""}`,
       });
     }
     case "ping":
       return reply({});
     case "tools/list":
-      return reply({ tools: TOOLS });
+      return reply({ tools });
     case "tools/call": {
       const params = rec(message.params);
       const name = str(params.name);
-      if (!TOOLS.some((t) => t.name === name))
+      if (!tools.some((t) => t.name === name))
         return error(-32602, `Unknown tool: ${name}`);
-      return reply(await runTool(name, rec(params.arguments), token, deps));
+      const run = trainer ? runCoachTool : runTool;
+      return reply(await run(name, rec(params.arguments), token, deps));
     }
     default:
       return error(-32601, `Method not found: ${message.method}`);
@@ -1692,19 +1589,25 @@ export function createMcpHandler(
         Array.isArray(body) ? null : (messages[0]!.id ?? null),
         { "Retry-After": "3600" },
       );
-    if (account.staff)
+    const trainer = account.kind === "trainer";
+    const refusal =
+      !trainer && account.kind !== "customer"
+        ? STAFF_REFUSAL
+        : account.locked
+          ? trainer
+            ? TRAINER_LOCKED_REFUSAL
+            : LOCKED_REFUSAL
+          : trainer && account.reconnect
+            ? RECONNECT_REFUSAL
+            : null;
+    if (refusal)
       return json(
-        { error: "insufficient_scope", error_description: STAFF_REFUSAL },
-        403,
-      );
-    if (account.locked)
-      return json(
-        { error: "insufficient_scope", error_description: LOCKED_REFUSAL },
+        { error: "insufficient_scope", error_description: refusal },
         403,
       );
 
     const answers = (
-      await Promise.all(messages.map((m) => answer(m, token, user, deps)))
+      await Promise.all(messages.map((m) => answer(m, token, user, deps, trainer)))
     ).filter((a) => a !== undefined);
     if (!answers.length)
       return new Response(null, { status: 202, headers: CORS });

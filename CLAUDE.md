@@ -332,9 +332,10 @@ trainers, customer app and marketplace"). When touching it:
   categories are shared with this dashboard); translate only their labels.
 - The AI connector (`supabase/functions/mtdrb-mcp`, `/oauth/consent`; `DEPLOYMENT.md`
   "AI connector") gives a person's own ChatGPT or Claude an OAuth token that is a whole
-  session for them. Keep its tools to `portal_*` functions on the caller's own data,
-  keep refusing staff and platform-owner logins, and customers without personal tracking,
-  in both the function and the page, and
+  session for them. Keep a customer's tools to `portal_*` functions on the caller's own data
+  and a personal trainer's to `coach_ai_*`; keep refusing gym staff and platform-owner
+  logins, customers without personal tracking and trainers without a plan, in both the
+  function and the page (`my_ai_account()`), and
   keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
   tool returns goes to the AI app's maker: never return other members' or customers'
   names or contact details (their own gym's and coach's names, as the app shows them, are fine),
@@ -343,6 +344,18 @@ trainers, customer app and marketplace"). When touching it:
   the calculator worked out are called estimates, and every request passes the per-person rate
   limit before the account checks. The service-role client there is for that limit and the
   error log only.
+- An AI app's token carries a `client_id` claim, and `from_ai_app()` closes a business's
+  data to it in `get_user_tenant_id()`, `has_tenant_role()` and `has_permission()`. Staff
+  access must go through those: a new policy or function that reads `memberships` itself
+  needs `NOT public.from_ai_app()`, and an Edge Function that acts for a token's owner with
+  the service role needs `isAiAppToken()`. `coach_ai_*` functions start with
+  `coach_ai_tenant()` and are the one way in: first names only, never contact details,
+  photos, waivers, notes, weights, money or a client's own log; injuries only when
+  `gym_settings.ai_share_injuries` is on. An AI app writes programme drafts
+  (`programmes.draft`), which nobody can be put on until the trainer saves them, and
+  sessions the trainer reports; it never books, messages, charges, assigns or deletes. Keep
+  `supabase/tests/trainer_ai_tools.test.sql` passing, and tell clients in section 9 of the
+  privacy page before a tool returns anything new about them.
 - App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
   rows with `payment_provider = 'apple'` for trainers and gyms (always `plan_tier` `pro` and
   `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row

@@ -2,20 +2,24 @@ import { describe, expect, it } from "vitest";
 import {
   consentFailure,
   isOAuthConsentPath,
-  isPersonalAccount,
+  parseAiAccount,
   returnHost,
   safeRedirect,
 } from "./oauthConsent";
 
 describe("AI app approval helpers", () => {
-  it("only a login with no staff access and no platform role is personal", () => {
-    expect(isPersonalAccount(null, "not_admin")).toBe(true);
-    expect(isPersonalAccount(null, null)).toBe(true);
-    expect(isPersonalAccount({ role: "trainer" }, "not_admin")).toBe(false);
-    expect(isPersonalAccount(null, "ok")).toBe(false);
-    expect(isPersonalAccount(null, "mfa_required")).toBe(false);
-    // An RPC that failed leaves undefined: not personal.
-    expect(isPersonalAccount(undefined, "not_admin")).toBe(false);
+  it("tells customers and personal trainers from the logins that are refused", () => {
+    expect(parseAiAccount({ kind: "customer" })).toEqual({ kind: "customer" });
+    expect(parseAiAccount({ kind: "trainer", business: "Delta PT", active: true })).toEqual({
+      kind: "trainer",
+      business: "Delta PT",
+      active: true,
+    });
+    expect(parseAiAccount({ kind: "trainer" })).toEqual({ kind: "trainer", business: "", active: false });
+    expect(parseAiAccount({ kind: "staff" })).toEqual({ kind: "refused" });
+    expect(parseAiAccount({ kind: "owner" })).toEqual({ kind: "refused" });
+    // Unreadable is an error, never an approval.
+    for (const bad of [null, undefined, "customer", {}, { kind: "new" }]) expect(parseAiAccount(bad)).toBeNull();
   });
 
   it("follows only web addresses after a decision", () => {

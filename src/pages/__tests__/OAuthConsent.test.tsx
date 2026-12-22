@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   approve: vi.fn(),
   signOut: vi.fn(),
   signInWithPassword: vi.fn(),
+  account: { kind: "customer" } as Record<string, unknown>,
+  allow: vi.fn(),
 }));
 
 vi.mock("../../supabaseClient", () => ({
@@ -31,15 +33,18 @@ vi.mock("../../supabaseClient", () => ({
       signInWithOtp: vi.fn(),
     },
     // A personal account with the tracker subscription.
-    rpc: async (name: string) => ({
-      data:
-        name === "platform_admin_status"
-          ? "not_admin"
-          : name === "portal_tracking_status"
-            ? { unlocked: true }
-            : null,
-      error: null,
-    }),
+    rpc: async (name: string, args?: unknown) =>
+      name === "trainer_ai_allow"
+        ? h.allow(args)
+        : {
+            data:
+              name === "my_ai_account"
+                ? h.account
+                : name === "portal_tracking_status"
+                  ? { unlocked: true }
+                  : null,
+            error: null,
+          },
   },
 }));
 vi.mock("../../api/oauthConsent", () => ({
@@ -80,6 +85,8 @@ const open = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   h.signedIn = true;
+  h.account = { kind: "customer" };
+  h.allow.mockResolvedValue({ data: null, error: null });
   h.signOut.mockImplementation(async () => {
     h.signedIn = false;
     return { error: null };
@@ -87,6 +94,67 @@ beforeEach(() => {
   h.signInWithPassword.mockImplementation(async () => {
     h.signedIn = true;
     return { data: {}, error: null };
+  });
+});
+
+describe("a personal trainer", () => {
+  beforeEach(() => {
+    h.details.mockResolvedValue({ data: REQUEST, error: null });
+    h.approve.mockResolvedValue({ data: { redirect_url: "javascript:void 0" }, error: null });
+    h.account = { kind: "trainer", business: "Delta PT", active: true };
+  });
+
+  it("is told what the app gets about clients, and the approval is recorded before the app is let in", async () => {
+    const order: string[] = [];
+    h.allow.mockImplementation(async () => {
+      order.push("recorded");
+      return { data: null, error: null };
+    });
+    h.approve.mockImplementation(async () => {
+      order.push("approved");
+      return { data: { redirect_url: "javascript:void 0" }, error: null };
+    });
+    open();
+    expect(await screen.findByText(/help you with your clients in Delta PT/)).toBeInTheDocument();
+    expect(screen.getByText(/See your clients by first name/)).toBeInTheDocument();
+    expect(screen.getByText(/can't see surnames, contact details/)).toBeInTheDocument();
+    expect(screen.queryByText(/Log workouts, food/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(order).toEqual(["recorded", "approved"]));
+    expect(h.allow).toHaveBeenCalledWith({ p_client_id: "c1" });
+  });
+
+  it("lets nothing in when the approval can't be recorded", async () => {
+    h.allow.mockResolvedValue({ data: null, error: { message: "no" } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    expect(await screen.findByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+    expect(h.approve).not.toHaveBeenCalled();
+  });
+
+  it("subscribes first without a plan", async () => {
+    h.account = { kind: "trainer", business: "Delta PT", active: false };
+    open();
+    expect(await screen.findByRole("heading", { name: "Subscribe to MTDRB Go Pro first" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it.each(["staff", "owner"])("a %s login is refused, and an unreadable answer is an error", async (kind) => {
+    h.account = { kind };
+    const { unmount } = open();
+    expect(await screen.findByRole("heading", { name: "Use a personal account" })).toBeInTheDocument();
+    unmount();
+    h.account = {};
+    open();
+    expect(await screen.findByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+  });
+
+  it("records nothing for a customer", async () => {
+    h.account = { kind: "customer" };
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(h.approve).toHaveBeenCalled());
+    expect(h.allow).not.toHaveBeenCalled();
   });
 });
 

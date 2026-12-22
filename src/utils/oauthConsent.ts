@@ -31,18 +31,27 @@ export function safeRedirect(url: string | null | undefined): string | null {
 }
 
 /**
- * Whether this login may connect an AI app. An OAuth access token is a whole
- * session for its owner, so gym staff and platform owners are refused here and
- * again by the connector itself (supabase/functions/mtdrb-mcp).
+ * What kind of login this is for an AI app: my_ai_account()'s answer. A customer's app
+ * gets their own log, a personal trainer's gets their clients' sessions and programmes.
+ * Gym staff and platform owners are refused here and again by the connector
+ * (supabase/functions/mtdrb-mcp), and the database closes a business's data to any token
+ * an AI app holds. Anything unreadable is null: an error, never an approval.
  */
-export function isPersonalAccount(
-  staffAccess: unknown,
-  platformStatus: unknown,
-): boolean {
-  return (
-    staffAccess === null &&
-    (platformStatus === null || platformStatus === "not_admin")
-  );
+export type AiAccount =
+  | { kind: "customer" }
+  | { kind: "trainer"; business: string; active: boolean }
+  | { kind: "refused" };
+
+export function parseAiAccount(value: unknown): AiAccount | null {
+  const row = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  if (row.kind === "customer") return { kind: "customer" };
+  if (row.kind === "trainer")
+    return {
+      kind: "trainer",
+      business: typeof row.business === "string" ? row.business : "",
+      active: row.active === true,
+    };
+  return row.kind === "staff" || row.kind === "owner" ? { kind: "refused" } : null;
 }
 
 /**

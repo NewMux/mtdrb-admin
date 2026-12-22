@@ -2483,7 +2483,8 @@ What the iOS app should mirror, so a person meets the same steps in both:
 
 People can add MTDRB Go as a connector in their own ChatGPT, Claude or any other
 MCP app, then tell it what they trained or ate and have it saved to their log, or
-ask it about their week. Three pieces:
+ask it about their week. Personal trainers get tools for their clients instead ("AI
+connector: personal trainers", below). Three pieces:
 
 - **`supabase/functions/mtdrb-mcp`**: the connector (Model Context Protocol over
   streamable HTTP, answered as plain JSON). Its address is
@@ -2494,7 +2495,8 @@ ask it about their week. Three pieces:
   `get_weight_trend`, `get_week_summary`, `get_day`, `get_progress`,
   `get_exercise_history`, `get_recent`, `get_schedule` and `delete_entry`. Each runs
   the same `portal_*` function the app uses, as the signed-in person. `handler.ts`
-  holds all of it and is tested by `npm test`; `index.ts` only wires it to Supabase.
+  holds the customer's tools and the protocol, `coach.ts` the trainer's and `tool.ts` what
+  they share; all are tested by `npm test`. `index.ts` only wires them to Supabase.
 - **`/oauth/consent` on mtdrb.net** (`src/pages/OAuthConsent.tsx`): where the AI
   app sends people to sign in and allow or cancel. It shows the app's name, what
   it can and cannot do, and the host it will send them back to (a dynamically
@@ -2502,8 +2504,8 @@ ask it about their week. Three pieces:
   This dashboard's supabase-js has no `auth.oauth` methods and newer versions do
   not fit its hand-written database types, so `src/api/oauthConsent.ts` makes the
   same three Auth requests itself.
-- **MTDRB Go → Account → AI apps**: the address to copy, steps for Claude and
-  ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+- **MTDRB Go → Account → AI apps** (a trainer: **More → AI apps**): the address to copy,
+  steps for Claude and ChatGPT, and the connected apps with Disconnect (Supabase's grants).
 
 **Goals, weight, water and the week.**
 
@@ -2539,16 +2541,56 @@ request gets 503 with `Retry-After` and nothing runs (`PAUSED_REFUSAL`); it is n
 or 403, so connections are kept and work again when it is turned on. `/oauth/consent`
 says the same instead of offering to connect.
 
-**Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
-the token the AI app receives is a whole session for that person, not one limited
-to the connector's tools. For a customer that is only their own log, bookings and
-memberships (their `portal_*` functions), so customers can connect. For gym staff,
-personal trainers with a business and platform owners it would also be the
-business's member data, so they are refused twice: the approval page offers them
-only Cancel, and the connector answers 403 for any token whose owner has
-`my_staff_access()` or a platform role. If OAuth clients ever need to be narrower
-than the person's own session, the token's `client_id` claim is there for RLS or
-function checks (`auth.jwt() ->> 'client_id'`).
+**Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and the
+token the AI app receives is a whole session for that person, not one limited to the
+connector's tools. Supabase puts a `client_id` claim on those tokens and on no others,
+and `from_ai_app()` reads it. While it is there `get_user_tenant_id()`,
+`has_tenant_role()` and `has_permission()` answer as for someone with no business, so row
+level security and every staff function are closed to the token, whatever it calls. It
+can't open a business, change a membership or delete an account either.
+
+`my_ai_account()` says what kind of login it is, and opens nothing:
+
+| Login | What its AI app gets |
+| --- | --- |
+| Customer with personal tracking | The tools above, on their own log |
+| Personal trainer (the admin of their own `kind = 'trainer'` business) with an active plan | The trainer's tools, below |
+| Gym staff, platform owners | Nothing: the approval page offers only Cancel, and the connector answers 403 |
+
+#### AI connector: personal trainers
+
+The same address gives a personal trainer other tools (`supabase/functions/mtdrb-mcp/coach.ts`).
+Each runs a `coach_ai_*` function (`20270114090000_trainer_ai_tools.sql`):
+
+| Tool | Runs | Gives |
+| --- | --- | --- |
+| `get_overview` | `coach_ai_overview` | Today's sessions; clients gone quiet, coming less often or running out; requests and drafts waiting |
+| `find_clients` | `coach_ai_clients` | Clients by first name, with package, sessions left, last and next session. A full name can be searched for; only the first comes back |
+| `get_client` | `coach_ai_client` | Before a session: goal, programme and what is next, the last sessions with their sets, injuries if shared |
+| `get_sessions` | `coach_ai_schedule` | The calendar, up to a month |
+| `list_programmes`, `get_programme` | `coach_ai_programmes`, `coach_ai_programme` | The trainer's programmes |
+| `save_programme_draft` | `coach_ai_programme_draft` | Writes a draft, or replaces one still waiting |
+| `log_client_session` | `coach_ai_session_save` | A session the trainer says a client did; can mark the programme's session done, and correct one from the last week |
+
+- **Never sent:** surnames, email addresses, phone numbers, photos, waivers, the
+  questionnaire, notes, weights and measurements, invoices, and what a client logged for
+  themselves, even when they share it with the trainer.
+- **Injuries are off** until the trainer turns them on in MTDRB Go (More → AI apps;
+  `gym_settings.ai_share_injuries`). Then the app gets the area, how serious it is and what
+  to avoid, never the trainer's description.
+- **Programmes are drafts** (`programmes.draft`). The app and the database show them as
+  such, `programme_assign()` refuses them, and saving one (`programme_save()`) is how the
+  trainer approves it. After that the AI app can read it but not change it. At most 30 wait
+  at a time.
+- **It can't** book, cancel, message, charge, assign or delete.
+- **Each AI app is allowed by the trainer** on the approval page, which records it
+  (`trainer_ai_allow()`, `trainer_ai_apps`) from the trainer's own session, with their code
+  when the business asks for one. An app someone had connected to their own log before they
+  became a trainer gets nothing of the business: the connector tells them to disconnect it
+  and connect it again. Disconnect in the app removes the record as well as the grant.
+- Clients are told in section 9 of the privacy page.
+- `supabase/tests/trainer_ai_tools.test.sql` reads every table and calls every function an
+  AI app's token may call, and fails if a surname, an email or a phone number comes back.
 
 **Setup**
 
@@ -2556,8 +2598,11 @@ function checks (`auth.jwt() ->> 'client_id'`).
    `20261217090000_food_ingredients.sql` (`get_progress` and ingredient logging
    need them), and `20261229120000_fitness_profile_and_goals.sql`,
    `20261230090000_body_tracking.sql` and `20261231090000_body_tracking_fixes.sql`
-   (the goal, weight, water and week tools) before deploying this version of the
-   function. The connector has no migration of its own.
+   (the goal, weight, water and week tools), and `20270114090000_trainer_ai_tools.sql`
+   (`my_ai_account()` and the trainer's tools) before deploying this version of the
+   function: without the last one it answers 503. The version before it works with that
+   migration applied and goes on refusing trainers. Deploy `delete-account` too: it now
+   refuses an AI app's token.
 2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
    authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
    that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
@@ -2575,7 +2620,9 @@ function checks (`auth.jwt() ->> 'client_id'`).
    address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →
    Advanced → Developer mode, then Create with the address and OAuth. Sign in as
    a customer account, allow, and say "log pull day: lat pulldown 3x10 at 50 kg".
-   A staff login should get "Use a personal account".
+   A gym's staff login should get "Use a personal account". As a personal trainer, ask
+   "who needs attention?" and "write Sara a 4-week strength programme", then check that the
+   draft waits in the app under More → Programmes.
 
 To run the connector against a local database without deploying, serve
 `handler.ts` from Node with a `verify` that checks a locally signed token and an

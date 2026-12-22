@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { corsHeaders } from "./http.ts";
+import { corsHeaders, isAiAppToken } from "./http.ts";
 
 // The browser sends the app's global Supabase headers with every function call
 // (supabase.functions.invoke merges them in). A header the function does not list
@@ -34,5 +34,20 @@ describe("corsHeaders", () => {
 
   it("gives nothing to an origin that is not on the list", () => {
     expect(corsHeaders("https://evil.example", ["https://app.example"])).toEqual({});
+  });
+});
+
+describe("isAiAppToken", () => {
+  const token = (claims: unknown) =>
+    `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`;
+
+  it("tells an AI app's token from the person's own", () => {
+    expect(isAiAppToken(token({ sub: "u", client_id: "app-1" }))).toBe(true);
+    expect(isAiAppToken(token({ sub: "u", email: "سارة@mail.dev" }))).toBe(false);
+    expect(isAiAppToken(token({ sub: "u", client_id: "" }))).toBe(false);
+  });
+
+  it("treats something that isn't a token as an app's", () => {
+    for (const bad of ["", "abc", "a.b.c"]) expect(isAiAppToken(bad)).toBe(true);
   });
 });

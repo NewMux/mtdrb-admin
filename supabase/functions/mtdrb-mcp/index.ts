@@ -22,7 +22,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { reportSoon, supabaseErrorSink, type ErrorSink } from "../_shared/report-error.ts";
-import { createMcpHandler, createRateLimiter, gulfToday } from "./handler.ts";
+import { createMcpHandler, createRateLimiter, gulfToday, type McpAccount } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -85,29 +85,34 @@ const handler = createMcpHandler({
   },
   rateLimit,
   account: async (token) => {
-    // Staff and platform owners are refused (handler.ts, STAFF_REFUSAL).
+    // my_ai_account() says who this is; it opens nothing (handler.ts, STAFF_REFUSAL).
     const me = asUser(token);
-    const [access, platform, tracking, switches] = await Promise.all([
-      me.rpc("my_staff_access"),
-      me.rpc("platform_admin_status"),
-      me.rpc("portal_tracking_status", { p_today: gulfToday() }),
+    const [who, switches] = await Promise.all([
+      me.rpc("my_ai_account"),
       me.rpc("app_switches"),
     ]);
-    if (access.error || platform.error || tracking.error || switches.error) {
-      reportSoon(
-        errorSink,
-        FUNCTION_NAME,
-        "could not check the account",
-        access.error ?? platform.error ?? tracking.error ?? switches.error,
-      );
+    const account = who.data as {
+      kind?: McpAccount["kind"];
+      active?: boolean;
+      allowed?: boolean;
+    } | null;
+    // A customer's app needs personal tracking (LOCKED_REFUSAL), a trainer's their plan.
+    const tracking =
+      account?.kind === "customer"
+        ? await me.rpc("portal_tracking_status", { p_today: gulfToday() })
+        : null;
+    const error = who.error ?? switches.error ?? tracking?.error;
+    if (error || !account?.kind) {
+      reportSoon(errorSink, FUNCTION_NAME, "could not check the account", error ?? new Error("no account"));
       throw new Error("Could not check the account");
     }
+    const trainer = account.kind === "trainer";
     return {
-      staff:
-        access.data !== null ||
-        (platform.data !== null && platform.data !== "not_admin"),
-      // Customers need personal tracking (handler.ts, LOCKED_REFUSAL).
-      locked: (tracking.data as { unlocked?: boolean } | null)?.unlocked !== true,
+      kind: account.kind,
+      locked: trainer
+        ? account.active !== true
+        : tracking !== null && (tracking.data as { unlocked?: boolean } | null)?.unlocked !== true,
+      reconnect: trainer && account.allowed !== true,
       // The owner's switch for every AI app (handler.ts, PAUSED_REFUSAL).
       paused: (switches.data as { ai_connector?: boolean } | null)?.ai_connector === false,
     };

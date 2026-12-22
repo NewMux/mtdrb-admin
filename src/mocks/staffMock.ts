@@ -9,6 +9,7 @@
  */
 
 import { readDemoKind } from "./demoKind";
+import { readDemoPlan } from "./demoPlan";
 import { isDemoNewGym } from "./demoSetup";
 import { demoMfaRequired } from "./mfaMock";
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
@@ -77,6 +78,17 @@ export function mockStaffRpc(name: string, args: Record<string, unknown> = {}): 
       return isDemoCustomer() || demoAccountWithoutBusiness()
         ? ok(null)
         : ok({ role: "admin", custom_role_id: null, custom_role_name: null, permissions: null, mfa_required: demoMfaRequired() });
+
+    // What the AI app approval page asks (/oauth/consent).
+    case "my_ai_account":
+      if (isDemoCustomer() || demoAccountWithoutBusiness()) return ok({ kind: "customer" });
+      return ok(
+        readDemoKind() === "trainer"
+          ? { kind: "trainer", business: "Demo Coach", active: readDemoPlan() !== "none", allowed: false }
+          : { kind: "staff" },
+      );
+    case "trainer_ai_allow":
+      return ok(null);
 
     case "tenant_staff":
       return ok(

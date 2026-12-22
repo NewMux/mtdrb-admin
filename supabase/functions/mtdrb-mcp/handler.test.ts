@@ -36,9 +36,10 @@ function makeDeps(over: Partial<McpDeps> = {}) {
       allowed: true,
       retryAfter: 0,
     })),
-    account: vi.fn(async (token: string) => ({
-      staff: token === "staff",
+    account: vi.fn<McpDeps["account"]>(async (token: string) => ({
+      kind: token === "staff" ? "staff" : "customer",
       locked: token === "free",
+      reconnect: false,
       paused: false,
     })),
     rpc,
@@ -156,7 +157,7 @@ describe("sign-in discovery", () => {
 
   it("does nothing while the owner has paused AI apps, and keeps the connection", async () => {
     const deps = makeDeps({
-      account: vi.fn(async () => ({ staff: false, locked: false, paused: true })),
+      account: vi.fn<McpDeps["account"]>(async () => ({ kind: "customer", locked: false, reconnect: false, paused: true })),
     });
     const res = await createMcpHandler(deps)(callTool("log_food", { name: "Eggs" }));
     // 503, not 401 or 403: the AI app must not think its sign-in has ended.

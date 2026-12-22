@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   openPage,
   useAppearance,
+  useDemoKind,
   useDemoPlan,
   type Lang,
   type Theme,
@@ -81,6 +82,31 @@ test("a gym staff login is refused and can only cancel", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
 });
 
+test("a personal trainer allows help with clients, and is told what stays hidden", async ({
+  page,
+}) => {
+  await useDemoKind(page, "trainer");
+  await openPage(page, PATH);
+  await expect(
+    page.getByText("ChatGPT is asking to help you with your clients in Demo Coach."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("It can't see surnames, contact details, photos"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page).toHaveURL(/demo=approved/);
+});
+
+test("a personal trainer without a plan subscribes first", async ({ page }) => {
+  await useDemoKind(page, "trainer");
+  await useDemoPlan(page, "none");
+  await openPage(page, PATH);
+  await expect(
+    page.getByRole("heading", { name: "Subscribe to MTDRB Go Pro first" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+});
+
 test("signed out: sign in on the page, staying on it", async ({ page }) => {
   await as(page, "signed-out");
   await openPage(page, PATH);
@@ -150,6 +176,16 @@ for (const { theme, lang } of COMBOS) {
     );
     await openPage(page, PATH);
     await expect(page.locator("#consent-email")).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+  });
+
+  test(`accessibility (${theme}, ${lang}): a trainer's approval`, async ({
+    page,
+  }) => {
+    await useAppearance(page, theme, lang);
+    await useDemoKind(page, "trainer");
+    await openPage(page, PATH);
+    await expect(page.getByRole("button", { name: lang === "ar" ? "السماح" : "Allow" })).toBeVisible();
     expect(await scan(page)).toEqual([]);
   });
 }

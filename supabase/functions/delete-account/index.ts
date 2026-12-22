@@ -20,6 +20,7 @@
 // console (_shared/report-error.ts): the message only, never the request.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAiAppToken } from "../_shared/http.ts";
 import { reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
 import { removeTenantFiles, type StorageApi } from "../_shared/tenant-storage.ts";
 import {
@@ -95,7 +96,8 @@ const deps: DeleteDeps = {
 
   async getCaller(token): Promise<Caller | null> {
     const { data: auth, error: authError } = await adminClient.auth.getUser(token);
-    if (authError || !auth?.user) return null;
+    // An AI app somebody connected holds a session of theirs, but never deletes an account.
+    if (authError || !auth?.user || isAiAppToken(token)) return null;
     const user = auth.user;
 
     const { data: usage, error: usageError } = await callerClient(token).rpc("get_location_usage");

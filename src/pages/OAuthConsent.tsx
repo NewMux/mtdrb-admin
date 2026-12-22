@@ -7,7 +7,7 @@ import { supabase } from "../supabaseClient";
 import { useRTL } from "../hooks/useRTL";
 import {
   consentFailure,
-  isPersonalAccount,
+  parseAiAccount,
   returnHost,
   safeRedirect,
 } from "../utils/oauthConsent";
@@ -18,9 +18,11 @@ import { needsCode } from "../utils/secondStep";
 // ===== AI APP APPROVAL (/oauth/consent) =====
 // Supabase Auth's OAuth 2.1 server sends people here when they add MTDRB Go as a
 // connector in ChatGPT, Claude or another AI app. They sign in (if needed), see
-// which app is asking and what it can do, and allow or cancel. The connector
-// itself (supabase/functions/mtdrb-mcp) only runs their own portal_* functions,
-// and staff logins are refused both here and there.
+// which app is asking and what it can do, and allow or cancel. A customer allows
+// their own log; a personal trainer allows help with their clients, which is
+// recorded (trainer_ai_allow) before the app gets anything. The connector
+// (supabase/functions/mtdrb-mcp) gives each only those tools, and a gym's staff
+// logins are refused both here and there.
 
 type Client = { name: string; uri: string; logo_uri: string };
 type State =
@@ -31,7 +33,15 @@ type State =
   | { kind: "staff"; email: string; client: Client | null }
   | { kind: "locked"; email: string; client: Client | null }
   | { kind: "paused"; email: string; client: Client | null }
-  | { kind: "consent"; email: string; client: Client; redirectUri: string }
+  | { kind: "noPlan"; email: string; client: Client | null }
+  | {
+      kind: "consent";
+      email: string;
+      client: Client & { id: string };
+      redirectUri: string;
+      /** The trainer's business, or null for a customer's own log. */
+      business: string | null;
+    }
   | { kind: "invalid" }
   | { kind: "leaving" }
   | { kind: "error" };
@@ -94,22 +104,28 @@ export default function OAuthConsent() {
       } else setState({ kind: "error" });
       return;
     }
-    const [access, platform] = await Promise.all([
-      supabase.rpc("my_staff_access"),
-      supabase.rpc("platform_admin_status"),
-    ]);
-    if (access.error || platform.error) {
+    const answer = await supabase.rpc("my_ai_account");
+    const account = answer.error ? null : parseAiAccount(answer.data);
+    if (!account) {
       setState({ kind: "error" });
       return;
     }
     const who = data.user?.email ?? session.session.user.email ?? "";
-    if (!isPersonalAccount(access.data, platform.data)) {
+    if (account.kind === "refused") {
       setState({ kind: "staff", email: who, client: data.client });
       return;
     }
     // The platform owner can pause AI apps; the connector refuses them then too.
     if ((await fetchAppSwitches())?.ai_connector === false) {
       setState({ kind: "paused", email: who, client: data.client });
+      return;
+    }
+    if (account.kind === "trainer") {
+      setState(
+        account.active
+          ? { kind: "consent", email: who, client: data.client, redirectUri: data.redirect_uri, business: account.business }
+          : { kind: "noPlan", email: who, client: data.client },
+      );
       return;
     }
     // AI apps log into the personal tracker, which is MTDRB Go's yearly tracker subscription.
@@ -131,6 +147,7 @@ export default function OAuthConsent() {
       email: who,
       client: data.client,
       redirectUri: data.redirect_uri,
+      business: null,
     });
   }, [authorizationId, failed]);
 
@@ -194,6 +211,17 @@ export default function OAuthConsent() {
   const decide = async (allow: boolean) => {
     if (!authorizationId) return;
     setBusy(true);
+    // First, so the app never holds a sign-in the trainer's approval isn't recorded for.
+    if (allow && state.kind === "consent" && state.business !== null) {
+      const recorded = await supabase.rpc("trainer_ai_allow", {
+        p_client_id: state.client.id,
+      });
+      if (recorded.error) {
+        setBusy(false);
+        setState({ kind: "error" });
+        return;
+      }
+    }
     const { data, error } = allow
       ? await oauthConsentApi().approveAuthorization(authorizationId, {
           skipBrowserRedirect: true,
@@ -381,26 +409,18 @@ export default function OAuthConsent() {
             </div>
           )}
 
-          {(state.kind === "staff" || state.kind === "locked" || state.kind === "paused") && (
+          {(state.kind === "staff" ||
+            state.kind === "locked" ||
+            state.kind === "noPlan" ||
+            state.kind === "paused") && (
             <>
               <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
-                {state.kind === "staff"
-                  ? t("oauthConsent.staffTitle")
-                  : state.kind === "paused"
-                    ? t("oauthConsent.pausedTitle")
-                    : t("oauthConsent.lockedTitle")}
+                {t(`oauthConsent.${state.kind}Title`)}
               </h1>
               <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
-                {t(
-                  state.kind === "staff"
-                    ? "oauthConsent.staffBody"
-                    : state.kind === "paused"
-                      ? "oauthConsent.pausedBody"
-                      : "oauthConsent.lockedBody",
-                  {
-                    client: clientName(state.client),
-                  },
-                )}
+                {t(`oauthConsent.${state.kind}Body`, {
+                  client: clientName(state.client),
+                })}
               </p>
               {signedInLine(state.email)}
               <button
@@ -420,11 +440,21 @@ export default function OAuthConsent() {
                 {t("oauthConsent.title", { client: clientName(state.client) })}
               </h1>
               <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
-                {t("oauthConsent.asking", { client: clientName(state.client) })}
+                {state.business === null
+                  ? t("oauthConsent.asking", {
+                      client: clientName(state.client),
+                    })
+                  : t("oauthConsent.askingTrainer", {
+                      client: clientName(state.client),
+                      business: state.business,
+                    })}
               </p>
               {signedInLine(state.email)}
               <ul className="mb-4 space-y-3">
-                {(["canLog", "canRead", "canDelete"] as const).map((key) => (
+                {(state.business === null
+                  ? (["canLog", "canRead", "canDelete"] as const)
+                  : (["canReadClients", "canDraft", "canLogClient"] as const)
+                ).map((key) => (
                   <li
                     key={key}
                     className="flex items-start gap-3 text-gray-800 dark:text-gray-200"
@@ -441,7 +471,13 @@ export default function OAuthConsent() {
                     className="mt-1 h-4 w-4 flex-none text-gray-500 dark:text-gray-400"
                     aria-hidden
                   />
-                  <span>{t("oauthConsent.cannot")}</span>
+                  <span>
+                    {t(
+                      state.business === null
+                        ? "oauthConsent.cannot"
+                        : "oauthConsent.cannotTrainer",
+                    )}
+                  </span>
                 </li>
               </ul>
               <div className="mb-6 flex items-start gap-3 rounded-xl bg-blue-50 p-4 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300">
@@ -450,10 +486,20 @@ export default function OAuthConsent() {
                   aria-hidden
                 />
                 <div className="space-y-2">
+                  {state.business !== null && (
+                    <p>
+                      {t("oauthConsent.clientsPrivacy", {
+                        client: clientName(state.client),
+                      })}
+                    </p>
+                  )}
                   <p>
-                    {t("oauthConsent.privacy", {
-                      client: clientName(state.client),
-                    })}
+                    {t(
+                      state.business === null
+                        ? "oauthConsent.privacy"
+                        : "oauthConsent.privacyTrainer",
+                      { client: clientName(state.client) },
+                    )}
                   </p>
                   {returnHost(state.redirectUri) && (
                     <p>
