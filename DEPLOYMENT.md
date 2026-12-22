@@ -1812,7 +1812,8 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     `waitlist_open`, show **Join waitlist** instead of a greyed-out Book: it calls
     `portal_waitlist_join(p_member_id, p_class_id)`, which answers `{position}`. With
     `waitlist_position` set, show the place and **Leave** (`portal_waitlist_leave`, same
-    arguments).
+    arguments). If the class also has `spots_left` (a place that came free too late to move
+    anyone up), show **Book** beside it: booking takes them off the waitlist.
   - `portal_classes` also returns `opens_at`, `closes_at`, `cancel_free_until` and
     `waitlist_count`: say when booking opens or that it has closed.
   - `portal_overview` has a top-level `waitlists` list. Each upcoming booking has

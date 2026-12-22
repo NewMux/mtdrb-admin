@@ -308,6 +308,43 @@ SELECT test.become('00000000-0000-0000-0000-0000000000b1');
 SELECT test.expect_err($q$SELECT public.member_unfreeze('11111111-0000-0000-0000-000000000001')$q$, 'P0002', 'Member not found', 'another gym cannot reach the member');
 SELECT test.expect_err($q$SELECT public.member_history('11111111-0000-0000-0000-000000000001')$q$, 'P0002', 'Member not found', 'or the history');
 RESET ROLE;
+
+-- ==========================================================================
+-- 7. The business's own calendar
+-- ==========================================================================
+-- Kiritimati (UTC+14) and Pago Pago (UTC-11) are never on the same day, so whatever the
+-- time this runs at, at least one of them is not on the server's date.
+CREATE FUNCTION test.zone_freeze(p_zone text) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+  v_today date := (now() AT TIME ZONE p_zone)::date;
+  v_member uuid := '33333333-0000-0000-0000-000000000001';
+BEGIN
+  RESET ROLE;
+  UPDATE public.gym_settings SET metadata = metadata || jsonb_build_object('general', jsonb_build_object('timezone', p_zone))
+  WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+  DELETE FROM public.members WHERE id = v_member;
+  INSERT INTO public.members (id, tenant_id, first_name, last_name, email, membership_type, join_date, status, membership_status, expiry_date)
+  VALUES (v_member, 'aaaaaaaa-0000-0000-0000-000000000001', 'Z', 'One', 'z1@a.dev', 'Gold', v_today - 9, 'active', 'active', v_today + 5);
+  PERFORM test.become('00000000-0000-0000-0000-0000000000a2');
+  PERFORM test.expect_err(format('SELECT public.member_freeze(%L, %L, %L, %L)', v_member, v_today - 1, v_today, 'travel'), '22023', 'between today', 'yesterday is the gym''s yesterday: ' || p_zone);
+  PERFORM test.ok(public.member_freeze(v_member, v_today, v_today, 'travel') #> '{freeze,active}' = 'true', 'a freeze from the gym''s today runs at once: ' || p_zone);
+  RESET ROLE;
+  PERFORM test.ok(test.job() = 0, 'and is not over before the gym''s day is: ' || p_zone);
+  UPDATE public.members SET freeze_from = v_today - 1, freeze_until = v_today - 1 WHERE id = v_member;
+  PERFORM test.ok(test.job() = 1, 'the job ends it on the gym''s next day: ' || p_zone);
+  UPDATE public.members SET cancel_at = v_today, expiry_date = v_today WHERE id = v_member;
+  PERFORM test.ok(test.job() = 0, 'the last paid day is the gym''s own, to its end: ' || p_zone);
+  UPDATE public.members SET cancel_at = v_today - 1, expiry_date = v_today - 1 WHERE id = v_member;
+  PERFORM test.ok(test.job() = 1, 'and the membership ends the day after: ' || p_zone);
+END;
+$$;
+SELECT test.zone_freeze('Pacific/Kiritimati');
+SELECT test.zone_freeze('Pacific/Pago_Pago');
+UPDATE public.gym_settings SET metadata = metadata || '{"general": {"timezone": "UTC"}}' WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+-- ==========================================================================
+-- 8. A gym without a plan
+-- ==========================================================================
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 UPDATE public.platform_subscriptions SET status = 'cancelled' WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 SELECT set_config('request.jwt.claims', '', true);

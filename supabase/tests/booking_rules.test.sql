@@ -271,6 +271,9 @@ SELECT test.rules('{"promote_hours": 72}');
 UPDATE public.classes SET start_time = current_date + 2 + interval '1 hour', end_time = current_date + 2 + interval '2 hours' WHERE id = test.c(3);
 UPDATE public.class_bookings SET status = 'cancelled' WHERE class_id = test.c(3) AND member_id = test.m(2);
 SELECT test.ok(test.waiting(3) = '1', 'too close to the start, the place stays free');
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT test.ok(test.book(1, 3) = 'none' AND test.waiting(3) = '', 'whoever is waiting can book it themselves, and is off the list');
+RESET ROLE;
 
 -- ==========================================================================
 -- 4. Late cancellations and strikes
@@ -306,6 +309,21 @@ SELECT test.ok((SELECT s.strikes = 0 AND s.blocked_until IS NULL FROM public.mem
 SELECT test.ok((SELECT s.strikes = 1 AND s.blocked_until > now() + interval '1 day' FROM public.member_booking_strikes(test.m(1), public.booking_rules_of('{"strike_limit": 1, "block_days": 7}')) AS s), 'a limit of one pauses from the class that was missed');
 SELECT test.ok((SELECT s.strikes = 1 AND s.blocked_until IS NULL FROM public.member_booking_strikes(test.m(1), public.booking_rules_of('{"strike_limit": 1, "block_days": 1}')) AS s), 'and the pause ends');
 SELECT test.ok((SELECT s.strikes = 0 AND s.blocked_until IS NULL FROM public.member_booking_strikes(test.m(1), public.booking_rules_of('{}')) AS s), 'with no limit there are no strikes');
+
+-- ==========================================================================
+-- The day is the business's own
+-- ==========================================================================
+-- 21:30 UTC is 00:30 the next day in Riyadh, so a class then belongs to that next day:
+-- booking opens at the Riyadh midnight, and it counts against that day's limit.
+UPDATE public.gym_settings SET metadata = metadata || '{"general": {"timezone": "Asia/Riyadh"}}' WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+INSERT INTO public.classes (id, tenant_id, name, trainer_id, start_time, end_time, capacity, status) VALUES
+  (test.c(9), 'aaaaaaaa-0000-0000-0000-000000000001', 'Late', 'd0000000-0000-0000-0000-000000000001', (current_date + 12 + time '21:30') AT TIME ZONE 'UTC', (current_date + 12 + time '22:30') AT TIME ZONE 'UTC', 5, 'scheduled');
+SELECT test.ok((SELECT public.class_booking_opens_at(c, '{"open_days": 2}') = (current_date + 11)::timestamp AT TIME ZONE 'Asia/Riyadh' FROM public.classes AS c WHERE c.id = test.c(9)), 'booking opens at the gym''s own midnight');
+INSERT INTO public.class_bookings (tenant_id, class_id, member_id) VALUES ('aaaaaaaa-0000-0000-0000-000000000001', test.c(9), test.m(4));
+UPDATE public.classes SET start_time = (current_date + 13 + time '15:00') AT TIME ZONE 'UTC', end_time = (current_date + 13 + time '16:00') AT TIME ZONE 'UTC' WHERE id = test.c(8);
+SELECT test.ok((SELECT public.member_places_that_day(test.m(4), c) = 1 FROM public.classes AS c WHERE c.id = test.c(8)), 'and a class after its midnight counts for the new day');
+UPDATE public.classes SET start_time = (current_date + 12 + time '15:00') AT TIME ZONE 'UTC', end_time = (current_date + 12 + time '16:00') AT TIME ZONE 'UTC' WHERE id = test.c(8);
+SELECT test.ok((SELECT public.member_places_that_day(test.m(4), c) = 0 FROM public.classes AS c WHERE c.id = test.c(8)), 'not for the day before');
 
 -- ==========================================================================
 -- 5. Who may

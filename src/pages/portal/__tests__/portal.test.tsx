@@ -11,7 +11,7 @@ import { mockPortalRpc, resetDemoPortal } from "../../../mocks/portalMock";
 // The screens run on the demo's stand-in for the portal functions, which follows the
 // database's rules (portalMock.test.ts), so these cover the whole path of an answer.
 const auth = vi.hoisted(() => ({ user: { id: "u1", email: "rana@example.com" } as { id: string; email: string } | null, isLoading: false, signOut: vi.fn() }));
-const answers = vi.hoisted(() => ({ access: null as unknown, platform: null as unknown, fail: false }));
+const answers = vi.hoisted(() => ({ access: null as unknown, platform: null as unknown, fail: false, freed: false }));
 const calls: Array<{ name: string; args?: Record<string, unknown> }> = [];
 
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
@@ -28,7 +28,12 @@ vi.mock("../../../supabaseClient", () => ({
       if (answers.fail) return { data: null, error: { message: "offline" } };
       if (name === "my_staff_access") return { data: answers.access, error: null };
       if (name === "platform_admin_status") return { data: answers.platform, error: null };
-      return mockPortalRpc(name, args);
+      const answer = await mockPortalRpc(name, args);
+      if (answers.freed && name === "portal_classes") {
+        // A place came free too close to the start for anyone to be moved up to it.
+        for (const c of answer?.data as Array<Record<string, unknown>>) if (c.spots_left === 0) c.spots_left = 1;
+      }
+      return answer;
     },
   },
 }));
@@ -71,7 +76,7 @@ beforeEach(async () => {
   resetDemoPortal();
   calls.length = 0;
   auth.user = { id: "u1", email: "rana@example.com" };
-  Object.assign(answers, { access: null, platform: null, fail: false });
+  Object.assign(answers, { access: null, platform: null, fail: false, freed: false });
   await i18nReady;
   await i18n.changeLanguage("en");
 });
@@ -286,6 +291,18 @@ describe("goal and memberships", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("You're on the waitlist for Strength circuit, place 3."));
     fireEvent.click((await screen.findAllByRole("button", { name: "Leave waitlist: Strength circuit" }))[0]);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Leave waitlist: Strength circuit" })).not.toBeInTheDocument());
+  });
+
+  it("lets someone waiting book a place nobody was moved up to", async () => {
+    open("/me/memberships", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Browse classes" }));
+    const join = await screen.findByRole("button", { name: "Join waitlist: Strength circuit" });
+    answers.freed = true; // seen when the list is read again, after joining
+    fireEvent.click(join);
+    const book = await screen.findByRole("button", { name: "Book Strength circuit" });
+    expect(screen.getAllByRole("button", { name: "Leave waitlist: Strength circuit" }).length).toBeGreaterThan(0);
+    fireEvent.click(book);
+    await waitFor(() => expect(calls.some((c) => c.name === "portal_book_class")).toBe(true));
   });
 
   it("asks first when it is too late to cancel for free", async () => {

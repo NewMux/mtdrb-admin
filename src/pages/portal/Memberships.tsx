@@ -342,6 +342,14 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
               {list.map((c) => {
                 const full = c.spotsLeft !== null && c.spotsLeft <= 0;
                 const timing = bookingTiming(c);
+                const book = (
+                  <button
+                    type="button" className={primaryButton} disabled={busy || full || stopped !== null} aria-label={t("portal.classes.bookNamed", { name: c.name })}
+                    onClick={() => void act(() => bookClass(m.memberId, c.id), t("toasts.portalBooked", { name: c.name }))}
+                  >
+                    {t("portal.classes.book")}
+                  </button>
+                );
                 return (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                     <div className="min-w-0 text-sm">
@@ -358,12 +366,16 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
                     {c.bookingId ? (
                       <CancelBooking bookingId={c.bookingId} name={c.name} freeUntil={c.cancelFreeUntil} className={secondaryButton} busy={busy} run={act} />
                     ) : c.waitlistPosition !== null ? (
-                      <button
-                        type="button" className={secondaryButton} disabled={busy} aria-label={t("portal.waitlist.leaveNamed", { name: c.name })}
-                        onClick={() => void act(() => leaveWaitlist(m.memberId, c.id), t("toasts.portalWaitlistLeft"))}
-                      >
-                        {t("portal.waitlist.leave")}
-                      </button>
+                      <div className="flex flex-wrap gap-3">
+                        {/* A place nobody was moved up to (it came free late, or they couldn't take it then) is theirs to book. */}
+                        {!full && !timing && book}
+                        <button
+                          type="button" className={secondaryButton} disabled={busy} aria-label={t("portal.waitlist.leaveNamed", { name: c.name })}
+                          onClick={() => void act(() => leaveWaitlist(m.memberId, c.id), t("toasts.portalWaitlistLeft"))}
+                        >
+                          {t("portal.waitlist.leave")}
+                        </button>
+                      </div>
                     ) : timing ? null : full && c.waitlistOpen ? (
                       <button
                         type="button" className={secondaryButton} disabled={busy || stopped !== null} aria-label={t("portal.waitlist.joinNamed", { name: c.name })}
@@ -371,14 +383,7 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
                       >
                         {t("portal.waitlist.join")}
                       </button>
-                    ) : (
-                      <button
-                        type="button" className={primaryButton} disabled={busy || full || stopped !== null} aria-label={t("portal.classes.bookNamed", { name: c.name })}
-                        onClick={() => void act(() => bookClass(m.memberId, c.id), t("toasts.portalBooked", { name: c.name }))}
-                      >
-                        {t("portal.classes.book")}
-                      </button>
-                    )}
+                    ) : book}
                   </li>
                 );
               })}
