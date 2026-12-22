@@ -1021,6 +1021,77 @@ and in Supabase Auth: add `<app>/reset-password` to **Redirect URLs** (the
 platform invitations already need it) and edit the **Invite user** email template
 so it reads sensibly for a gym staff member.
 
+## Class roster
+
+Classes → **Roster** (also a click on a class in the calendar) is the front desk's list for
+one class: who is booked, who is here, who did not come, and who is waiting. Anyone whose
+role has `classes.manage` or `members.manage` can work it, and it shows names, phone, plan
+and whether the membership is current, never invoices.
+
+It reads and writes only through functions (`20270102090000_class_roster.sql`), each of
+which answers with the new roster:
+
+| Function | Does |
+|----------|------|
+| `class_roster` | The class, its bookings and its waitlist |
+| `class_staff_book` | Books a member, or books and checks in at once |
+| `class_booking_set_status` | Check in, no-show, cancel, or undo any of them |
+| `class_waitlist_add` / `class_waitlist_remove` | The waitlist |
+| `class_waitlist_promote` | Gives a place to the next person, or to a chosen one |
+
+The rules:
+
+- **A place** is taken by `booked`, `checked_in` and `completed`. A trigger keeps
+  `classes.current_bookings` equal to that count, whoever changes a booking.
+- **A place that comes free before the class starts goes to the first person waiting whose
+  membership is current**, in the same trigger, so a customer cancelling in the app fills it
+  too. Promotion removes the waitlist row. Someone whose membership has ended is passed over
+  and keeps their turn; staff can still give them a place by hand.
+- **Staff may book a member whose membership has ended.** The screen warns; the desk decides.
+  Customers in the app may not.
+- **Check-in opens 12 hours before the class**; no-show opens when it starts. Neither closes,
+  so yesterday's roster can be corrected.
+- **Checking in also records a visit** in `attendance_events` (external id
+  `class-booking-<booking id>`), unless the member already has one that day. Undoing the
+  check-in removes that visit and no other. After the class has ended the visit is recorded
+  at the class's start and as `access`, so nobody appears to be in the gym now.
+
+## Member activity and who needs attention
+
+`20270103090000_member_activity.sql` works out who comes and who has gone quiet. The
+dashboard's **Needs attention** card (every plan), the activity lists in the Members filter,
+the tags on each member and the figures on Members → Analytics all come from the same
+function, so a count always opens a list of that many people. All of it needs
+`members.manage`; overdue invoices also need `billing.view` or `billing.manage`, and are left
+out, not shown as zero, for anyone else.
+
+**A visit** is one day, in the gym's time zone, on which the member had an accepted check-in,
+was checked in to a class, or had a session logged by a coach. What customers log for
+themselves in MTDRB Go, and their own daily check-in there, are private and never counted.
+
+A member whose membership is current **needs attention** for any of these reasons:
+
+| Reason | When |
+|--------|------|
+| No visit | 14 days or more since the last visit (or since joining) |
+| Coming much less | 4 or more visits in the 30 days before, and at most half as many in the last 30 |
+| New, hardly coming | Joined 14 to 30 days ago with fewer than 2 visits |
+| Membership ending | Ends within 7 days |
+| Overdue invoice | An unpaid invoice past its due date |
+
+"Regulars" came on 8 or more days in the last 30. **A business with no visit recorded in the
+last 14 days flags nobody for absence**: it does not check people in, so nothing is known.
+The lists are in the address (`/dashboard/members?segment=no_visit&days=30`), so they can be
+bookmarked.
+
+When changing this: staff change bookings and waitlists only through the `class_*` functions,
+the places and the promotion stay in the trigger, and last visit, visits and at-risk come only
+from `member_activity_facts()`, never worked out again in the browser. The demo's copies of the
+rules are `src/mocks/classRosterMock.ts` and `src/mocks/memberActivityMock.ts`.
+
+The dashboard's live strip counts a member as in the gym from a check-in until a check-out
+the same day, and a class as running by the clock.
+
 ## Go-live runbook (sandbox first, then live)
 
 Prices decided: **USD 49 (Starter) / 89 (Pro) a month; extra location 25 / 40**,

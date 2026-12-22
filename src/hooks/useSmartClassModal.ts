@@ -173,13 +173,14 @@ export const useSmartClassModal = ({
         .from("class_bookings")
         .select("*", { count: "exact", head: true })
         .eq("class_id", classId)
-        .eq("status", "booked");
+        .in("status", ["booked", "checked_in", "completed"]);
 
       // Get waitlist count
       const { count: waitlistCount } = await supabase
         .from("class_waitlist")
         .select("*", { count: "exact", head: true })
-        .eq("class_id", classId);
+        .eq("class_id", classId)
+        .in("status", ["waiting", "notified"]);
 
       // Transform to match expected SmartClass interface
       const transformedClass: SmartClass = {

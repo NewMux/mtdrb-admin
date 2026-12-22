@@ -279,6 +279,26 @@ SELECT test.expect_err($q$SELECT public.join_request_accept('00000000-0000-0000-
 SELECT test.ok((public.member_fitness('11111111-0000-0000-0000-000000000001', current_date, current_date) ->> 'linked') = 'false', 'front desk (members.manage): can read a member''s training log');
 SELECT test.ok(public.member_workout_save('11111111-0000-0000-0000-000000000001', NULL, current_date, 'Intro', '[{"exercise": "Row", "reps": 10}]'::jsonb) IS NOT NULL, 'front desk: can log a session');
 
+-- The class roster (classes.manage or members.manage) and member activity (members.manage).
+SELECT test.ok(jsonb_array_length(public.class_roster('c0000000-0000-0000-0000-000000000001') -> 'bookings') = 1, 'front desk: can read a class roster');
+SELECT test.ok(public.class_booking_set_status((SELECT id FROM public.class_bookings LIMIT 1), 'checked_in') #>> '{bookings,0,status}' = 'checked_in', 'front desk: can check someone in');
+SELECT test.ok(public.member_attention() -> 'overdue' = 'null'::jsonb, 'front desk: sees who needs attention, without the money');
+SELECT test.ok((SELECT count(*) FROM public.members_in_segment('lapsed')) = 0, 'front desk: can open a member list');
+SELECT test.become('00000000-0000-0000-0000-0000000000a5');
+SELECT test.ok(jsonb_array_length(public.class_roster('c0000000-0000-0000-0000-000000000001') -> 'bookings') = 1, 'coach (classes.manage): can read a class roster');
+SELECT test.expect_err($q$SELECT public.member_attention()$q$, '42501', 'manage members', 'coach: cannot read who needs attention');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.class_roster('c0000000-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot read a class roster');
+SELECT test.expect_err($q$SELECT public.class_staff_book('c0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot book a member');
+SELECT test.expect_err($q$SELECT public.class_booking_set_status('00000000-0000-0000-0000-00000000dead', 'cancelled')$q$, '42501', 'manage classes or members', 'accountant: cannot change a booking');
+SELECT test.expect_err($q$SELECT public.class_waitlist_add('c0000000-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot add to a waitlist');
+SELECT test.expect_err($q$SELECT public.class_waitlist_remove('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage classes or members', 'accountant: cannot take someone off a waitlist');
+SELECT test.expect_err($q$SELECT public.class_waitlist_promote('c0000000-0000-0000-0000-000000000001')$q$, '42501', 'manage classes or members', 'accountant: cannot give a waiting member a place');
+SELECT test.expect_err($q$SELECT public.member_activity(ARRAY['11111111-0000-0000-0000-000000000001']::uuid[])$q$, '42501', 'manage members', 'accountant: cannot read member visits');
+SELECT test.expect_err($q$SELECT * FROM public.members_in_segment('at_risk')$q$, '42501', 'manage members', 'accountant: cannot list members at risk');
+SELECT test.expect_err($q$SELECT public.member_attention()$q$, '42501', 'manage members', 'accountant: cannot read who needs attention');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+
 -- Member goals and measurements (20270101090000_member_goals.sql) follow members.manage too.
 SELECT test.ok(public.member_goal_save('11111111-0000-0000-0000-000000000001', 'get_stronger', NULL, NULL, 3) ->> 'goal_type' = 'get_stronger', 'front desk: can set a member''s goal');
 SELECT test.ok(public.member_measurement_save('11111111-0000-0000-0000-000000000001', current_date, 80) ->> 'weight_kg' = '80.00', 'front desk: can record a measurement');

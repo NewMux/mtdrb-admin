@@ -296,7 +296,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                     onClick={() => removeFile(index)}
                     className="text-red-500 hover:text-red-700"
                   >
-                    {t("classes.drawer.remove")}
+                    {t("members.remove")}
                   </button>
                 </div>
               ))}

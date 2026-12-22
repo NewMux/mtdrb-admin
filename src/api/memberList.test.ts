@@ -16,7 +16,18 @@ function builder(): Record<string, unknown> {
   b.then = (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve);
   return b;
 }
-vi.mock("../supabaseClient", () => ({ supabase: { from: () => builder() } }));
+vi.mock("../supabaseClient", () => ({
+  supabase: {
+    from: (table: string) => {
+      calls.push(["from", table]);
+      return builder();
+    },
+    rpc: (...args: unknown[]) => {
+      calls.push(["rpc", ...args]);
+      return builder();
+    },
+  },
+}));
 
 import {
   MemberListError,
@@ -111,6 +122,29 @@ describe("fetchMemberPage", () => {
     expect(args("select")).toEqual([["*, member_goals!inner(goal_type, status)", { count: "exact" }]]);
     expect(args("eq")).toContainEqual(["member_goals.goal_type", "lose_weight"]);
     expect(page.rows[0].fitnessGoal).toBe("lose_weight");
+  });
+
+  it("reads an activity list through the database's own list, with everything else on top", async () => {
+    result = { data: [row()], error: null, count: 31 };
+    const page = await fetchMemberPage({ tenantId: "t1", page: 2, pageSize: 10, search: "sara", filter: "all", newSince, segment: "no_visit", days: 30 });
+    expect(args("rpc")).toEqual([["members_in_segment", { p_segment: "no_visit", p_days: 30 }, { count: "exact" }]]);
+    expect(args("from")).toEqual([]);
+    expect(args("eq")).toContainEqual(["tenant_id", "t1"]);
+    expect(args("or")).toHaveLength(1);
+    expect(args("range")).toEqual([[10, 19]]);
+    expect(page.total).toBe(31);
+  });
+
+  it("asks for a list's usual number of days when none is given, and none where it has no days", async () => {
+    await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "all", newSince, segment: "expiring" });
+    await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "all", newSince, segment: "lapsed", days: 9 });
+    expect(args("rpc").map((a) => a[1])).toEqual([{ p_segment: "expiring", p_days: 30 }, { p_segment: "lapsed", p_days: null }]);
+  });
+
+  it("filters by plan and by trainer", async () => {
+    await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "all", newSince, planId: "p1", trainerId: "c1" });
+    expect(args("eq")).toContainEqual(["plan_id", "p1"]);
+    expect(args("eq")).toContainEqual(["trainer_id", "c1"]);
   });
 
   it("clamps silly page sizes and pages", async () => {

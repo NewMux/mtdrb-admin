@@ -18,12 +18,7 @@ export type MemberRow = Database["public"]["Tables"]["members"]["Row"] & {
 export interface MemberRowMetadata {
   gender?: string;
   age?: number;
-  last_check_in?: string;
-  check_in_count?: number;
   membership_price?: number | string;
-  forms_submitted?: string[];
-  is_trial?: boolean;
-  attendance?: string[];
   tags?: string[];
   membership_type?: string;
 }
@@ -38,14 +33,8 @@ export type TableMember = Member & {
   joinDate: string;
   /** "" = no expiry date recorded. */
   planEnd: string;
-  /** "" = no check-in recorded. */
-  lastCheckIn: string;
-  checkInCount: number;
   status: "active" | "inactive" | "suspended" | "expired" | "trial";
   membershipPrice?: number;
-  formsSubmitted: string[];
-  isTrial: boolean;
-  attendance: string[];
   tags: string[];
   assignedTrainerId?: string;
   /** The active goal's type (member_goals), e.g. "lose_weight". */
@@ -65,7 +54,9 @@ export function toTableMember(m: MemberRow): TableMember {
           ? "suspended"
           : rawStatus === "trial"
             ? "trial"
-            : "expired";
+            : rawStatus === "expired"
+              ? "expired"
+              : "inactive";
   return {
     id: m.id,
     name: `${m.first_name || ""} ${m.last_name || ""}`.trim() || m.email,
@@ -80,17 +71,32 @@ export function toTableMember(m: MemberRow): TableMember {
       (m.created_at ? toLocalDateString(new Date(m.created_at)) : "") ||
       toLocalDateString(new Date()),
     planEnd: m.expiry_date || "", // "" = no expiry date recorded
-    lastCheckIn: metadata.last_check_in || "", // "" = no check-in recorded
-    checkInCount: metadata.check_in_count || 0,
     status,
     membershipPrice: parseFloat(String(metadata.membership_price ?? "")) || undefined,
-    formsSubmitted: metadata.forms_submitted || [],
-    isTrial: metadata.is_trial || false,
-    attendance: metadata.attendance || [],
     tags: metadata.tags || [],
     assignedTrainerId: m.trainer_id || undefined,
     fitnessGoal: activeGoalType(m),
     membership_type: m.membership_type || metadata.membership_type,
     membership_status: m.membership_status as Member["membership_status"],
   };
+}
+
+/** Whole days from one calendar day to another (YYYY-MM-DD); null when the date is missing or unreadable. */
+export function daysUntil(day: string | null | undefined, today: string): number | null {
+  const ms = Date.parse(`${(day ?? "").slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`);
+  return Number.isFinite(ms) ? Math.round(ms / 86_400_000) : null;
+}
+
+export type MemberStanding = "active" | "trial" | "inactive" | "suspended" | "expired";
+
+/** The membership as it stands on the gym's calendar day: a plan is good through its last day. */
+export function memberStanding(
+  m: { status: string; membership_status?: string | null; planEnd?: string | null },
+  today: string,
+): MemberStanding {
+  if (m.status === "suspended" || m.membership_status === "suspended") return "suspended";
+  const left = daysUntil(m.planEnd, today);
+  if (m.status === "expired" || m.membership_status === "expired" || (left !== null && left < 0)) return "expired";
+  if (m.status === "inactive" || m.membership_status === "inactive" || m.membership_status === "cancelled") return "inactive";
+  return m.status === "trial" || m.membership_status === "trial" ? "trial" : "active";
 }

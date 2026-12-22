@@ -131,6 +131,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 100 1001",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-180),
     expiry_date: dateOnly(185),
@@ -149,6 +150,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 200 2002",
     status: "active",
     membership_type: "vip",
+    plan_id: "90000000-0000-0000-0000-000000000003",
     membership_status: "active",
     join_date: dateOnly(-150),
     expiry_date: dateOnly(215),
@@ -167,6 +169,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 300 3003",
     status: "active",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "active",
     join_date: dateOnly(-30),
     expiry_date: dateOnly(335),
@@ -185,6 +188,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 400 4004",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-60),
     expiry_date: dateOnly(305),
@@ -205,6 +209,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 500 5005",
     status: "inactive",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "expired",
     join_date: dateOnly(-400),
     expiry_date: dateOnly(-10),
@@ -223,6 +228,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 600 6006",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "trial",
     join_date: dateOnly(-7),
     expiry_date: dateOnly(23),
@@ -241,6 +247,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 700 7007",
     status: "active",
     membership_type: "vip",
+    plan_id: "90000000-0000-0000-0000-000000000003",
     membership_status: "active",
     join_date: dateOnly(-90),
     expiry_date: dateOnly(275),
@@ -259,6 +266,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 800 8008",
     status: "suspended",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "suspended",
     join_date: dateOnly(-200),
     expiry_date: dateOnly(165),
@@ -277,6 +285,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 900 9009",
     status: "active",
     membership_type: "premium",
+    plan_id: "90000000-0000-0000-0000-000000000002",
     membership_status: "active",
     join_date: dateOnly(-14),
     expiry_date: dateOnly(351),
@@ -295,6 +304,7 @@ export const DEMO_MEMBERS = [
     phone: "+966 55 010 1010",
     status: "active",
     membership_type: "basic",
+    plan_id: "90000000-0000-0000-0000-000000000001",
     membership_status: "active",
     join_date: dateOnly(-3),
     expiry_date: dateOnly(362),
@@ -315,7 +325,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 7, 0),
     end_time: d(0, 8, 0),
     capacity: 20,
-    current_bookings: 16,
+    current_bookings: 6,
     status: "scheduled",
     room: "Studio A",
     location: "Studio A",
@@ -333,7 +343,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 8, 30),
     end_time: d(0, 9, 30),
     capacity: 15,
-    current_bookings: 12,
+    current_bookings: 4,
     status: "scheduled",
     room: "Studio B",
     location: "Studio B",
@@ -351,7 +361,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 10, 0),
     end_time: d(0, 11, 0),
     capacity: 18,
-    current_bookings: 18,
+    current_bookings: 4,
     status: "in_progress",
     room: "Main Floor",
     location: "Main Floor",
@@ -369,7 +379,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 17, 0),
     end_time: d(0, 18, 0),
     capacity: 25,
-    current_bookings: 20,
+    current_bookings: 4,
     status: "scheduled",
     room: "Spin Room",
     location: "Spin Room",
@@ -405,7 +415,7 @@ export const DEMO_CLASSES = [
     start_time: d(0, 19, 0),
     end_time: d(0, 20, 0),
     capacity: 12,
-    current_bookings: 8,
+    current_bookings: 3,
     status: "scheduled",
     room: "Studio B",
     location: "Studio B",
@@ -422,8 +432,8 @@ export const DEMO_CLASSES = [
     trainers: DEMO_TRAINERS[2],
     start_time: d(1, 18, 0),
     end_time: d(1, 19, 0),
-    capacity: 16,
-    current_bookings: 10,
+    capacity: 6,
+    current_bookings: 6,
     status: "scheduled",
     room: "Boxing Ring",
     location: "Boxing Ring",
@@ -441,7 +451,7 @@ export const DEMO_CLASSES = [
     start_time: d(-1, 9, 0),
     end_time: d(-1, 10, 30),
     capacity: 30,
-    current_bookings: 28,
+    current_bookings: 5,
     status: "completed",
     room: "Main Floor",
     location: "Main Floor",
@@ -678,23 +688,53 @@ export const DEMO_EXPENSES = [
   },
 ];
 
+// Who is in each class (positions in DEMO_MEMBERS). classes.current_bookings above is the
+// length of its line here, as the database keeps it.
+const DEMO_ROSTERS = [
+  [0, 1, 2, 3, 5, 9],
+  [0, 2, 5, 8],
+  [0, 1, 3, 5],
+  [0, 1, 2, 5],
+  [3],
+  [0, 2, 5],
+  // Full, with a waitlist (DEMO_WAITLIST).
+  [0, 1, 2, 3, 5, 9],
+  [0, 1, 2, 3, 5],
+];
+
 // PURE lets a production build drop these calls (and the demo rows they read).
 export const DEMO_BOOKINGS = /* @__PURE__ */ DEMO_CLASSES.flatMap((cls, ci) =>
-  DEMO_MEMBERS.slice(0, Math.min(cls.current_bookings, 6)).map((member, mi) => ({
-    id: `70000000-0000-0000-0000-${String(ci * 10 + mi + 1).padStart(12, "0")}`,
-    tenant_id: DEMO_TENANT_ID,
-    class_id: cls.id,
-    member_id: member.id,
-    status: cls.status === "completed" ? "completed" : mi === 0 ? "checked_in" : "booked",
-    check_in_time: mi === 0 && cls.status !== "completed" ? d(0, cls.start_time ? 7 : 7) : null,
-    created_at: d(-ci - mi),
-    classes: {
-      ...cls,
-      trainer_id: cls.trainer_id,
-      trainers: cls.trainers,
-    },
-  })),
+  DEMO_ROSTERS[ci].map((position, mi) => {
+    // Yesterday's class is over; in the first class of today one person is already in.
+    const came = cls.status === "completed" || (ci === 0 && mi === 0);
+    return {
+      id: `70000000-0000-0000-0000-${String(ci * 10 + mi + 1).padStart(12, "0")}`,
+      tenant_id: DEMO_TENANT_ID,
+      class_id: cls.id,
+      member_id: DEMO_MEMBERS[position].id,
+      status: cls.status === "completed" ? "completed" : came ? "checked_in" : "booked",
+      check_in_time: came ? cls.start_time : null,
+      created_at: d(-ci - mi),
+      classes: {
+        ...cls,
+        trainer_id: cls.trainer_id,
+        trainers: cls.trainers,
+      },
+    };
+  }),
 );
+
+// Waiting for tomorrow's full boxing class. Aisha's membership has ended, so when a place
+// comes free it goes to Emily.
+export const DEMO_WAITLIST = /* @__PURE__ */ [4, 6, 8].map((position, i) => ({
+  id: `71000000-0000-0000-0000-00000000000${i + 1}`,
+  tenant_id: DEMO_TENANT_ID,
+  class_id: "40000000-0000-0000-0000-000000000007",
+  member_id: DEMO_MEMBERS[position].id,
+  status: "waiting",
+  position: i + 1,
+  created_at: d(-2, 10 + i),
+}));
 
 export const DEMO_TASKS = [
   {
@@ -1166,6 +1206,38 @@ export const DEMO_ATTENDANCE_EVENTS = [
   },
 ];
 
+// Earlier visits at the front desk, so each kind of member shows up in the demo: Fatima
+// comes all the time, Mohammed far less than last month, Emily not for three weeks, and
+// Rania joined two weeks ago and came once.
+export const DEMO_PAST_VISITS = /* @__PURE__ */ (
+  [
+    [0, [3, 5, 8, 10, 12, 17, 19, 24, 26, 33, 38, 45, 52, 59]],
+    [1, [12, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58]],
+    [2, [4, 9, 16, 23]],
+    [5, [2, 5]],
+    [6, [21, 25, 28, 40]],
+    [8, [12]],
+    [9, [2]],
+  ] as Array<[number, number[]]>
+).flatMap(([position, ago]) =>
+  ago.map((n) => ({
+    id: `ae100000-0000-0000-0000-00000${String(position).padStart(3, "0")}${String(n).padStart(4, "0")}`,
+    tenant_id: DEMO_TENANT_ID,
+    branch_id: DEMO_BRANCHES[0].id,
+    member_id: DEMO_MEMBERS[position].id,
+    connector_id: null,
+    device_id: null,
+    external_event_id: `demo-visit-${position}-${n}`,
+    occurred_at: d(-n, 12),
+    received_at: d(-n, 12),
+    direction: "check_in",
+    method: "staff",
+    source_type: "web",
+    status: "accepted",
+    metadata: { demo: true },
+  })),
+);
+
 export const DEMO_MEMBERSHIPS = [
   {
     id: "mb000000-0000-0000-0000-000000000001",
@@ -1396,7 +1468,7 @@ export const DEMO_TABLES: Record<string, unknown[]> = {
   subscriptions: DEMO_SUBSCRIPTIONS,
   classes: DEMO_CLASSES,
   class_bookings: DEMO_BOOKINGS,
-  class_waitlist: [],
+  class_waitlist: DEMO_WAITLIST,
   invoices: DEMO_INVOICES,
   expenses: DEMO_EXPENSES,
   vat_returns: DEMO_VAT_RETURNS,
@@ -1407,7 +1479,7 @@ export const DEMO_TABLES: Record<string, unknown[]> = {
   attendance_connectors: DEMO_ATTENDANCE_CONNECTORS,
   attendance_devices: DEMO_ATTENDANCE_DEVICES,
   attendance_member_identities: [],
-  attendance_events: DEMO_ATTENDANCE_EVENTS,
+  attendance_events: /* @__PURE__ */ (DEMO_ATTENDANCE_EVENTS as unknown[]).concat(DEMO_PAST_VISITS),
   gym_settings: [DEMO_GYM_SETTINGS],
   health_check: [{ id: 1 }],
   smart_insights: DEMO_SMART_INSIGHTS,

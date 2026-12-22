@@ -68,3 +68,22 @@ export async function useDemoAccount(page: Page, account: "customer" | "free" | 
     }
   }, account);
 }
+
+/** Starts the browser's calendar clock at a time today, and lets it run. Only `Date` moves: a
+ * faked animation clock (page.clock) leaves entrance animations, and so the screen, invisible. */
+export async function startAt(page: Page, hour: number, minute: number) {
+  const at = new Date();
+  at.setHours(hour, minute, 0, 0);
+  await page.addInitScript((shift) => {
+    const Real = Date;
+    class Shifted extends Real {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [Real.now() + shift]) as [number]));
+      }
+      static now() {
+        return Real.now() + shift;
+      }
+    }
+    window.Date = Shifted as DateConstructor;
+  }, at.getTime() - Date.now());
+}

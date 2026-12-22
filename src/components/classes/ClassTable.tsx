@@ -16,19 +16,9 @@ import { Class } from "../../types";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 
-type ClassRow = Class & {
-  enrolled_count?: number;
-  status?: string;
-};
-
-// Some callers pass a looser/legacy shape where `trainer` may already be a
-// display name (string) or a joined trainer object with a `name` field.
-interface TrainerNameSource {
-  trainer_name?: string;
-  trainer?: string | { name?: string };
-  trainer_id?: string;
-}
 import { SmartButton, EmptyState } from "../ui/DesignSystem";
+
+type ClassRow = Class;
 
 interface ClassTableProps {
   classes: ClassRow[];
@@ -39,7 +29,7 @@ interface ClassTableProps {
   onView: (classItem: ClassRow) => void;
   onSchedule: (classItem: ClassRow) => void;
   onAssignTrainer: (classItem: ClassRow) => void;
-  onWaitlist: (classItem: ClassRow) => void;
+  onRoster: (classItem: ClassRow) => void;
   onCancel: (classItem: ClassRow) => void;
   onExport: (classItem: ClassRow) => void;
   onSettings: (classItem: ClassRow) => void;
@@ -54,12 +44,12 @@ const ClassTable: React.FC<ClassTableProps> = ({
   onView,
   onSchedule,
   onAssignTrainer,
-  onWaitlist,
+  onRoster,
   onCancel,
   onExport,
   onSettings,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
   const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
   const [sortField, setSortField] = React.useState<keyof ClassRow>(
@@ -73,8 +63,10 @@ const ClassTable: React.FC<ClassTableProps> = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
+      case "scheduled":
       case "upcoming":
         return "bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-400";
+      case "in_progress":
       case "active":
         return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400";
       case "completed":
@@ -87,14 +79,14 @@ const ClassTable: React.FC<ClassTableProps> = ({
   };
 
   const getTypeColor = (type: string) => {
-    switch (type) {
-      case "Yoga":
+    switch (type.toLowerCase()) {
+      case "yoga":
         return "bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-400";
-      case "Cardio":
+      case "cardio":
         return "bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-400";
-      case "Strength":
+      case "strength":
         return "bg-gold-100 dark:bg-yellow-900/30 text-gold-800 dark:text-yellow-400";
-      case "Pilates":
+      case "pilates":
         return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400";
       default:
         return "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300";
@@ -102,7 +94,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
   };
 
   const getEnrollmentPercentage = (enrolled: number, capacity: number) => {
-    return Math.round((enrolled / capacity) * 100);
+    return capacity > 0 ? Math.min(Math.round((enrolled / capacity) * 100), 100) : 0;
   };
 
   const handleSort = (field: keyof ClassRow) => {
@@ -198,16 +190,11 @@ const ClassTable: React.FC<ClassTableProps> = ({
     }
   };
 
-  const getTrainerName = (item: TrainerNameSource) => {
-    if (item.trainer_name) return item.trainer_name;
-    if (typeof item.trainer === "object" && item.trainer?.name) {
-      return item.trainer.name;
-    }
-    if (item.trainer_id && typeof item.trainer_id === "string" && item.trainer_id.includes("-")) {
-      return isRTL ? "كابتن أحمد" : "Capt. Ahmed";
-    }
-    return item.trainer_id || (isRTL ? "غير معين" : "Unassigned");
-  };
+  const getTrainerName = (item: ClassRow) =>
+    `${item.trainers?.first_name ?? ""} ${item.trainers?.last_name ?? ""}`.trim() || t("classes.noTrainer");
+  const classTypeOf = (item: ClassRow) => item.metadata?.type || item.type || "";
+  const classTypeLabel = (type: string) =>
+    i18n.exists(`classes.form.types.${type.toLowerCase()}`) ? t(`classes.form.types.${type.toLowerCase()}`) : type;
 
   return (
     <div className="space-y-4">
@@ -258,11 +245,11 @@ const ClassTable: React.FC<ClassTableProps> = ({
                 </th>
                 <th
                   className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
-                  onClick={() => handleSort("enrolled_count")}
+                  onClick={() => handleSort("current_bookings")}
                 >
                   <div className="flex items-center gap-1">
                     <span>{t("classes.enrollment")}</span>
-                    {sortField === "enrolled_count" && (
+                    {sortField === "current_bookings" && (
                       <span className="text-xs">
                         {sortDirection === "asc" ? "↑" : "↓"}
                       </span>
@@ -309,11 +296,13 @@ const ClassTable: React.FC<ClassTableProps> = ({
                           {classItem.name}
                         </div>
                         <div className="flex items-center gap-2 mt-1">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getTypeColor(classItem.type)}`}
-                          >
-                            {classItem.type}
-                          </span>
+                          {classTypeOf(classItem) && (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getTypeColor(classTypeOf(classItem))}`}
+                            >
+                              {classTypeLabel(classTypeOf(classItem))}
+                            </span>
+                          )}
                           <span className="text-xs text-gray-500 dark:text-gray-400">
                             {classItem.description || t("classes.noDescription")}
                           </span>
@@ -327,15 +316,19 @@ const ClassTable: React.FC<ClassTableProps> = ({
                       {getTrainerName(classItem)}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {classItem.location || (isRTL ? "الصالة الرئيسية" : "Main Floor")}
+                      {classItem.room || classItem.location || t("classes.detailsView.notSet")}
                     </div>
                   </td>
 
                   <td className="px-6 py-4 text-start">
                     <div className="flex items-center gap-2">
                       <FiClock className="w-4 h-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
-                      <span className="text-sm text-gray-900 dark:text-white font-medium">
+                      <span className="whitespace-nowrap text-sm text-gray-900 dark:text-white font-medium">
                         {formatClassTime(classItem.start_time)}
+                        {/* The same class runs every week: the time alone does not say which. */}
+                        <span className="block text-xs font-normal text-gray-600 dark:text-gray-300">
+                          {new Date(classItem.start_time).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "short" })}
+                        </span>
                       </span>
                     </div>
                   </td>
@@ -344,11 +337,11 @@ const ClassTable: React.FC<ClassTableProps> = ({
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-gray-900 dark:text-white font-medium">
-                          {classItem.enrolled_count || 0}/{classItem.capacity}
+                          {classItem.current_bookings || 0}/{classItem.capacity}
                         </span>
                         <span className="text-gray-500 dark:text-gray-400 text-xs">
                           {getEnrollmentPercentage(
-                            classItem.enrolled_count || 0,
+                            classItem.current_bookings || 0,
                             classItem.capacity,
                           )}
                           %
@@ -358,7 +351,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                         <div
                           className="bg-sky-500 h-2 rounded-full transition-all duration-300"
                           style={{
-                            width: `${getEnrollmentPercentage(classItem.enrolled_count || 0, classItem.capacity)}%`,
+                            width: `${getEnrollmentPercentage(classItem.current_bookings || 0, classItem.capacity)}%`,
                           }}
                         ></div>
                       </div>
@@ -367,11 +360,13 @@ const ClassTable: React.FC<ClassTableProps> = ({
 
                 <td className="px-6 py-4">
                   <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(classItem.status || "active")}`}
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(classItem.status || "scheduled")}`}
                   >
                     {(() => {
-                      const status = classItem.status || "active";
+                      const status = classItem.status || "scheduled";
                       const statusMap: Record<string, string> = {
+                        scheduled: t("classes.scheduled"),
+                        in_progress: t("classes.inProgress"),
                         upcoming: t("classes.upcoming"),
                         active: t("classes.active"),
                         completed: t("classes.completed"),
@@ -383,8 +378,19 @@ const ClassTable: React.FC<ClassTableProps> = ({
                 </td>
 
                 <td className="px-6 py-4 text-start">
+                  <div className="flex items-center justify-start gap-1">
+                    {/* The front desk's button: always there, on a phone too. */}
+                    <button
+                      type="button"
+                      className="inline-flex min-h-[32px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700"
+                      onClick={() => onRoster(classItem)}
+                      aria-label={t("classes.roster.openName", { name: classItem.name })}
+                    >
+                      <FiUsers className="w-4 h-4" aria-hidden="true" />
+                      {t("classes.roster.open")}
+                    </button>
                   <div
-                    className={`flex items-center justify-start gap-1 transition-opacity duration-200 ${
+                    className={`flex items-center justify-start gap-1 transition-opacity duration-200 focus-within:opacity-100 ${
                       hoveredRow === classItem.id ? "opacity-100" : "opacity-0"
                     }`}
                   >
@@ -428,16 +434,6 @@ const ClassTable: React.FC<ClassTableProps> = ({
                       <FiUser className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                     </button>
 
-                    {/* Waitlist Button */}
-                    <button
-                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200"
-                      onClick={() => onWaitlist(classItem)}
-                      title={t("classes.manageWaitlist")}
-                      aria-label={t("classes.manageWaitlist")}
-                    >
-                      <FiUsers className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                    </button>
-
                     {/* Cancel Button */}
                     <button
                       className="p-2 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors duration-200"
@@ -477,6 +473,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                     >
                       <FiTrash2 className="w-4 h-4 text-red-500 dark:text-red-400" />
                     </button>
+                  </div>
                   </div>
                 </td>
               </motion.tr>

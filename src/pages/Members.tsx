@@ -25,7 +25,6 @@ import { useToast } from "../hooks/useToast";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { exportCSV } from "../utils/exportData";
-import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 
 // Import modal components
 import {
@@ -63,6 +62,8 @@ import { useGymConfig } from "../contexts/gym-config-context";
 import Can from "../components/auth/Can";
 import { fetchMemberProgress, saveMeasurement, saveMemberGoal } from "../api/memberGoals";
 import { describeError } from "../components/members/goalFormat";
+import { fetchMemberActivity, isMemberSegment, segmentDays, SEGMENT_DAYS, type MemberActivity, type MemberSegment } from "../api/memberActivity";
+import MemberFilterPanel, { type MemberFilterChoice } from "../components/members/MemberFilterPanel";
 import { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
 
 // Raw "members" table row as returned by Supabase (select("*"))
@@ -107,12 +108,24 @@ const Members: React.FC = () => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   // The top bar's search arrives as ?search=…: open the list with it.
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchFromUrl = searchParams.get("search");
   // The dashboard's members-by-goal tile links here with ?goal=….
   const goalParam = searchParams.get("goal");
   const goalFromUrl = isMemberGoalType(goalParam) ? goalParam : null;
-  const [activeTab, setActiveTab] = React.useState(searchFromUrl || goalFromUrl ? "list" : "dashboard");
+  const { can, tenantId } = useAuth();
+  const maySeeActivity = can("members.manage");
+  const maySeeInvoices = can("billing.view") || can("billing.manage");
+  // The activity list, plan and trainer live in the address (?segment=no_visit&days=30),
+  // so the dashboard's counts link to them and a refresh or a shared link keeps them.
+  const segmentParam = searchParams.get("segment");
+  const segment: MemberSegment | null =
+    maySeeActivity && isMemberSegment(segmentParam) && (segmentParam !== "overdue" || maySeeInvoices) ? segmentParam : null;
+  const days = segment ? segmentDays(segment, Number(searchParams.get("days") ?? Number.NaN)) : null;
+  const planId = searchParams.get("plan") ?? "";
+  const trainerId = searchParams.get("trainer") ?? "";
+  const listFromUrl = Boolean(segment || planId || trainerId);
+  const [activeTab, setActiveTab] = React.useState(searchFromUrl || goalFromUrl || listFromUrl ? "list" : "dashboard");
   const [refreshKey, setRefreshKey] = React.useState(0);
   // A goal changed in the open profile; the list is refreshed when it closes.
   const goalChanged = React.useRef(false);
@@ -133,7 +146,7 @@ const Members: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = React.useState<MemberFilter>("all");
   const [goalFilter, setGoalFilter] = React.useState<MemberGoalType | "">(goalFromUrl ?? "");
   const [loading, setLoading] = React.useState(true);
-  const { tenantId } = useAuth();
+  const [listFailed, setListFailed] = React.useState(false);
   const { isTrainer } = useBusinessKind();
   const [stats, setStats] = React.useState({
     total: 0,
@@ -147,30 +160,30 @@ const Members: React.FC = () => {
   React.useEffect(() => {
     setMemberStats([
       {
-        name: t("members.totalMembers", "إجمالي الأعضاء"),
+        name: t("members.totalMembers"),
         value: stats.total.toString(),
-        change: t("common.loading", "جاري التحميل..."),
+        change: t("common.loading"),
         icon: FiUsers,
         color: "bg-blue-500",
       },
       {
-        name: t("members.activeMembers", "الأعضاء النشطون"),
+        name: t("members.activeMembers"),
         value: stats.active.toString(),
-        change: t("common.loading", "جاري التحميل..."),
+        change: t("common.loading"),
         icon: FiActivity,
         color: "bg-green-500",
       },
       {
-        name: t("members.averageRating", "متوسط التقييم"),
+        name: t("members.averageRating"),
         value: "0.0",
-        change: t("common.loading", "جاري التحميل..."),
+        change: t("common.loading"),
         icon: FiStar,
         color: "bg-yellow-500",
       },
       {
-        name: t("members.monthlyCheckins", "تسجيلات الدخول الشهرية"),
+        name: t("members.monthlyCheckins"),
         value: "0",
-        change: t("common.loading", "جاري التحميل..."),
+        change: t("common.loading"),
         icon: FiClock,
         color: "bg-purple-500",
       },
@@ -179,6 +192,50 @@ const Members: React.FC = () => {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
   const [itemsPerPage, setItemsPerPage] = React.useState(10);
+
+  const applyFilters = React.useCallback(
+    (choice: Partial<MemberFilterChoice>) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          const put = (key: string, value: string | null | undefined) => (value ? next.set(key, value) : next.delete(key));
+          if (choice.segment !== undefined) {
+            put("segment", choice.segment);
+            put("days", choice.segment && choice.days ? String(choice.days) : null);
+          }
+          if (choice.planId !== undefined) put("plan", choice.planId);
+          if (choice.trainerId !== undefined) put("trainer", choice.trainerId);
+          return next;
+        },
+        { replace: true },
+      );
+      setCurrentPage(1);
+      setActiveTab("list");
+    },
+    [setSearchParams],
+  );
+
+  // Visits and reasons for the members on screen; undefined hides the column.
+  const [activity, setActivity] = React.useState<Map<string, MemberActivity> | null | undefined>(maySeeActivity ? null : undefined);
+  const shownIds = [...members, ...recentMembers].map((m) => m.id).join(",");
+  React.useEffect(() => {
+    if (!maySeeActivity) {
+      setActivity(undefined);
+      return;
+    }
+    if (!shownIds) return;
+    let live = true;
+    fetchMemberActivity([...new Set(shownIds.split(","))])
+      .then((found) => live && setActivity(found))
+      .catch((error) => {
+        if (!live) return;
+        console.error("Error fetching member activity:", error);
+        setActivity(undefined);
+      });
+    return () => {
+      live = false;
+    };
+  }, [maySeeActivity, shownIds, refreshKey]);
 
   // The headline numbers: counts only, so nothing is downloaded however many
   // members the gym has.
@@ -197,12 +254,13 @@ const Members: React.FC = () => {
 
         const checkInsIn = (period: { startISO: string; endExclusiveISO: string }) =>
           supabase
-            .from("class_bookings")
+            .from("attendance_events")
             .select("id", { count: "exact", head: true })
             .eq("tenant_id", tenantId)
-            .in("status", ["checked_in", "completed"])
-            .gte("created_at", period.startISO)
-            .lt("created_at", period.endExclusiveISO);
+            .eq("status", "accepted")
+            .in("direction", ["check_in", "access"])
+            .gte("occurred_at", period.startISO)
+            .lt("occurred_at", period.endExclusiveISO);
 
         const [counts, trainersResult, currentCheckIns, previousCheckIns] = await Promise.all([
           // Compare with where the gym stood at the END of last month (join/expiry
@@ -284,6 +342,7 @@ const Members: React.FC = () => {
     if (!tenantId) return;
     let cancelled = false;
     setLoading(true);
+    setListFailed(false);
     fetchMemberPage({
       tenantId,
       page: currentPage,
@@ -292,6 +351,10 @@ const Members: React.FC = () => {
       filter: selectedFilter,
       newSince: getNewSince(),
       goal: goalFilter || null,
+      segment,
+      days,
+      planId: planId || null,
+      trainerId: trainerId || null,
     })
       .then(({ rows, total }) => {
         if (cancelled) return;
@@ -306,7 +369,12 @@ const Members: React.FC = () => {
         setTotalPages(pages);
       })
       .catch((error) => {
-        if (!cancelled) console.error("Error fetching members:", error);
+        if (cancelled) return;
+        console.error("Error fetching members:", error);
+        // Never leave the last list under a filter that did not load.
+        setMembers([]);
+        setTotalMembers(0);
+        setListFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -314,7 +382,7 @@ const Members: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, refreshKey]);
+  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, segment, days, planId, trainerId, refreshKey]);
 
   // The newest few, for the dashboard tab.
   React.useEffect(() => {
@@ -350,10 +418,21 @@ const Members: React.FC = () => {
   );
 
   const updateSearch = React.useCallback((term: string) => setSearchTerm(term), []);
-  const updateFilter = React.useCallback((filter: string) => {
-    setSelectedFilter(filter as MemberFilter);
-    setCurrentPage(1);
-  }, []);
+  // One box for both kinds of list: a status ("active"), or an activity list with its
+  // days ("list:no_visit:30").
+  const updateFilter = React.useCallback(
+    (value: string) => {
+      const [kind, list, forDays] = value.split(":");
+      if (kind === "list" && isMemberSegment(list)) {
+        setSelectedFilter("all");
+        applyFilters({ segment: list, days: forDays ? Number(forDays) : null });
+        return;
+      }
+      setSelectedFilter(value as MemberFilter);
+      applyFilters({ segment: null, days: null });
+    },
+    [applyFilters],
+  );
   const updateItemsPerPage = React.useCallback((count: number) => {
     setItemsPerPage(count);
     setCurrentPage(1);
@@ -533,6 +612,26 @@ const Members: React.FC = () => {
     { id: "inactive", name: t("members.inactive"), count: stats.inactive },
     { id: "new", name: t("members.newThisMonth"), count: stats.newThisMonth },
   ];
+
+  const segmentLabel = (list: MemberSegment, forDays: number | null) =>
+    forDays ? t(`members.activity.lists.${list}`, { count: forDays }) : t(`members.activity.lists.${list}`);
+  const segmentOptions = (["at_risk", "no_visit", "expiring", "lapsed", "overdue", "regulars"] as const)
+    .filter((list) => list !== "overdue" || maySeeInvoices)
+    .flatMap((list) => {
+      const known: readonly (number | null)[] = SEGMENT_DAYS[list] ?? [null];
+      // A number of days from the address that isn't one of ours still shows as chosen.
+      const all = list === segment && !known.includes(days) ? [...known, days] : known;
+      return all.map((d) => ({ value: d ? `list:${list}:${d}` : `list:${list}`, label: segmentLabel(list, d) }));
+    });
+  const isFiltered = Boolean(search || selectedFilter !== "all" || goalFilter || segment || planId || trainerId);
+  const clearFilters = () => {
+    setSearchTerm("");
+    setSearch("");
+    setSelectedFilter("all");
+    setGoalFilter("");
+    setSearchParams({}, { replace: true });
+    setCurrentPage(1);
+  };
 
   // Enhanced member action handlers
   const handleEditMember = React.useCallback(
@@ -906,6 +1005,7 @@ const Members: React.FC = () => {
               </div>
               <SmartMemberTable
                 members={recentMembers}
+                activity={activity}
                 onEdit={handleEditMember}
                 onDelete={handleDeleteMember}
                 onCancelMembership={handleCancelMembership}
@@ -913,12 +1013,6 @@ const Members: React.FC = () => {
                 onView={handleViewMember}
                 onAssignTrainer={handleAssignTrainer}
                 loading={loading}
-                currentPage={1}
-                totalPages={1}
-                totalItems={5}
-                itemsPerPage={5}
-                onPageChange={() => {}}
-                onItemsPerPageChange={() => {}}
               />
             </div>
           </div>
@@ -929,14 +1023,7 @@ const Members: React.FC = () => {
         return (
           <div className="space-y-6">
             <React.Suspense fallback={<TabFallback />}>
-              <AnalyticsTab
-                members={members}
-                stats={stats}
-                refreshKey={refreshKey}
-                onFilterMembers={() => {
-                  // Handle filter logic here
-                }}
-              />
+              <AnalyticsTab refreshKey={refreshKey} />
             </React.Suspense>
           </div>
         );
@@ -984,8 +1071,22 @@ const Members: React.FC = () => {
                 </div>
               </div>
 
+              {isFiltered && (
+                <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-gray-300" role="status">
+                  <span>
+                    {segment && <strong className="font-semibold">{segmentLabel(segment, days)}: </strong>}
+                    {loading ? t("common.loading") : t("members.activity.found", { count: totalMembers })}
+                  </span>
+                  <button type="button" onClick={clearFilters} className="min-h-[24px] font-medium text-blue-700 hover:underline dark:text-blue-300">
+                    {t("members.activity.clearFilters")}
+                  </button>
+                </p>
+              )}
+              {listFailed && <p className="mb-4 text-sm text-red-700 dark:text-red-300" role="alert">{t("members.activity.listFailed")}</p>}
               <SmartMemberTable
                 members={members}
+                activity={activity}
+                filtered={isFiltered || listFailed}
                 onEdit={handleEditMember}
                 onDelete={handleDeleteMember}
                 onCancelMembership={handleCancelMembership}
@@ -1050,7 +1151,7 @@ const Members: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label={t("common.filter")}
-              value={selectedFilter}
+              value={segment ? `list:${segment}${days ? `:${days}` : ""}` : selectedFilter}
               onChange={(e) => updateFilter(e.target.value)}
               className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
@@ -1060,6 +1161,13 @@ const Members: React.FC = () => {
                   {filter.name} ({filter.count})
                 </option>
               ))}
+              {maySeeActivity && (
+                <optgroup label={t("members.activity.filterGroup")}>
+                  {segmentOptions.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
 
             <Can permission="members.manage">
@@ -1084,9 +1192,10 @@ const Members: React.FC = () => {
             </Can>
 
             <button
+              type="button"
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               className={`p-2 rounded-lg transition-colors ${
-                showAdvancedFilters
+                planId || trainerId
                   ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
@@ -1217,95 +1326,13 @@ const Members: React.FC = () => {
         />
       )}
 
-      {/* Filter Modal */}
-      <AdvancedFilterModal
+      <MemberFilterPanel
         isOpen={showAdvancedFilters}
         onClose={() => setShowAdvancedFilters(false)}
-        title={t("members.advancedFilters")}
-        clearLabel={t("members.clearAll")}
-        applyLabel={t("members.applyFilters")}
-        onClear={() => {
-          // Clear all filters logic here
-        }}
-        onApply={() => {
-          // Apply filters logic here
-        }}
-      >
-        {/* Membership Type Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("members.membershipTypeFilter")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("members.allTypes")}</option>
-            <option value="monthly">{t("members.monthly")}</option>
-            <option value="yearly">{t("members.yearly")}</option>
-            <option value="class-pack">{t("members.classPack")}</option>
-            <option value="trial">{t("members.trial")}</option>
-          </select>
-        </div>
-
-        {/* Payment Status Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("members.paymentStatus")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("members.allStatuses")}</option>
-            <option value="paid">{t("members.paid")}</option>
-            <option value="pending">{t("members.pending")}</option>
-            <option value="overdue">{t("members.overdue")}</option>
-            <option value="failed">{t("members.failed")}</option>
-          </select>
-        </div>
-
-        {/* Date Range Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("members.joinedDate")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("members.allTime")}</option>
-            <option value="today">{t("members.today")}</option>
-            <option value="this-week">{t("members.thisWeek")}</option>
-            <option value="this-month">{t("members.thisMonth")}</option>
-            <option value="last-month">{t("members.lastMonth")}</option>
-            <option value="last-3-months">{t("members.last3Months")}</option>
-            <option value="this-year">{t("members.thisYear")}</option>
-          </select>
-        </div>
-
-        {/* Last Check-in Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("members.lastCheckin")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("members.anyTime")}</option>
-            <option value="today">{t("members.today")}</option>
-            <option value="this-week">{t("members.thisWeek")}</option>
-            <option value="this-month">{t("members.thisMonth")}</option>
-            <option value="last-month">{t("members.lastMonth")}</option>
-            <option value="over-30-days">{t("members.over30Days")}</option>
-            <option value="never">{t("members.never")}</option>
-          </select>
-        </div>
-
-        {/* Tags Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("members.tags")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("members.allTags")}</option>
-            <option value="at-risk">{t("members.atRisk")}</option>
-            <option value="vip">{t("members.vip")}</option>
-            <option value="new">{t("members.new")}</option>
-            <option value="champion">{t("members.champion")}</option>
-            <option value="inactive">{t("members.inactive")}</option>
-          </select>
-        </div>
-      </AdvancedFilterModal>
+        planId={planId}
+        trainerId={trainerId}
+        onApply={applyFilters}
+      />
 
       {/* Toast Container */}
       <ToastContainer toasts={toasts} onRemove={removeToast} />

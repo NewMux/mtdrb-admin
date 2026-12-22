@@ -292,7 +292,8 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 |-----------|----------|
 | `DashboardHeader` | Page title, manual refresh |
 | `DashboardOverview` / `SmartDashboardOverview` | KPI summary cards |
-| `LiveKPITracker` | Live revenue, members, classes, satisfaction metrics |
+| `NeedsAttention` | Members who went quiet, are about to end or owe an invoice, with a link to each list (every plan, `members.manage`) |
+| `LiveKPITracker` | Members in the gym now, visitors today, classes running and still to come |
 | `BusinessOverview` | Revenue trends, member growth, class utilization |
 | `MembersByGoal` | Active members by goal and how many are on track (Pro and above, `members.manage`) |
 | `MemberEngagement` | Engagement scores, at-risk members |
@@ -318,9 +319,11 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 ### Member List features
 
 - Search by name, email
-- Filter by status, membership type
+- Filter by status, plan and trainer
+- Lists by activity: needs attention, no visit in 14/30/60/90 days, ending within 7 or 30 days, membership ended, overdue invoice, regulars. They are in the address, so they can be bookmarked
+- Last visit, visits in 30 days, next class and the reasons a member needs attention on each row
+- WhatsApp message chosen by the reason, in the screen's language
 - Filter by goal (needs `members.manage`)
-- Advanced multi-criteria filtering (`AdvancedFilterModal`)
 - Sortable columns
 - Pagination
 - Export to CSV, Excel, PDF
@@ -345,14 +348,13 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `ImportMembersModal` | Bulk CSV import, goals included |
 | `AssignTrainerModal` | Link member to trainer |
 | `CancelMembershipModal` | Cancel membership *(component exists, not wired to page)* |
-| `AdvancedFilterModal` | Complex filter builder |
+| `MemberFilterPanel` | Plan and trainer filters |
 
 ### Analytics tab
 
-- Member growth and churn
+- Member growth
 - Membership type breakdown
-- Retention metrics
-- Engagement scoring
+- Members at risk, by reason, with links to the lists
 - Branch-level member distribution
 
 ### Automation (component exists)
@@ -370,19 +372,18 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 ### Dashboard tab
 
 - Class KPI cards (today's classes, capacity, bookings)
-- Upcoming sessions
-- Quick actions
+- **Now and next**: the class that is on and the next ones, each with its Roster button
 
 ### Calendar tab
 
 - Full calendar view (`ClassCalendar` — FullCalendar / React Big Calendar)
 - Month/week/day views
-- Click to view or edit sessions
+- Click a class for its roster, with Edit from there; drag or stretch to change its time
 
 ### Management tab
 
 - `ClassTable` — searchable, filterable class list
-- `ClassDetailsDrawer` — inline detail panel
+- **Roster** on every row
 - Status management (scheduled, in progress, completed, cancelled)
 
 ### Class data fields
@@ -406,24 +407,17 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `DeleteClassModal` | Delete class |
 | `ScheduleClassModal` | Schedule new session |
 | `CancelClassModal` | Cancel session |
-| `ViewClassDetailsModal` | View details |
+| `ViewClassDetailsModal` | Details, **Roster** and analytics |
 | `AssignTrainerModal` | Assign/reassign trainer |
-| `ProcessWaitlistModal` | Promote waitlisted members |
 | `ExportClassDataModal` | Export class data |
 | `UpdateClassSettingsModal` | Class-level settings |
-| `SendClassPromotionModal` | Send promotional message |
-| `WaitlistModal` | Manage waitlist entries |
 
-### Waitlist API
+### Roster, bookings and waitlist
 
-- `addToWaitlist`, `removeFromWaitlist`, `promoteFromWaitlist`
-- Position tracking and notification status
-
-### Bookings
-
-- Book, cancel, check-in via `class_bookings` table
-- Attendance tracking
-- Capacity enforcement
+- Find a member and book them, or book and check in at once; a warning when their membership has ended
+- Check in, no-show and cancel, each with Undo
+- Waitlist when the class is full; a freed place goes to the next person automatically
+- `src/api/classRoster.ts` calls the `class_*` functions (`DEPLOYMENT.md`, "Class roster")
 
 ### Automation (component exists)
 

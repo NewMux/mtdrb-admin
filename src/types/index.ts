@@ -39,6 +39,13 @@ export interface Class {
   attachment_url?: string;
   reminders?: string;
   created_at: string;
+  status?: string;
+  room?: string | null;
+  /** Places taken (booked, checked in or completed); the database keeps it. */
+  current_bookings?: number | null;
+  metadata?: { type?: string | null } | null;
+  /** The joined trainer, when the query asks for it. */
+  trainers?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null;
 }
 
 export type PaymentMethodType =
@@ -195,7 +202,7 @@ export interface ClassBooking {
   id: string;
   class_id: string;
   member_id: string;
-  status: "booked" | "cancelled" | "attended" | "no-show";
+  status: "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
   created_at: string;
 }
 

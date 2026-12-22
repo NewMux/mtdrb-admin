@@ -17,6 +17,7 @@ const MOCK_MARKERS = [
   "createMockSupabaseClient",
   // Demo rows: a top-level call in src/mocks/ keeps them unless marked /* @__PURE__ */.
   "Goblet squat",
+  "demo-visit-",
 ];
 
 function collectFiles(dir) {

@@ -1,180 +1,111 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  FiUsers,
-  FiActivity,
-} from "react-icons/fi";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
-import { useTranslation } from "react-i18next";
-import { StatStrip } from "../ui/StatStrip";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import { useRTL } from "../../hooks/useRTL";
+import { fetchAllRows } from "../../utils/fetchAllRows";
+import { classesNow, visitsToday, type ScheduledClass, type VisitEvent } from "../../utils/liveActivity";
+import { dayBoundary } from "../../utils/periodBoundaries";
+import { StatStrip } from "../ui/StatStrip";
+
+// What is happening right now: who checked in today and is still here, and which classes
+// are on. Both come from today's rows in the gym's own calendar, read again every 30 seconds.
 
 interface LiveKPITrackerProps {
   refreshKey?: number;
 }
 
+interface Live {
+  inside: number;
+  members: number;
+  running: number;
+  later: number;
+}
+
+const REFRESH_MS = 30_000;
+
 export const LiveKPITracker: React.FC<LiveKPITrackerProps> = ({ refreshKey }) => {
-  interface LiveMetric {
-    title: string;
-    value: string;
-    icon: React.ReactNode;
-    color: "green" | "blue";
-    change: number;
-    status: "active" | "stable";
-  }
-
   const { tenantId } = useAuth();
+  const { config } = useGymConfig();
   const { t } = useTranslation();
-  const [liveMetrics, setLiveMetrics] = useState<LiveMetric[]>([
-    {
-      title: t("dashboard.membersInGym"),
-      value: "0",
-      icon: <FiUsers className="h-5 w-5" />,
-      color: "green",
-      change: 0,
-      status: "active",
-    },
-    {
-      title: t("dashboard.classesRunning"),
-      value: "0",
-      icon: <FiActivity className="h-5 w-5" />,
-      color: "blue",
-      change: 0,
-      status: "stable",
-    },
-  ]);
-  const [, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const { isRTL } = useRTL();
+  const [live, setLive] = useState<Live | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Only the latest request may answer (another gym, or a slow one overtaken by the next).
+  const request = useRef(0);
 
-  const fetchLiveData = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!tenantId) return;
+    const mine = ++request.current;
+    const now = new Date();
+    const day = dayBoundary(now, 0, config.timezone);
     try {
-      setLoading(true);
-      setLoadError(false);
-
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-      const yesterdayStart = new Date(todayStart);
-      yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-      const yesterdayEnd = new Date(todayEnd);
-      yesterdayEnd.setDate(yesterdayEnd.getDate() - 1);
-      const formatDateTime = (date: Date) => date.toISOString();
-
-      // Fetch members currently in gym (checked in today and not checked out)
-      const { data: todayCheckIns, error: todayCheckInsError } = await supabase
-        .from("class_bookings")
-        .select("id, member_id, check_in_time, check_out_time, status")
-        .eq("tenant_id", tenantId)
-        .gte("check_in_time", formatDateTime(todayStart))
-        .lte("check_in_time", formatDateTime(todayEnd))
-        .in("status", ["checked_in", "completed"]);
-      if (todayCheckInsError) throw todayCheckInsError;
-
-      // Count unique members who checked in today and haven't checked out
-      const membersInGym = new Set(
-        (todayCheckIns || [])
-          .filter(booking => booking.status === "checked_in" && !booking.check_out_time)
-          .map(booking => booking.member_id)
-      ).size;
-
-      // Get yesterday's count for comparison
-      const { data: yesterdayCheckIns, error: yesterdayCheckInsError } = await supabase
-        .from("class_bookings")
-        .select("id, member_id, check_in_time, check_out_time, status")
-        .eq("tenant_id", tenantId)
-        .gte("check_in_time", formatDateTime(yesterdayStart))
-        .lte("check_in_time", formatDateTime(yesterdayEnd))
-        .in("status", ["checked_in", "completed"]);
-      if (yesterdayCheckInsError) throw yesterdayCheckInsError;
-
-      const yesterdayMembersInGym = new Set(
-        (yesterdayCheckIns || [])
-          .filter(booking => booking.status === "checked_in" && !booking.check_out_time)
-          .map(booking => booking.member_id)
-      ).size;
-
-      const membersChange = membersInGym - yesterdayMembersInGym;
-
-      // Fetch classes currently running (in_progress status)
-      const { data: runningClasses, error: runningClassesError } = await supabase
-        .from("classes")
-        .select("id, status, start_time, end_time")
-        .eq("tenant_id", tenantId)
-        .eq("status", "in_progress")
-        .gte("start_time", formatDateTime(todayStart))
-        .lte("end_time", formatDateTime(todayEnd));
-      if (runningClassesError) throw runningClassesError;
-
-      // Get yesterday's running classes count
-      const { data: yesterdayRunningClasses, error: yesterdayRunningClassesError } = await supabase
-        .from("classes")
-        .select("id, status")
-        .eq("tenant_id", tenantId)
-        .eq("status", "in_progress")
-        .gte("start_time", formatDateTime(yesterdayStart))
-        .lte("end_time", formatDateTime(yesterdayEnd));
-      if (yesterdayRunningClassesError) throw yesterdayRunningClassesError;
-
-      const runningClassesCount = (runningClasses || []).length;
-      const yesterdayRunningCount = (yesterdayRunningClasses || []).length;
-      const classesChange = runningClassesCount - yesterdayRunningCount;
-
-      setLiveMetrics([
-        {
-          title: t("dashboard.membersInGym"),
-          value: membersInGym.toString(),
-          icon: <FiUsers className="h-5 w-5" />,
-          color: "green",
-          change: membersChange,
-          status: membersInGym > 0 ? "active" : "stable",
-        },
-        {
-          title: t("dashboard.classesRunning"),
-          value: runningClassesCount.toString(),
-          icon: <FiActivity className="h-5 w-5" />,
-          color: "blue",
-          change: classesChange,
-          status: runningClassesCount > 0 ? "active" : "stable",
-        },
+      const [events, classes] = await Promise.all([
+        fetchAllRows<VisitEvent>((from, to) =>
+          supabase
+            .from("attendance_events")
+            .select("member_id, direction, occurred_at")
+            .eq("tenant_id", tenantId)
+            .eq("status", "accepted")
+            .gte("occurred_at", day.startISO)
+            .lt("occurred_at", day.endExclusiveISO)
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+        fetchAllRows<ScheduledClass>((from, to) =>
+          supabase
+            .from("classes")
+            .select("status, start_time, end_time")
+            .eq("tenant_id", tenantId)
+            // A class that began before midnight can still be on.
+            .gt("end_time", day.startISO)
+            .lt("start_time", day.endExclusiveISO)
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
       ]);
+      if (mine !== request.current) return;
+      setLive({ ...visitsToday(events), ...classesNow(classes, now) });
+      setFailed(false);
     } catch (error) {
+      if (mine !== request.current) return;
       console.error("Error fetching live activity data:", error);
-      setLoadError(true);
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
-  }, [tenantId, t]);
+  }, [tenantId, config.timezone]);
 
   useEffect(() => {
-    fetchLiveData();
-    // Refresh every 30 seconds for live updates
-    const interval = setInterval(fetchLiveData, 30000);
+    void load();
+    const interval = setInterval(() => void load(), REFRESH_MS);
     return () => clearInterval(interval);
-  }, [fetchLiveData, refreshKey]);
+  }, [load, refreshKey]);
+  useEffect(() => () => void (request.current += 1), []);
 
-  const { isRTL } = useRTL();
   return (
-    <section className="space-y-3" dir={isRTL ? "rtl" : "ltr"}>
+    <section className="space-y-3" dir={isRTL ? "rtl" : "ltr"} aria-labelledby="live-activity" data-testid="live-activity">
       <div className="text-start">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white">
+        <h2 id="live-activity" className="text-base font-semibold text-gray-900 dark:text-white">
           {t("dashboard.liveActivity")}
         </h2>
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("dashboard.realtimeGymStatus")}</p>
       </div>
 
-      {loadError && (
-        <div className="text-sm text-red-600 dark:text-red-400">
-          {t("dashboard.failedToLoadData", "Failed to load business overview data")}
-        </div>
-      )}
+      {failed && <p className="text-sm text-red-700 dark:text-red-300">{t("dashboard.failedToLoadData")}</p>}
 
       <StatStrip
-        items={liveMetrics.map((metric) => ({
-          label: metric.title,
-          value: metric.value,
-          detail: `${metric.change > 0 ? "+" : ""}${metric.change} ${t("dashboard.vsYesterday", "vs yesterday")}`,
-        }))}
+        items={[
+          {
+            label: t("dashboard.membersInGym"),
+            value: live ? live.inside.toLocaleString() : "—",
+            detail: live ? t("dashboard.checkedInToday", { count: live.members }) : t("common.loading"),
+          },
+          {
+            label: t("dashboard.classesRunning"),
+            value: live ? live.running.toLocaleString() : "—",
+            detail: live ? t("dashboard.classesLater", { count: live.later }) : t("common.loading"),
+          },
+        ]}
       />
     </section>
   );

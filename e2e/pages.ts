@@ -3,6 +3,7 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/dashboard", name: "Dashboard" },
   { path: "/dashboard/members", name: "Members" },
   { path: "/dashboard/members?goal=lose_weight", name: "Members by goal" },
+  { path: "/dashboard/members?segment=at_risk", name: "Members needing attention" },
   { path: "/dashboard/classes", name: "Classes" },
   { path: "/dashboard/trainers", name: "Trainers" },
   { path: "/dashboard/attendance", name: "Attendance" },

@@ -65,7 +65,6 @@ export interface Member {
   goals?: string[];
   health_conditions?: string[];
   address?: string;
-  lastVisit?: string;
   joinDate?: string;
   membershipType?: string;
   planEnd?: string;

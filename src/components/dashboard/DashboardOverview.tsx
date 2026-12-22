@@ -11,6 +11,7 @@ import { LiveKPITracker } from "./LiveKPITracker";
 import MemberEngagement from "./MemberEngagement";
 import BusinessOverview from "./BusinessOverview";
 import MembersByGoal from "./MembersByGoal";
+import NeedsAttention from "./NeedsAttention";
 import { useSubscription } from "../../contexts/SubscriptionContext";
 import { SetTargetsModal } from "./SetTargetsModal";
 import { StatStrip } from "../ui/StatStrip";
@@ -383,9 +384,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
       {/* Main Content - Enhanced Single Column Layout */}
       <div className="space-y-6">
+        <NeedsAttention refreshKey={refreshKey} />
         <SmartDashboardOverview refreshKey={refreshKey} />
         <BusinessOverview />
-        <LiveKPITracker />
+        <LiveKPITracker refreshKey={refreshKey} />
         {/* Members by goal is analytics: Pro and above. */}
         {canUseAnalytics && <MembersByGoal refreshKey={refreshKey} />}
         <MemberEngagement />

@@ -1,6 +1,4 @@
-import i18n from "../../i18n";
-import { isMemberGoalType } from "../../utils/memberGoalTypes";
-import React, { useMemo } from "react";
+import React from "react";
 import {
   FiRefreshCw,
   FiEdit,
@@ -8,13 +6,9 @@ import {
   FiEye,
   FiMessageCircle,
   FiClock,
-  FiAlertTriangle,
   FiCheckCircle,
   FiXCircle,
-  FiTrendingUp,
-  FiTrendingDown,
-  FiFileText,
-  FiX,
+  FiPauseCircle,
   FiUser,
   FiChevronLeft,
   FiChevronRight,
@@ -24,49 +18,39 @@ import {
 } from "react-icons/fi";
 import { m as motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
+import i18n from "../../i18n";
+import { isMemberGoalType } from "../../utils/memberGoalTypes";
+import { daysUntil, memberStanding, type MemberStanding, type TableMember } from "../../utils/memberTableRow";
+import { toZonedDateString } from "../../utils/periodBoundaries";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import type { MemberActivity } from "../../api/memberActivity";
+import { whatsAppTemplate, type WhatsAppTemplate } from "./whatsAppTemplate";
+import RiskTags from "./RiskTags";
 
-interface Member {
-  id: string;
-  name: string;
-  email?: string | null;
-  phone: string;
-  age?: number;
-  gender: string;
-  joinDate: string;
-  /** "" = no expiry date recorded. */
-  planEnd: string;
-  /** "" = no check-in recorded. */
-  lastCheckIn: string;
-  checkInCount: number;
-  status: "active" | "inactive" | "suspended" | "expired" | "trial";
-  membershipPrice?: number;
-  formsSubmitted: string[];
-  isTrial: boolean;
-  attendance: string[]; // Array of check-in dates
-  tags: string[];
-  assignedTrainerId?: string;
-  fitnessGoal?: string;
-}
-
+type Member = TableMember;
 export type SmartMember = Member;
 
 interface SmartMemberTableProps {
   members: Member[];
+  /**
+   * Visits and reasons by member id, from member_activity(). Null while they load;
+   * left out when this person may not see them, which hides the column.
+   */
+  activity?: Map<string, MemberActivity> | null;
   onEdit: (member: Member) => void;
   onDelete: (member: Member) => void;
   onCancelMembership?: (member: Member) => void;
   /** Put the member on a plan, or renew them. */
   onChangePlan?: (member: Member) => void;
   onView: (member: Member) => void;
-  onAssignTrainer: (member: Member) => void;
+  onAssignTrainer?: (member: Member) => void;
   loading?: boolean;
-  sortBy?: string;
-  sortOrder?: "asc" | "desc";
-  onSort?: (field: string) => void;
-  // Pagination props
+  /** Shown instead of "Get started" when a search or filter found nobody. */
+  filtered?: boolean;
+  // Pagination props; without onPageChange there is one short list and no pager.
   currentPage?: number;
   totalPages?: number;
   itemsPerPage?: number;
@@ -75,221 +59,67 @@ interface SmartMemberTableProps {
   totalItems?: number;
 }
 
-// Status Badge Component
-export const StatusBadge: React.FC<{ status: string; daysLeft?: number }> = ({
-  status,
-  daysLeft,
-}) => {
-  const { t, i18n } = useTranslation();
-  const isArabic = i18n.language === "ar";
-
-  const getStatusConfig = () => {
-    switch (status.toLowerCase()) {
-      case "active":
-        return {
-          color: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400",
-          icon: FiCheckCircle,
-          text: isArabic ? "نشط" : "Active",
-        };
-      case "expired":
-        return {
-          color: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400",
-          icon: FiXCircle,
-          text: isArabic ? "منتهي" : "Expired",
-        };
-      case "payment_issue":
-        return {
-          color: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400",
-          icon: FiAlertTriangle,
-          text: isArabic ? "مشكلة دفع" : "Payment Issue",
-        };
-      case "inactive":
-        return {
-          color: "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300",
-          icon: FiClock,
-          text: isArabic ? "غير نشط" : "Inactive",
-        };
-      default:
-        return {
-          color: "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300",
-          icon: FiClock,
-          text: isArabic ? "غير معروف" : "Unknown",
-        };
-    }
-  };
-
-  const config = getStatusConfig();
-  const Icon = config.icon;
-
-  return (
-    <div
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${config.color}`}
-    >
-      <Icon className="w-3 h-3" />
-      <span>{config.text}</span>
-      {daysLeft !== undefined && daysLeft <= 30 && daysLeft > 0 && (
-        <span className="text-xs">({daysLeft} {t("members.daysLeft")})</span>
-      )}
-    </div>
-  );
+const STANDING: Record<MemberStanding, { color: string; icon: React.ComponentType<{ className?: string }> }> = {
+  active: { color: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400", icon: FiCheckCircle },
+  trial: { color: "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300", icon: FiClock },
+  inactive: { color: "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300", icon: FiClock },
+  suspended: { color: "bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-300", icon: FiPauseCircle },
+  expired: { color: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400", icon: FiXCircle },
 };
 
-// Tag Pill Component
-export const TagPill: React.FC<{ tag: string; onRemove?: () => void }> = ({
-  tag,
-  onRemove,
-}) => {
-  const { i18n } = useTranslation();
-  const isArabic = i18n.language === "ar";
-
-  const getTagConfig = (tagStr: string) => {
-    const lower = tagStr.toLowerCase();
-    switch (lower) {
-      case "trial":
-        return {
-          color: "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-400",
-          label: isArabic ? "تجريبي" : "Trial",
-        };
-      case "loyal":
-        return {
-          color: "bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-400",
-          label: isArabic ? "وفي" : "Loyal",
-        };
-      case "high performer":
-        return {
-          color: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400",
-          label: isArabic ? "أداء عالٍ" : "High Performer",
-        };
-      case "at risk":
-        return {
-          color: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400",
-          label: isArabic ? "معرض للخطر" : "At Risk",
-        };
-      case "new":
-        return {
-          color: "bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-400",
-          label: isArabic ? "جديد" : "New",
-        };
-      default:
-        return {
-          color: "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300",
-          label: tagStr,
-        };
-    }
-  };
-
-  const config = getTagConfig(tag);
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${config.color}`}
-    >
-      <span>{config.label}</span>
-      {onRemove && (
-        <button
-          onClick={onRemove}
-          className="hover:bg-black hover:bg-opacity-10 rounded-full p-0.5"
-        >
-          <FiX className="w-3 h-3" />
-        </button>
-      )}
-    </span>
-  );
-};
-
-// Trend Sparkline Component
-export const TrendSparkline: React.FC<{ data: string[]; memberId: string }> = ({
-  data,
-}) => {
+/** The membership as it stands today, with the days left in its last month. */
+export const StatusBadge: React.FC<{ standing: MemberStanding; daysLeft: number | null }> = ({ standing, daysLeft }) => {
   const { t } = useTranslation();
-  const getTrendDirection = (data: string[]) => {
-    if (!data || !Array.isArray(data) || data.length < 2) return "stable";
-
-    const recent = data.slice(-7).length;
-    const previous = data.slice(-14, -7).length;
-
-    if (recent > previous * 1.2) return "up";
-    if (recent < previous * 0.8) return "down";
-    return "stable";
-  };
-
-  const safeData = data || [];
-  const trend = getTrendDirection(safeData);
-  const Icon =
-    trend === "up" ? FiTrendingUp : trend === "down" ? FiTrendingDown : FiClock;
-
+  const { color, icon: Icon } = STANDING[standing];
   return (
-    <div className="flex items-center space-x-2">
-      <Icon
-        className={`w-4 h-4 ${trend === "up" ? "text-green-500 dark:text-green-400" : trend === "down" ? "text-red-500 dark:text-red-400" : "text-gray-500 dark:text-gray-400"}`}
-      />
-      <span className="text-xs text-gray-600 dark:text-gray-400">{safeData.length} {t("members.visits")}</span>
+    <div className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${color}`}>
+      <Icon className="w-3 h-3" />
+      <span>{t(`members.${standing}`)}</span>
+      {(standing === "active" || standing === "trial") && daysLeft !== null && daysLeft >= 0 && daysLeft <= 30 && (
+        <span className="text-xs">({t("members.activity.daysLeft", { count: daysLeft })})</span>
+      )}
     </div>
   );
 };
 
-// Document Checklist Component
-// Shows how many required documents a member has submitted. There is no
-// reminder button: nothing here can send one (no member messaging backend), and
-// a button that only showed a success toast would tell staff a member was
-// contacted when nobody was.
-export const DocumentChecklist: React.FC<{
-  formsSubmitted: string[];
-}> = ({ formsSubmitted }) => {
-  const requiredDocs = ["waiver", "id_document", "emergency_contact"];
-  const safeFormsSubmitted = formsSubmitted || [];
-  const completedDocs = safeFormsSubmitted.length;
-  const totalDocs = requiredDocs.length;
-
-  return (
-    <div className="flex items-center space-x-2">
-      <div className="flex items-center space-x-1">
-        <FiFileText className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-        <span className="text-xs text-gray-600 dark:text-gray-300">
-          {completedDocs}/{totalDocs}
-        </span>
-      </div>
-    </div>
-  );
-};
-
-// WhatsApp CRM Button Component
-export const WhatsAppButton: React.FC<{ member: Member; template: string }> = ({
-  member,
-  template,
-}) => {
+// Opens WhatsApp with a message ready to send; nothing is sent from here.
+export const WhatsAppButton: React.FC<{
+  member: Pick<Member, "name" | "phone" | "planEnd">;
+  template: WhatsAppTemplate;
+  /** The gym's calendar day. */
+  today: string;
+}> = ({ member, template, today }) => {
+  const { t } = useTranslation();
   const handleSendWhatsApp = () => {
-    const templates = {
-      inactive: `Hi ${member.name}, we noticed you haven't been to the gym recently. We miss you! 🏋️‍♂️`,
-      expiry: `Hi ${member.name}, your membership expires in ${getDaysLeft(member.planEnd)} days. Renew now to keep your progress! 💪`,
-      custom: `Hi ${member.name}, we have a special offer just for you! 🎉`,
-    };
+    const daysLeft = daysUntil(member.planEnd, today);
     // The renewal reminder quotes days left: with no expiry date on record there
     // is no honest number to put in it, so do not send it.
-    if (template === "expiry" && !member.planEnd) {
+    if (template === "expiry" && daysLeft === null) {
       toast.error(i18n.t("toasts.noExpiry", { name: member.name }));
       return;
     }
-    const message = templates[template as keyof typeof templates];
     const digitsOnly = (member.phone || "").replace(/[^\d]/g, "");
-
     if (!digitsOnly) {
       toast.error(i18n.t("toasts.noPhone", { name: member.name }));
       return;
     }
-
-    window.open(
-      `https://wa.me/${digitsOnly}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    const message =
+      template === "expiry" && daysLeft !== null
+        ? daysLeft > 0
+          ? t("members.whatsapp.expiry", { name: member.name, count: daysLeft })
+          : t("members.whatsapp.expiryToday", { name: member.name })
+        : t(`members.whatsapp.${template}`, { name: member.name });
+    window.open(`https://wa.me/${digitsOnly}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   };
 
+  const label = t(`members.whatsapp.buttons.${template}`);
   return (
     <button
+      type="button"
       onClick={handleSendWhatsApp}
-      className="text-green-600 dark:text-green-400 hover:text-green-700 p-1 rounded hover:bg-green-50"
-      title={`Send ${template} message`}
+      className="p-1.5 -m-1 rounded-md text-green-700 dark:text-green-400 hover:text-green-900 dark:hover:text-green-300"
+      title={label}
+      aria-label={label}
     >
       <FiMessageCircle className="w-4 h-4" />
     </button>
@@ -445,99 +275,42 @@ const Pagination: React.FC<PaginationProps> = ({
   );
 };
 
-// Utility functions
-const getDaysLeft = (planEnd: string) => {
-  if (!planEnd) {
-    return 0; // Return 0 if no plan end date
-  }
-
-  const now = new Date();
-  const end = new Date(planEnd);
-  const diffTime = end.getTime() - now.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-};
-
-const getStatus = (member: Member) => {
-  const now = new Date();
-
-  if (!member.planEnd || !member.lastCheckIn) {
-    return member.status || "inactive";
-  }
-
-  const planEnd = new Date(member.planEnd);
-  const lastCheckIn = new Date(member.lastCheckIn);
-  const daysSinceCheckIn =
-    (now.getTime() - lastCheckIn.getTime()) / (1000 * 60 * 60 * 24);
-
-  if (now > planEnd) return "expired";
-  if (daysSinceCheckIn > 10) return "inactive";
-  return "active";
-};
-
-const isInactive = (member: Member) => {
-  if (!member.lastCheckIn) return true;
-
-  const now = new Date();
-  const lastCheckIn = new Date(member.lastCheckIn);
-  const daysSinceCheckIn =
-    (now.getTime() - lastCheckIn.getTime()) / (1000 * 60 * 60 * 24);
-
-  return daysSinceCheckIn > 10;
-};
-
-const generateTags = (member: Member) => {
-  const tags = [];
-
-  if (member.isTrial) tags.push("Trial");
-  if (member.checkInCount > 20) tags.push("Loyal");
-  if (member.checkInCount > 30) tags.push("High Performer");
-  if (isInactive(member)) tags.push("At Risk");
-  if (
-    new Date(member.joinDate) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-  )
-    tags.push("New");
-
-  return tags;
-};
-
-const hasCompletedDocs = (member: Member) => {
-  return member.formsSubmitted && member.formsSubmitted.length >= 3;
-};
-
 const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
   members,
+  activity,
   onEdit,
   onDelete,
   onCancelMembership,
   onChangePlan,
   onView,
   loading = false,
+  filtered = false,
   // Pagination props with defaults
   currentPage = 1,
   totalPages = 1,
   itemsPerPage = 10,
-  onPageChange = () => {},
+  onPageChange,
   onItemsPerPageChange = () => {},
   totalItems = 0,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n: { language } } = useTranslation();
   const { isRTL } = useRTL();
+  const { config } = useGymConfig();
   // Permission checks
   const { canEdit, canDelete } = usePermissions();
-  // Enhanced members with computed properties
-  const enhancedMembers = useMemo(() => {
-    return members.map((member) => ({
-      ...member,
-      computedStatus: getStatus(member),
-      computedTags: generateTags(member),
-      daysLeft: getDaysLeft(member.planEnd),
-      isInactive: isInactive(member),
-      hasCompletedDocs: hasCompletedDocs(member),
-    }));
-  }, [members]);
+  const today = toZonedDateString(new Date(), config.timezone);
+  const showDate = (day: string) =>
+    new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
+  const showTime = (iso: string) =>
+    new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: config.timezone }).format(new Date(iso));
 
-  // Use enhanced members directly since filtering is removed
-  const filteredMembers = enhancedMembers;
+  /** "Today", "Yesterday" or the date; and what it means when there is none. */
+  const lastVisit = (a: MemberActivity | undefined): string => {
+    if (!a) return "—";
+    if (!a.lastVisitOn) return t(a.quietDays === null ? "members.activity.notRecorded" : "members.activity.noVisitYet");
+    const ago = -(daysUntil(a.lastVisitOn, today) ?? 0);
+    return ago === 0 ? t("members.today") : ago === 1 ? t("members.activity.yesterday") : showDate(a.lastVisitOn);
+  };
 
   if (loading) {
     return (
@@ -565,9 +338,11 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                 <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
                   {t("common.status")}
                 </th>
-                <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
-                  {t("members.lastCheckin")}
-                </th>
+                {activity !== undefined && (
+                  <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                    {t("members.activity.lastVisit")}
+                  </th>
+                )}
                 <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
                   {t("members.tags")}
                 </th>
@@ -578,7 +353,10 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
             </thead>
             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
               <AnimatePresence>
-                {filteredMembers.map((member, index) => (
+                {members.map((member, index) => {
+                  const standing = memberStanding(member, today);
+                  const visits = activity?.get(member.id);
+                  return (
                   <motion.tr
                     key={`${member.id}-${member.email ?? index}`}
                     initial={{ opacity: 0, y: 20 }}
@@ -611,7 +389,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                           )}
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             {t("members.joinDate")}{" "}
-                            {new Date(member.joinDate).toLocaleDateString()}
+                            {showDate(member.joinDate)}
                           </div>
                         </div>
                       </div>
@@ -619,34 +397,29 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
 
                     {/* Status Badge */}
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <StatusBadge
-                        status={member.computedStatus}
-                        daysLeft={member.daysLeft}
-                      />
+                      <StatusBadge standing={standing} daysLeft={daysUntil(member.planEnd, today)} />
                     </td>
 
-                    {/* Last Check-in */}
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2 text-start">
-                        <span className="text-sm text-gray-900 dark:text-gray-100">
-                          {member.lastCheckIn ? new Date(member.lastCheckIn).toLocaleDateString() : "—"}
-                        </span>
-                        {member.isInactive && (
-                          <FiAlertTriangle
-                            className="w-4 h-4 text-red-500 dark:text-red-400"
-                            title={t("members.inactive")}
-                          />
+                    {/* Last visit, as the business recorded it */}
+                    {activity !== undefined && (
+                      <td className="px-6 py-4 whitespace-nowrap text-start" data-testid="last-visit">
+                        <div className="text-sm text-gray-900 dark:text-gray-100">{lastVisit(visits)}</div>
+                        {visits && visits.quietDays !== null && (
+                          <div className="text-xs text-gray-600 dark:text-gray-400">
+                            {t("members.activity.visits30", { count: visits.visits30 })}
+                          </div>
                         )}
-                      </div>
-                    </td>
+                        {visits?.nextClassAt && (
+                          <div className="text-xs text-gray-600 dark:text-gray-400">
+                            {t("members.activity.nextClass", { name: visits.nextClassName, time: showTime(visits.nextClassAt) })}
+                          </div>
+                        )}
+                      </td>
+                    )}
 
                     {/* Tags */}
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex flex-wrap gap-1">
-                        {member.computedTags.map((tag) => (
-                          <TagPill key={tag} tag={tag} />
-                        ))}
-                      </div>
+                    <td className="px-6 py-4" data-testid="member-tags">
+                      <RiskTags member={member} activity={visits} today={today} />
                     </td>
 
                     {/* Actions */}
@@ -683,14 +456,14 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                           </button>
                         )}
 
-                        <WhatsAppButton member={member} template="inactive" />
+                        <WhatsAppButton member={member} template={whatsAppTemplate(visits, standing)} today={today} />
 
                         {onCancelMembership && member.status === "active" && (
                           <button
                             onClick={() => onCancelMembership(member)}
                             className="p-1.5 -m-1 rounded-md text-amber-600 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300"
-                            title={t("members.cancelMembership", "Cancel Membership")}
-                            aria-label={t("members.cancelMembership", "Cancel Membership")}
+                            title={t("members.cancelMembership")}
+                            aria-label={t("members.cancelMembership")}
                           >
                             <FiUserX className="w-4 h-4" />
                           </button>
@@ -709,27 +482,28 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                       </div>
                     </td>
                   </motion.tr>
-                ))}
+                  );
+                })}
               </AnimatePresence>
             </tbody>
           </table>
         </div>
 
         {/* Empty State */}
-        {filteredMembers.length === 0 && (
+        {members.length === 0 && (
           <div className="text-center py-12">
             <FiUser className="mx-auto h-12 w-12 text-gray-500 dark:text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">
               {t("members.noMembersFound")}
             </h3>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {t("members.getStartedCreating")}
+              {t(filtered ? "members.activity.nobodyMatches" : "members.getStartedCreating")}
             </p>
           </div>
         )}
 
         {/* Pagination */}
-        {filteredMembers.length > 0 && (
+        {members.length > 0 && onPageChange && (
           <Pagination
             currentPage={currentPage}
             totalPages={totalPages}

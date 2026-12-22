@@ -17,7 +17,7 @@ import { useRTL } from "../../hooks/useRTL";
 import { useNavigate } from "react-router-dom";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { countMembersActiveAsOf, isMemberCurrentlyActive } from "../../utils/memberActivity";
-import { monthBoundary, weekBoundary, daysWindow } from "../../utils/periodBoundaries";
+import { monthBoundary, weekBoundary } from "../../utils/periodBoundaries";
 
 interface SmartDashboardOverviewProps {
   refreshKey: number;
@@ -258,20 +258,6 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
         (settings?.metadata as { dashboardTargets?: { revenue?: number } } | null)?.dashboardTargets?.revenue,
       );
 
-      // Find inactive members (haven't visited in 14+ days)
-      const last14Days = daysWindow(now, 14, timezone);
-      const { data: recentBookings, error: recentBookingsError } = await supabase
-        .from("class_bookings")
-        .select("member_id")
-        .eq("tenant_id", tenantId)
-        .gte("created_at", last14Days.startISO);
-      if (recentBookingsError) throw recentBookingsError;
-
-      const activeMemberIds = new Set((recentBookings || []).map(b => b.member_id));
-      const inactiveMembers = currentMembersData.filter(
-        m => !activeMemberIds.has(m.id)
-      ).length;
-
       setKpis([
         {
           title: t("dashboard.activeMembers"),
@@ -329,17 +315,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
       // Generate insights
       const insights: SmartInsightProps[] = [];
       
-      if (inactiveMembers > 0) {
-        insights.push({
-          icon: <FiUsers className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
-          title: t("dashboard.memberChurnRisk"),
-          description: `${inactiveMembers} ${t("dashboard.membersHaventVisited")}`,
-          action: t("dashboard.sendCampaign"),
-          priority: inactiveMembers > 10 ? "high" : "medium" as const,
-          value: `${inactiveMembers} ${t("dashboard.atRisk")}`,
-        });
-      }
-
+      // Members who have gone quiet are in the NeedsAttention card, from recorded visits.
       if (weekAttendanceRate > 80) {
         insights.push({
           icon: <FiTrendingUp className="h-6 w-6 text-green-600 dark:text-green-400" />,
@@ -422,9 +398,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
               <SmartInsight 
                 {...typedInsight} 
                 onClick={() => {
-                  if (typedInsight.action === t("dashboard.sendCampaign")) {
-                    navigate("/dashboard/members");
-                  } else if (typedInsight.action === t("dashboard.scheduleClass")) {
+                  if (typedInsight.action === t("dashboard.scheduleClass")) {
                     navigate("/dashboard/classes");
                   }
                 }}

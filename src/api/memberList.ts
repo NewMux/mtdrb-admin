@@ -6,6 +6,7 @@ import { supabase } from "../supabaseClient";
 import { fetchAllRows } from "../utils/fetchAllRows";
 import { toTableMember, type MemberRow, type TableMember } from "../utils/memberTableRow";
 import type { MemberGoalType } from "../utils/memberGoalTypes";
+import { segmentDays, type MemberSegment } from "./memberActivity";
 
 export const MEMBER_PAGE_SIZES = [10, 25, 50, 100] as const;
 export const MAX_SEARCH_WORDS = 5;
@@ -60,6 +61,34 @@ export interface MemberPageParams {
   newSince: { date: string; iso: string };
   /** Only members whose active goal is this one (member_goals). */
   goal?: MemberGoalType | null;
+  /** Only the members of an activity list (members_in_segment), with its number of days. */
+  segment?: MemberSegment | null;
+  days?: number | null;
+  /** Only members on this plan (plans.id), or coached by this trainer (trainers.id). */
+  planId?: string | null;
+  trainerId?: string | null;
+}
+
+/** The part of the query builder the list uses. */
+interface MemberQuery extends PromiseLike<{ data: unknown[] | null; error: unknown; count: number | null }> {
+  eq: (column: string, value: unknown) => MemberQuery;
+  or: (filters: string) => MemberQuery;
+  order: (column: string, options: { ascending: boolean }) => MemberQuery;
+  range: (from: number, to: number) => MemberQuery;
+}
+
+/**
+ * Every member, or those of one activity list. members_in_segment() returns member rows,
+ * so the same search, filters, sorting and paging run on both in the database.
+ */
+function memberRows(columns: string, { segment, days }: Pick<MemberPageParams, "segment" | "days">): MemberQuery {
+  if (!segment) return supabase.from("members").select(columns, { count: "exact" }) as unknown as MemberQuery;
+  const client = supabase as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>, options: { count: "exact" }) => { select: (columns: string) => MemberQuery };
+  };
+  return client
+    .rpc("members_in_segment", { p_segment: segment, p_days: segmentDays(segment, days) }, { count: "exact" })
+    .select(columns);
 }
 
 export interface MemberPage {
@@ -75,9 +104,11 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
   // Each row carries its active goal (at most one: member_goals_one_active); with a
   // goal filter the join is inner, so only members holding that goal come back.
   const columns = params.goal ? "*, member_goals!inner(goal_type, status)" : "*, member_goals(goal_type, status)";
-  let query = supabase.from("members").select(columns, { count: "exact" }).eq("tenant_id", params.tenantId);
+  let query = memberRows(columns, params).eq("tenant_id", params.tenantId);
   query = query.eq("member_goals.status", "active");
   if (params.goal) query = query.eq("member_goals.goal_type", params.goal);
+  if (params.planId) query = query.eq("plan_id", params.planId);
+  if (params.trainerId) query = query.eq("trainer_id", params.trainerId);
   for (const clause of memberSearchClauses(params.search)) query = query.or(clause);
   if (params.filter === "active") query = query.eq("status", "active");
   if (params.filter === "inactive") query = query.eq("status", "inactive");

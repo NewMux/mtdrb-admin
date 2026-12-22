@@ -28,7 +28,6 @@ import {
 } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import ClassTable from "../components/classes/ClassTable";
-import ClassDetailsDrawer from "../components/classes/ClassDetailsDrawer";
 // The calendar (FullCalendar is a large library) is only fetched when that tab is opened.
 const ClassCalendar = lazy(() => import("../components/classes/ClassCalendar"));
 
@@ -39,7 +38,6 @@ import {
   DeleteClassModal,
   ScheduleClassModal,
   CancelClassModal,
-  ProcessWaitlistModal,
   AssignTrainerModal,
   ViewClassDetailsModal,
   ExportClassDataModal,
@@ -70,7 +68,7 @@ type ModalType =
   | "view"
   | "schedule"
   | "assign"
-  | "waitlist"
+  | "roster"
   | "cancel"
   | "export"
   | "settings"
@@ -151,9 +149,11 @@ export default function SmartClassManagement() {
   const { config: gymConfig } = useGymConfig();
 
   type ClassRow = Class & {
-    bookings?: Array<{ count: number }>;
     startTime?: string;
   };
+  const isUpcoming = (c: ClassRow) => new Date(c.start_time ?? c.startTime ?? "") > new Date();
+  const isPopular = (c: ClassRow) => (c.current_bookings ?? 0) > 10;
+  const isUnderbooked = (c: ClassRow) => (c.current_bookings ?? 0) < 5;
 
   // Core State
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -165,10 +165,9 @@ export default function SmartClassManagement() {
   // View State
   const [activeView, setActiveView] = useState<ClassesView>("dashboard");
 
-  // Modal & Drawer State
+  // Modal State
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [selectedClass, setSelectedClass] = useState<ClassRow | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState("");
@@ -247,32 +246,34 @@ export default function SmartClassManagement() {
     { id: "management", name: t("classes.classManagement"), icon: FiSettings },
   ];
 
+  // Already in order of start time.
+  const nowAndNext = classes
+    .filter((c) => c.status !== "cancelled" && new Date(c.end_time).getTime() > Date.now())
+    .slice(0, 5);
+
   const filters = [
     { id: "all", name: t("classes.allClasses"), count: classes.length },
     {
       id: "upcoming",
       name: t("classes.upcoming"),
-      count: classes.filter((c) => {
-        const start = c.start_time ?? c.startTime ?? "";
-        return start ? new Date(start) > new Date() : false;
-      }).length,
+      count: classes.filter(isUpcoming).length,
     },
     {
       id: "popular",
       name: t("classes.popular"),
-      count: classes.filter((c) => (c.bookings?.length ?? 0) > 10).length,
+      count: classes.filter((c) => isPopular(c)).length,
     },
     {
       id: "underbooked",
       name: t("classes.underbooked"),
-      count: classes.filter((c) => (c.bookings?.length ?? 0) < 5).length,
+      count: classes.filter((c) => isUnderbooked(c)).length,
     },
   ];
 
   // Data fetching functions
-  const fetchAllClasses = async () => {
+  const fetchAllClasses = async (quiet = false) => {
     try {
-      setLoading(true);
+      if (!quiet) setLoading(true);
       const fetchedClasses = await getAllClasses();
       setClasses(fetchedClasses);
     } catch (error) {
@@ -366,8 +367,16 @@ export default function SmartClassManagement() {
     loadTrainerOptions();
   }, [t]);
 
+  const searched = searchTerm.trim().toLowerCase();
   const filteredClasses = classes.filter((classItem) => {
-    if (appliedAdvancedFilters.type && classItem.type !== appliedAdvancedFilters.type) {
+    if (searched) {
+      const trainer = `${classItem.trainers?.first_name ?? ""} ${classItem.trainers?.last_name ?? ""}`;
+      if (!`${classItem.name} ${trainer}`.toLowerCase().includes(searched)) return false;
+    }
+    if (selectedFilter === "upcoming" && !isUpcoming(classItem)) return false;
+    if (selectedFilter === "popular" && !isPopular(classItem)) return false;
+    if (selectedFilter === "underbooked" && !isUnderbooked(classItem)) return false;
+    if (appliedAdvancedFilters.type && (classItem.metadata?.type || classItem.type) !== appliedAdvancedFilters.type) {
       return false;
     }
     if (
@@ -417,9 +426,15 @@ export default function SmartClassManagement() {
     setActiveModal("assign");
   };
 
-  const handleWaitlist = (classItem: ClassRow) => {
+  const handleRoster = (classItem: ClassRow) => {
     setSelectedClass(classItem);
-    setActiveModal("waitlist");
+    setActiveModal("roster");
+  };
+
+  // The roster and the details stay open while bookings change; the counts behind them follow.
+  const handleRosterChanged = () => {
+    fetchAllClasses(true);
+    fetchClassStats();
   };
 
   const handleCancelClass = (classItem: ClassRow) => {
@@ -449,11 +464,6 @@ export default function SmartClassManagement() {
     toast.success(i18n.t("toasts.classOpDone"));
   };
 
-  const handleCloseDrawer = () => {
-    setIsDrawerOpen(false);
-    setSelectedClass(null);
-  };
-
   const handleRefresh = () => {
     fetchAllClasses();
     fetchClassStats();
@@ -474,7 +484,7 @@ export default function SmartClassManagement() {
         location: c.location,
         trainer: c.trainer,
         capacity: c.capacity,
-        booked: c.bookings?.[0]?.count ?? 0,
+        booked: c.current_bookings ?? 0,
         price: c.price ?? "",
       })),
       "classes",
@@ -516,11 +526,11 @@ export default function SmartClassManagement() {
               </div>
             )}
 
-            {/* Recent Classes */}
+            {/* The classes on now and the next ones, for the front desk */}
             <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
               <div className="flex items-center justify-between gap-4 mb-6">
                 <h2 className="text-base font-semibold text-gray-900 dark:text-white text-start">
-                  {t("classes.recentClasses")}
+                  {t("classes.nowAndNext")}
                 </h2>
                 <button
                   onClick={() => setActiveView("management")}
@@ -530,13 +540,13 @@ export default function SmartClassManagement() {
                 </button>
               </div>
               <ClassTable
-                classes={classes.slice(0, 5)}
+                classes={nowAndNext}
                 onEdit={handleEditClass}
                 onDelete={handleDeleteClass}
                 onView={handleViewClass}
                 onSchedule={handleScheduleClass}
                 onAssignTrainer={handleAssignTrainer}
-                onWaitlist={handleWaitlist}
+                onRoster={handleRoster}
                 onCancel={handleCancelClass}
                 onExport={handleExportClass}
                 onSettings={handleSettings}
@@ -597,7 +607,7 @@ export default function SmartClassManagement() {
                 onView={handleViewClass}
                 onSchedule={handleScheduleClass}
                 onAssignTrainer={handleAssignTrainer}
-                onWaitlist={handleWaitlist}
+                onRoster={handleRoster}
                 onCancel={handleCancelClass}
                 onExport={handleExportClass}
                 onSettings={handleSettings}
@@ -617,7 +627,7 @@ export default function SmartClassManagement() {
                 </div>
               }
             >
-              <ClassCalendar />
+              <ClassCalendar onChanged={handleRosterChanged} />
             </Suspense>
           </div>
         );
@@ -766,12 +776,14 @@ export default function SmartClassManagement() {
           />
         )}
 
-        {activeModal === "view" && selectedClass && (
+        {(activeModal === "view" || activeModal === "roster") && selectedClass && (
           <ViewClassDetailsModal
-            isOpen={activeModal === "view"}
+            isOpen
             onClose={closeModal}
             classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
+            initialTab={activeModal === "roster" ? "members" : "overview"}
+            onRosterChanged={handleRosterChanged}
+            onEdit={() => setActiveModal("edit")}
           />
         )}
 
@@ -788,16 +800,6 @@ export default function SmartClassManagement() {
         {activeModal === "assign" && selectedClass && (
           <AssignTrainerModal
             isOpen={activeModal === "assign"}
-            onClose={closeModal}
-            classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
-            isPro={isPro}
-          />
-        )}
-
-        {activeModal === "waitlist" && selectedClass && (
-          <ProcessWaitlistModal
-            isOpen={activeModal === "waitlist"}
             onClose={closeModal}
             classId={selectedClass.id}
             onSuccess={handleClassModalSuccess}
@@ -956,16 +958,6 @@ export default function SmartClassManagement() {
         </div>
       </AdvancedFilterModal>
 
-      {/* Drawer */}
-      {selectedClass && (
-        <ClassDetailsDrawer
-          classData={selectedClass}
-          isOpen={isDrawerOpen}
-          onClose={handleCloseDrawer}
-          onEdit={handleEditClass}
-          onWaitlist={handleWaitlist}
-        />
-      )}
     </div>
   );
 }

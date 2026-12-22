@@ -12,6 +12,8 @@ import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockAttendanceRpc } from "./attendanceMock";
 import { mockCustomersRpc } from "./customersMock";
+import { mockClassRosterRpc } from "./classRosterMock";
+import { mockMemberActivityRpc, mockSegmentIds } from "./memberActivityMock";
 import { mockMemberGoalsRpc } from "./memberGoalsMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
 import {
@@ -604,8 +606,15 @@ export function createMockSupabaseClient() {
 
   return {
     from: (table: string) => new MockQueryBuilder(table),
-    rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockAttendanceRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockMemberGoalsRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+    rpc: (name: string, args?: Record<string, unknown>) => {
+      const tables = { rows: getMutableTableRows, persist: persistMockTableStore };
+      // It returns member rows, so the caller goes on to filter, sort and page them.
+      if (name === "members_in_segment") {
+        const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
+        return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
+      }
+      return Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
+    },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,

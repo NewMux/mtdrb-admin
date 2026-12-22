@@ -1,13 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { m as motion } from "framer-motion";
 import {
-  FiTrendingUp,
   FiUsers,
-  FiAlertTriangle,
   FiDollarSign,
-  FiGift,
-  FiArrowUp,
-  FiArrowDown,
   FiTarget,
   FiActivity,
   FiUserCheck,
@@ -20,7 +15,6 @@ import {
 } from "react-icons/fi";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
-import { Member } from "../../../types/member";
 import dayjs from "dayjs";
 import {
   Chart as ChartJS,
@@ -37,7 +31,11 @@ import {
   RadialLinearScale,
 } from "chart.js";
 import { Line, Bar, Doughnut } from "react-chartjs-2";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { fetchMemberAttention, segmentPath, type MemberAttention } from "../../../api/memberActivity";
+import { useGymConfig } from "../../../contexts/gym-config-context";
+import { formatMoney } from "../../../utils/formatMoney";
 import { useRTL } from "../../../hooks/useRTL";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { fetchAllRows } from "../../../utils/fetchAllRows";
@@ -78,7 +76,6 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ overview }) => {
       subtitle: t("members.currentlyActiveMembers"),
       icon: FiUsers,
       color: "blue",
-      trend: { value: 5.2, isPositive: true },
     },
     {
       title: t("members.newThisPeriod"),
@@ -86,7 +83,6 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ overview }) => {
       subtitle: t("members.membersJoinedThisPeriod"),
       icon: FiUserPlus,
       color: "green",
-      trend: { value: 12.3, isPositive: true },
     },
     {
       title: t("members.churnedThisPeriod"),
@@ -94,7 +90,6 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ overview }) => {
       subtitle: t("members.membersWhoLeft"),
       icon: FiUserCheck,
       color: "red",
-      trend: { value: 8.1, isPositive: false },
     },
     {
       title: t("members.avgRetentionRate"),
@@ -102,7 +97,6 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ overview }) => {
       subtitle: t("members.averageMemberRetention"),
       icon: FiTarget,
       color: "purple",
-      trend: { value: 2.1, isPositive: true },
     },
   ];
 
@@ -116,23 +110,6 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ overview }) => {
           transition={{ delay: index * 0.1 }}
           className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6"
         >
-          <div className="flex items-center justify-between mb-4">
-            <div
-              className={`px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${
-                card.trend.isPositive
-                  ? "bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                  : "bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400"
-              }`}
-            >
-              {card.trend.isPositive ? (
-                <FiArrowUp className="w-3 h-3" />
-              ) : (
-                <FiArrowDown className="w-3 h-3" />
-              )}
-              {Math.abs(card.trend.value)}%
-            </div>
-          </div>
-
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">{card.value}</h3>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{card.title}</p>
@@ -173,12 +150,6 @@ const EngagementCards: React.FC<EngagementCardsProps> = ({ engagement }) => {
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("members.sessionsBooked")}</div>
           </div>
         </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-blue-500 h-2 rounded-full"
-            style={{ width: "75%" }}
-          ></div>
-        </div>
       </div>
 
       {/* Avg Sessions per Member */}
@@ -195,12 +166,6 @@ const EngagementCards: React.FC<EngagementCardsProps> = ({ engagement }) => {
               {t("members.avgSessionsPerMember")}
             </div>
           </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-green-500 h-2 rounded-full"
-            style={{ width: "68%" }}
-          ></div>
         </div>
       </div>
 
@@ -360,7 +325,7 @@ const DemographicCards: React.FC<DemographicCardsProps> = ({ demographics }) => 
       {/* Gender Split */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.genderSplit", "توزيع الجنسين")}
+          {t("members.genderSplit")}
         </h3>
         <div className="h-64">
           <Doughnut data={genderChartData} options={chartOptions} />
@@ -370,7 +335,7 @@ const DemographicCards: React.FC<DemographicCardsProps> = ({ demographics }) => 
       {/* Age Distribution */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.ageDistribution", "التوزيع العمري")}
+          {t("members.ageDistribution")}
         </h3>
         <div className="h-64">
           <Bar data={ageChartData} options={barChartOptions} />
@@ -380,7 +345,7 @@ const DemographicCards: React.FC<DemographicCardsProps> = ({ demographics }) => 
       {/* Membership Type Split */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.membershipTypes", "أنواع العضويات")}
+          {t("members.membershipTypes")}
         </h3>
         <div className="h-64">
           <Doughnut data={membershipChartData} options={chartOptions} />
@@ -390,76 +355,39 @@ const DemographicCards: React.FC<DemographicCardsProps> = ({ demographics }) => 
   );
 };
 
-// Risk & Opportunity Cards Component
-interface RiskOpportunityCardsProps {
-  riskOpportunity: {
-    inactiveMembers: number;
-    almostChurned: number;
-    highValue: number;
-    referralActive: number;
-    unengagedNew: number;
-  };
-  loading?: boolean;
-}
-
-const RiskOpportunityCards: React.FC<RiskOpportunityCardsProps> = ({ riskOpportunity }) => {
+// Risk & Opportunity: the same figures as the dashboard's "Needs attention" card, each
+// opening the list of members behind it.
+const RiskOpportunityCards: React.FC<{ attention: MemberAttention }> = ({ attention }) => {
   const { t } = useTranslation();
 
   const cards = [
-    {
-      title: t("members.inactiveMembers"),
-      value: riskOpportunity.inactiveMembers,
-      subtitle: t("members.noActivity14Days"),
-      icon: FiAlertTriangle,
-      color: "red",
-    },
-    {
-      title: t("members.almostChurned"),
-      value: riskOpportunity.almostChurned,
-      subtitle: t("members.renewalDue7Days"),
-      icon: FiAlertCircle,
-      color: "orange",
-    },
-    {
-      title: t("members.highValue"),
-      value: riskOpportunity.highValue,
-      subtitle: t("members.sessionsPerWeek"),
-      icon: FiStar,
-      color: "green",
-    },
-    {
-      title: t("members.referralActive"),
-      value: riskOpportunity.referralActive,
-      subtitle: t("members.membersWithReferrals"),
-      icon: FiGift,
-      color: "blue",
-    },
-    {
-      title: t("members.unengagedNew"),
-      value: riskOpportunity.unengagedNew,
-      subtitle: t("members.joined30Days1Session"),
-      icon: FiUserPlus,
-      color: "yellow",
-    },
+    // Without recorded visits these two would be about nobody.
+    ...(attention.tracking
+      ? [
+          { id: "noVisit", value: attention.noVisit14, to: segmentPath("no_visit", 14) },
+          { id: "regulars", value: attention.regulars, to: segmentPath("regulars") },
+        ]
+      : []),
+    { id: "expiring", value: attention.expiring7, to: segmentPath("expiring", 7) },
+    { id: "lapsed", value: attention.lapsed, to: segmentPath("lapsed") },
+    ...(attention.overdue !== null ? [{ id: "overdue", value: attention.overdue, to: segmentPath("overdue") }] : []),
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-      {cards.map((card, index) => (
-        <motion.div
-          key={card.title}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: index * 0.1 }}
-          className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4"
-        >
-          <div>
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white">{card.value}</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{card.title}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{card.subtitle}</p>
-          </div>
-        </motion.div>
-      ))}
+    <div className="space-y-3" data-testid="member-risk">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {cards.map((card) => (
+          <Link
+            key={card.id}
+            to={card.to}
+            className="block bg-gray-50 dark:bg-gray-800 rounded-xl p-4 hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <span className="block text-base font-semibold text-gray-900 dark:text-white">{card.value.toLocaleString()}</span>
+            <span className="block text-sm text-gray-600 dark:text-gray-300 mt-1">{t(`dashboard.attention.lists.${card.id}`)}</span>
+          </Link>
+        ))}
+      </div>
+      {!attention.tracking && <p className="text-sm text-gray-600 dark:text-gray-300">{t("dashboard.attention.noVisits")}</p>}
     </div>
   );
 };
@@ -469,17 +397,17 @@ interface RevenueCardsProps {
   revenue: {
     totalRevenue: number;
     avgRevenuePerMember: number;
-    estimatedLTV: number;
   };
   loading?: boolean;
 }
 
 const RevenueCards: React.FC<RevenueCardsProps> = ({ revenue }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
+  const { currency } = useGymConfig().config;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Total Revenue */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
         <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between mb-4`}>
@@ -488,16 +416,10 @@ const RevenueCards: React.FC<RevenueCardsProps> = ({ revenue }) => {
           </div>
           <div className={isRTL ? "text-left" : "text-right"}>
             <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.totalRevenue.toLocaleString()}
+              {formatMoney(revenue.totalRevenue, currency, i18n.language)}
             </div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("members.totalRevenue")}</div>
           </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-green-500 h-2 rounded-full"
-            style={{ width: "85%" }}
-          ></div>
         </div>
       </div>
 
@@ -509,37 +431,10 @@ const RevenueCards: React.FC<RevenueCardsProps> = ({ revenue }) => {
           </div>
           <div className={isRTL ? "text-left" : "text-right"}>
             <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.avgRevenuePerMember}
+              {formatMoney(revenue.avgRevenuePerMember, currency, i18n.language)}
             </div>
             <div className="text-sm text-gray-600 dark:text-gray-400">{t("members.avgRevenuePerMember")}</div>
           </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-blue-500 h-2 rounded-full"
-            style={{ width: "72%" }}
-          ></div>
-        </div>
-      </div>
-
-      {/* Estimated LTV */}
-      <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-        <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between mb-4`}>
-          <div className="flex items-center justify-center [&_svg]:w-4 [&_svg]:h-4">
-            <FiTrendingUp className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div className={isRTL ? "text-left" : "text-right"}>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
-              ${revenue.estimatedLTV}
-            </div>
-            <div className="text-sm text-gray-600 dark:text-gray-400">{t("members.estimatedLTV")}</div>
-          </div>
-        </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-          <div
-            className="bg-purple-500 h-2 rounded-full"
-            style={{ width: "78%" }}
-          ></div>
         </div>
       </div>
     </div>
@@ -660,7 +555,7 @@ const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ charts }) => {
       {/* Member Growth Chart */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.memberGrowth", "نمو الأعضاء")}
+          {t("members.memberGrowth")}
         </h3>
         <div className="h-80">
           <Line data={memberGrowthData} options={lineChartOptions} />
@@ -670,7 +565,7 @@ const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ charts }) => {
       {/* Revenue Trend Chart */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.revenueTrend", "اتجاه الإيرادات")}
+          {t("members.revenueTrend")}
         </h3>
         <div className="h-80">
           <Line data={revenueTrendData} options={lineChartOptions} />
@@ -680,7 +575,7 @@ const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ charts }) => {
       {/* Churn Trend Chart */}
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-start">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 text-start">
-          {t("members.churnTrend", "اتجاه المغادرة")}
+          {t("members.churnTrend")}
         </h3>
         <div className="h-80">
           <Line data={churnTrendData} options={lineChartOptions} />
@@ -691,29 +586,15 @@ const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({ charts }) => {
 };
 
 // Main Analytics Tab Component
-interface AnalyticsTabStats {
-  total: number;
-  active: number;
-  inactive: number;
-  newThisMonth: number;
-}
-
 interface AnalyticsTabProps {
-  members?: Member[];
-  stats?: AnalyticsTabStats;
-  // TODO: shape of the filter payload is not determined by this file; the
-  // current caller passes a no-arg callback, so this is left as unknown.
-  onFilterMembers?: (filter: unknown) => void;
   refreshKey?: number;
 }
 
 // Local shape of the JSON `metadata` column on the members table, as
-// consumed within this file (gender, age, last check-in, referrals).
+// consumed within this file.
 interface MemberMetadata {
   gender?: string;
   age?: number;
-  last_check_in?: string;
-  referrals?: unknown[];
 }
 
 interface AnalyticsData {
@@ -733,17 +614,11 @@ interface AnalyticsData {
     ageDistribution: Array<{ range: string; count: number }>;
     membershipTypes: Array<{ type: string; count: number; percentage: number }>;
   };
-  riskOpportunity: {
-    inactiveMembers: number;
-    almostChurned: number;
-    highValue: number;
-    referralActive: number;
-    unengagedNew: number;
-  };
+  /** Null without members.manage, or when it could not be read. */
+  attention: MemberAttention | null;
   revenue: {
     totalRevenue: number;
     avgRevenuePerMember: number;
-    estimatedLTV: number;
   };
   charts: {
     memberGrowth: Array<{ month: string; active: number }>;
@@ -757,7 +632,8 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
-  const { user, tenantId: contextTenantId } = useAuth();
+  const { user, tenantId: contextTenantId, can } = useAuth();
+  const maySeeActivity = can("members.manage");
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -799,7 +675,14 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       // Every read is paged: a single PostgREST response is capped at 1000 rows,
       // and these tables (all members, all bookings, all paid invoices) grow
       // without bound - totals must not silently stop at the cap.
-      const [allMembers, newMembers, bookings, classes, invoices] = await Promise.all([
+      const [attention, allMembers, newMembers, bookings, classes, invoices] = await Promise.all([
+        // Visits, renewals and overdue invoices, worked out by the database.
+        maySeeActivity
+          ? fetchMemberAttention().catch((error) => {
+              console.error("Error fetching member attention:", error);
+              return null;
+            })
+          : null,
         // All members
         fetchAllRows((from, to) =>
           supabase
@@ -843,7 +726,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         fetchAllRows((from, to) =>
           supabase
             .from("invoices")
-            .select("amount, created_at, status")
+            .select("amount, total, created_at, status")
             .eq("tenant_id", tenantId)
             .eq("status", "paid")
             .order("id", { ascending: true })
@@ -945,45 +828,9 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         percentage: totalForMembership > 0 ? Math.round((count / totalForMembership) * 100) : 0,
       }));
 
-      // Calculate risk & opportunity
-      const fourteenDaysAgo = now.subtract(14, "days");
-      const inactiveMembers = allMembers.filter((m) => {
-        if (m.status === "inactive") return true;
-        const lastCheckIn = (m.metadata as MemberMetadata | null)?.last_check_in;
-        if (lastCheckIn && dayjs(lastCheckIn).isBefore(fourteenDaysAgo)) return true;
-        return false;
-      }).length;
-
-      const sevenDaysFromNow = now.add(7, "days");
-      const almostChurned = allMembers.filter((m) => {
-        const expiryDate = m.expiry_date ? dayjs(m.expiry_date) : null;
-        if (!expiryDate) return false;
-        return expiryDate.isBefore(sevenDaysFromNow) && expiryDate.isAfter(now);
-      }).length;
-
-      // High value: members with 4+ sessions/week (simplified)
-      const highValue = Math.floor(activeMembers * 0.1); // 10% of active members
-
-      // Referral active (from metadata)
-      const referralActive = allMembers.filter((m) => {
-        const referrals = (m.metadata as MemberMetadata | null)?.referrals || [];
-        return referrals.length > 0;
-      }).length;
-
-      // Unengaged new: joined 30 days ago, ≤1 session
-      const thirtyDaysAgo = now.subtract(30, "days");
-      const unengagedNew = allMembers.filter((m) => {
-        const joinDate = m.join_date ? dayjs(m.join_date) : dayjs(m.created_at);
-        if (!joinDate.isAfter(thirtyDaysAgo)) return false;
-        const memberBookings = bookings.filter((b) => b.member_id === m.id);
-        return memberBookings.length <= 1;
-      }).length;
-
       // Calculate revenue
-      const totalRevenue = invoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
+      const totalRevenue = invoices.reduce((sum, inv) => sum + Number(inv.total || inv.amount || 0), 0);
       const avgRevenuePerMember = activeMembers > 0 ? totalRevenue / activeMembers : 0;
-      // Estimated LTV: average monthly revenue * 12 months
-      const estimatedLTV = avgRevenuePerMember * 12;
 
       // Calculate chart data (last 4 months)
       const chartData: {
@@ -1022,7 +869,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             const invDate = dayjs(inv.created_at);
             return invDate.isAfter(monthStart) && invDate.isBefore(monthEnd);
           })
-          .reduce((sum, inv) => sum + (inv.amount || 0), 0);
+          .reduce((sum, inv) => sum + Number(inv.total || inv.amount || 0), 0);
 
         chartData.memberGrowth.push({ month: monthName, active: activeAtMonthEnd });
         chartData.churnTrend.push({ month: monthName, churned: churnedInMonth });
@@ -1046,17 +893,10 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           ageDistribution,
           membershipTypes,
         },
-        riskOpportunity: {
-          inactiveMembers,
-          almostChurned,
-          highValue,
-          referralActive,
-          unengagedNew,
-        },
+        attention,
         revenue: {
           totalRevenue: Math.round(totalRevenue),
           avgRevenuePerMember: Math.round(avgRevenuePerMember * 10) / 10,
-          estimatedLTV: Math.round(estimatedLTV),
         },
         charts: chartData,
       };
@@ -1068,7 +908,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [user, contextTenantId, t]);
+  }, [user, contextTenantId, maySeeActivity, t]);
 
   useEffect(() => {
     fetchAnalyticsData();
@@ -1111,7 +951,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {/* Overview Cards */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("dashboard.overview", "نظرة عامة")}</span>
+          <span>{t("dashboard.overview")}</span>
         </h2>
         <OverviewCards overview={analyticsData.overview} loading={loading} />
       </div>
@@ -1119,7 +959,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {/* Engagement Cards */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("members.memberEngagement", "تفاعل الأعضاء")}</span>
+          <span>{t("members.memberEngagement")}</span>
         </h2>
         <EngagementCards engagement={analyticsData.engagement} loading={loading} />
       </div>
@@ -1127,23 +967,25 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {/* Demographic Cards */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("members.demographics", "البيانات الديموغرافية")}</span>
+          <span>{t("members.demographics")}</span>
         </h2>
         <DemographicCards demographics={analyticsData.demographics} loading={loading} />
       </div>
 
       {/* Risk & Opportunity Cards */}
-      <div className="space-y-6">
-        <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("members.riskOpportunity", "المخاطر والفرص")}</span>
-        </h2>
-        <RiskOpportunityCards riskOpportunity={analyticsData.riskOpportunity} loading={loading} />
-      </div>
+      {analyticsData.attention && (
+        <div className="space-y-6">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
+            <span>{t("members.riskOpportunity")}</span>
+          </h2>
+          <RiskOpportunityCards attention={analyticsData.attention} />
+        </div>
+      )}
 
       {/* Revenue Cards */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("members.revenue", "الإيرادات")}</span>
+          <span>{t("members.revenue")}</span>
         </h2>
         <RevenueCards revenue={analyticsData.revenue} loading={loading} />
       </div>
@@ -1151,7 +993,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {/* Charts */}
       <div className="space-y-6">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-start">
-          <span>{t("analytics.charts", "الرسوم البيانية")}</span>
+          <span>{t("analytics.charts")}</span>
         </h2>
         <AnalyticsCharts charts={analyticsData.charts} loading={loading} />
       </div>

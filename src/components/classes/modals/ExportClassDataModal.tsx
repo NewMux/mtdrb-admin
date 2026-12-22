@@ -24,12 +24,11 @@ type MemberJoin = Pick<
   "id" | "first_name" | "last_name" | "email" | "phone" | "status"
 >;
 
-// `attended` / `price` aren't part of the generated class_bookings Row type,
-// but the live table has these columns and the queries below select them.
-type BookingRow = Database["public"]["Tables"]["class_bookings"]["Row"] & {
-  attended?: boolean | null;
-  price?: number | null;
-};
+type BookingRow = Database["public"]["Tables"]["class_bookings"]["Row"];
+
+/** Who came, who did not, and who is not known yet: from the booking's own status. */
+const attendanceLabel = (status: string | null): string =>
+  status === "checked_in" || status === "completed" ? "Attended" : status === "no_show" ? "No Show" : status === "cancelled" ? "Cancelled" : "Booked";
 
 type BookingWithMember = BookingRow & { member: MemberJoin | null };
 
@@ -206,7 +205,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
           "Class Date": classData?.date
             ? new Date(classData.date).toLocaleDateString()
             : "N/A",
-          "Attendance Status": record.attended ? "Attended" : "No Show",
+          "Attendance Status": attendanceLabel(record.status),
           "Booking Date": record.created_at
             ? new Date(record.created_at).toLocaleDateString()
             : "N/A",
@@ -223,24 +222,25 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
 
         if (bookingsError) throw bookingsError;
 
-        const totalRevenue = ((bookings as BookingRow[] | null) || []).reduce(
-          (sum, b) => sum + (b.price || 0),
-          0,
-        );
-        const totalCost = (classData?.cost || 0) * (bookings?.length || 0);
+        // The class's price for each place taken; a cancelled or missed booking takes none.
+        const places = ((bookings as BookingRow[] | null) || []).filter((b) =>
+          ["booked", "checked_in", "completed"].includes(b.status ?? ""),
+        ).length;
+        const totalRevenue = (classData?.price || 0) * places;
+        const totalCost = (classData?.cost || 0) * places;
 
         exportData = [
           {
             "Class Name": classData?.name || "N/A",
-            "Total Bookings": bookings?.length || 0,
+            "Total Bookings": places,
             "Total Revenue": totalRevenue,
             "Total Costs": totalCost,
             "Profit": totalRevenue - totalCost,
             "Profit Margin": totalRevenue > 0
               ? `${((totalRevenue - totalCost) / totalRevenue * 100).toFixed(2)}%`
               : "0%",
-            "Per Member Revenue": bookings?.length
-              ? (totalRevenue / bookings.length).toFixed(2)
+            "Per Member Revenue": places
+              ? (totalRevenue / places).toFixed(2)
               : "0",
           },
         ];
@@ -284,7 +284,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
             : "N/A",
           "Start Time": classData?.start_time || "N/A",
           "End Time": classData?.end_time || "N/A",
-          Price: booking.price || 0,
+          Price: classData?.price || 0,
         }));
 
         filename = `comprehensive-report-${classId}`;

@@ -47,20 +47,17 @@ type InvoiceOverviewRow = Pick<
   Database["public"]["Tables"]["invoices"]["Row"],
   "id" | "member_id" | "amount" | "status" | "created_at"
 >;
-// `attended` isn't part of the generated class_bookings Row type, but the
-// query selects it and the code relies on it below.
 type BookingOverviewRow = Pick<
   Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "created_at"
-> & { attended?: boolean | null };
+  "id" | "member_id" | "class_id" | "status" | "created_at"
+>;
 
-// `vat_amount` isn't part of the generated invoices Row type (which only
-// models vat_total), but the query below selects it and the code relies on
-// it - describe the exact shape the query returns.
+const cameToClass = (status: string | null | undefined) => status === "checked_in" || status === "completed";
+
 type FinancialInvoiceRow = Pick<
   Database["public"]["Tables"]["invoices"]["Row"],
-  "id" | "amount" | "status" | "created_at"
-> & { vat_amount?: number | null };
+  "id" | "amount" | "status" | "created_at" | "vat_total"
+>;
 type FinancialExpenseRow = Pick<
   Database["public"]["Tables"]["expenses"]["Row"],
   "id" | "amount" | "category" | "date"
@@ -70,12 +67,10 @@ type CustomMemberRow = Pick<
   Database["public"]["Tables"]["members"]["Row"],
   "id" | "first_name" | "last_name" | "email"
 >;
-// `attended` / `price` aren't part of the generated class_bookings Row type,
-// but the query selects them and the code relies on them below.
 type CustomBookingRow = Pick<
   Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "created_at"
-> & { attended?: boolean | null; price?: number | null };
+  "id" | "member_id" | "class_id" | "status" | "created_at"
+> & { classes?: { price?: number | null } | null };
 
 // The exported rows differ per report but are always a flat map of
 // column-label -> primitive value, matching what exportCSV/exportExcel/
@@ -211,7 +206,7 @@ export default function ExportReportModal({
             .eq("tenant_id", tenantId),
           supabase
             .from("class_bookings")
-            .select("id, member_id, class_id, attended, created_at")
+            .select("id, member_id, class_id, status, created_at")
             .eq("tenant_id", tenantId),
         ]);
 
@@ -236,7 +231,7 @@ export default function ExportReportModal({
           );
           const attendanceRate =
             memberBookings.length > 0
-              ? ((memberBookings.filter((b) => b.attended).length /
+              ? ((memberBookings.filter((b) => cameToClass(b.status)).length /
                   memberBookings.length) *
                   100).toFixed(2)
               : "0";
@@ -258,7 +253,7 @@ export default function ExportReportModal({
         const [invoicesResult, expensesResult] = await Promise.all([
           supabase
             .from("invoices")
-            .select("id, amount, status, created_at, vat_amount")
+            .select("id, amount, status, created_at, vat_total")
             .eq("tenant_id", tenantId)
             .gte("created_at", quarterStart.toISOString())
             .lte("created_at", quarterEnd.toISOString()),
@@ -285,7 +280,7 @@ export default function ExportReportModal({
           0,
         );
         const totalVAT = invoices.reduce(
-          (sum, inv) => sum + (inv.vat_amount || 0),
+          (sum, inv) => sum + (inv.vat_total || 0),
           0,
         );
 
@@ -312,7 +307,7 @@ export default function ExportReportModal({
             .eq("tenant_id", tenantId),
           supabase
             .from("class_bookings")
-            .select("id, member_id, class_id, attended, price, created_at")
+            .select("id, member_id, class_id, status, created_at, classes(price)")
             .eq("tenant_id", tenantId),
         ]);
 
@@ -327,7 +322,7 @@ export default function ExportReportModal({
             (book) => book.member_id === member.id,
           );
           const totalSpent = memberBookings.reduce(
-            (sum, book) => sum + (book.price || 0),
+            (sum, book) => sum + (["booked", "checked_in", "completed"].includes(book.status ?? "") ? book.classes?.price || 0 : 0),
             0,
           );
 
@@ -336,7 +331,7 @@ export default function ExportReportModal({
             Email: member.email || "",
             "Total Bookings": memberBookings.length,
             "Total Spent": totalSpent,
-            "Attended Classes": memberBookings.filter((b) => b.attended).length,
+            "Attended Classes": memberBookings.filter((b) => cameToClass(b.status)).length,
           };
         });
       }

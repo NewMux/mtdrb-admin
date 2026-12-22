@@ -1,7 +1,8 @@
 import i18n from "../i18n";
 import { supabase } from "../supabaseClient";
+import { fetchAllRows } from "../utils/fetchAllRows";
 import { toast } from "react-hot-toast";
-import { Class, ClassBooking } from "../types";
+import { Class } from "../types";
 import { toLocalDateString } from "../utils/analyticsRange";
 
 // ============================================================================
@@ -46,31 +47,22 @@ export interface ClassAnalyticsData {
   revenueGrowth: number;
 }
 
-export interface ClassWithBookings extends Class {
-  bookings?: ClassBooking[];
-  bookedCount?: number;
-  waitlistCount?: number;
-  trainer_name?: string;
-}
-
 // ============================================================================
 // CORE CRUD OPERATIONS
 // ============================================================================
 
 export const getAllClasses = async (): Promise<Class[]> => {
   try {
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email)
-      `,
-      )
-      .order("start_time", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
+    // Every page of them: one request stops at 1000 rows, which would leave out a busy
+    // gym's newest classes, the ones the front desk needs.
+    return await fetchAllRows<Class>((from, to) =>
+      supabase
+        .from("classes")
+        .select("*, trainers(first_name, last_name, email)")
+        .order("start_time", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
   } catch (error) {
     console.error("Error fetching classes:", error);
     toast.error(i18n.t("toasts.classesFetchFailed"));
@@ -156,143 +148,7 @@ export const deleteClass = async (id: string): Promise<boolean> => {
   }
 };
 
-// ============================================================================
-// BOOKINGS & ATTENDANCE
-// ============================================================================
-
-export const getClassBookings = async (
-  classId: string,
-): Promise<ClassBooking[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("class_bookings")
-      .select(
-        `
-        *,
-        members!inner(name, email, phone)
-      `,
-      )
-      .eq("class_id", classId)
-      .order("created_at", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching class bookings:", error);
-    return [];
-  }
-};
-
-export const getClassesWithBookings = async (): Promise<
-  ClassWithBookings[]
-> => {
-  try {
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email),
-        class_bookings(count)
-      `,
-      )
-      .order("start_time", { ascending: true });
-
-    if (error) throw error;
-
-    return (data || []).map((classItem) => ({
-      ...classItem,
-      bookedCount: classItem.class_bookings?.[0]?.count || 0,
-      trainer_name: classItem.trainers 
-        ? `${classItem.trainers.first_name || ''} ${classItem.trainers.last_name || ''}`.trim()
-        : '',
-    }));
-  } catch (error) {
-    console.error("Error fetching classes with bookings:", error);
-    return [];
-  }
-};
-
-export const bookClass = async (
-  classId: string,
-  memberId: string,
-): Promise<ClassBooking | null> => {
-  try {
-    const { data: classRow, error: classError } = await supabase
-      .from("classes")
-      .select("capacity")
-      .eq("id", classId)
-      .single();
-    if (classError) throw classError;
-
-    const { count: bookedCount, error: countError } = await supabase
-      .from("class_bookings")
-      .select("*", { count: "exact", head: true })
-      .eq("class_id", classId)
-      .eq("status", "booked");
-    if (countError) throw countError;
-
-    if (classRow && (bookedCount ?? 0) >= classRow.capacity) {
-      toast.error(i18n.t("toasts.classFull"));
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from("class_bookings")
-      .insert({
-        class_id: classId,
-        member_id: memberId,
-        status: "booked",
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    toast.success(i18n.t("toasts.classBooked"));
-    return data;
-  } catch (error) {
-    console.error("Error booking class:", error);
-    toast.error(i18n.t("toasts.bookFailed"));
-    return null;
-  }
-};
-
-export const cancelBooking = async (bookingId: string): Promise<boolean> => {
-  try {
-    const { error } = await supabase
-      .from("class_bookings")
-      .update({ status: "cancelled" })
-      .eq("id", bookingId);
-
-    if (error) throw error;
-    toast.success(i18n.t("toasts.bookingCancelled"));
-    return true;
-  } catch (error) {
-    console.error("Error cancelling booking:", error);
-    toast.error(i18n.t("toasts.bookingCancelFailed"));
-    return false;
-  }
-};
-
-export const markAttendance = async (
-  bookingId: string,
-  attended: boolean,
-): Promise<boolean> => {
-  try {
-    const { error } = await supabase
-      .from("class_bookings")
-      .update({ status: attended ? "attended" : "no-show" })
-      .eq("id", bookingId);
-
-    if (error) throw error;
-    toast.success(i18n.t("toasts.attendanceMarked", { status: attended ? i18n.t("toasts.attended") : i18n.t("toasts.noShow") }));
-    return true;
-  } catch (error) {
-    console.error("Error marking attendance:", error);
-    toast.error(i18n.t("toasts.attendanceFailed"));
-    return false;
-  }
-};
+// Bookings, check-in and the waitlist are in api/classRoster.ts.
 
 // ============================================================================
 // ANALYTICS & STATISTICS
@@ -311,13 +167,9 @@ export const getClassStats = async (): Promise<ClassStats> => {
     const totalCapacity =
       classes?.reduce((sum, c) => sum + (c.capacity || 0), 0) || 0;
 
-    // Get booking stats
-    const { data: bookings } = await supabase
-      .from("class_bookings")
-      .select("*")
-      .eq("status", "booked");
-
-    const bookedSpots = bookings?.length || 0;
+    // Places taken (booked, checked in or completed): the database keeps this count.
+    const bookedSpots =
+      classes?.reduce((sum, c) => sum + (c.current_bookings || 0), 0) || 0;
     const utilization =
       totalCapacity > 0 ? (bookedSpots / totalCapacity) * 100 : 0;
 
@@ -499,207 +351,5 @@ export const getClassAnalytics = async (): Promise<ClassAnalyticsData> => {
       capacityStats: { thisWeek: 0, totalCapacity: 0 },
       revenueGrowth: 0,
     };
-  }
-};
-
-// ============================================================================
-// SEARCH & FILTERING
-// ============================================================================
-
-export const searchClasses = async (query: string): Promise<Class[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email)
-      `,
-      )
-      .or(`name.ilike.%${query}%,description.ilike.%${query}%`)
-      .order("start_time", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error searching classes:", error);
-    return [];
-  }
-};
-
-export const getClassesByDateRange = async (
-  startDate: string,
-  endDate: string,
-): Promise<Class[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email)
-      `,
-      )
-      .gte("start_time", startDate)
-      .lte("start_time", endDate)
-      .order("start_time", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching classes by date range:", error);
-    return [];
-  }
-};
-
-export const getClassesByTrainer = async (
-  trainerId: string,
-): Promise<Class[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email)
-      `,
-      )
-      .eq("trainer_id", trainerId)
-      .order("start_time", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching classes by trainer:", error);
-    return [];
-  }
-};
-
-// ============================================================================
-// UTILITY FUNCTIONS
-// ============================================================================
-
-export const checkClassCapacity = async (
-  classId: string,
-): Promise<{ available: boolean; booked: number; capacity: number }> => {
-  try {
-    const { data: classData, error: classError } = await supabase
-      .from("classes")
-      .select("capacity")
-      .eq("id", classId)
-      .single();
-
-    if (classError) throw classError;
-
-    const { data: bookings, error: bookingError } = await supabase
-      .from("class_bookings")
-      .select("*")
-      .eq("class_id", classId)
-      .eq("status", "booked");
-
-    if (bookingError) throw bookingError;
-
-    const booked = bookings?.length || 0;
-    const capacity = classData?.capacity || 0;
-    const available = booked < capacity;
-
-    return { available, booked, capacity };
-  } catch (error) {
-    console.error("Error checking class capacity:", error);
-    return { available: false, booked: 0, capacity: 0 };
-  }
-};
-
-export const getUpcomingClasses = async (
-  limit: number = 10,
-): Promise<Class[]> => {
-  try {
-    const now = new Date().toISOString();
-
-    const { data, error } = await supabase
-      .from("classes")
-      .select(
-        `
-        *,
-        trainers(first_name, last_name, email)
-      `,
-      )
-      .gte("start_time", now)
-      .order("start_time", { ascending: true })
-      .limit(limit);
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching upcoming classes:", error);
-    return [];
-  }
-};
-
-// ============================================================================
-// CLASS REVIEWS
-// ============================================================================
-
-export interface ClassReview {
-  id: string;
-  class_id: string;
-  user_id: string;
-  rating: number;
-  comment: string;
-  created_at: string;
-  profiles?: {
-    name: string;
-    avatar_url?: string;
-  };
-}
-
-export const createClassReview = async (
-  classId: string,
-  userId: string,
-  rating: number,
-  comment: string,
-): Promise<ClassReview | null> => {
-  try {
-    const { data, error } = await supabase
-      .from("class_reviews")
-      .insert({
-        class_id: classId,
-        user_id: userId,
-        rating,
-        comment,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    toast.success(i18n.t("toasts.reviewSubmitted"));
-    return data;
-  } catch (error) {
-    console.error("Error creating class review:", error);
-    toast.error(i18n.t("toasts.reviewFailed"));
-    throw error;
-  }
-};
-
-export const getClassReviews = async (
-  classId: string,
-): Promise<ClassReview[]> => {
-  try {
-    const { data, error } = await supabase
-      .from("class_reviews")
-      .select(
-        `
-        *,
-        profiles!inner(name, avatar_url)
-      `,
-      )
-      .eq("class_id", classId)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching class reviews:", error);
-    return [];
   }
 };

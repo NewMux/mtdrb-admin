@@ -19,6 +19,9 @@ import MemberAppAccess from "../MemberAppAccess";
 import MemberGoalsPanel from "../MemberGoalsPanel";
 import MemberTrainingLog from "../MemberTrainingLog";
 import Can from "../../auth/Can";
+import { useAuth } from "../../../contexts/AuthContext";
+import { fetchMemberActivity, type MemberActivity } from "../../../api/memberActivity";
+import { formatDay } from "../goalFormat";
 
 interface ViewMemberProfileModalProps {
   isOpen: boolean;
@@ -37,6 +40,22 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
+  const { can } = useAuth();
+  const memberId = member?.id;
+  const maySeeVisits = can("members.manage");
+  // Null until it is known, or when it can't be: then nothing is claimed about their visits.
+  const [visits, setVisits] = React.useState<MemberActivity | null>(null);
+  React.useEffect(() => {
+    setVisits(null);
+    if (!isOpen || !memberId || !maySeeVisits) return;
+    let live = true;
+    fetchMemberActivity([memberId])
+      .then((found) => live && setVisits(found.get(memberId) ?? null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [isOpen, memberId, maySeeVisits]);
 
   if (!member) {
     return null;
@@ -54,8 +73,6 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
     .join("")
     .toUpperCase();
   const joinDateValue = member.join_date ?? member.joinDate ?? member.created_at;
-  const lastVisitValue =
-    member.lastVisit ?? member.join_date ?? member.created_at;
   const healthConditions =
     member.health_conditions ?? member.medical_conditions ?? [];
 
@@ -216,19 +233,21 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-white/[0.04] rounded-xl border border-gray-100 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-                  <div className="[&_svg]:w-4 [&_svg]:h-4">
-                    <FiActivity className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                {visits && (
+                  <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-white/[0.04] rounded-xl border border-gray-100 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                    <div className="[&_svg]:w-4 [&_svg]:h-4">
+                      <FiActivity className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.profileView.lastVisit")}</p>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">
+                        {visits.lastVisitOn
+                          ? formatDay(visits.lastVisitOn, i18n.language)
+                          : t(visits.quietDays === null ? "members.activity.notRecorded" : "members.activity.noVisitYet")}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{t("members.profileView.lastVisit")}</p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white">
-                      {lastVisitValue
-                        ? new Date(lastVisitValue).toLocaleDateString(i18n.language)
-                        : t("members.profileView.never")}
-                    </p>
-                  </div>
-                </div>
+                )}
 
                 <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-white/[0.04] rounded-xl border border-gray-100 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                   <div className="[&_svg]:w-4 [&_svg]:h-4">
