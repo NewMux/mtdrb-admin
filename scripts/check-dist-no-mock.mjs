@@ -15,7 +15,9 @@ const DIST_DIR = "dist";
 const MOCK_MARKERS = [
   "mock-user-localhost",
   "createMockSupabaseClient",
-  // Demo rows: a top-level call in src/mocks/ keeps them unless marked /* @__PURE__ */.
+  // Demo rows: a top-level call in src/mocks/ keeps them unless marked /* @__PURE__ */
+  // (or the function it calls @__NO_SIDE_EFFECTS__).
+  "@mtdrb.demo",
   "Goblet squat",
   "demo-visit-",
 ];

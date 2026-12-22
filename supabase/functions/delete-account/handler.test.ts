@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import { handleDeleteAccount, parseBody, type Caller, type DeleteDeps, type DeleteRequest } from "./handler";
 
 const ORIGIN = "https://app.example.com";
@@ -30,7 +30,7 @@ function makeDeps(over: Partial<DeleteDeps> = {}) {
     log: vi.fn(),
     ...over,
   };
-  return deps as typeof deps & DeleteDeps;
+  return deps as unknown as Mocked<DeleteDeps>;
 }
 
 const req = (body: unknown = { scope: "gym", confirm: "Iron House" }, over: Partial<DeleteRequest> = {}): DeleteRequest => ({

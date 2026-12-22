@@ -71,6 +71,7 @@ import AuthSetup from "./components/AuthSetup";
 import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
+import StaffMfaGuard from "./components/auth/StaffMfaGuard";
 import CustomerGuard from "./components/auth/CustomerGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
 import { GymOnly } from "./components/auth/GymOnly";
@@ -166,7 +167,7 @@ const App = () => {
                       <Route path="/subscribe" element={<Subscribe />} />
                       {/* The old web checkout's return address: gyms now subscribe in MTDRB Go. */}
                       <Route path="/subscribe/callback" element={<Navigate to="/subscribe" replace />} />
-                      <Route path="/onboarding" element={<Onboarding />} />
+                      <Route path="/onboarding" element={<StaffMfaGuard><Onboarding /></StaffMfaGuard>} />
                       <Route path="/welcome" element={<Welcome />} />
                       <Route path="/terms" element={<Legal initialTab="terms" />} />
                       <Route path="/privacy" element={<Legal initialTab="privacy" />} />
@@ -197,7 +198,9 @@ const App = () => {
                         path="/dashboard"
                         element={
                           <AuthSetup>
-                            <Layout />
+                            <StaffMfaGuard>
+                              <Layout />
+                            </StaffMfaGuard>
                           </AuthSetup>
                         }
                       >

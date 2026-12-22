@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { openPage, useAppearance, useDemoAccount } from "./helpers";
@@ -112,6 +113,18 @@ test.describe("customer home", () => {
     await expect(page.getByText("Request sent.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
   });
+});
+
+test("a customer downloads their own data from the account page", async ({ page }) => {
+  await useDemoAccount(page, "customer");
+  await openPage(page, "/me/account");
+  const started = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download my data" }).click();
+  const download = await started;
+  expect(download.suggestedFilename()).toMatch(/^mtdrb-my-export-\d{4}-\d{2}-\d{2}\.json$/);
+  const data = JSON.parse(readFileSync(await download.path(), "utf8")) as Record<string, unknown>;
+  expect(Object.keys(data)).toEqual(expect.arrayContaining(["account", "fitness", "businesses", "community"]));
+  await expect(page.getByText("Your data is in your downloads.")).toBeVisible();
 });
 
 test("an expired sign-in link says so on the sign-in page", async ({ page }) => {

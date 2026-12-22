@@ -87,3 +87,10 @@ export async function startAt(page: Page, hour: number, minute: number) {
     window.Date = Shifted as DateConstructor;
   }, at.getTime() - Date.now());
 }
+
+/** The demo gym asks its staff for a code from an authenticator app; the right one is 123456. */
+export async function useDemoStaffMfa(page: Page) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("mtdrb.demoStaffMfa")) sessionStorage.setItem("mtdrb.demoStaffMfa", '{"required":true}');
+  });
+}

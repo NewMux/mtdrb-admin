@@ -25,7 +25,7 @@ import TabFallback from "../components/ui/TabFallback";
 const TrainerPerformanceDashboard = React.lazy(() => import("../components/trainers/TrainerPerformanceDashboard"));
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { supabase } from "../supabaseClient";
-import { mapDbTrainerToUI } from "../mocks/demoData";
+import { classesByTrainer, trainerRowToUI, type TrainerRow } from "../utils/trainerRow";
 import { exportCSV } from "../utils/exportData";
 
 // Import all modals
@@ -83,14 +83,13 @@ const Trainers: React.FC = () => {
   // Fetch trainers from API (mock data on localhost)
   React.useEffect(() => {
     const loadTrainers = async () => {
-      const { data, error } = await supabase
-        .from("trainers")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const [{ data, error }, { data: upcoming }] = await Promise.all([
+        supabase.from("trainers").select("*").order("created_at", { ascending: false }),
+        supabase.from("classes").select("trainer_id").gte("start_time", new Date().toISOString()).neq("status", "cancelled"),
+      ]);
       if (!error && data) {
-        setTrainers(
-          (data as Parameters<typeof mapDbTrainerToUI>[0][]).map(mapDbTrainerToUI),
-        );
+        const counts = classesByTrainer((upcoming ?? []) as { trainer_id: string | null }[]);
+        setTrainers((data as TrainerRow[]).map((row) => trainerRowToUI(row, counts)));
       }
     };
     loadTrainers();

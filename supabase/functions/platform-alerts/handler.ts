@@ -143,6 +143,7 @@ const messageOf = (error: unknown): string => {
 /** One line, no control characters (titles can carry a community's name). */
 function cleanSubject(value: string): string {
   // eslint-disable-next-line no-control-regex
+  // deno-lint-ignore no-control-regex -- control characters are what it removes
   return value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_SUBJECT);
 }
 

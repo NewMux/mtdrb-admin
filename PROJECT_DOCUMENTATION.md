@@ -991,7 +991,8 @@ Required environment variables (see `.env.template`):
 - `npm run lint:fix`: Fix ESLint errors
 - `npm run format`: Format code with Prettier
 - `npm run test`: Run tests
-- `npm run typecheck`: Type check without emitting
+- `npm run typecheck`: Type check the app, the tests and the Edge Functions' handlers
+- `npm run check:migrations`: Check that new migrations come after the ones on `main`
 
 ---
 

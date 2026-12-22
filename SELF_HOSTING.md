@@ -117,6 +117,11 @@ below runs on your Hetzner box (or wherever you manage DNS/Supabase Cloud).
      data
    - POS tables have RLS enabled and POS RPCs reject anonymous/under-role
      callers
+   - The alert job calls your own server, not the hosted project: the Vault secret
+     `platform_alerts_url` is `https://<your API domain>/functions/v1/platform-alerts`.
+     Restoring production's data copies its secret, so check this **before** the job
+     runs (`DEPLOYMENT.md`, "Alerts"). The console's links to a function's logs only
+     show for a project on supabase.co
 3. Set up **scheduled and tested** Postgres backups before going further —
    e.g. nightly `pg_dump` to a Hetzner Storage Box or off-box object
    storage, plus a periodic real restore test (a backup you've never

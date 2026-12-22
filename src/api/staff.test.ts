@@ -38,8 +38,13 @@ beforeEach(() => {
 describe("parseStaffAccess", () => {
   it("reads a built-in role as 'no limits' (permissions null)", () => {
     expect(parseStaffAccess({ role: "employee", custom_role_id: null, custom_role_name: null, permissions: null })).toEqual({
-      role: "employee", customRoleId: null, customRoleName: null, permissions: null,
+      role: "employee", customRoleId: null, customRoleName: null, permissions: null, mfaRequired: false,
     });
+  });
+
+  it("knows when the business asks for a code this session has not given", () => {
+    expect(parseStaffAccess({ role: "admin", permissions: null, mfa_required: true })?.mfaRequired).toBe(true);
+    expect(parseStaffAccess({ role: "admin", permissions: null, mfa_required: false })?.mfaRequired).toBe(false);
   });
 
   it("reads a custom role's list, dropping anything unknown", () => {

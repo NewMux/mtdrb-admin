@@ -5,6 +5,10 @@
 
 export const DEMO_TENANT_ID = "00000000-0000-0000-0000-000000000000";
 
+// The rows below call these while the module loads. Marked free of side effects, so the
+// production build drops the rows with the rest of the demo (scripts/check-dist-no-mock.mjs).
+// A list that reads another one ([0].id) is built inside a marked function for the same reason.
+// @__NO_SIDE_EFFECTS__
 const d = (offsetDays: number, hour = 9, minute = 0) => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -12,6 +16,7 @@ const d = (offsetDays: number, hour = 9, minute = 0) => {
   return date.toISOString();
 };
 
+// @__NO_SIDE_EFFECTS__
 const dateOnly = (offsetDays: number) => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -119,7 +124,7 @@ export const DEMO_TRAINERS = [
   },
 ];
 
-export const DEMO_MEMBERS = [
+export const DEMO_MEMBERS = /* @__PURE__ */ (() => [
   {
     id: "30000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -312,9 +317,9 @@ export const DEMO_MEMBERS = [
     assigned_branch_id: DEMO_BRANCHES[0].id,
     created_at: d(-3),
   },
-];
+])();
 
-export const DEMO_CLASSES = [
+export const DEMO_CLASSES = /* @__PURE__ */ (() => [
   {
     id: "40000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -459,8 +464,9 @@ export const DEMO_CLASSES = [
     type: "hiit",
     created_at: d(-14),
   },
-];
+])();
 
+// @__NO_SIDE_EFFECTS__
 const memberSummary = (id: string) => {
   const m = DEMO_MEMBERS.find((x) => x.id === id);
   if (!m) return null;
@@ -472,7 +478,7 @@ const memberSummary = (id: string) => {
   };
 };
 
-export const DEMO_INVOICES = [
+export const DEMO_INVOICES = /* @__PURE__ */ (() => [
   {
     id: "50000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -618,7 +624,7 @@ export const DEMO_INVOICES = [
     created_at: d(0),
     line_items: [{ description: "Basic Monthly", quantity: 1, unit_price: 299, total: 299 }],
   },
-];
+])();
 
 export const DEMO_EXPENSES = [
   {
@@ -736,7 +742,7 @@ export const DEMO_WAITLIST = /* @__PURE__ */ [4, 6, 8].map((position, i) => ({
   created_at: d(-2, 10 + i),
 }));
 
-export const DEMO_TASKS = [
+export const DEMO_TASKS = /* @__PURE__ */ (() => [
   {
     id: "80000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -803,7 +809,7 @@ export const DEMO_TASKS = [
     created_at: d(-7),
     updated_at: d(-7),
   },
-];
+])();
 
 // General staff-ops tasks (the "tasks" table, not member-scoped "member_tasks"
 // above) - used by useSmartTaskModal.ts / TaskTable.tsx.
@@ -983,7 +989,6 @@ export const DEMO_GYM_SETTINGS = {
       dark_mode: false,
     },
     security: {
-      two_factor_auth: false,
       password_expiry: 90,
       session_timeout: 30,
       min_password_length: 8,
@@ -1027,7 +1032,7 @@ export const DEMO_VAT_RETURNS = [
   },
 ];
 
-export const DEMO_ATTENDANCE_CONNECTORS = [
+export const DEMO_ATTENDANCE_CONNECTORS = /* @__PURE__ */ (() => [
   {
     id: "ac000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1041,9 +1046,9 @@ export const DEMO_ATTENDANCE_CONNECTORS = [
     created_at: d(-20),
     updated_at: d(-1),
   },
-];
+])();
 
-export const DEMO_ATTENDANCE_DEVICES = [
+export const DEMO_ATTENDANCE_DEVICES = /* @__PURE__ */ (() => [
   {
     id: "ad000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1058,9 +1063,9 @@ export const DEMO_ATTENDANCE_DEVICES = [
     created_at: d(-20),
     updated_at: d(-1),
   },
-];
+])();
 
-export const DEMO_ATTENDANCE_EVENTS = [
+export const DEMO_ATTENDANCE_EVENTS = /* @__PURE__ */ (() => [
   {
     id: "ae000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1141,7 +1146,7 @@ export const DEMO_ATTENDANCE_EVENTS = [
     status: "accepted",
     metadata: { demo: true },
   },
-];
+])();
 
 // Earlier visits at the front desk, so each kind of member shows up in the demo: Fatima
 // comes all the time, Mohammed far less than last month, Emily not for three weeks, and
@@ -1184,7 +1189,7 @@ export const DEMO_MEMBERSHIPS = [
   },
 ];
 
-export const DEMO_SUBSCRIPTIONS = [
+export const DEMO_SUBSCRIPTIONS = /* @__PURE__ */ (() => [
   {
     id: "sub00000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1196,13 +1201,13 @@ export const DEMO_SUBSCRIPTIONS = [
     amount: 499,
     created_at: d(-180),
   },
-];
+])();
 
 
 // Goals and weigh-ins the demo gym keeps for its members, and sessions its
 // coaches logged (supabase/migrations/20270101090000_member_goals.sql). Progress
 // is worked out from these by src/mocks/memberGoalsMock.ts, as the database does.
-export const DEMO_MEMBER_GOALS = [
+export const DEMO_MEMBER_GOALS = /* @__PURE__ */ (() => [
   {
     id: "mg000000-0000-0000-0000-000000000001",
     tenant_id: DEMO_TENANT_ID,
@@ -1283,7 +1288,7 @@ export const DEMO_MEMBER_GOALS = [
     created_at: d(-180),
     updated_at: d(-84),
   },
-];
+])();
 
 // Fortnightly weigh-ins: Fatima is losing about 0.4 kg a week, Mohammed gaining slowly.
 export const DEMO_MEMBER_MEASUREMENTS = /* @__PURE__ */ (() => [
@@ -1422,24 +1427,3 @@ export const DEMO_TABLES: Record<string, unknown[]> = {
   vat_transactions: [],
   trainer_schedule: [],
 };
-
-/** Map DB trainer row to Trainers page UI shape */
-export function mapDbTrainerToUI(t: (typeof DEMO_TRAINERS)[0]) {
-  const statusMap: Record<string, "active" | "inactive" | "busy" | "available"> = {
-    active: "active",
-    inactive: "inactive",
-    on_leave: "busy",
-  };
-  return {
-    id: t.id,
-    name: `${t.first_name} ${t.last_name}`,
-    email: t.email,
-    phone: t.phone ?? "",
-    specialty: (t.specialties as string[])?.[0] ?? "General",
-    rating: Number(t.rating) || 4.5,
-    status: statusMap[t.status] ?? "active",
-    classes: DEMO_CLASSES.filter((c) => c.trainer_id === t.id).length,
-    experience: "3+ years",
-    avatar: "",
-  };
-}

@@ -60,6 +60,8 @@ export interface BusinessProfile {
 }
 
 export interface GymConfig {
+  /** The name customers know the business by (Settings), or "" when none is saved */
+  name: string;
   /** ISO 3166-1 alpha-2, or "" if not chosen */
   country: string;
   currency: string;
@@ -145,10 +147,13 @@ export function resolveGymConfig(
   const components: TaxComponent[] =
     stored.length > 0 ? stored : [{ name: str(tax.name).trim() || "VAT", rate: columnRate, compound: false }];
 
+  const timezone = str(general.timezone);
+
   return {
+    name: str(general.gym_name).trim(),
     country: (str(general.country) || defaults.countryCode).toUpperCase(),
     currency: (row?.currency || defaults.currency).toUpperCase(),
-    timezone: str(general.timezone) || defaults.timezone,
+    timezone: isValidTimezone(timezone) ? timezone : defaults.timezone,
     tax: {
       enabled,
       components,

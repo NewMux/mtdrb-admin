@@ -27,7 +27,6 @@ interface GeneralMetadata {
 }
 
 interface SecurityMetadata {
-  two_factor_auth?: boolean;
   password_expiry?: number;
   session_timeout?: number;
   min_password_length?: number;
@@ -51,7 +50,6 @@ export interface SettingsData {
     profilePicture?: string;
   };
   security: {
-    twoFactorAuth: boolean;
     passwordExpiry: number;
     sessionTimeout: number;
     minPasswordLength: number;
@@ -88,7 +86,6 @@ export const useSettings = () => {
       phone: "",
     },
     security: {
-      twoFactorAuth: false,
       passwordExpiry: 90,
       sessionTimeout: 30,
       minPasswordLength: 8,
@@ -152,7 +149,6 @@ export const useSettings = () => {
           profilePicture: userMetadata?.avatar_url,
         },
         security: {
-          twoFactorAuth: securityMeta.two_factor_auth || false,
           passwordExpiry: securityMeta.password_expiry || 90,
           sessionTimeout: securityMeta.session_timeout || 30,
           minPasswordLength: securityMeta.min_password_length || 8,
@@ -195,7 +191,6 @@ export const useSettings = () => {
             dark_mode: localData.general.darkMode,
           },
           security: {
-            two_factor_auth: localData.security.twoFactorAuth,
             password_expiry: localData.security.passwordExpiry,
             session_timeout: localData.security.sessionTimeout,
             min_password_length: localData.security.minPasswordLength,

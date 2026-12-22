@@ -10,6 +10,7 @@
 
 import { readDemoKind } from "./demoKind";
 import { isDemoNewGym } from "./demoSetup";
+import { demoMfaRequired } from "./mfaMock";
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 
 type MockResult = { data: unknown; error: { message: string; code?: string } | null };
@@ -75,7 +76,7 @@ export function mockStaffRpc(name: string, args: Record<string, unknown> = {}): 
     case "my_staff_access":
       return isDemoCustomer() || demoAccountWithoutBusiness()
         ? ok(null)
-        : ok({ role: "admin", custom_role_id: null, custom_role_name: null, permissions: null });
+        : ok({ role: "admin", custom_role_id: null, custom_role_name: null, permissions: null, mfa_required: demoMfaRequired() });
 
     case "tenant_staff":
       return ok(

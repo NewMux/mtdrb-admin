@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import { handleInviteStaff, parseInput, type InviteStaffDeps, type InviteStaffRequest } from "./handler";
 
 const ORIGIN = "https://app.example.com";
@@ -18,7 +18,7 @@ function makeDeps(over: Partial<InviteStaffDeps> = {}) {
     log: vi.fn(),
     ...over,
   };
-  return deps as typeof deps & InviteStaffDeps;
+  return deps as unknown as Mocked<InviteStaffDeps>;
 }
 
 const req = (over: Partial<InviteStaffRequest> = {}): InviteStaffRequest => ({

@@ -836,6 +836,12 @@ export const withdrawRequest = async (id: string): Promise<void> => { await call
 export const claimInvite = async (code: string): Promise<string> =>
   str(rec(await call("portal_claim_invite", { p_code: code })).tenant_name) ?? "";
 export const unlinkMembership = async (memberId: string): Promise<void> => { await call("portal_unlink", { p_member_id: memberId }); };
+/** Everything kept about the signed-in customer, as portal_export() returns it. */
+export async function exportMyData(): Promise<Rec> {
+  const data = await call("portal_export");
+  if (!isRecord(data) || !isRecord(data.account)) throw new PortalError("Unexpected response from the server.");
+  return data;
+}
 export const shareLog = async (memberId: string, share: boolean): Promise<void> => {
   await call("portal_fitness_share", { p_member_id: memberId, p_share: share });
 };

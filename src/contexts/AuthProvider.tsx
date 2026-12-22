@@ -52,6 +52,7 @@ function sameMetadata(a: UserMetadata | null, b: UserMetadata): boolean {
     a.role === b.role &&
     a.subscription_tier === b.subscription_tier &&
     (a.custom_role_name ?? null) === (b.custom_role_name ?? null) &&
+    (a.mfa_required ?? false) === (b.mfa_required ?? false) &&
     (a.business_kind ?? "gym") === (b.business_kind ?? "gym") &&
     JSON.stringify(a.permissions ?? null) === JSON.stringify(b.permissions ?? null)
   );
@@ -206,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       permissions: access?.permissions ?? null,
       custom_role_name: access?.customRoleName ?? null,
       business_kind: businessKind,
+      mfa_required: access?.mfaRequired ?? false,
     };
 
     // Before the screens draw with this login, so a trainer never sees the gym words first.

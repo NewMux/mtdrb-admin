@@ -14,11 +14,10 @@ const readNumber = (key: string, fallback: number): number => {
 export const DEFAULT_APP_NAME = readEnv("VITE_APP_NAME") || "MTDRB Fitness";
 const configuredLanguage = (readEnv("VITE_DEFAULT_LANGUAGE") || "en").toLowerCase();
 export const DEFAULT_LANGUAGE = configuredLanguage.startsWith("ar") ? "ar" : "en";
-export const DEFAULT_TIMEZONE =
-  readEnv("VITE_DEFAULT_TIMEZONE") ||
-  (typeof Intl !== "undefined"
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
-    : "UTC");
+// The time zone of a business that has none saved. The database uses the same one
+// (public.fitness_time_zone), and the two must match: the browser's own zone, or a
+// deployment setting, would put a visit on one day here and another day there.
+export const DEFAULT_TIMEZONE = "Asia/Riyadh";
 export const DEFAULT_CURRENCY = readEnv("VITE_DEFAULT_CURRENCY") || "USD";
 export const DEFAULT_COUNTRY_CODE = readEnv("VITE_DEFAULT_COUNTRY_CODE") || "";
 export const DEFAULT_VAT_RATE = readNumber("VITE_DEFAULT_VAT_RATE", 0);

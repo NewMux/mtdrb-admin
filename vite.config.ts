@@ -38,7 +38,9 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     port: 3000,
-    host: true,
+    // Only this computer can open the dev server. `VITE_DEV_HOST=1 npm run dev` also
+    // opens it to the network, for a phone or a proxied preview.
+    host: process.env.VITE_DEV_HOST === '1' ? true : 'localhost',
     // Allow the sandbox's proxied preview host without disabling Vite's
     // DNS-rebinding protection for arbitrary hostnames.
     allowedHosts: ['localhost', '127.0.0.1', '::1', '.manus.computer'],

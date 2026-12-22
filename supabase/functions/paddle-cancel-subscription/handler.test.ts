@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import { handleCancelSubscription, parseAction, type CancelDeps, type CancelRequest } from "./handler";
 
 const ORIGIN = "https://app.example.com";
@@ -30,7 +30,7 @@ function makeDeps(over: Partial<CancelDeps> = {}) {
     log: vi.fn(),
     ...over,
   };
-  return deps as typeof deps & CancelDeps;
+  return deps as unknown as Mocked<CancelDeps>;
 }
 
 const req = (over: Partial<CancelRequest> = {}, body: unknown = { action: "cancel" }): CancelRequest => ({

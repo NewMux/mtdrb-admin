@@ -3,7 +3,6 @@ import {
   EMPTY_MARKETPLACE_PROFILE,
   parseAppInvite,
   parseJoinRequest,
-  parseMarketplaceProfile,
   parseMembershipRequest,
   splitList,
   marketplacePhotoPath,

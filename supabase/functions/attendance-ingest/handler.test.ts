@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mocked } from "vitest";
 import { handleIngest, parseScan, sha256Hex, type IngestDeps, type IngestRequest } from "./handler";
 
 const KEY = "mtdrb_dev_" + "ab".repeat(24);
@@ -19,7 +19,7 @@ function makeDeps(over: Partial<IngestDeps> = {}) {
     log: vi.fn(),
     ...over,
   };
-  return deps as typeof deps & IngestDeps;
+  return deps as unknown as Mocked<IngestDeps>;
 }
 
 const req = (body: unknown = { credential_type: "qr", credential: "MTDRB-123" }, over: Partial<IngestRequest> = {}): IngestRequest => ({

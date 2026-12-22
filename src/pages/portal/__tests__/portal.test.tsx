@@ -14,6 +14,8 @@ const answers = vi.hoisted(() => ({ access: null as unknown, platform: null as u
 const calls: Array<{ name: string; args?: Record<string, unknown> }> = [];
 
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+const saved = vi.hoisted(() => vi.fn());
+vi.mock("../../../utils/gymExport", async (original) => ({ ...(await original<typeof import("../../../utils/gymExport")>()), downloadJson: saved }));
 // recharts needs a real layout; the browser tests cover the drawing.
 vi.mock("../../../components/portal/WeightChart", () => ({ default: () => <p>weight chart</p> }));
 vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => auth }));
@@ -32,6 +34,7 @@ vi.mock("../../../supabaseClient", () => ({
 
 import CustomerGuard from "../../../components/auth/CustomerGuard";
 import PortalLayout from "../PortalLayout";
+import Account from "../Account";
 import Home from "../Home";
 import Setup from "../Setup";
 import Goal from "../Goal";
@@ -51,6 +54,7 @@ const open = (path: string, account: "customer" | "free" | "new_customer") => {
           <Route path="setup" element={<Setup />} />
           <Route path="goal" element={<Goal />} />
           <Route path="log" element={<Log />} />
+          <Route path="account" element={<Account />} />
           <Route path="memberships" element={<Memberships />} />
         </Route>
       </Routes>
@@ -278,5 +282,27 @@ describe("goal and memberships", () => {
     fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "WRONG1" } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This code isn't valid. Check it with your gym or coach."));
+  });
+});
+
+describe("/me/account", () => {
+  it("downloads everything kept about the customer, as one file", async () => {
+    open("/me/account", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Download my data" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your data is in your downloads."));
+    expect(calls.some((c) => c.name === "portal_export")).toBe(true);
+    const [name, data] = saved.mock.calls.at(-1) as [string, Record<string, unknown>];
+    expect(name).toMatch(/^mtdrb-my.*\.json$/);
+    expect(Object.keys(data)).toEqual(expect.arrayContaining(["account", "fitness", "businesses", "community"]));
+  });
+
+  it("says so when it cannot be downloaded", async () => {
+    open("/me/account", "customer");
+    const button = await screen.findByRole("button", { name: "Download my data" });
+    saved.mockClear();
+    answers.fail = true;
+    fireEvent.click(button);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Your data could not be downloaded. Please try again."));
+    expect(saved).not.toHaveBeenCalled();
   });
 });

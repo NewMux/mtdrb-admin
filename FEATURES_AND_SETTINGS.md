@@ -669,7 +669,7 @@ What new invoices and sales are worked out with (tax, whether prices include it,
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Two-factor authentication | 2FA toggle | off |
+| Two-step sign-in | Asks everyone on the team for a code from an authenticator app; saves at once, after the admin gives their own code | off |
 | Password expiry | Days until password expires (30–365) | 90 |
 | Session timeout | Minutes until session expires (5–120) | 30 |
 | Min password length | Characters (6–20) | 8 |

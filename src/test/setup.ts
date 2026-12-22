@@ -30,7 +30,7 @@ if (!("IntersectionObserver" in window)) {
     disconnect = () => {};
     takeRecords = () => [];
   }
-  window.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver;
+  (window as Window & typeof globalThis).IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver;
 }
 
 // Runs a cleanup after each test case (e.g. clearing jsdom)

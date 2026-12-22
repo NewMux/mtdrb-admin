@@ -3,11 +3,12 @@
  * Remove when connecting to the real backend.
  */
 
+import { mockMfa, mockMfaRpc } from "./mfaMock";
 import { clearDemoStaleLogin, mockOAuth } from "./oauthMock";
 import { mockPortalRpc } from "./portalMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
-import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
+import { mockDeleteBusiness, mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockAttendanceRpc } from "./attendanceMock";
@@ -619,7 +620,7 @@ export function createMockSupabaseClient() {
         const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
-      return Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
@@ -630,6 +631,8 @@ export function createMockSupabaseClient() {
       invoke: async (name: string, options?: { body?: unknown }) =>
         name === "platform-invite-gym"
           ? mockInviteBusiness(options?.body)
+          : name === "platform-delete-business"
+            ? mockDeleteBusiness(options?.body)
           : name === "invite-staff"
             ? mockInviteStaff(options?.body)
             : name === "paddle-change-plan"
@@ -666,6 +669,7 @@ export function createMockSupabaseClient() {
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
       signInWithOtp: async () => ({ data: {}, error: null }),
       oauth: mockOAuth,
+      mfa: mockMfa,
       updateUser: async (attributes?: UserAttributes) => {
         if (attributes?.data) {
           currentMockUser = {

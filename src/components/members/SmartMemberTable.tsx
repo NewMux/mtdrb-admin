@@ -90,6 +90,7 @@ export const WhatsAppButton: React.FC<{
   today: string;
 }> = ({ member, template, today }) => {
   const { t } = useTranslation();
+  const gym = useGymConfig().config.name;
   const handleSendWhatsApp = () => {
     const daysLeft = daysUntil(member.planEnd, today);
     // The renewal reminder quotes days left: with no expiry date on record there
@@ -103,12 +104,17 @@ export const WhatsAppButton: React.FC<{
       toast.error(i18n.t("toasts.noPhone", { name: member.name }));
       return;
     }
+    // The message comes from whoever's phone this is, so it says which gym is writing.
+    if (!gym) {
+      toast.error(i18n.t("toasts.noBusinessName"));
+      return;
+    }
     const message =
       template === "expiry" && daysLeft !== null
         ? daysLeft > 0
-          ? t("members.whatsapp.expiry", { name: member.name, count: daysLeft })
-          : t("members.whatsapp.expiryToday", { name: member.name })
-        : t(`members.whatsapp.${template}`, { name: member.name });
+          ? t("members.whatsapp.expiry", { name: member.name, gym, count: daysLeft })
+          : t("members.whatsapp.expiryToday", { name: member.name, gym })
+        : t(`members.whatsapp.${template}`, { name: member.name, gym });
     window.open(`https://wa.me/${digitsOnly}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   };
 

@@ -8,6 +8,9 @@ vi.mock("react-hot-toast", () => ({
 }));
 vi.mock("../../../supabaseClient", () => ({ supabase: {} }));
 
+const gym = vi.hoisted(() => ({ name: "Iron House" }));
+vi.mock("../../../contexts/gym-config-context", () => ({ useGymConfig: () => ({ config: gym }) }));
+
 import i18n from "../../../i18n";
 import type { MemberActivity, RiskReason } from "../../../api/memberActivity";
 import { whatsAppTemplate } from "../whatsAppTemplate";
@@ -28,6 +31,7 @@ const TODAY = "2026-06-10";
 let open: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
+  gym.name = "Iron House";
   open = vi.fn();
   vi.stubGlobal("open", open);
 });
@@ -71,6 +75,35 @@ describe("WhatsAppButton", () => {
     send();
     expect(decodeURIComponent(String(open.mock.calls[0][0]))).toContain("تنتهي عضويتك خلال يومين");
     await act(async () => void (await i18n.changeLanguage("en")));
+  });
+});
+
+describe("who the message is from", () => {
+  const text = () => decodeURIComponent(String(open.mock.calls.at(-1)?.[0]).split("?text=")[1]);
+  const cases: Array<[Parameters<typeof WhatsAppButton>[0]["template"], string]> = [
+    ["hello", ""], ["inactive", ""], ["expired", "2026-06-01"], ["expiry", "2026-06-10"],
+    ["expiry", "2026-06-11"], ["expiry", "2026-06-12"], ["expiry", "2026-06-15"], ["expiry", "2026-06-30"],
+  ];
+
+  it.each(["en", "ar"])("every message names the gym (%s)", async (language) => {
+    await i18n.changeLanguage(language);
+    for (const [template, planEnd] of cases) {
+      const { unmount } = render(<WhatsAppButton today={TODAY} member={member({ planEnd })} template={template} />);
+      send();
+      expect(text()).toContain("Iron House");
+      expect(text()).toContain("Amal");
+      expect(text()).not.toContain("{{");
+      unmount();
+    }
+    await act(async () => void (await i18n.changeLanguage("en")));
+  });
+
+  it("does not open a message that cannot say who is writing", () => {
+    gym.name = "";
+    render(<WhatsAppButton today={TODAY} member={member()} template="hello" />);
+    send();
+    expect(open).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("name did not load"));
   });
 });
 

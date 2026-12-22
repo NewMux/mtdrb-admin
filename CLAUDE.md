@@ -19,6 +19,9 @@ reopened plans and subscriptions to every staff role and broke invoice updates.
 
 - Change the live database only through a migration file committed here first, applied in
   filename order. Never run DDL in the SQL editor, and never apply SQL that is not in a file.
+- A new migration's version must be greater than every one on `origin/main`:
+  `node scripts/check-migrations.mjs` (also in CI). Never rename or remove one that is
+  already there.
 - `supabase/tests/live_alignment.test.sql` recreates that drift and checks the repair;
   keep it passing.
 - `supabase/tests/database_health.test.sql` checks the whole schema: a function that
@@ -95,6 +98,11 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `memberships.role` or `has_tenant_role()` — the platform owner is a separate
   concept (`platform_admins` allowlist), and `roles.test.ts` asserts an unknown
   role string degrades to trainer.
+- Deleting a business goes through the `platform-delete-business` Edge Function, which
+  calls `platform_delete_gym()` as the owner and then removes the uploaded files.
+- Never write a Supabase project's address into a migration, a page or a function: the alert job
+  reads the Vault secret `platform_alerts_url`, and the console's logs links come from
+  `VITE_SUPABASE_URL`.
 - Never store platform/owner state in `platform_subscriptions.metadata`: the
   Paddle webhook replaces that object on every event. Manual grants use
   `payment_provider = 'manual'`.
@@ -133,8 +141,19 @@ function/table near them:
 - Role and team changes go through the admin-only `staff_*` functions; the browser
   has no write privileges on the role tables. The UI (`can()`, `<Can>`,
   `requiredPermission`) only hides things - the database is the guarantee.
+- Two-step sign-in for staff is `gym_settings.require_staff_mfa`, written only by
+  `staff_mfa_set()`. The guarantee is `has_tenant_role(…, 'admin')`, which needs
+  `tenant_mfa_ok()`: keep admin-only functions going through it. `StaffMfaGuard` only
+  chooses the screen, and MTDRB Go reads `mfa_required` from `my_staff_access()`.
 - One login belongs to one gym (the app opens the oldest membership), so invites
   refuse an email that already has an account.
+
+## Time zones
+
+A business or customer with no time zone, or one that does not exist, is on `Asia/Riyadh`
+everywhere: `DEFAULT_TIMEZONE` (`src/config/runtimeConfig.ts`) and
+`public.fitness_time_zone()`. Never fall back to UTC or the browser's zone when working out
+a business's day; `supabase/tests/platform_hygiene.test.sql` checks the database side.
 
 ## Accessibility and browser tests
 
@@ -225,6 +244,10 @@ trainers, customer app and marketplace"). When touching it:
   never make a business from it, and never show a price or a link to buy tracking.
   `CustomerGuard` sends staff and platform owners away. Its set-up steps are shared with the
   app: change both. A new screen gets a row in `CUSTOMER_PAGES` (`e2e/pages.ts`).
+- `portal_export()` is the customer's own copy of everything kept about them (*Download my
+  data*). A new table holding something about a customer is added to it and to section 9 of
+  the privacy page (`src/pages/Legal.tsx`), in both languages; never put other
+  members' names or a business's own notes on the member record in it.
 - Gym staff can run their gym from the app's business side. The app mirrors this
   dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
   keep the two in step when a guard or permission changes here, and remember the app

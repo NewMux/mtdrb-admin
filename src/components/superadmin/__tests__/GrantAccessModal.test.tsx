@@ -5,9 +5,9 @@ const grantAccess = vi.fn();
 vi.mock("../../../api/platformAdmin", () => ({ grantAccess: (...a: unknown[]) => grantAccess(...a) }));
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import GrantAccessModal from "../GrantAccessModal";
+import GrantAccessModal, { type GrantTarget } from "../GrantAccessModal";
 
-const awaiting = { id: "t1", name: "Iron Temple", subscription: null, accessState: "awaiting_activation" as const };
+const awaiting: GrantTarget = { id: "t1", name: "Iron Temple", subscription: null, accessState: "awaiting_activation" };
 
 function open(tenant = awaiting) {
   const onDone = vi.fn();

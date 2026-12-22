@@ -171,18 +171,29 @@ describe("NeedsYou", () => {
     expect(screen.getByText(/Alert check ran/)).toHaveTextContent("Alert check ran 3 minutes ago");
   });
 
-  it("links a failing function to its logs in Supabase, in a new tab", async () => {
+  it("links a failing function to its logs in this build's own Supabase project, in a new tab", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://abcdefghijklmnopqrst.supabase.co");
     fetchToday.mockResolvedValue(today([functionItem]));
     renderPage();
     const urgent = await screen.findByRole("region", { name: /^Urgent/ });
     const logs = within(urgent).getByRole("link", { name: /Open the function’s logs/ });
     expect(logs).toHaveAttribute(
       "href",
-      "https://supabase.com/dashboard/project/dewplojbsxyytqixwfkb/functions/attendance-ingest/logs",
+      "https://supabase.com/dashboard/project/abcdefghijklmnopqrst/functions/attendance-ingest/logs",
     );
     expect(logs).toHaveAttribute("target", "_blank");
     expect(logs).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(urgent).queryByRole("link", { name: "Open business" })).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it("has no logs link when this build does not talk to a project on supabase.co", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://db.example.com");
+    fetchToday.mockResolvedValue(today([functionItem]));
+    renderPage();
+    const urgent = await screen.findByRole("region", { name: /^Urgent/ });
+    expect(within(urgent).queryByRole("link", { name: /logs/ })).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it("hides an item for 7 days, then reloads the page and the count in the nav", async () => {

@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
-import { FiAlertTriangle, FiTrash2 } from "react-icons/fi";
+import { FiAlertTriangle, FiDownload, FiTrash2 } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
 import { AccountDeletionError, deleteAccount } from "../../api/accountDeletion";
+import { exportMyData } from "../../api/portal";
+import { downloadJson, exportFileName } from "../../utils/gymExport";
 import { Card, LockedNote } from "../../components/portal/cards";
 import { useBodyFormat, usePortal } from "../../components/portal/portalContext";
 import { errorClass, inputClass, labelClass, linkButton, mutedClass, secondaryButton } from "../../components/portal/styles";
@@ -19,6 +21,7 @@ export default function Account() {
   const [confirm, setConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const matches = email !== "" && confirm.trim().toLowerCase() === email.toLowerCase();
 
   const remove = async (e: React.FormEvent) => {
@@ -33,6 +36,18 @@ export default function Account() {
     } catch (err) {
       setError(err instanceof AccountDeletionError && i18n.language !== "ar" ? err.message : t("dataPrivacy.deleteFailed"));
       setDeleting(false);
+    }
+  };
+
+  const download = async () => {
+    setDownloading(true);
+    try {
+      downloadJson(exportFileName("my"), await exportMyData());
+      toast.success(t("portal.account.downloaded"));
+    } catch {
+      toast.error(t("portal.account.downloadFailed"));
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -61,6 +76,11 @@ export default function Account() {
       <Card title={t("portal.account.privacy")}>
         <p className={mutedClass}>{t("portal.account.privacyBody")}</p>
         <Link to="/privacy" className={`mt-2 ${linkButton}`}>{t("auth.privacyPolicy")}</Link>
+        <p className={`mt-4 ${mutedClass}`}>{t("portal.account.downloadBody")}</p>
+        <button type="button" className={`mt-3 ${secondaryButton}`} disabled={downloading} onClick={() => void download()}>
+          <FiDownload className="h-4 w-4" aria-hidden="true" />
+          {downloading ? t("portal.account.downloading") : t("portal.account.download")}
+        </button>
       </Card>
 
       <section aria-labelledby="me-delete" className="space-y-3 rounded-2xl border border-red-200 bg-white p-5 text-start dark:border-red-900 dark:bg-gray-800">

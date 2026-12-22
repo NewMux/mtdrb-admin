@@ -27,6 +27,16 @@ and includes every migration below it. Don't substitute either
 independently verified it produces an equivalent end state; they haven't
 been validated against what's actually running in production.
 
+**A new migration's version (the digits its filename starts with) must be greater
+than every version already on `main`.** The live database has already run those, so a
+lower number would never run there with `supabase db push`, or would run after
+migrations written to follow it. `node scripts/check-migrations.mjs` (`npm run
+check:migrations`, and the first step of the `validate` job in CI) compares the branch
+with `origin/main` and fails on a lower or repeated version, on an existing migration
+that was renamed or removed, and on a name that is not `<14 digits>_<name>.sql`. When
+it fails because `main` moved on, rename your own, unapplied file to a later version;
+never rename one that has been applied.
+
 Migrations of particular note (not exhaustive — see the directory for the
 full, current list):
 
@@ -75,7 +85,6 @@ these deliberately rather than relying on the defaults for a real launch:
 
 - `VITE_APP_NAME` — the product name shown in the app shell. Falls back to "MTDRB Fitness".
 - `VITE_DEFAULT_LANGUAGE` — use `en` or `ar`; the language switcher persists the user’s choice. Falls back to `en`.
-- `VITE_DEFAULT_TIMEZONE` — falls back to the browser's timezone.
 - `VITE_DEFAULT_CURRENCY` — falls back to `USD`.
 - `VITE_DEFAULT_COUNTRY_CODE` — falls back to empty.
 - `VITE_DEFAULT_VAT_RATE` — falls back to `0`.
@@ -341,6 +350,12 @@ check, so a new table or function cannot bring the warnings back:
   limit with `check_rate_limit()` included) fails. `get_lockout_threshold()` was
   `STABLE` until December 2026, so the sign-in page never got a gym's own lockout
   setting and always used 5.
+- **Rate-limit counters do not pile up.** `prune_rate_limits()` runs every hour
+  (pg_cron, job `prune-rate-limits`) and deletes counters whose window started over two
+  days ago; the longest window in use is one day, so raise it before using a longer one.
+  The sign-in page's lockout lookup, which anyone can call, counts by a short hash of
+  the email: a script cannot grow the table without end and no address is stored
+  (`supabase/tests/platform_hygiene.test.sql`).
 - **Every foreign key has an index** that starts with its columns, so deleting a
   member, product or sale does not scan the tables that point at it.
 - **Policies call `(SELECT auth.uid())`**, not `auth.uid()`, so it is worked out once
@@ -817,8 +832,12 @@ point, not tax advice, and the owner can change every value).
   `src/config/gymConfig.ts` is the only code that reads or writes them, and a
   save merges into the stored metadata so other keys are kept. `vat_rate` is
   `numeric(5,2)`, so rates have at most two decimals (7.5 is fine).
-- **Env defaults** (`VITE_DEFAULT_CURRENCY`, `VITE_DEFAULT_TIMEZONE`,
-  `VITE_DEFAULT_VAT_RATE`, `VITE_DEFAULT_COUNTRY_CODE`) now only seed a gym that
+- **No time zone saved** (or one that does not exist) means `Asia/Riyadh`, everywhere:
+  `DEFAULT_TIMEZONE` in the dashboard and `public.fitness_time_zone()` in the database,
+  which bookings, check-in, expiry, activity, goals and the customer's log all use. It is
+  a constant, not a setting, because the two sides have to agree on what day it is.
+- **Env defaults** (`VITE_DEFAULT_CURRENCY`, `VITE_DEFAULT_VAT_RATE`,
+  `VITE_DEFAULT_COUNTRY_CODE`) now only seed a gym that
   has not configured itself. For a global product leave them unset: a new gym is
   then pre-filled from the country its browser timezone points to.
 - **Everything else follows the gym's own values**: invoice and expense
@@ -1007,6 +1026,31 @@ login belongs to **one gym**: inviting an email that already has an account is
 refused, because the app opens a person's oldest membership. A gym can have at
 most 50 staff accounts and 20 custom roles. An invited person shows as "Invited,
 not signed in yet" until they set a password.
+
+**Two-step sign-in for staff.** Settings → Security → *Two-step sign-in* asks everyone
+on the business's team for a code from an authenticator app. It is
+`gym_settings.require_staff_mfa`, off by default, changed only by `staff_mfa_set()`
+(`supabase/migrations/20270108090000_staff_mfa.sql`).
+
+- Turning it on or off needs an admin whose own session has passed the second step, so
+  an admin proves their authenticator works before anyone depends on it, and a stolen
+  password alone cannot turn it off.
+- While it is on, `has_tenant_role(…, 'admin')` is false for a session without the
+  second step, in the browser, in MTDRB Go and straight against the API. Everything
+  admin-only follows from that: settings, branches, plans, roles, invitations, exports
+  and deletion. Work open to employees and trainers is held back by the screens only, so
+  a till or a door scanner that is already signed in keeps working.
+- The dashboard shows the code screen (`StaffMfaGuard`) when `my_staff_access()` answers
+  `mfa_required: true`. Someone with no authenticator yet sets one up there, the next time
+  they open the dashboard. **MTDRB Go** gets the same field: until it asks for a code too,
+  an admin of a business that turned this on is refused the admin-only parts of the app.
+- Someone who lost their phone: the platform owner resets it with *Reset MFA* in the
+  console (`platform_reset_user_mfa`).
+- The switch that was here before saved a preference nothing read
+  (`metadata.security.two_factor_auth`). It was not carried over: nobody had set up an
+  authenticator, so treating it as "on" would have surprised people at sign-in.
+- Supabase → Authentication → Multi-Factor must have authenticator apps (TOTP) on; the
+  owner's console already needs that. `supabase/tests/staff_mfa.test.sql` covers the rules.
 
 **Deploy:** apply `supabase/migrations/20261026090000_custom_roles.sql` BEFORE the
 frontend (it is also safe to deploy the frontend first: the screens fall back to
@@ -1442,10 +1486,17 @@ Going live, once:
    `PLATFORM_ALERTS_CRON_SECRET` (the cron value). Optional: `ALERTS_FROM`,
    `PLATFORM_APP_URL` (default `https://mtdrb.net`).
 4. **Supabase → Vault** (the Vault screen, not the SQL editor): a secret named
-   `platform_alerts_cron_secret` with the same cron value.
+   `platform_alerts_cron_secret` with the same cron value, and one named
+   `platform_alerts_url` with this project's own address,
+   `https://<project ref>.supabase.co/functions/v1/platform-alerts`. The job calls the
+   address in the Vault of the database it runs in, so a branch or a copy never calls
+   production; without it the job does nothing and Needs you says the alert check is not
+   running. (`20270106090000_alert_job_address.sql` fills it in where alert checks had
+   already been recorded. A copy made by restoring production's data brings the secret
+   with it: change or delete it there.)
 5. `supabase db push`, then deploy `platform-alerts`, `apple-subscription-sync`,
-   `delete-account`, `invite-staff`, `platform-invite-gym`, `attendance-ingest` and
-   `mtdrb-mcp`; then the site.
+   `delete-account`, `invite-staff`, `platform-invite-gym`, `platform-delete-business`,
+   `attendance-ingest` and `mtdrb-mcp`; then the site.
 6. Within 15 minutes Needs you shows the alert check ran and no `setup:` items
    except what you're still setting up; the next morning's email arrives at 07:00.
 
@@ -1466,8 +1517,13 @@ adds, on a business's page in the console:
 - **Delete a business.** Permanent; you type its exact name. Optionally also
   deletes the accounts of people who belong only to that business. Refused while
   a Paddle subscription is live (cancel it in Paddle first) and for any business
-  that contains a platform admin. **Files in Storage (receipts, invoice files,
-  logos) are not removed.**
+  that contains a platform admin. The page calls the `platform-delete-business` Edge
+  Function, which runs `platform_delete_gym()` with the owner's own token (so the rules
+  and the audit row are the database's) and then removes the files the business
+  uploaded (receipts, invoice files, logos, listing photos). If some files could not be
+  removed, the page says so and names the folder; the business is deleted either way.
+  Deploy it **before the site** with `supabase functions deploy platform-delete-business`;
+  it uses the `PLATFORM_ALLOWED_ORIGINS` secret `platform-invite-gym` already has.
 - Neither suspending nor deleting stops an **App Store** subscription: only the
   person who subscribed can cancel it, in their Apple ID settings. The dialogs
   say so for a business that pays through the App Store.
@@ -2249,7 +2305,13 @@ client, `src/pages/portal/` the screens).
 - **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
   invoices to read (never pay), requests to renew, freeze or cancel, the share switch,
   connecting with a code and disconnecting.
-- **Account** (`/me/account`): personal tracking, sign out, delete the account.
+- **Account** (`/me/account`): personal tracking, *Download my data*, sign out, delete the
+  account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
+  file with the account, profile, goals and their history, the whole log, badges, shares,
+  memberships with their bookings, visits, invoices and requests, and communities. It
+  answers for `auth.uid()` only. It leaves out what a business wrote for itself about the
+  person (its own notes on the member record) and other members' names. **A new table that holds something about
+  a customer has to be added to it**, and to the privacy policy's section 9.
   Memberships and Account open before set-up is done.
 - **Personal tracking** is not sold here. Without it the log is read-only and one
   sentence says it is a subscription in the app: no price, no button, no link. The lock
@@ -2390,6 +2452,7 @@ Run the following before deployment:
 
 ```bash
 npm ci
+npm run check:migrations
 npm run typecheck
 npm run lint
 npm test -- --run
@@ -2398,6 +2461,16 @@ npm run test:coverage
 npm audit --omit=dev
 npm run build:deploy
 ```
+
+`npm run typecheck` covers the app, its tests, the browser tests and the Deno-free part of
+the Edge Functions (`tsconfig.functions.json`). The functions' `index.ts` files need Deno:
+CI's `edge-functions` job runs `deno check` and `deno lint` on them. CI also fails when
+`npm audit --omit=dev` finds a critical or high advisory, and when the demo backend or its
+data is in the production bundle (`scripts/check-dist-no-mock.mjs`). Dependabot
+(`.github/dependabot.yml`) proposes updates weekly.
+
+The dev server listens on this computer only. To open it from a phone or through a proxied
+preview, start it with `VITE_DEV_HOST=1 npm run dev`.
 
 `npm run build:deploy` must be run with the Production values configured in Vercel. A local build without `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` is expected to fail with an actionable configuration message; this prevents a blank production artifact from being published.
 
@@ -2411,7 +2484,8 @@ npm run build:deploy
 | `e2e/responsive.spec.ts` | Runs on a phone (393 px) and a tablet (768 px): no sideways scrolling, minimum tap-target size, the menu button opens the navigation. English and Arabic. |
 | `e2e/members.spec.ts`, `pos.spec.ts`, `billing.spec.ts`, `settings.spec.ts`, `app.spec.ts` | The main flows: member search, paging and adding a member on a plan; selling in the shop with a discount and VAT; invoices and expenses; the team, custom roles and expense categories; language, right-to-left layout, dark mode and navigation. |
 | `e2e/onboarding.spec.ts` | The gym set-up wizard from start to finish, picking it up again, skipping it, who it turns away; the checklists of a new gym and a new trainer; the dashboard tour on a computer and a phone. |
-| `e2e/portal.spec.ts` | The customer area at `/me`: set-up from the first question to a saved plan, home, the read-only view without personal tracking, class booking and requests, and that staff keep the dashboard. |
+| `e2e/portal.spec.ts` | The customer area at `/me`: set-up from the first question to a saved plan, home, the read-only view without personal tracking, class booking and requests, downloading one's own data, and that staff keep the dashboard. |
+| `e2e/two-step.spec.ts` | Two-step sign-in: the dashboard opens only after the right code, and an admin turns it on in Settings with their own code first (`useDemoStaffMfa()`; the demo's code is 123456). |
 
 Useful variations:
 

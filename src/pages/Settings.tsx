@@ -19,6 +19,7 @@ import { SmartButton } from "../components/ui/DesignSystem";
 import TabsNav from "../components/ui/TabsNav";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import StaffMfaSetting from "../components/settings/StaffMfaSetting";
 import { useSettings } from "../hooks/useSettings";
 import { useToast } from "../hooks/useToast";
 import { supabase } from "../supabaseClient";
@@ -794,37 +795,7 @@ const Settings: React.FC = () => {
                 <div className="p-6 pt-4">
 
                 <div className="space-y-4">
-                  {/* Two-Factor Authentication */}
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
-                    <div>
-                      <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                        {t("settings.twoFactorAuth")}
-                      </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.twoFactorAuthDesc")}
-                      </p>
-                      <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                        {t("settings.twoFactorAuthNotEnforced", "This preference is saved but not yet enforced at login.")}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() =>
-                        handleInputChange(
-                          "security",
-                          "twoFactorAuth",
-                          !settings.security.twoFactorAuth,
-                        )
-                      }
-                      className={`w-12 h-6 rounded-full transition-colors duration-200 ${
-                        settings.security.twoFactorAuth
-                          ? "bg-sky-500"
-                          : "bg-gray-300"
-                      } flex items-center ${settings.security.twoFactorAuth ? (isRTL ? "justify-start" : "justify-end") : (isRTL ? "justify-end" : "justify-start")} px-1`}
-                      aria-label={settings.security.twoFactorAuth ? t("settings.disableTwoFactor") : t("settings.enableTwoFactor")}
-                    >
-                      <div className="w-4 h-4 bg-white rounded-full"></div>
-                    </button>
-                  </div>
+                  {tenantId && <StaffMfaSetting tenantId={tenantId} />}
 
                   {/* Password Expiry */}
                   <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>

@@ -107,6 +107,7 @@ export function parseInput(raw: unknown): { ok: true; input: InviteInput } | { o
   const rawName = typeof o.name === "string" ? o.name : kind === "gym" && typeof o.gymName === "string" ? o.gymName : "";
   const name = rawName.trim();
   const maxName = kind === "gym" ? 160 : 120;
+  // deno-lint-ignore no-control-regex -- control characters are what it refuses
   if (name.length < 1 || name.length > maxName || /[\u0000-\u001f\u007f]/.test(name)) {
     return {
       ok: false,

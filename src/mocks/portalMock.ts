@@ -642,6 +642,19 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
 
     case "portal_overview":
       return overview(state);
+    case "portal_export": {
+      const { memberships, invoices } = overview(state) as { memberships: unknown; invoices: unknown };
+      return {
+        exported_at: new Date().toISOString(),
+        account: { email: "customer@example.com" },
+        fitness: {
+          profile: state.profile, goal: state.goal, goal_history: state.history, weights: state.weights, measurements: state.measurements,
+          water: state.water, food: state.food, daily_check_ins: state.checkins, workouts: state.workouts,
+        },
+        businesses: { memberships, invoices, requests: state.requests },
+        community: { communities: [] },
+      };
+    }
     case "portal_member_goals":
       return state.connected
         ? [{ member_id: MEMBER_ID, business: GYM, business_kind: "gym", goal: { goal_type: "get_stronger", weekly_sessions_target: 3, target_weight_kg: null, target_date: null, progress: { status: "on_track" } } }]
