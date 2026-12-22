@@ -2122,10 +2122,11 @@ ask it about their week. Three pieces:
   `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`,
   `log_food` (ingredients with grams and per-100 g figures go to `portal_food_save`,
   so the database works the totals out; calories-only items go to `portal_food_add`),
-  `get_day`, `get_progress`, `get_exercise_history`, `get_recent`, `get_schedule` and
-  `delete_entry`. Each runs the same `portal_*` function the app uses, as the
-  signed-in person. `handler.ts` holds all of it and is tested by `npm test`;
-  `index.ts` only wires it to Supabase.
+  `log_weight`, `log_water`, `get_goal`, `preview_goal`, `set_goal`,
+  `get_weight_trend`, `get_week_summary`, `get_day`, `get_progress`,
+  `get_exercise_history`, `get_recent`, `get_schedule` and `delete_entry`. Each runs
+  the same `portal_*` function the app uses, as the signed-in person. `handler.ts`
+  holds all of it and is tested by `npm test`; `index.ts` only wires it to Supabase.
 - **`/oauth/consent` on mtdrb.net** (`src/pages/OAuthConsent.tsx`): where the AI
   app sends people to sign in and allow or cancel. It shows the app's name, what
   it can and cannot do, and the host it will send them back to (a dynamically
@@ -2135,6 +2136,35 @@ ask it about their week. Three pieces:
   same three Auth requests itself.
 - **MTDRB Go → Account → AI apps**: the address to copy, steps for Claude and
   ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+
+**Goals, weight, water and the week.**
+
+| Tool | Runs | Notes |
+| --- | --- | --- |
+| `get_goal` | `portal_fitness_profile` | The goal, targets in force and progress. The profile itself (birth date, sex, pregnancy) is not sent; neither is why someone is kept at maintenance |
+| `preview_goal` | `portal_fitness_profile`, `portal_goal_preview` | Saves nothing. A target weight or pace left out stays as the current goal of that type has it |
+| `set_goal` | the same two, then `portal_goal_set` (`auto`) | Needs `agreed_calories`, the calories the preview showed; if they don't match it answers with the targets and saves nothing. Keeps the steps target and a water target the person chose |
+| `log_weight` | `portal_weight_trend`, `portal_weight_log` | Correcting a day keeps its body fat and names the weight replaced; a weight more than 10% off the previous weigh-in (last 60 days) is questioned (pounds sent as kg) |
+| `get_weight_trend` | `portal_weight_trend` | 90 days unless asked for more (at most 730) |
+| `log_water` | `portal_water_add` | A negative amount takes a mistake back |
+| `get_week_summary` | `portal_week_summary` | `weeks_ago` 0 to 104. A check-in suggestion is read out; the person answers it in the app or at `/me` |
+
+`delete_entry` also deletes a weigh-in, by its date. Calculated targets, projected dates,
+estimated calories used and food figures are called estimates, targets come with the
+not-medical-advice note, and the wording stays neutral: no praise for eating or weighing
+less. A profile is filled in by its owner in MTDRB Go, never through an AI app.
+`get_progress` is not marked read-only, because `portal_progress` records the badges and
+weekly goals it finds reached. New weigh-ins and water meet the tracking gate in the
+database, as in the app.
+
+**Rate limit.** Each person has 60 requests a minute and 600 an hour across all their AI
+apps (`RATE_LIMITS` in `handler.ts`), counted by `check_rate_limit()` under
+`mcp:minute:<user id>` and `mcp:hour:<user id>`. A batch counts once per tool call and
+holds at most 20 messages. Over the limit the answer is HTTP 429 with `Retry-After` and a
+JSON-RPC error (`-32000`), before the account checks and with nothing run. If the counter
+itself fails, the request goes through and the fault is recorded in
+`platform_function_errors`. If the account can't be checked the answer is 503, not 401,
+so the AI app doesn't ask the person to sign in again.
 
 **Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
 the token the AI app receives is a whole session for that person, not one limited
@@ -2151,7 +2181,10 @@ function checks (`auth.jwt() ->> 'client_id'`).
 
 1. Apply `20261216090000_progress_and_challenges.sql` and
    `20261217090000_food_ingredients.sql` (`get_progress` and ingredient logging
-   need them). Nothing else in the database is new.
+   need them), and `20261229090000_fitness_profile_and_goals.sql`,
+   `20261230090000_body_tracking.sql` and `20261231090000_body_tracking_fixes.sql`
+   (the goal, weight, water and week tools) before deploying this version of the
+   function. The connector has no migration of its own.
 2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
    authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
    that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
@@ -2161,7 +2194,9 @@ function checks (`auth.jwt() ->> 'client_id'`).
    there, for people who signed up with Apple and have no password).
 4. `supabase functions deploy mtdrb-mcp` (`verify_jwt = false` is already in
    `supabase/config.toml`: the AI app's first call has no token and must get the
-   function's own 401, which says where to sign in). It needs no secrets.
+   function's own 401, which says where to sign in). It needs no secrets of its own
+   (the rate limit uses the service-role key Supabase provides). AI apps connected
+   before a new tool was added show it after they refresh the connector.
 5. Deploy this dashboard so `/oauth/consent` exists.
 6. Try it: in Claude, Settings → Connectors → Add custom connector with the
    address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →

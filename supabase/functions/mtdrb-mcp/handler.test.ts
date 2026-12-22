@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  ESTIMATE_NOTE,
   LOCKED_REFUSAL,
+  MAX_BATCH,
+  RATE_LIMITS,
   STAFF_REFUSAL,
   TOOLS,
   createMcpHandler,
+  createRateLimiter,
   foodItems,
   gulfToday,
   workoutSets,
@@ -12,7 +16,7 @@ import {
 } from "./handler";
 
 const BASE = "https://ref.supabase.co/functions/v1/mtdrb-mcp";
-const customer: McpUser = { userId: "user-1", firstName: "Sara", staff: false };
+const customer: McpUser = { userId: "user-1", firstName: "Sara" };
 
 function makeDeps(over: Partial<McpDeps> = {}) {
   const rpc = vi.fn<McpDeps["rpc"]>(async (_token, fn) => {
@@ -25,14 +29,16 @@ function makeDeps(over: Partial<McpDeps> = {}) {
     resource: BASE,
     authorizationServer: "https://ref.supabase.co/auth/v1",
     verify: vi.fn(async (token: string) =>
-      token === "good"
-        ? customer
-        : token === "staff"
-          ? { ...customer, staff: true }
-          : token === "free"
-            ? { ...customer, locked: true }
-            : null,
+      ["good", "staff", "free"].includes(token) ? customer : null,
     ),
+    rateLimit: vi.fn<McpDeps["rateLimit"]>(async () => ({
+      allowed: true,
+      retryAfter: 0,
+    })),
+    account: vi.fn(async (token: string) => ({
+      staff: token === "staff",
+      locked: token === "free",
+    })),
     rpc,
     today: () => "2026-12-14",
     ...over,
@@ -61,6 +67,27 @@ const callTool = (name: string, args: Record<string, unknown>) =>
     method: "tools/call",
     params: { name, arguments: args },
   });
+
+/** Answers each database function from `answers`; anything else is null. */
+const answering = (answers: Record<string, unknown>) =>
+  vi.fn<McpDeps["rpc"]>(async (_token, fn) => ({
+    data: answers[fn] ?? null,
+    error: null,
+  }));
+
+async function resultOf(
+  deps: McpDeps,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const res = await createMcpHandler(deps)(callTool(name, args));
+  const { result } = await res.json();
+  return {
+    isError: result.isError as boolean | undefined,
+    text: result.content[0].text as string,
+    data: result.structuredContent,
+  };
+}
 
 describe("sign-in discovery", () => {
   it("answers a call without a token with 401 and where to sign in", async () => {
@@ -178,6 +205,13 @@ describe("JSON-RPC", () => {
     expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
       "log_workout",
       "log_food",
+      "log_weight",
+      "log_water",
+      "get_goal",
+      "preview_goal",
+      "set_goal",
+      "get_weight_trend",
+      "get_week_summary",
       "get_day",
       "get_progress",
       "get_exercise_history",
@@ -194,7 +228,19 @@ describe("JSON-RPC", () => {
   it("marks only reading tools read-only, and delete as destructive", () => {
     const hint = (n: string) => TOOLS.find((t) => t.name === n)!.annotations;
     expect(hint("get_day").readOnlyHint).toBe(true);
+    expect(hint("get_goal").readOnlyHint).toBe(true);
+    expect(hint("preview_goal").readOnlyHint).toBe(true);
+    expect(hint("get_week_summary").readOnlyHint).toBe(true);
     expect(hint("log_food").readOnlyHint).toBe(false);
+    // portal_progress records badges and weekly goals as it reads.
+    expect(hint("get_progress")).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+    });
+    expect(hint("set_goal")).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
     expect(hint("delete_entry")).toMatchObject({
       readOnlyHint: false,
       destructiveHint: true,
@@ -356,7 +402,7 @@ describe("log_food", () => {
     );
     const { result } = await res.json();
     expect(result.content[0].text).toBe(
-      "Added to lunch on 2026-12-14: about 574 kcal. Entry id f-1.",
+      "Added to lunch on 2026-12-14: about 574 kcal (an estimate from the figures given). Entry id f-1.",
     );
     const [, fn, args] = vi.mocked(deps.rpc).mock.calls[0]!;
     expect(fn).toBe("portal_food_save");
@@ -432,6 +478,29 @@ describe("log_food", () => {
     });
   });
 
+  it("says what is already in when a later item fails, so a retry doesn't double it", async () => {
+    const rpc = vi.fn<McpDeps["rpc"]>(async (_token, fn, args) =>
+      fn === "portal_food_save"
+        ? { data: "f-1", error: null }
+        : args.p_name === "Juice"
+          ? { data: "f-2", error: null }
+          : { data: null, error: { message: "Too many entries" } },
+    );
+    const r = await resultOf(makeDeps({ rpc }), "log_food", {
+      meal: "lunch",
+      items: [
+        { name: "Rice", grams: 100, kcal_per_100g: 130 },
+        { name: "Juice", calories: 90 },
+        { name: "Cake", calories: 300 },
+      ],
+    });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain(
+      "the dish with ingredients, Juice (entry ids f-1, f-2). Not saved: Cake, because: Too many entries.",
+    );
+    expect(r.data).toMatchObject({ ids: ["f-1", "f-2"], partial: true });
+  });
+
   it("refuses an item with no figures, and an unknown meal", async () => {
     expect(() => foodItems({ items: [{ name: "Something" }] })).toThrow(
       /grams with kcal_per_100g, or total calories/,
@@ -453,6 +522,10 @@ describe("reading tools", () => {
         day: "2026-12-14",
         calorie_target: 2200,
         protein_target_g: 140,
+        carbs_target_g: 220,
+        water_target_ml: 2800,
+        water_ml: 750,
+        weight: { weight_kg: 80.1, body_fat_pct: null, trend_kg: 80.4 },
         food: [
           {
             id: "f-1",
@@ -486,6 +559,10 @@ describe("reading tools", () => {
     expect(text).toContain(
       "2026-12-14: 574 kcal eaten of a 2200 kcal target, 44.4 g protein of 140 g.",
     );
+    expect(text).toContain(
+      "Carbs 0 g of 220 g, fat 0 g, water 750 ml of 2800 ml.",
+    );
+    expect(text).toContain("Weigh-in: 80.1 kg (trend 80.4).");
     expect(text).toContain("- lunch: Chicken machboos, 574 kcal (id f-1)");
     expect(text).toContain(
       "- Pull day: Lat pulldown, Pull-ups (2 sets; id w-1)",
@@ -509,6 +586,7 @@ describe("reading tools", () => {
           },
         ],
         badges: [{ badge: "first_workout" }],
+        goal: { goal_type: "get_stronger", current_kg: 80 },
       },
       error: null,
     }));
@@ -522,6 +600,7 @@ describe("reading tools", () => {
     expect(text).toContain("Streak: 4 days.");
     expect(text).toContain("This week: 2 of 3 workouts.");
     expect(text).toContain("Gold, 950 XP (650 XP to Platinum)");
+    expect(text).toContain("Goal: get stronger; now 80 kg.");
     expect(text).toContain("Bench press 80 kg x 5 (2026-12-12)");
   });
 
@@ -579,6 +658,590 @@ describe("reading tools", () => {
       callTool("delete_entry", { kind: "food", id: "1; drop" }),
     );
     expect((await res.json()).result.isError).toBe(true);
+  });
+});
+
+const profile = (goal: Record<string, unknown> | null, more = {}) => ({
+  onboarded: true,
+  profile: {
+    sex: "female",
+    birth_date: "1994-03-02",
+    age: 32,
+    pregnant_or_nursing: false,
+  },
+  latest_weight_kg: 80,
+  missing: [],
+  goal,
+  targets: { tdee: 2100, maintenance_only: false },
+  progress: null,
+  ...more,
+});
+const savedGoal = {
+  goal_type: "lose_weight",
+  target_weight_kg: 72,
+  weekly_rate_kg: 0.4,
+  targets_mode: "auto",
+  calorie_target: 1660,
+  protein_target_g: 160,
+  carbs_target_g: 111,
+  fat_target_g: 64,
+  water_target_ml: 2800,
+  steps_target: 9000,
+  weekly_workouts: 4,
+};
+const progress = {
+  goal_type: "lose_weight",
+  start_weight_kg: 84,
+  current_kg: 80,
+  current_source: "trend",
+  target_weight_kg: 72,
+  status: "ahead",
+  projected_date: "2027-03-20",
+};
+const plan = {
+  complete: true,
+  allowed: true,
+  missing: [],
+  tdee: 2100,
+  adjustment: -550,
+  weekly_rate_kg: 0.5,
+  calories: 1550,
+  protein_g: 160,
+  carbs_g: 84,
+  fat_g: 64,
+  water_ml: 2800,
+  maintenance_only: false,
+  projected_date: "2027-04-05",
+};
+
+describe("goals", () => {
+  it("reads the goal and targets as estimates, without the profile behind them", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile(savedGoal, { progress }),
+    });
+    const r = await resultOf(makeDeps({ rpc }), "get_goal", {});
+    expect(r.text).toContain(
+      "Goal: lose weight; started at 84 kg, now 80 kg (trend), target 72 kg; moving faster than the planned pace.",
+    );
+    expect(r.text).toContain("around 2027-03-20 (an estimate)");
+    expect(r.text).toContain(
+      "Daily targets (estimates worked out by MTDRB Go): 1660 kcal, 160 g protein, 111 g carbs, 64 g fat, 2800 ml water.",
+    );
+    expect(r.text).toContain(ESTIMATE_NOTE);
+    expect(JSON.stringify(r)).not.toMatch(/birth_date|1994|"sex"|nursing"/);
+  });
+
+  it("says when there is no goal, and what the profile still needs", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile(null, {
+        targets: null,
+        missing: ["birth_date", "height_cm"],
+      }),
+    });
+    const r = await resultOf(makeDeps({ rpc }), "get_goal", {});
+    expect(r.text).toContain("No goal picked yet.");
+    expect(r.text).toContain("still needs birth date, height before");
+  });
+
+  it("previews without saving, and says how to save", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile(null),
+      portal_goal_preview: plan,
+    });
+    const r = await resultOf(makeDeps({ rpc }), "preview_goal", {
+      goal_type: "lose_weight",
+      target_weight_kg: 72,
+    });
+    expect(rpc.mock.calls.map((c) => c[1])).toEqual([
+      "portal_fitness_profile",
+      "portal_goal_preview",
+    ]);
+    expect(rpc).toHaveBeenCalledWith("good", "portal_goal_preview", {
+      p_goal_type: "lose_weight",
+      p_target_weight_kg: 72,
+      p_weekly_rate_kg: null,
+    });
+    expect(r.text).toContain("Estimated daily targets: 1550 kcal");
+    expect(r.text).toContain("(the target is -550 kcal from that)");
+    expect(r.text).toContain(ESTIMATE_NOTE);
+    expect(r.text).toContain("Nothing is saved yet.");
+    expect(r.data).toMatchObject({
+      saved: false,
+      estimate: true,
+      calories: 1550,
+    });
+  });
+
+  it("never says why someone is kept at maintenance", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile(null),
+      portal_goal_preview: {
+        ...plan,
+        maintenance_only: true,
+        maintenance_reason: "pregnant_or_nursing",
+        adjustment: 0,
+        weekly_rate_kg: 0,
+        calories: 2100,
+        projected_date: null,
+      },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "preview_goal", {
+      goal_type: "lose_weight",
+    });
+    expect(r.text).toContain("keeps their calories at maintenance");
+    expect(JSON.stringify(r)).not.toContain("pregnant_or_nursing");
+  });
+
+  it("explains a goal the calculator refuses, and an incomplete profile", async () => {
+    const refused = makeDeps({
+      rpc: answering({
+        portal_fitness_profile: profile(null),
+        portal_goal_preview: { ...plan, allowed: false, reason: "underweight" },
+      }),
+    });
+    expect(
+      (await resultOf(refused, "preview_goal", { goal_type: "lose_weight" }))
+        .text,
+    ).toContain("with a BMI under 18.5");
+    const set = await resultOf(refused, "set_goal", {
+      goal_type: "lose_weight",
+      agreed_calories: 1550,
+    });
+    expect(set).toMatchObject({ isError: true });
+    expect(refused.rpc).not.toHaveBeenCalledWith(
+      "good",
+      "portal_goal_set",
+      expect.anything(),
+    );
+    const incomplete = makeDeps({
+      rpc: answering({
+        portal_fitness_profile: profile(null),
+        portal_goal_preview: { complete: false, missing: ["sex"] },
+      }),
+    });
+    expect(
+      (await resultOf(incomplete, "preview_goal", { goal_type: "maintain" }))
+        .text,
+    ).toContain("still needs sex before");
+  });
+
+  it("saves nothing until the previewed calories are agreed to", async () => {
+    for (const agreed of [undefined, 1400]) {
+      const rpc = answering({
+        portal_fitness_profile: profile(savedGoal),
+        portal_goal_preview: plan,
+      });
+      const r = await resultOf(makeDeps({ rpc }), "set_goal", {
+        goal_type: "lose_weight",
+        agreed_calories: agreed,
+      });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("Not saved");
+      expect(r.text).toContain("1550 kcal");
+      expect(rpc.mock.calls.map((c) => c[1])).not.toContain("portal_goal_set");
+    }
+  });
+
+  it("saves an agreed goal, keeping its target, steps and the person's own water", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile({ ...savedGoal, water_target_ml: 3500 }),
+      portal_goal_preview: plan,
+    });
+    const r = await resultOf(makeDeps({ rpc }), "set_goal", {
+      goal_type: "lose_weight",
+      weekly_rate_kg: 0.5,
+      agreed_calories: 1550,
+    });
+    expect(r.isError).toBeUndefined();
+    expect(rpc).toHaveBeenLastCalledWith("good", "portal_goal_set", {
+      p_goal_type: "lose_weight",
+      p_target_weight_kg: 72,
+      p_weekly_rate_kg: 0.5,
+      p_mode: "auto",
+      p_water_target_ml: 3500,
+      p_steps_target: 9000,
+    });
+    expect(r.text).toMatch(/^Saved\./);
+    expect(r.data).toMatchObject({ saved: true, water_ml: 3500 });
+  });
+
+  it("lets a worked-out water target follow the weight, and drops the target weight for other goals", async () => {
+    const rpc = answering({
+      // One 50 ml step behind today's weight: still the calculator's own.
+      portal_fitness_profile: profile({ ...savedGoal, water_target_ml: 2850 }),
+      portal_goal_preview: { ...plan, calories: 2100 },
+    });
+    await resultOf(makeDeps({ rpc }), "set_goal", {
+      goal_type: "maintain",
+      target_weight_kg: 72,
+      agreed_calories: 2100,
+    });
+    expect(rpc.mock.lastCall![2]).toMatchObject({
+      p_goal_type: "maintain",
+      p_target_weight_kg: null,
+      p_weekly_rate_kg: null,
+      p_water_target_ml: null,
+    });
+  });
+
+  it("refuses an unknown goal without calling the database", async () => {
+    const deps = makeDeps();
+    const r = await resultOf(deps, "preview_goal", { goal_type: "bulk" });
+    expect(r.isError).toBe(true);
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("weight and water", () => {
+  it("logs a weigh-in with the trend and the goal", async () => {
+    const rpc = answering({
+      portal_weight_trend: { entries: [], trend_kg: 80.4 },
+      portal_weight_log: { trend_kg: 80.3, goal: progress },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "log_weight", {
+      weight_kg: 79.8,
+    });
+    expect(rpc).toHaveBeenLastCalledWith("good", "portal_weight_log", {
+      p_day: "2026-12-14",
+      p_weight_kg: 79.8,
+      p_body_fat_pct: null,
+    });
+    expect(r.text).toContain("Logged 79.8 kg on 2026-12-14.");
+    expect(r.text).toContain("Trend: 80.3 kg");
+    expect(r.text).toContain("Goal: lose weight");
+    expect(r.text).not.toMatch(/great|well done|congrat/i);
+  });
+
+  it("corrects a day without losing its body fat, and says what it replaced", async () => {
+    const rpc = answering({
+      portal_weight_trend: {
+        entries: [{ day: "2026-12-10", weight_kg: 81, body_fat_pct: 24.5 }],
+        trend_kg: 80.4,
+      },
+      portal_weight_log: { trend_kg: 80.3, goal: null },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "log_weight", {
+      weight_kg: 80.1,
+      date: "2026-12-10",
+    });
+    expect(rpc.mock.lastCall![2]).toMatchObject({ p_body_fat_pct: 24.5 });
+    expect(r.text).toContain("replacing 81 kg");
+  });
+
+  it("questions a weight that looks like pounds, and refuses an impossible one", async () => {
+    const rpc = answering({
+      portal_weight_trend: {
+        entries: [{ day: "2026-12-12", weight_kg: 80 }],
+        trend_kg: 80,
+      },
+      portal_weight_log: { trend_kg: 89.6, goal: null },
+    });
+    expect(
+      (await resultOf(makeDeps({ rpc }), "log_weight", { weight_kg: 176 }))
+        .text,
+    ).toContain("check the number and that it is in kg");
+    const deps = makeDeps();
+    expect(
+      (await resultOf(deps, "log_weight", { weight_kg: 400 })).isError,
+    ).toBe(true);
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("doesn't question the right weight when it corrects a mistyped one", async () => {
+    const rpc = answering({
+      portal_weight_trend: {
+        entries: [
+          { day: "2026-12-12", weight_kg: 88.5 },
+          { day: "2026-12-14", weight_kg: 194 },
+        ],
+        trend_kg: 116.7,
+      },
+      portal_weight_log: { trend_kg: 88.8, goal: null },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "log_weight", {
+      weight_kg: 87.9,
+    });
+    expect(r.text).toContain("replacing 194 kg");
+    expect(r.text).not.toContain("check the number");
+  });
+
+  it("passes on the tracking gate's refusal", async () => {
+    const rpc = vi.fn<McpDeps["rpc"]>(async (_t, fn) =>
+      fn === "portal_weight_log"
+        ? { data: null, error: { message: "Subscribe to add to your log" } }
+        : { data: {}, error: null },
+    );
+    expect(
+      await resultOf(makeDeps({ rpc }), "log_weight", { weight_kg: 80 }),
+    ).toMatchObject({
+      isError: true,
+      text: "MTDRB Go couldn't do that: Subscribe to add to your log",
+    });
+  });
+
+  it("reads the trend over the days asked for", async () => {
+    const rpc = answering({
+      portal_weight_trend: {
+        latest: { day: "2026-12-14", weight_kg: 79.8 },
+        trend_kg: 80.3,
+        rate_14d_kg: -0.6,
+        rate_28d_kg: -0.45,
+        entries: [
+          {
+            day: "2026-12-14",
+            weight_kg: 79.8,
+            body_fat_pct: null,
+            trend_kg: 80.3,
+          },
+        ],
+        trend: [{ day: "2026-12-14", trend_kg: 80.3 }],
+        goal: progress,
+      },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "get_weight_trend", {
+      days: 30,
+    });
+    expect(rpc).toHaveBeenCalledWith("good", "portal_weight_trend", {
+      p_from: "2026-11-15",
+      p_to: "2026-12-14",
+    });
+    expect(r.text).toContain(
+      "Trend: 80.3 kg, -0.45 kg a week over the 28 days",
+    );
+    expect(r.text).toContain("- 2026-12-14: 79.8 kg (trend 80.3)");
+    expect(
+      (await resultOf(makeDeps(), "get_weight_trend", { days: 1000 })).isError,
+    ).toBe(true);
+    expect((await resultOf(makeDeps(), "get_weight_trend", {})).text).toBe(
+      "No weigh-ins logged yet.",
+    );
+  });
+
+  it("adds water and takes it back", async () => {
+    const rpc = answering({
+      portal_water_add: { ml: 1250, target_ml: 2800 },
+    });
+    const deps = makeDeps({ rpc });
+    expect((await resultOf(deps, "log_water", { amount_ml: 500 })).text).toBe(
+      "Added 500 ml. Water on 2026-12-14: 1250 ml of a 2800 ml target.",
+    );
+    expect(rpc).toHaveBeenCalledWith("good", "portal_water_add", {
+      p_day: "2026-12-14",
+      p_delta_ml: 500,
+    });
+    expect(
+      (await resultOf(deps, "log_water", { amount_ml: -250 })).text,
+    ).toContain("Took back 250 ml.");
+    for (const amount_ml of [0, 0.5, 6000, "500"])
+      expect((await resultOf(deps, "log_water", { amount_ml })).isError).toBe(
+        true,
+      );
+  });
+
+  it("deletes a weigh-in only by its date", async () => {
+    const deps = makeDeps();
+    expect(
+      (await resultOf(deps, "delete_entry", { kind: "weight" })).isError,
+    ).toBe(true);
+    expect(deps.rpc).not.toHaveBeenCalled();
+    await resultOf(deps, "delete_entry", {
+      kind: "weight",
+      date: "2026-12-10",
+    });
+    expect(deps.rpc).toHaveBeenCalledWith("good", "portal_weight_delete", {
+      p_day: "2026-12-10",
+    });
+  });
+});
+
+describe("get_week_summary", () => {
+  const week = {
+    week_start: "2026-12-07",
+    week_end: "2026-12-13",
+    complete: true,
+    targets: {
+      calorie_target: 1660,
+      protein_target_g: 160,
+      water_target_ml: 2800,
+    },
+    food: { days_logged: 5, avg_calories: 1720, avg_protein_g: 141.2 },
+    workouts: { logged: 3, active_days: 4, weekly_goal: 4 },
+    weight: { weigh_ins: 4, trend_end_kg: 80.3, change_kg: -0.45 },
+    water: { days_logged: 6, avg_ml: 2100, days_at_target: 1 },
+    prs: [{ exercise: "Squat", weight_kg: 90, reps: 5, day: "2026-12-09" }],
+    goal: progress,
+    checkin: {
+      available: true,
+      decided: false,
+      estimated_tdee: 2210,
+      suggested_calories: 1770,
+      current_calories: 1660,
+      suggest_change: true,
+    },
+  };
+
+  it("reads last week in words, with the suggestion as an estimate", async () => {
+    const rpc = answering({ portal_week_summary: week });
+    const r = await resultOf(makeDeps({ rpc }), "get_week_summary", {
+      weeks_ago: 1,
+    });
+    expect(rpc).toHaveBeenCalledWith("good", "portal_week_summary", {
+      p_week_start: "2026-12-07",
+    });
+    expect(r.text).toContain(
+      "Food, average over the 5 days logged: 1720 kcal (target 1660), 141.2 g protein (target 160).",
+    );
+    expect(r.text).toContain(
+      "Workouts: 3 logged, active on 4 days of a goal of 4.",
+    );
+    expect(r.text).toContain("Weight trend: 80.3 kg (-0.45 kg), 4 weigh-ins.");
+    expect(r.text).toContain("Records: Squat 90 kg x 5.");
+    expect(r.text).toContain(
+      "suggests a target of 1770 kcal a day instead of 1660 (an estimate); they accept or decline it in MTDRB Go.",
+    );
+    expect(r.text).toContain(ESTIMATE_NOTE);
+  });
+
+  it("invents nothing for an empty week still running", async () => {
+    const rpc = answering({
+      portal_week_summary: {
+        week_start: "2026-12-14",
+        week_end: "2026-12-20",
+        complete: false,
+        targets: {},
+        food: { days_logged: 0, avg_calories: null },
+        workouts: { logged: 0, active_days: 0, weekly_goal: null },
+        weight: { weigh_ins: 0, trend_end_kg: null },
+        water: { days_logged: 0 },
+        prs: [],
+        goal: null,
+        checkin: null,
+      },
+    });
+    const r = await resultOf(makeDeps({ rpc }), "get_week_summary", {});
+    expect(r.text).toBe(
+      "Week 2026-12-14 to 2026-12-20 (not finished yet).\nNo food logged.\nWorkouts: 0 logged, active on 0 days.\nNo weigh-ins.",
+    );
+  });
+
+  it("says what a check-in still needs, or how it was answered", async () => {
+    const text = async (checkin: unknown) =>
+      (
+        await resultOf(
+          makeDeps({
+            rpc: answering({ portal_week_summary: { ...week, checkin } }),
+          }),
+          "get_week_summary",
+          { weeks_ago: 1 },
+        )
+      ).text;
+    expect(
+      await text({ available: false, reason: "not_enough_weigh_ins" }),
+    ).toContain("No check-in suggestion: it needs more regular weigh-ins.");
+    expect(
+      await text({ available: true, decided: true, accepted: false }),
+    ).toContain("Check-in answered: kept the targets as they were.");
+  });
+});
+
+describe("rate limit", () => {
+  it("answers 429 with Retry-After and runs nothing", async () => {
+    const deps = makeDeps({
+      rateLimit: vi.fn(async () => ({ allowed: false, retryAfter: 42 })),
+    });
+    const res = await createMcpHandler(deps)(
+      callTool("log_water", { amount_ml: 250 }),
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("42");
+    expect(await res.json()).toMatchObject({
+      jsonrpc: "2.0",
+      id: 7,
+      error: { code: -32000, message: expect.stringContaining("42 seconds") },
+    });
+    // Stopped before the three account checks, not only before the tool.
+    expect(deps.account).not.toHaveBeenCalled();
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("counts a batch once per tool call, and refuses an oversized one", async () => {
+    const deps = makeDeps();
+    const handler = createMcpHandler(deps);
+    const tool = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "get_recent" },
+    };
+    await handler(post({ jsonrpc: "2.0", id: 1, method: "ping" }));
+    expect(deps.rateLimit).toHaveBeenLastCalledWith("user-1", 1);
+    await handler(
+      post([tool, tool, tool, { jsonrpc: "2.0", id: 2, method: "ping" }]),
+    );
+    expect(deps.rateLimit).toHaveBeenLastCalledWith("user-1", 3);
+    const big = await handler(post(Array(MAX_BATCH + 1).fill(tool)));
+    expect(big.status).toBe(400);
+  });
+
+  it("answers 503, not a new sign-in, when the account can't be checked", async () => {
+    const deps = makeDeps({
+      account: vi.fn(async () => {
+        throw new Error("down");
+      }),
+    });
+    const res = await createMcpHandler(deps)(callTool("get_day", {}));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("WWW-Authenticate")).toBeNull();
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  /** check_rate_limit()'s own rule, in memory. */
+  function counter() {
+    let now = Date.parse("2026-12-14T09:00:00Z");
+    const rows = new Map<string, { start: number; count: number }>();
+    const limiter = createRateLimiter({
+      now: () => now,
+      onError: () => undefined,
+      check: async (key, max, seconds) => {
+        const row = rows.get(key);
+        if (!row || row.start < now - seconds * 1000)
+          rows.set(key, { start: now, count: 1 });
+        else row.count++;
+        return rows.get(key)!.count <= max;
+      },
+      windowStart: async (key) =>
+        rows.has(key) ? new Date(rows.get(key)!.start).toISOString() : null,
+    });
+    return { limiter, wait: (seconds: number) => (now += seconds * 1000) };
+  }
+
+  it("limits each person on their own, and says when the window ends", async () => {
+    const { limiter, wait } = counter();
+    const perMinute = RATE_LIMITS[0].max;
+    for (let i = 0; i < perMinute; i++)
+      expect((await limiter("a", 1)).allowed).toBe(true);
+    wait(15);
+    expect(await limiter("a", 1)).toEqual({ allowed: false, retryAfter: 45 });
+    expect((await limiter("b", 1)).allowed).toBe(true);
+    wait(46);
+    expect((await limiter("a", 1)).allowed).toBe(true);
+    expect((await limiter("b", perMinute + 1)).allowed).toBe(false);
+  });
+
+  it("falls back to the whole window, and never locks anyone out over a fault", async () => {
+    const onError = vi.fn();
+    const base = { onError, windowStart: async () => null };
+    expect(
+      await createRateLimiter({ ...base, check: async () => false })("a", 1),
+    ).toEqual({ allowed: false, retryAfter: 60 });
+    const broken = createRateLimiter({
+      ...base,
+      check: async () => {
+        throw new Error("no database");
+      },
+    });
+    expect((await broken("a", 1)).allowed).toBe(true);
+    expect(onError).toHaveBeenCalledOnce();
   });
 });
 

@@ -273,7 +273,12 @@ trainers, customer app and marketplace"). When touching it:
   in both the function and the page, and
   keep log_food sending ingredients, never totals, for an ingredient entry. Anything a
   tool returns goes to the AI app's maker: never return other members' or customers'
-  names or contact details (their own gym's and coach's names, as the app shows them, are fine).
+  names or contact details (their own gym's and coach's names, as the app shows them, are fine),
+  nor the profile behind the targets (birth date, sex, pregnancy, or why someone is kept at
+  maintenance). `set_goal` saves only what `preview_goal` showed (`agreed_calories`), figures
+  the calculator worked out are called estimates, and every request passes the per-person rate
+  limit before the account checks. The service-role client there is for that limit and the
+  error log only.
 - App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
   rows with `payment_provider = 'apple'` for trainers and gyms (always `plan_tier` `pro` and
   `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row

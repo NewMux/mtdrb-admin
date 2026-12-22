@@ -176,6 +176,11 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 
 See `DEPLOYMENT.md`, "Customers on the web".
 
+Customers with personal tracking can also connect ChatGPT, Claude or another AI app
+(approved at `/oauth/consent`) to log workouts, food, weight and water, read their day,
+week, weight trend and progress, and preview and set their goal. See `DEPLOYMENT.md`,
+"AI connector".
+
 ### Legacy redirects
 
 `/members`, `/classes`, `/trainers`, `/analytics`, `/billing`, `/settings`, etc. → `/dashboard/...`

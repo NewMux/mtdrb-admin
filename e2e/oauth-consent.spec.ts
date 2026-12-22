@@ -41,7 +41,9 @@ test("a personal account sees who is asking and what it can do", async ({
   ).toBeVisible();
   await expect(page.getByText("Signed in as sara@example.com")).toBeVisible();
   await expect(
-    page.getByText("Log workouts and food for you when you ask it to"),
+    page.getByText(
+      "Log workouts, food, water and your weight, and change your goal, when you ask it to",
+    ),
   ).toBeVisible();
   await expect(
     page.getByText("After you choose, you'll go back to chatgpt.com."),
