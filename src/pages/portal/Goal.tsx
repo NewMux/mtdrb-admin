@@ -83,7 +83,7 @@ export default function Goal() {
                     </p>
                     <p className={mutedClass}>
                       {[
-                        v.endedOn ? t("portal.history.between", { from: format.day(v.setAt?.slice(0, 10) ?? v.startedOn), to: format.day(v.endedOn) }) : t("portal.history.since", { from: format.day(v.setAt?.slice(0, 10) ?? v.startedOn) }),
+                        v.endedOn ? t("portal.history.between", { from: (v.setAt ? format.dayOf(v.setAt) : format.day(v.startedOn)), to: format.day(v.endedOn) }) : t("portal.history.since", { from: (v.setAt ? format.dayOf(v.setAt) : format.day(v.startedOn)) }),
                         v.calories === null ? null : format.calories(v.calories),
                         v.endReason ? t(`portal.history.reasons.${v.endReason}`) : null,
                       ].filter(Boolean).join(" · ")}
@@ -184,7 +184,7 @@ function GoalEditor({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState("");
 
   const held = maintenanceReason(profile, today) !== null;
-  const input = goalInput(draft, profile, today);
+  const input = goalInput(draft, profile, today, goal);
   const goalOk = goalProblem(draft.goalType, null, profile) === null
     && (held || !hasTarget(draft.goalType) || (inLimits(draft.targetWeightKg, LIMITS.weightKg) && goalProblem(draft.goalType, draft.targetWeightKg, profile) === null));
   const caloriesOk = inLimits(own.calories, [800, 6000]);

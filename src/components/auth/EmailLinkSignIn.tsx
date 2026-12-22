@@ -19,6 +19,12 @@ const isUnknownAddress = (error: { code?: string; message?: string }) =>
   error.code === "otp_disabled" || error.code === "user_not_found" || /signups not allowed/i.test(error.message ?? "");
 
 /**
+ * Supabase allows one email a minute to an address, and says so only when somebody has
+ * it. The first link is on its way, so the answer is the same as for any other address.
+ */
+const alreadySent = (error: { message?: string }) => /only request this after/i.test(error.message ?? "");
+
+/**
  * "Email me a sign-in link", for people without a password: most customers signed up
  * in MTDRB Go with Apple. It never makes an account, and says the same thing whether
  * or not the address has one. The link opens /me, which sends staff on to the
@@ -46,7 +52,7 @@ export default function EmailLinkSignIn({ email, captcha, isLocked, registerFail
     });
     captcha.reset();
     setBusy(false);
-    if (failure && !isUnknownAddress(failure)) {
+    if (failure && !isUnknownAddress(failure) && !alreadySent(failure)) {
       registerFailure();
       setError(t("auth.linkFailed"));
       return;

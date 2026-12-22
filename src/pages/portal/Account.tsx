@@ -49,7 +49,7 @@ export default function Account() {
           <p className={mutedClass}>
             {tracking.freeAccess
               ? tracking.freeAccessUntil
-                ? t("portal.account.trackingFreeUntil", { date: format.day(tracking.freeAccessUntil.slice(0, 10)) })
+                ? t("portal.account.trackingFreeUntil", { date: format.dayOf(tracking.freeAccessUntil) })
                 : t("portal.account.trackingFree")
               : t("portal.account.trackingOn")}
           </p>

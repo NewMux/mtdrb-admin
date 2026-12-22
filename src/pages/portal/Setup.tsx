@@ -51,7 +51,7 @@ export default function Setup() {
     window.scrollTo?.({ top: 0 });
   }, [step]);
 
-  const input = goalInput(goal, profile, today);
+  const input = goalInput(goal, profile, today, plan.goal);
   const latest = useRef({ input, profile });
   latest.current = { input, profile };
   useEffect(() => {
@@ -151,7 +151,12 @@ export default function Setup() {
       break;
     case "pace":
       title = t("portal.goal.paceTitle");
-      body = <PaceFields draft={goal} profile={profile} today={today} onChange={changeGoal} />;
+      body = (
+        <PaceFields
+          draft={goal} profile={profile} today={today} onChange={changeGoal}
+          savedRateKg={goal.goalType === plan.goal?.goalType ? (plan.goal?.weeklyRateKg ?? null) : null}
+        />
+      );
       break;
     case "training":
       title = t("portal.training.title");

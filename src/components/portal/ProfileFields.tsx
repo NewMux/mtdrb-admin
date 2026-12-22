@@ -212,7 +212,11 @@ export function PaceFields({ draft, profile, today, onChange, savedRateKg = null
     ? goalProblem(draft.goalType, draft.targetWeightKg, profile)
     : "weight";
   const lowest = lose ? lowestHealthyKg(profile.heightCm) : null;
-  const options = paceOptions(draft.goalType, profile.weightKg, savedRateKg);
+  const offered = paceOptions(draft.goalType, profile.weightKg, savedRateKg);
+  // A pace picked before the weight was changed may be none of these: still show what will be sent.
+  const options = draft.weeklyRateKg === null || offered.some((o) => Math.abs(o.rateKg - Number(draft.weeklyRateKg)) < 0.005)
+    ? offered
+    : paceOptions(draft.goalType, profile.weightKg, draft.weeklyRateKg);
   const chosen = draft.weeklyRateKg ?? options.find((o) => o.recommended)?.rateKg ?? null;
 
   return (

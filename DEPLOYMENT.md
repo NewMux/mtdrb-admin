@@ -2067,7 +2067,8 @@ client, `src/pages/portal/` the screens).
 - **Signing in.** Email and password, or "Email me a sign-in link" on `/login`
   (`EmailLinkSignIn`, Supabase's magic link, `shouldCreateUser: false`), because most
   customers signed up with Apple and have no password. An unknown address gets the same
-  answer as a known one. It needs `<production URL>/me` in Supabase Auth's Redirect URLs.
+  answer as a known one, and a link that has expired or was already used returns to
+  `/login` saying so. It needs `<production URL>/me` in Supabase Auth's Redirect URLs.
   Sign in with Apple is not offered on the web, and an account that hid its email has to
   use its relay address.
 - **First-run set-up** (`/me/setup`), until the profile has `onboarded_at`: welcome,

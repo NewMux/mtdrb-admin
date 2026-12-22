@@ -263,8 +263,21 @@ export interface GoalPreview {
   projectedDate: string | null;
 }
 
+/** What the calculator needs, in the order fitness_profile_missing() names it. */
+function missingAnswers(profile: FitnessProfile): string[] {
+  const needed = [
+    ["sex", profile.sex], ["birth_date", profile.birthDate], ["height_cm", profile.heightCm], ["weight_kg", profile.weightKg],
+    ["activity_level", profile.activityLevel],
+  ] as const;
+  return needed.flatMap(([field, value]) => (value === null ? [field] : []));
+}
+
 /** What a goal would give, with the profile values typed so far; writes nothing. */
 export async function previewGoal(goal: GoalInput, profile: FitnessProfile): Promise<GoalPreview> {
+  // Not asked: the function reads an empty answer as "use the saved one", but saving
+  // this profile clears it, so the plan shown would not be the plan saved.
+  const missing = missingAnswers(profile);
+  if (missing.length > 0) return { complete: false, missing, targets: null, projectedDate: null };
   const v = rec(await call("portal_goal_preview", {
     p_goal_type: goal.goalType,
     p_target_weight_kg: goal.targetWeightKg,

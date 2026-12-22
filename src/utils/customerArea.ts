@@ -24,3 +24,9 @@ export function customerAreaRedirect(staffAccess: unknown, platformStatus: unkno
   if (platformStatus !== null && platformStatus !== undefined && platformStatus !== "not_admin") return "/superadmin";
   return null;
 }
+
+/**
+ * True for the hash Supabase comes back with when an emailed sign-in link has expired
+ * or was already used (some mail scanners open every link), so sign-in can say why.
+ */
+export const isFailedAuthLink = (hash: string): boolean => new URLSearchParams(hash.replace(/^#/, "")).has("error");

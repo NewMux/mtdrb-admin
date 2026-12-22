@@ -107,7 +107,12 @@ export default function Memberships() {
                           <td className="py-2 pe-3">{format.day(i.issued)}</td>
                           <td className="py-2 pe-3">{format.day(i.dueDate)}</td>
                           <td className="py-2 pe-3">{formatMoney(i.total, i.currency, format.language)}</td>
-                          <td className="py-2 pe-3">{INVOICE_STATUSES.includes(i.status) ? t(`portal.invoices.statuses.${i.status}`) : i.status}</td>
+                          <td className="py-2 pe-3">
+                            {INVOICE_STATUSES.includes(i.status) ? t(`portal.invoices.statuses.${i.status}`) : i.status}
+                            {i.paid > 0 && (i.status === "pending" || i.status === "overdue") && (
+                              <span className={`block ${mutedClass}`}>{t("portal.invoices.partPaid", { amount: formatMoney(i.paid, i.currency, format.language) })}</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -128,7 +133,7 @@ export default function Memberships() {
                           {r.planName ? ` · ${r.planName}` : ""}
                         </p>
                         <p className={mutedClass}>
-                          {[r.business, r.createdAt ? format.day(r.createdAt.slice(0, 10)) : null, REQUEST_STATUSES.includes(r.status) ? t(`portal.requests.statuses.${r.status}`) : r.status]
+                          {[r.business, r.createdAt ? format.dayOf(r.createdAt) : null, REQUEST_STATUSES.includes(r.status) ? t(`portal.requests.statuses.${r.status}`) : r.status]
                             .filter(Boolean).join(" · ")}
                         </p>
                         {r.responseNote && <p className="mt-0.5 text-gray-800 dark:text-gray-200">{t("portal.requests.answer", { note: r.responseNote })}</p>}
@@ -187,7 +192,7 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
 
         <div className="flex flex-wrap gap-2">
           <button type="button" className={m.canBook ? primaryButton : secondaryButton} aria-expanded={panel === "classes"} onClick={() => toggle("classes")}>
-            {t("portal.classes.browse")}
+            {m.kind === "trainer" ? t("portal.classes.browseSessions") : t("portal.classes.browse")}
           </button>
           {(["renew", "freeze", "cancel"] as const).map((kind) =>
             m.pendingRequests.includes(kind) ? null : (
@@ -247,7 +252,7 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
       <Loadable state={classes}>
         {(list) =>
           list.length === 0 ? (
-            <p className={mutedClass}>{t("portal.classes.empty")}</p>
+            <p className={mutedClass}>{m.kind === "trainer" ? t("portal.classes.emptySessions") : t("portal.classes.empty")}</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-700">
               {list.map((c) => {

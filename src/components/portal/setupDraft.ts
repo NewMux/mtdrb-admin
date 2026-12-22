@@ -1,5 +1,5 @@
 import type { FitnessProfile, GoalInput } from "../../api/portal";
-import { ageOn, inLimits, LIMITS, maintenanceReason, paceOptions, type CustomerGoalType } from "../../utils/customerPlan";
+import { ageOn, goalProblem, hasTarget, inLimits, LIMITS, maintenanceReason, paceOptions, type CustomerGoalType } from "../../utils/customerPlan";
 
 // The answers of set-up and of the goal editor before they are sent.
 
@@ -21,10 +21,23 @@ export interface GoalDraft {
   weeklyRateKg: number | null;
 }
 
-/** What the server is sent: a target and a pace only for a goal that has them, and never for someone kept at maintenance. */
-export function goalInput(draft: GoalDraft, profile: FitnessProfile, today: string): GoalInput | null {
+/**
+ * What the server is sent: a target and a pace only for a goal that has them. Someone
+ * kept at maintenance is not asked for either, so the ones `saved` with the same goal
+ * stay (the calculator ignores them until they apply again) instead of being wiped.
+ */
+export function goalInput(draft: GoalDraft, profile: FitnessProfile, today: string, saved: GoalDraft | null = null): GoalInput | null {
   if (!draft.goalType) return null;
-  const weighted = (draft.goalType === "lose_weight" || draft.goalType === "gain_muscle") && !maintenanceReason(profile, today);
+  const weighted = hasTarget(draft.goalType);
+  if (weighted && maintenanceReason(profile, today)) {
+    const kept = saved?.goalType === draft.goalType ? saved : null;
+    const target = kept?.targetWeightKg ?? null;
+    return {
+      goalType: draft.goalType,
+      targetWeightKg: goalProblem(draft.goalType, target, profile) === null ? target : null,
+      weeklyRateKg: kept?.weeklyRateKg ?? null,
+    };
+  }
   // The pace shown as chosen is the recommended one until another is picked.
   const recommended = paceOptions(draft.goalType, profile.weightKg).find((o) => o.recommended)?.rateKg ?? null;
   return {

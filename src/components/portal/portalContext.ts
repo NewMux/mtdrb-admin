@@ -44,6 +44,8 @@ export function useBodyFormat(units: Units) {
     length,
     lengthChange: (cm: number) => signed(lengthInUnits(cm, units), length(cm)),
     day: (day: string | null) => formatDay(day, language),
+    /** The reader's own calendar day of a moment (the database's timestamps are in UTC). */
+    dayOf: (iso: string) => new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso)),
     time: (iso: string) =>
       new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)),
   };

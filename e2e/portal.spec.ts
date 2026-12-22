@@ -114,6 +114,15 @@ test.describe("customer home", () => {
   });
 });
 
+test("an expired sign-in link says so on the sign-in page", async ({ page }) => {
+  await useDemoAccount(page, "customer");
+  await page.addInitScript(() => sessionStorage.setItem("mock_logged_in", "false"));
+  await openPage(page, "/me#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("That sign-in link has expired or was already used.", { exact: false })).toBeVisible();
+  expect(await scan(page)).toEqual([]);
+});
+
 test("staff keep the dashboard", async ({ page }) => {
   await openPage(page, "/me");
   await expect(page).toHaveURL(/\/(dashboard|superadmin)/);

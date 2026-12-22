@@ -1,18 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cmToFeet, feetToCm, lengthInUnits, lengthToCm, weightInUnits, weightToKg, type Units } from "../../utils/bodyUnits";
+import { parseNumber } from "./parseNumber";
 import { errorClass, inputClass, labelClass } from "./styles";
-
-/** "" is null (left empty); text that is not a number is NaN, so a range check refuses it. */
-function parseNumber(text: string): number | null {
-  if (text.trim() === "") return null;
-  // Arabic keyboards type Arabic-Indic digits and an Arabic decimal comma.
-  const latin = text
-    .trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[,٫]/g, ".");
-  return latin === "." ? NaN : Number(latin);
-}
 
 interface NumberFieldProps {
   label: string;
@@ -53,7 +43,7 @@ export function NumberField({
 
   const change = (next: string) => {
     setText(next);
-    const typed = parseNumber(next);
+    const typed = parseNumber(next, whole);
     const stored = typed === null || Number.isNaN(typed) ? typed : fromShown(typed);
     sent.current = { value: stored, unitKey };
     onChange(stored);

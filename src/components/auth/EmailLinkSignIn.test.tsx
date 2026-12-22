@@ -41,6 +41,16 @@ describe("EmailLinkSignIn", () => {
     expect(registerFailure).not.toHaveBeenCalled();
   });
 
+  it("says the same for a second request within the minute, which only a real address is refused", async () => {
+    signInWithOtp.mockResolvedValue({
+      error: { code: "over_email_send_rate_limit", message: "For security purposes, you can only request this after 42 seconds." },
+    });
+    show("rana@example.com");
+    send();
+    expect(await screen.findByRole("status")).toHaveTextContent("If rana@example.com has an account");
+    expect(registerFailure).not.toHaveBeenCalled();
+  });
+
   it("counts any other refusal as a failed attempt", async () => {
     signInWithOtp.mockResolvedValue({ error: { message: "rate limit" } });
     show("rana@example.com");

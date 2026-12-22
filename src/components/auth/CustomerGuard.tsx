@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
-import { customerAreaRedirect } from "../../utils/customerArea";
+import { customerAreaRedirect, isFailedAuthLink } from "../../utils/customerArea";
 
 type Answer = { userId: string; redirect: string | null };
 
@@ -31,7 +31,9 @@ export default function CustomerGuard({ children }: { children: React.ReactNode 
     return { userId, redirect: customerAreaRedirect(access.data, platform.data) };
   }, [userId]);
 
-  if (!isLoading && !user) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!isLoading && !user) {
+    return <Navigate to="/login" state={{ from: location, linkExpired: isFailedAuthLink(location.hash) }} replace />;
+  }
 
   if (user && check.error) {
     return (

@@ -4,7 +4,7 @@ const rpc = vi.fn();
 vi.mock("../supabaseClient", () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
 
 import {
-  EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, requestChange,
+  EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, previewGoal, requestChange,
   saveProfile, setGoal,
 } from "./portal";
 
@@ -79,6 +79,15 @@ describe("writing through the portal functions", () => {
       { own: { calories: 2000, proteinG: null, carbsG: null, fatG: null } },
     );
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_mode: "manual" });
+  });
+
+  it("names an answer that was cleared instead of planning with the saved one", async () => {
+    const preview = await previewGoal(
+      { goalType: "maintain", targetWeightKg: null, weeklyRateKg: null },
+      { ...EMPTY_PROFILE, sex: "female", birthDate: "1994-03-12", heightCm: 168, activityLevel: "light" },
+    );
+    expect(preview).toMatchObject({ complete: false, missing: ["weight_kg"], targets: null });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("sends a plan only with a renewal", async () => {

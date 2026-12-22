@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerAreaRedirect, isCustomerAreaPath } from "./customerArea";
+import { customerAreaRedirect, isCustomerAreaPath, isFailedAuthLink } from "./customerArea";
 
 describe("isCustomerAreaPath", () => {
   it("is /me and what is below it, on a segment boundary", () => {
@@ -15,5 +15,13 @@ describe("customerAreaRedirect", () => {
     expect(customerAreaRedirect({ role: "trainer" }, "not_admin")).toBe("/dashboard");
     expect(customerAreaRedirect(null, "ok")).toBe("/superadmin");
     expect(customerAreaRedirect(null, "mfa_required")).toBe("/superadmin");
+  });
+});
+
+describe("isFailedAuthLink", () => {
+  it("knows an expired link from a working one and from a plain address", () => {
+    expect(isFailedAuthLink("#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid")).toBe(true);
+    expect(isFailedAuthLink("#access_token=abc&type=magiclink")).toBe(false);
+    expect(isFailedAuthLink("")).toBe(false);
   });
 });

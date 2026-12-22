@@ -190,6 +190,32 @@ describe("first-run set-up", () => {
   });
 });
 
+describe("set-up run again", () => {
+  it("still shows which pace is chosen after the weight has changed", async () => {
+    open("/me/setup", "new_customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+    await step("About you");
+    type("Current weight (kg)", "80");
+    next();
+    next();
+    pick(/Gain muscle/);
+    next();
+    await step("Your target and pace");
+    pick(/Faster/);
+    const back = () => fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    back();
+    back();
+    back();
+    await step("About you");
+    type("Current weight (kg)", "70");
+    next();
+    next();
+    next();
+    await step("Your target and pace");
+    expect(screen.getByRole("radio", { checked: true })).toHaveAccessibleName(/Your current pace/);
+  });
+});
+
 describe("home and log", () => {
   it("shows the day, and moves the water with a tap", async () => {
     open("/me", "customer");
