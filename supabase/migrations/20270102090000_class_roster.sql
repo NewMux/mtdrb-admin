@@ -96,6 +96,29 @@ BEGIN
 END;
 $$;
 
+-- Whether a membership is current on a day. portal_member_can_book() asks it about today,
+-- which means checking the time zone's name; a list works the day out once and asks this.
+CREATE OR REPLACE FUNCTION public.member_can_book_on(p_member public.members, p_day date)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT p_member.status = 'active'
+     AND COALESCE(p_member.membership_status, 'active') IN ('active', 'trial')
+     AND (p_member.expiry_date IS NULL OR p_member.expiry_date >= p_day);
+$$;
+
+CREATE OR REPLACE FUNCTION public.portal_member_can_book(p_member public.members)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.member_can_book_on(p_member, public.attendance_local_date(p_member.tenant_id, now()));
+$$;
+
 -- The next person waiting who may book: first in, first out. Someone whose membership
 -- has lapsed keeps their place in the queue and is passed over.
 CREATE OR REPLACE FUNCTION public.class_waitlist_next(p_class_id uuid)
@@ -109,7 +132,8 @@ AS $$
   FROM public.class_waitlist AS w
   JOIN public.members AS m ON m.id = w.member_id AND m.tenant_id = w.tenant_id
   WHERE w.class_id = p_class_id AND w.status IN ('waiting', 'notified')
-    AND public.portal_member_can_book(m)
+    AND public.member_can_book_on(m, (SELECT public.attendance_local_date(c.tenant_id, now())
+                                      FROM public.classes AS c WHERE c.id = p_class_id))
   ORDER BY w.position, w.created_at, w.id
   LIMIT 1;
 $$;
@@ -201,7 +225,7 @@ AS $$
                'status', b.status, 'check_in_time', b.check_in_time, 'booked_at', b.created_at,
                'from_waitlist', b.metadata ->> 'source' = 'waitlist',
                'plan', m.membership_type, 'expiry_date', m.expiry_date,
-               'can_book', public.portal_member_can_book(m))
+               'can_book', public.member_can_book_on(m, day.today))
              ORDER BY m.first_name, m.last_name, b.id)
       FROM public.class_bookings AS b
       JOIN public.members AS m ON m.id = b.member_id AND m.tenant_id = b.tenant_id
@@ -210,13 +234,15 @@ AS $$
       SELECT jsonb_agg(jsonb_build_object(
                'id', w.id, 'member_id', m.id, 'first_name', m.first_name, 'last_name', m.last_name, 'phone', m.phone,
                'joined_at', w.created_at, 'plan', m.membership_type, 'expiry_date', m.expiry_date,
-               'can_book', public.portal_member_can_book(m))
+               'can_book', public.member_can_book_on(m, day.today))
              ORDER BY w.position, w.created_at, w.id)
       FROM public.class_waitlist AS w
       JOIN public.members AS m ON m.id = w.member_id AND m.tenant_id = w.tenant_id
       WHERE w.class_id = c.id AND w.tenant_id = c.tenant_id AND w.status IN ('waiting', 'notified')), '[]'::jsonb))
   FROM public.classes AS c
   CROSS JOIN LATERAL (SELECT public.class_places_taken(c.id) AS n) AS t
+  -- OFFSET 0 keeps this a step of its own: worked out once, not for every person.
+  CROSS JOIN LATERAL (SELECT public.attendance_local_date(c.tenant_id, now()) AS today OFFSET 0) AS day
   WHERE c.id = p_class_id;
 $$;
 
@@ -252,7 +278,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_late boolean := now() > p_class.end_time;
-  v_at timestamptz := CASE WHEN now() > p_class.end_time THEN p_class.start_time ELSE now() END;
+  v_at timestamptz := COALESCE(p_booking.check_in_time, CASE WHEN now() > p_class.end_time THEN p_class.start_time ELSE now() END);
   v_day date := public.attendance_local_date(p_class.tenant_id, v_at);
   v_last text;
 BEGIN
@@ -277,16 +303,39 @@ BEGIN
 END;
 $$;
 
--- A check-in by mistake takes its visit back (never one the door recorded).
+-- A check-in by mistake takes its visit back (never one the door recorded). When the same
+-- member was also checked in to another class that day, that one now carries the visit.
 CREATE OR REPLACE FUNCTION public.class_booking_forget_visit(p_booking public.class_bookings)
 RETURNS void
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  v_at timestamptz;
+  v_other public.class_bookings;
+  v_class public.classes;
+BEGIN
   DELETE FROM public.attendance_events AS e
   WHERE e.tenant_id = p_booking.tenant_id AND e.external_event_id = 'class-booking-' || p_booking.id
-    AND e.metadata ->> 'source' = 'class_roster';
+    AND e.metadata ->> 'source' = 'class_roster'
+  RETURNING e.occurred_at INTO v_at;
+  IF v_at IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT b.* INTO v_other FROM public.class_bookings AS b
+  WHERE b.tenant_id = p_booking.tenant_id AND b.member_id = p_booking.member_id AND b.id <> p_booking.id
+    AND b.status IN ('checked_in', 'completed')
+    AND b.check_in_time BETWEEN v_at - interval '1 day' AND v_at + interval '1 day'
+    AND public.attendance_local_date(b.tenant_id, b.check_in_time) = public.attendance_local_date(b.tenant_id, v_at)
+  ORDER BY b.check_in_time, b.id LIMIT 1;
+  IF FOUND THEN
+    SELECT * INTO v_class FROM public.classes AS c WHERE c.id = v_other.class_id AND c.tenant_id = v_other.tenant_id;
+    IF FOUND THEN
+      PERFORM public.class_booking_record_visit(v_other, v_class);
+    END IF;
+  END IF;
+END;
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -529,6 +578,7 @@ REVOKE ALL ON FUNCTION public.class_roster_tenant() FROM PUBLIC, anon, authentic
 REVOKE ALL ON FUNCTION public.class_roster_writer() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.class_places_taken(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.class_waitlist_give_place(public.class_waitlist) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.member_can_book_on(public.members, date) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.class_waitlist_next(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.class_bookings_keep_roster() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.class_roster_json(uuid) FROM PUBLIC, anon, authenticated;

@@ -68,6 +68,35 @@ test.describe("class roster", () => {
     await expect(waitlist.getByRole("listitem")).toHaveText([/Aisha/, /David/]);
   });
 
+  // The header, the roster and the footer each say how many are in the class.
+  for (const width of [1280, 390]) {
+    test(`shows one count everywhere, with the footer apart and dark (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await useAppearance(page, "dark", "en");
+      const dialog = await openRoster(page, "Roster for CrossFit WOD");
+      const footer = dialog.getByTestId("class-details-footer");
+      const everywhere = async (taken: number) => {
+        await expect(dialog.getByTestId("class-roster")).toContainText(`${taken} of 18`);
+        await expect(dialog.getByTestId("class-places")).toHaveText(`${taken}/18`);
+        await expect(footer).toContainText(`${taken} people booked`);
+      };
+      await everywhere(4);
+      await dialog.getByRole("group", { name: /Actions for Mohammed/ }).getByRole("button", { name: "No-show" }).click();
+      await everywhere(3);
+
+      const badge = await footer.getByText(/people booked/).locator("..").boundingBox();
+      const edit = await footer.getByRole("button", { name: "Edit Class" }).boundingBox();
+      if (!badge || !edit) throw new Error("the footer is not on screen");
+      const apart = Math.max(edit.x - (badge.x + badge.width), edit.y - (badge.y + badge.height));
+      expect(apart).toBeGreaterThanOrEqual(8);
+      for (const name of ["Edit Class", "Close"]) {
+        await expect(footer.getByRole("button", { name })).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+      }
+      const overflow = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+
   test("opens from the calendar too", async ({ page }) => {
     await openPage(page, "/dashboard/classes");
     await page.getByRole("tab", { name: "Calendar" }).click();

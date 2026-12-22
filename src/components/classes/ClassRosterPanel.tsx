@@ -35,11 +35,13 @@ const GROUPS: ReadonlyArray<{ id: string; statuses: readonly BookingStatus[] }> 
 
 interface ClassRosterPanelProps {
   classId: string;
-  /** Called with the roster after every change, so the screen around it can follow. */
-  onChanged?: (roster: ClassRoster) => void;
+  /** Called with every roster shown, so counts around the panel are the panel's own. */
+  onShown?: (roster: ClassRoster) => void;
+  /** Called after every change, so the screen around it can follow. */
+  onChanged?: () => void;
 }
 
-export default function ClassRosterPanel({ classId, onChanged }: ClassRosterPanelProps) {
+export default function ClassRosterPanel({ classId, onShown, onChanged }: ClassRosterPanelProps) {
   const { t, i18n } = useTranslation();
   const { can, tenantId } = useAuth();
   const { config } = useGymConfig();
@@ -49,16 +51,21 @@ export default function ClassRosterPanel({ classId, onChanged }: ClassRosterPane
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
+  const shown = useRef(onShown);
+  shown.current = onShown;
+  const show = useCallback((next: ClassRoster) => {
+    setRoster(next);
+    setNow(Date.now());
+    shown.current?.(next);
+  }, []);
+
   const load = useCallback(() => {
     if (!allowed) return;
     setFailed(false);
     fetchRoster(classId)
-      .then((r) => {
-        setRoster(r);
-        setNow(Date.now());
-      })
+      .then(show)
       .catch(() => setFailed(true));
-  }, [allowed, classId]);
+  }, [allowed, classId, show]);
   useEffect(load, [load]);
   // "No-show" opens when the class starts, while the desk has the roster open.
   useEffect(() => {
@@ -75,16 +82,15 @@ export default function ClassRosterPanel({ classId, onChanged }: ClassRosterPane
       const promoted = next.bookings.find(
         (b) => b.fromWaitlist && b.status === "booked" && roster?.waitlist.some((w) => w.memberId === b.memberId),
       );
-      setRoster(next);
-      setNow(Date.now());
-      onChanged?.(next);
+      show(next);
+      onChanged?.();
       toast.success(done);
       if (promoted && !key.startsWith("promote")) toast.success(t("toasts.rosterPromoted", { name: promoted.name }));
       return true;
     } catch (error) {
       toast.error(t(`toasts.rosterErrors.${error instanceof RosterError ? error.key : "failed"}`));
       // Someone else may have changed it: show what is true now.
-      fetchRoster(classId).then(setRoster).catch(() => undefined);
+      fetchRoster(classId).then(show).catch(() => undefined);
       return false;
     } finally {
       setBusy(null);

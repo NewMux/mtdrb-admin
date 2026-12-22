@@ -1053,7 +1053,8 @@ The rules:
   so yesterday's roster can be corrected.
 - **Checking in also records a visit** in `attendance_events` (external id
   `class-booking-<booking id>`), unless the member already has one that day. Undoing the
-  check-in removes that visit and no other. After the class has ended the visit is recorded
+  check-in removes that visit and no other; if they were checked in to another class that
+  day, the visit moves to that one. After the class has ended the visit is recorded
   at the class's start and as `access`, so nobody appears to be in the gym now.
 
 ## Member activity and who needs attention

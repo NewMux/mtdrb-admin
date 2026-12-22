@@ -13,6 +13,7 @@ import {
   FiX,
 } from "react-icons/fi";
 import { Class } from "../../types";
+import { classStatusNow } from "../../utils/liveActivity";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 
@@ -360,10 +361,10 @@ const ClassTable: React.FC<ClassTableProps> = ({
 
                 <td className="px-6 py-4">
                   <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(classItem.status || "scheduled")}`}
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(classStatusNow(classItem, new Date()))}`}
                   >
                     {(() => {
-                      const status = classItem.status || "scheduled";
+                      const status = classStatusNow(classItem, new Date());
                       const statusMap: Record<string, string> = {
                         scheduled: t("classes.scheduled"),
                         in_progress: t("classes.inProgress"),

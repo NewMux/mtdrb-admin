@@ -26,6 +26,7 @@ import { formatMoney } from "../../../utils/formatMoney";
 import { useSmartClassModal } from "../../../hooks/useSmartClassModal";
 import { useAuth } from "../../../contexts/AuthContext";
 import ClassRosterPanel from "../ClassRosterPanel";
+import type { ClassRoster } from "../../../api/classRoster";
 import { useTheme } from "../../../contexts/ThemeContext";
 import { supabase } from "../../../supabaseClient";
 import { toLocalDateString } from "../../../utils/analyticsRange";
@@ -41,9 +42,10 @@ ChartJS.register(
   Legend,
 );
 
+const FOOTER_BUTTON =
+  "whitespace-nowrap rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700";
+
 interface ClassAnalytics {
-  total_enrolled: number;
-  total_waitlist: number;
   attendance_rate: number;
   revenue: number;
   capacity_utilization: number;
@@ -104,6 +106,9 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
     "overview" | "members" | "analytics"
   >(initialTab);
 
+  // Once the roster has loaded, the header and the footer show its counts, not their own.
+  const [roster, setRoster] = useState<ClassRoster | null>(null);
+
   const { classData, fetchClass } = useSmartClassModal({ classId });
 
   // Load class data when modal opens
@@ -129,12 +134,6 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
         .eq("class_id", classId)
         .neq("status", "cancelled");
 
-      const { count: waiting } = await supabase
-        .from("class_waitlist")
-        .select("id", { count: "exact", head: true })
-        .eq("class_id", classId)
-        .in("status", ["waiting", "notified"]);
-
       const capacity = classRow?.capacity || 0;
       const price = classRow?.price || 0;
       const statuses = (bookingRows || []).map((b) => b.status);
@@ -154,8 +153,6 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
       }
 
       setAnalytics({
-        total_enrolled: enrolledCount,
-        total_waitlist: waiting ?? 0,
         attendance_rate:
           statuses.length > 0 ? Math.round((checkedInCount / statuses.length) * 100) : 0,
         revenue: price * enrolledCount,
@@ -209,6 +206,11 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
     );
   }
 
+  const counts =
+    roster?.id === classId
+      ? { taken: roster.taken, waiting: roster.waitlist.length, capacity: roster.capacity }
+      : { taken: classData.enrolled_count, waiting: classData.waitlist_count, capacity: classData.capacity };
+
   return (
     <UnifiedModal
       isOpen={isOpen}
@@ -218,19 +220,19 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
       maxWidth="5xl"
       slideFrom="right"
       footer={
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 px-3 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3" data-testid="class-details-footer">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-200 dark:border-blue-800">
               <FiUsers className="h-4 w-4 text-blue-700 dark:text-blue-300" />
               <span className="text-sm font-medium text-blue-800 dark:text-blue-200">
-                {t("classes.roster.enrolledCount", { count: analytics?.total_enrolled ?? 0 })}
+                {t("classes.roster.enrolledCount", { count: counts.taken })}
               </span>
             </div>
-            {(analytics?.total_waitlist ?? 0) > 0 && (
-              <div className="flex items-center space-x-2 px-3 py-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg border border-amber-200 dark:border-amber-800">
+            {counts.waiting > 0 && (
+              <div className="flex items-center gap-2 px-3 py-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg border border-amber-200 dark:border-amber-800">
                 <FiClock className="h-4 w-4 text-amber-700 dark:text-amber-300" />
                 <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                  {t("classes.roster.waitingCount", { count: analytics?.total_waitlist ?? 0 })}
+                  {t("classes.roster.waitingCount", { count: counts.waiting })}
                 </span>
               </div>
             )}
@@ -240,14 +242,15 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
               <button
                 type="button"
                 onClick={onEdit}
-                className="px-6 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 font-medium"
+                className={FOOTER_BUTTON}
               >
                 {t("classes.editClass")}
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="px-6 py-2.5 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 font-medium"
+              className={FOOTER_BUTTON}
             >
               {t("common.close")}
             </button>
@@ -279,9 +282,9 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                 <span className="font-medium">{classData.trainer_name || t("classes.noTrainer")}</span>
               </p>
             </div>
-            <div className="text-right">
-              <div className="text-2xl font-bold text-white drop-shadow-sm">
-                {classData.enrolled_count}/{classData.capacity}
+            <div className="text-end">
+              <div className="text-2xl font-bold text-white drop-shadow-sm" data-testid="class-places">
+                {counts.taken}/{counts.capacity}
               </div>
               <div className="text-blue-100 text-sm font-medium">{t("classes.detailsView.enrolled")}</div>
               <div className="mt-2">
@@ -289,7 +292,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
                   <div 
                     className="h-full bg-white rounded-full transition-all duration-300 shadow-sm"
                     style={{ 
-                      width: `${Math.min((classData.enrolled_count / classData.capacity) * 100, 100)}%` 
+                      width: `${Math.min((counts.taken / Math.max(counts.capacity, 1)) * 100, 100)}%` 
                     }}
                   ></div>
                 </div>
@@ -461,7 +464,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
               animate={{ opacity: 1, y: 0 }}
               className="space-y-4"
             >
-              <ClassRosterPanel classId={classId} onChanged={handleRosterChanged} />
+              <ClassRosterPanel classId={classId} onShown={setRoster} onChanged={handleRosterChanged} />
             </motion.div>
           )}
 

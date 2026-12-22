@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classesNow, visitsToday } from "./liveActivity";
+import { classesNow, classStatusNow, visitsToday } from "./liveActivity";
 
 const e = (member_id: string | null, direction: string, time: string) => ({ member_id, direction, occurred_at: `2026-06-10T${time}:00Z` });
 
@@ -29,5 +29,21 @@ describe("classesNow", () => {
 
   it("leaves cancelled classes out", () => {
     expect(classesNow([c("09:30", "10:30", "cancelled"), c("18:00", "19:00", "cancelled")], now)).toEqual({ running: 0, later: 0 });
+  });
+});
+
+describe("classStatusNow", () => {
+  const now = new Date("2026-06-10T10:00:00Z");
+  const c = (from: string, to: string, status: string | null = "scheduled") => ({ status, start_time: `2026-06-10T${from}:00Z`, end_time: `2026-06-10T${to}:00Z` });
+
+  it("says a class is on, or over, by the clock", () => {
+    expect([c("10:00", "11:00"), c("09:00", "10:00"), c("11:00", "12:00", null), c("11:00", "12:00", "in_progress")].map((x) => classStatusNow(x, now))).toEqual([
+      "in_progress", "completed", "scheduled", "scheduled",
+    ]);
+  });
+
+  it("keeps what someone decided", () => {
+    expect(classStatusNow(c("09:30", "10:30", "cancelled"), now)).toBe("cancelled");
+    expect(classStatusNow(c("09:30", "10:30", "completed"), now)).toBe("completed");
   });
 });

@@ -208,6 +208,29 @@ SELECT test.ok((SELECT direction = 'access' AND occurred_at = (SELECT start_time
 SELECT public.class_booking_set_status(test.bid('c0000000-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000006'), 'completed');
 SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 1, 'completing it does not add another visit');
 
+-- Two classes in one day are one visit; taking the first check-in back leaves the other's.
+RESET ROLE;
+INSERT INTO public.classes (id, tenant_id, name, trainer_id, start_time, end_time, capacity) VALUES
+  ('c0000000-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000001', 'Core', 'd0000000-0000-0000-0000-000000000001', now() - interval '49 hours', now() - interval '48 hours', 5);
+SELECT test.become('00000000-0000-0000-0000-0000000000a2');
+SELECT public.class_staff_book('c0000000-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000006', true);
+SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 1, 'a second class that day is the same visit');
+SELECT public.class_booking_set_status(test.bid('c0000000-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000006'), 'no_show');
+SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 1, 'the visit stays while the other class still has them');
+SELECT public.class_booking_set_status(test.bid('c0000000-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000006'), 'no_show');
+SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 0, 'and goes with it');
+
+-- Every answer is a whole roster, so the day is worked out once, not once a person.
+RESET ROLE;
+SET LOCAL track_functions = 'all';
+UPDATE public.members SET expiry_date = current_date + 30 WHERE id IN ('11111111-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000007');
+CREATE FUNCTION test.day_calls() RETURNS bigint LANGUAGE sql AS
+$$ SELECT COALESCE(sum(s.calls), 0)::bigint FROM pg_stat_xact_user_functions AS s WHERE s.schemaname = 'public' AND s.funcname = 'attendance_local_date' $$;
+SELECT test.put('calls', to_jsonb(test.day_calls()));
+SELECT test.ok(jsonb_array_length(public.class_roster_json('c0000000-0000-0000-0000-000000000001') -> 'bookings') >= 5, 'a roster of several people');
+SELECT test.ok(test.day_calls() - (test.v('calls') #>> '{}')::bigint = 1, 'works out the gym''s day once');
+SET LOCAL track_functions = 'none';
+
 -- ==========================================================================
 -- 4. Who may, and only in their own gym
 -- ==========================================================================
@@ -250,7 +273,7 @@ SELECT test.ok(NOT EXISTS (
 ), 'the entry points are for signed-in people only');
 SELECT test.ok(NOT EXISTS (
   SELECT 1 FROM pg_proc AS p WHERE p.pronamespace = 'public'::regnamespace
-    AND p.proname IN ('class_roster_tenant', 'class_roster_writer', 'class_places_taken', 'class_waitlist_give_place', 'class_waitlist_next',
+    AND p.proname IN ('class_roster_tenant', 'class_roster_writer', 'class_places_taken', 'member_can_book_on', 'class_waitlist_give_place', 'class_waitlist_next',
                       'class_bookings_keep_roster', 'class_roster_json', 'class_booking_record_visit', 'class_booking_forget_visit', 'class_booking_change')
     AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
 ), 'the helpers are for nobody');

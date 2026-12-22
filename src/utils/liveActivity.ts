@@ -39,3 +39,12 @@ export function classesNow(classes: readonly ScheduledClass[], now: Date): { run
     later: on.filter((c) => Date.parse(c.start_time) > at).length,
   };
 }
+
+/** What to show as a class's status: the database only ever says "scheduled", so the clock says the rest. */
+export function classStatusNow(c: { status?: string | null; start_time: string; end_time: string }, now: Date): string {
+  const status = c.status || "scheduled";
+  if (status !== "scheduled" && status !== "in_progress") return status;
+  const at = now.getTime();
+  if (Date.parse(c.end_time) <= at) return "completed";
+  return Date.parse(c.start_time) <= at ? "in_progress" : "scheduled";
+}
