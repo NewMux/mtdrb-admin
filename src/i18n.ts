@@ -4662,7 +4662,7 @@ const resources = {
           privacy: "Your data",
           privacyBody: "Your log is private. Each gym or coach sees it only while you share it with them on the Memberships page.",
           download: "Download my data",
-          downloadBody: "One file (JSON) with your profile, goals, log, memberships, bookings, invoices and communities. The notes a gym or coach keeps about you are theirs: ask them for those.",
+          downloadBody: "One file (JSON) with your profile, goals, log, memberships, bookings, invoices, shop purchases and communities. The notes a gym or coach keeps about you are theirs: ask them for those.",
           downloading: "Preparing...",
           downloaded: "Your data is in your downloads.",
           downloadFailed: "Your data could not be downloaded. Please try again.",

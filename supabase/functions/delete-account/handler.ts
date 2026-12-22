@@ -12,7 +12,9 @@
 //   1. CORS / method / bearer token checks.
 //   2. The caller's own JWT resolves WHO they are, which gym is theirs and
 //      whether they are its admin. Nothing about identity comes from the body.
-//   3. Platform admins are refused (remove the allowlist row first, deliberately).
+//   3. Platform admins are refused (remove the allowlist row first, deliberately), and so
+//      is a gym's admin who still has to give their two-step code: neither scope is open
+//      to someone who has only an admin's password.
 //   4. The scope must fit the person (an admin cannot "just leave"; staff cannot
 //      delete the gym), and the typed confirmation must match: the gym's exact
 //      name for "gym", the account's email for "me". The database checks it again.
@@ -48,6 +50,8 @@ export interface Caller {
   tenant_id: string | null;
   tenant_name: string | null;
   is_admin: boolean;
+  /** An admin of a business with two-step sign-in, whose session has not given a code. */
+  admin_needs_code: boolean;
   is_platform_admin: boolean;
 }
 
@@ -112,6 +116,10 @@ export async function handleDeleteAccount(req: DeleteRequest, deps: DeleteDeps):
   // 3. The platform owner's own account is never deleted from here.
   if (caller.is_platform_admin) {
     return reply(403, cors, { error: "A platform owner account cannot be deleted here." });
+  }
+
+  if (caller.admin_needs_code) {
+    return reply(403, cors, { error: "Enter the code from your authenticator app in the dashboard first, then try again." });
   }
 
   // 4. Input, scope and confirmation.

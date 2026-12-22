@@ -99,6 +99,14 @@ INSERT INTO public.invoices (tenant_id, member_id, status, due_date, amount, tot
   ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'paid', current_date, 25, 25, 25, 'BHD', '{"invoice_number":"INV-1"}'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'draft', current_date, 99, 99, 0, 'BHD', '{"invoice_number":"secret draft"}'),
   ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000002', 'paid', current_date, 30, 30, 30, 'BHD', '{"invoice_number":"secret-inv"}');
+INSERT INTO public.class_waitlist (tenant_id, class_id, member_id)
+SELECT tenant_id, 'c1a55000-0000-0000-0000-000000000001', id FROM public.members;
+INSERT INTO public.pos_sales (id, tenant_id, sale_number, member_id, cashier_id, subtotal, total, currency, payment_method, notes) VALUES
+  ('5a1e0000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'S-1', '11111111-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 1.25, 1.25, 'BHD', 'cash', 'secret till note'),
+  ('5a1e0000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'secret-sale', '11111111-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000a1', 2, 2, 'BHD', 'cash', NULL);
+INSERT INTO public.pos_sale_items (tenant_id, sale_id, product_name, sku, unit_price, quantity, line_subtotal, line_total) VALUES
+  ('aaaaaaaa-0000-0000-0000-000000000001', '5a1e0000-0000-0000-0000-000000000001', 'Water', 'W', 1.25, 1, 1.25, 1.25),
+  ('aaaaaaaa-0000-0000-0000-000000000001', '5a1e0000-0000-0000-0000-000000000002', 'secret snack', 'X', 2, 1, 2, 2);
 INSERT INTO public.member_measurements (tenant_id, member_id, measured_on, weight_kg, recorded_by)
 SELECT tenant_id, id, current_date, 80, '00000000-0000-0000-0000-0000000000a1' FROM public.members;
 
@@ -140,7 +148,8 @@ SELECT test.set('m', (test.get('x')::jsonb #> '{businesses,memberships,0}')::tex
 SELECT test.ok(jsonb_array_length(test.get('x')::jsonb #> '{businesses,memberships}') = 1
                AND test.get('m')::jsonb ->> 'business' = 'Alpha Gym' AND test.get('m')::jsonb ->> 'coach' = 'Rana Coach', 'the membership');
 SELECT test.ok(jsonb_array_length(test.get('m')::jsonb -> k) = 1, 'the membership''s ' || k)
-FROM unnest(ARRAY['bookings', 'visits', 'invoices', 'measurements']) AS k;
+FROM unnest(ARRAY['bookings', 'waitlists', 'visits', 'invoices', 'purchases', 'measurements']) AS k;
+SELECT test.ok(test.get('m')::jsonb #>> '{purchases,0,items,0,product}' = 'Water' AND (test.get('m')::jsonb #>> '{purchases,0,total}')::numeric = 1.25, 'with what was bought');
 SELECT test.ok(test.get('x')::jsonb #>> '{community,communities,0,community}' = 'Runners', 'communities');
 
 SELECT test.ok(position('secret' IN lower(test.get('x'))) = 0, 'nothing of another customer''s, no draft and no staff note');

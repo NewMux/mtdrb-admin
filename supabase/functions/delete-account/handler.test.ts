@@ -9,6 +9,7 @@ const admin: Caller = {
   tenant_id: "tenant-1",
   tenant_name: "Iron House",
   is_admin: true,
+  admin_needs_code: false,
   is_platform_admin: false,
 };
 const staff: Caller = { ...admin, user_id: "user-2", email: "Staff@Gym.test", is_admin: false };
@@ -112,6 +113,20 @@ describe("scope and confirmation", () => {
   it("an admin cannot use 'me' to leave their gym behind", async () => {
     const r = await handleDeleteAccount(req({ scope: "me", confirm: "owner@gym.test" }), deps);
     expect(r.status).toBe(409);
+    expect(deps.deleteUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { scope: "gym", confirm: "Iron House" },
+    { scope: "me", confirm: "owner@gym.test" },
+  ])("an admin who has not given their two-step code deletes nothing ($scope)", async (body) => {
+    // The database answers "not an admin" to such a session.
+    deps.getCaller.mockResolvedValue({ ...admin, is_admin: false, admin_needs_code: true });
+    const r = await handleDeleteAccount(req(body), deps);
+    expect(r.status).toBe(403);
+    expect(json(r).error).toMatch(/authenticator/);
+    expect(deps.cancelNow).not.toHaveBeenCalled();
+    expect(deps.deleteGym).not.toHaveBeenCalled();
     expect(deps.deleteUser).not.toHaveBeenCalled();
   });
 

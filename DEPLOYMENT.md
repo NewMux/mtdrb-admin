@@ -1037,9 +1037,14 @@ on the business's team for a code from an authenticator app. It is
   password alone cannot turn it off.
 - While it is on, `has_tenant_role(…, 'admin')` is false for a session without the
   second step, in the browser, in MTDRB Go and straight against the API. Everything
-  admin-only follows from that: settings, branches, plans, roles, invitations, exports
-  and deletion. Work open to employees and trainers is held back by the screens only, so
-  a till or a door scanner that is already signed in keeps working.
+  admin-only follows from that: settings, branches, plans, roles, invitations and
+  deleting the business. Work open to employees and trainers, reading members and
+  invoices included, is held back by the screens only, so a till or a door scanner that is
+  already signed in keeps working.
+- The `delete-account` Edge Function refuses such an admin both the business and their own
+  account until they give a code. Redeploy it with this migration
+  (`supabase functions deploy delete-account`): the older version would take them for
+  ordinary staff and let a password alone delete their account.
 - The dashboard shows the code screen (`StaffMfaGuard`) when `my_staff_access()` answers
   `mfa_required: true`. Someone with no authenticator yet sets one up there, the next time
   they open the dashboard. **MTDRB Go** gets the same field: until it asks for a code too,
@@ -2308,7 +2313,7 @@ client, `src/pages/portal/` the screens).
 - **Account** (`/me/account`): personal tracking, *Download my data*, sign out, delete the
   account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
   file with the account, profile, goals and their history, the whole log, badges, shares,
-  memberships with their bookings, visits, invoices and requests, and communities. It
+  memberships with their bookings, waitlists, visits, invoices, shop purchases and requests, and communities. It
   answers for `auth.uid()` only. It leaves out what a business wrote for itself about the
   person (its own notes on the member record) and other members' names. **A new table that holds something about
   a customer has to be added to it**, and to the privacy policy's section 9.

@@ -102,6 +102,11 @@ BEGIN
                            ORDER BY COALESCE(c.start_time, b.check_in_time, b.created_at))
           FROM public.class_bookings AS b LEFT JOIN public.classes AS c ON c.id = b.class_id
           WHERE b.member_id = m.id), '[]'::jsonb),
+        'waitlists', COALESCE((
+          SELECT jsonb_agg(jsonb_build_object('class', c.name, 'starts_at', c.start_time, 'status', w.status, 'joined_at', w.created_at)
+                           ORDER BY w.created_at)
+          FROM public.class_waitlist AS w LEFT JOIN public.classes AS c ON c.id = w.class_id
+          WHERE w.member_id = m.id), '[]'::jsonb),
         'visits', COALESCE((
           SELECT jsonb_agg(jsonb_build_object('at', a.occurred_at, 'direction', a.direction, 'method', a.method, 'status', a.status)
                            ORDER BY a.occurred_at)
@@ -113,6 +118,15 @@ BEGIN
             'total', COALESCE(i.total, i.amount), 'paid_amount', COALESCE(i.paid_amount, 0), 'currency', i.currency)
             ORDER BY COALESCE(i.issue_date, i.created_at::date), i.created_at)
           FROM public.invoices AS i WHERE i.member_id = m.id AND i.status <> 'draft'), '[]'::jsonb),
+        'purchases', COALESCE((
+          SELECT jsonb_agg(jsonb_build_object(
+            'number', s.sale_number, 'bought_at', s.created_at, 'status', s.status, 'total', s.total, 'currency', s.currency,
+            'payment_method', s.payment_method,
+            'items', COALESCE((SELECT jsonb_agg(jsonb_build_object('product', i.product_name, 'quantity', i.quantity,
+                                                                   'returned', i.returned_quantity, 'total', i.line_total) ORDER BY i.product_name, i.id)
+                               FROM public.pos_sale_items AS i WHERE i.sale_id = s.id), '[]'::jsonb)
+          ) ORDER BY s.created_at)
+          FROM public.pos_sales AS s WHERE s.member_id = m.id), '[]'::jsonb),
         'goals', COALESCE((
           SELECT jsonb_agg(jsonb_build_object(
             'goal_type', g.goal_type, 'start_weight_kg', g.start_weight_kg, 'target_weight_kg', g.target_weight_kg,
