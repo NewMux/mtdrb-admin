@@ -4,50 +4,28 @@ import {
   FiMenu,
   FiBell,
   FiSearch,
-  FiUser,
-  FiShield,
-  FiCreditCard,
 } from "react-icons/fi";
-import { useAuth } from "../contexts/AuthContext";
-import { SmartModal } from "./ui/SmartModal";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
-import { supabase } from "../supabaseClient";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import type { RequestCounts } from "../api/customers";
 import { useTheme } from "../contexts/ThemeContext";
 import { FiMoon, FiSun } from "react-icons/fi";
-import type { PostgrestError } from "@supabase/supabase-js";
 
 interface TopBarProps {
   onMenuClick: () => void;
+  /** Requests from MTDRB Go waiting for an answer (usePendingRequests). */
+  pendingRequests: RequestCounts;
 }
 
-// Notifications table isn't modeled in src/types/supabase.ts (feature is
-// optional / may not exist for every tenant), so we describe the shape we
-// actually read/write here based on usage in this component.
-interface AppNotification {
-  id: string;
-  title?: string;
-  message?: string;
-  body?: string;
-  created_at: string;
-  read_at?: string | null;
-  is_read?: boolean;
-  [key: string]: unknown;
-}
-
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
-  const { tenantId } = useAuth();
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) => {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
 
-  // State for dropdowns and modals
-  const [showSettingsModal, setShowSettingsModal] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showNotifications, setShowNotifications] = React.useState(false);
-  const [notifications, setNotifications] = React.useState<AppNotification[]>([]);
-  const [unreadCount, setUnreadCount] = React.useState(0);
+  const waiting = pendingRequests.join + pendingRequests.change;
 
   // Force re-render when language changes
   const currentLang = i18n.language;
@@ -79,95 +57,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
     setShowNotifications(!showNotifications);
   };
 
-  // Fetch notifications
-  const fetchNotifications = React.useCallback(async () => {
-    // Skip if no database-backed tenant or if it's the invalid/null UUID
-    if (!tenantId || tenantId === "00000000-0000-0000-0000-000000000000") {
-      setNotifications([]);
-      setUnreadCount(0);
-      return;
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("tenant_id", tenantId)
-        .order("created_at", { ascending: false })
-        .limit(10);
-
-      if (error) {
-        // Handle specific error cases
-        if (error.code === "PGRST116" || error.message?.includes("relation") || error.message?.includes("does not exist")) {
-          // Table doesn't exist - silently fail (notifications feature not set up)
-          setNotifications([]);
-          setUnreadCount(0);
-          return;
-        }
-        
-        // Log detailed error information
-        console.error("Error fetching notifications:", {
-          message: error.message,
-          code: error.code,
-          details: error.details,
-          hint: error.hint,
-          status: (error as PostgrestError & { status?: number; statusCode?: number }).status,
-          statusCode: (error as PostgrestError & { status?: number; statusCode?: number }).statusCode,
-          fullError: error,
-        });
-        return;
-      }
-
-      setNotifications((data as AppNotification[] | null) || []);
-      // Count unread (check for read_at or is_read field, or assume all are unread if neither exists)
-      const unread = ((data as AppNotification[] | null) || []).filter((n) => {
-        if (n.read_at !== null && n.read_at !== undefined) return false;
-        if (n.is_read === false) return true;
-        if (n.is_read === true) return false;
-        // If neither field exists, consider it unread
-        return true;
-      }).length;
-      setUnreadCount(unread);
-    } catch (err: unknown) {
-      // Log detailed error information for caught errors
-      const errorDetails =
-        typeof err === "object" && err !== null
-          ? (err as {
-              message?: string;
-              code?: string;
-              status?: number;
-              statusCode?: number;
-              name?: string;
-              stack?: string;
-            })
-          : undefined;
-      console.error("Error fetching notifications:", {
-        message: errorDetails?.message || String(err),
-        code: errorDetails?.code,
-        status: errorDetails?.status,
-        statusCode: errorDetails?.statusCode,
-        name: errorDetails?.name,
-        stack: errorDetails?.stack,
-        fullError: err,
-      });
-      
-      // Set empty state on error
-      setNotifications([]);
-      setUnreadCount(0);
-    }
-  }, [tenantId]);
-
-  // Fetch notifications on mount and when tenant changes
-  React.useEffect(() => {
-    if (tenantId) {
-      fetchNotifications();
-      // Refresh notifications every 30 seconds
-      const interval = setInterval(fetchNotifications, 30000);
-      return () => clearInterval(interval);
-    }
-    return undefined;
-  }, [tenantId, fetchNotifications]);
-
   // Close dropdowns when clicking outside
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -177,8 +66,15 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowNotifications(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   return (
@@ -238,18 +134,21 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
               {isDark ? <FiSun className="w-4 h-4" /> : <FiMoon className="w-4 h-4" />}
             </button>
 
-            {/* Notifications */}
+            {/* What is waiting for an answer: requests from MTDRB Go. The bell used to read a
+                notifications table that nothing ever wrote to. */}
             <div className="relative notification-container">
               <button
                 onClick={handleNotificationClick}
                 className="mac-toolbar-button relative"
-                aria-label={t("topbar.notifications")}
+                aria-expanded={showNotifications}
                 title={t("topbar.notifications")}
               >
-                <FiBell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className={`absolute top-0.5 ${isRTL ? 'left-0.5' : 'right-0.5'} min-w-[14px] h-[14px] bg-red-500 rounded-full flex items-center justify-center text-white text-[9px] font-semibold px-1`}>
-                    {unreadCount > 9 ? "9+" : unreadCount}
+                <FiBell className="w-4 h-4" aria-hidden="true" />
+                <span className="sr-only">{t("topbar.notifications")}</span>
+                {waiting > 0 && <span className="sr-only">{t("sidebar.requestsWaiting", { count: waiting })}</span>}
+                {waiting > 0 && (
+                  <span aria-hidden="true" className={`absolute top-0.5 ${isRTL ? 'left-0.5' : 'right-0.5'} min-w-[14px] h-[14px] bg-red-600 rounded-full flex items-center justify-center text-white text-[9px] font-semibold px-1`}>
+                    {waiting > 9 ? "9+" : waiting}
                   </span>
                 )}
               </button>
@@ -264,110 +163,34 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
                     transition={{ duration: 0.12 }}
                     className={`absolute ${isRTL ? 'left-0 origin-top-left' : 'right-0 origin-top-right'} mt-1.5 w-80 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl backdrop-saturate-150 rounded-xl shadow-xl z-50 max-h-96 overflow-hidden flex flex-col`}
                   >
-                    <div className={`px-3 py-2 border-b border-black/5 dark:border-white/10 flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between`}>
-                      <h3 className={`text-sm font-semibold text-gray-900 dark:text-gray-100 ${isRTL ? 'text-left' : 'text-left'}`}>
-                        {t("topbar.notifications")}
-                      </h3>
-                      {unreadCount > 0 && (
-                        <button
-                          onClick={async () => {
-                            // Mark all as read
-                            if (tenantId) {
-                              const unreadNotifications = notifications.filter(
-                                (n) => !n.read_at && n.is_read !== true
-                              );
-
-                              // Try to update read_at first, fallback to is_read
-                              for (const notif of unreadNotifications) {
-                                const update: Partial<
-                                  Pick<AppNotification, "read_at" | "is_read">
-                                > = {};
-                                if (notif.read_at !== undefined) {
-                                  update.read_at = new Date().toISOString();
-                                } else if (notif.is_read !== undefined) {
-                                  update.is_read = true;
-                                } else {
-                                  // If neither field exists, try both
-                                  update.read_at = new Date().toISOString();
-                                  update.is_read = true;
-                                }
-                                
-                                await supabase
-                                  .from("notifications")
-                                  .update(update)
-                                  .eq("id", notif.id);
-                              }
-                              
-                              fetchNotifications();
-                            }
-                          }}
-                          className="text-xs text-blue-600 dark:text-blue-500 hover:underline"
-                        >
-                          {t("topbar.markAllRead") || "Mark all read"}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="overflow-y-auto flex-1">
-                      {notifications.length === 0 ? (
-                        <div className="px-3 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">
-                          {t("topbar.noNotifications") || "No notifications"}
-                        </div>
-                      ) : (
-                        <div className="p-1">
-                          {notifications.map((notification) => (
-                            <div
-                              key={notification.id}
-                              className={`px-2.5 py-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-default ${
-                                ((notification.read_at === null || notification.read_at === undefined) && 
-                                 notification.is_read !== true)
-                                  ? "font-medium"
-                                  : ""
-                              }`}
-                              onClick={async () => {
-                                // Mark as read when clicked
-                                const update: Partial<
-                                  Pick<AppNotification, "read_at" | "is_read">
-                                > = {};
-                                if (notification.read_at !== undefined) {
-                                  update.read_at = new Date().toISOString();
-                                } else if (notification.is_read !== undefined) {
-                                  update.is_read = true;
-                                } else {
-                                  update.read_at = new Date().toISOString();
-                                  update.is_read = true;
-                                }
-                                
-                                await supabase
-                                  .from("notifications")
-                                  .update(update)
-                                  .eq("id", notification.id);
-                                
-                                fetchNotifications();
-                              }}
-                            >
-                              <div className={`flex items-start ${isRTL ? 'flex-row-reverse' : ''} justify-between`}>
-                                <div className="flex-1" style={{ textAlign: isRTL ? 'right' : 'left' }} dir={isRTL ? "rtl" : "ltr"}>
-                                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                                    {notification.title || "Notification"}
-                                  </p>
-                                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
-                                    {notification.message || notification.body}
-                                  </p>
-                                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    {new Date(notification.created_at).toLocaleString()}
-                                  </p>
-                                </div>
-                                {((notification.read_at === null || notification.read_at === undefined) && 
-                                  notification.is_read !== true) && (
-                                  <span className={`${isRTL ? 'mr-2' : 'ml-2'} w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1`}></span>
-                                )}
-                              </div>
-                            </div>
+                    <h2 className="px-3 py-2 border-b border-black/5 dark:border-white/10 text-sm font-semibold text-start text-gray-900 dark:text-gray-100">
+                      {t("topbar.notifications")}
+                    </h2>
+                    {waiting === 0 ? (
+                      <p className="px-3 py-8 text-center text-gray-600 dark:text-gray-300 text-sm">{t("topbar.noNotifications")}</p>
+                    ) : (
+                      <ul className="p-1">
+                        {([
+                          { id: "joinRequests", count: pendingRequests.join },
+                          { id: "membershipRequests", count: pendingRequests.change },
+                        ] as const)
+                          .filter((line) => line.count > 0)
+                          .map((line) => (
+                            <li key={line.id}>
+                              <Link
+                                to="/dashboard/members?tab=requests"
+                                onClick={() => setShowNotifications(false)}
+                                className="block rounded-md px-2.5 py-2 text-start hover:bg-black/5 dark:hover:bg-white/10"
+                              >
+                                <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">
+                                  {t(`topbar.${line.id}`, { count: line.count })}
+                                </span>
+                                <span className="block text-xs text-gray-600 dark:text-gray-300">{t("topbar.requestsHint")}</span>
+                              </Link>
+                            </li>
                           ))}
-                        </div>
-                      )}
-                    </div>
+                      </ul>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -376,63 +199,6 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
           </div>
         </div>
       </header>
-
-      {/* Settings Modal */}
-      <SmartModal
-        isOpen={showSettingsModal}
-        onClose={() => setShowSettingsModal(false)}
-        title={t("topbar.settings")}
-        size="md"
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3">
-            <button 
-              type="button"
-              onClick={() => {
-                setShowSettingsModal(false);
-                navigate("/dashboard/profile");
-              }}
-              className={`w-full flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'} p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
-            >
-              <FiUser className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{t("topbar.profileSettings")}</span>
-            </button>
-            <button 
-              type="button"
-              onClick={() => {
-                setShowSettingsModal(false);
-                navigate("/dashboard/settings");
-              }}
-              className={`w-full flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'} p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
-            >
-              <FiShield className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{t("topbar.security")}</span>
-            </button>
-            <button 
-              type="button"
-              onClick={() => {
-                setShowSettingsModal(false);
-                navigate("/dashboard/billing");
-              }}
-              className={`w-full flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'} p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
-            >
-              <FiCreditCard className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{t("topbar.billing")}</span>
-            </button>
-            <button 
-              type="button"
-              onClick={() => {
-                setShowSettingsModal(false);
-                navigate("/dashboard/settings");
-              }}
-              className={`w-full flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'} p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
-            >
-              <FiBell className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{t("topbar.notificationsSettings")}</span>
-            </button>
-          </div>
-        </div>
-      </SmartModal>
     </>
   );
 };

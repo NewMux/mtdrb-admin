@@ -236,7 +236,8 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
             <p className="mb-2 text-start text-sm text-gray-600 dark:text-gray-400">
               {t("onboarding.stepOf", { current: index + 1, total: ONBOARDING_STEPS.length })}
             </p>
-            <ol className="flex flex-wrap gap-2">
+            {/* Eight steps in one row on a phone (icons only there), pills with their names from md up. */}
+            <ol className="grid grid-cols-8 gap-1 sm:gap-2 md:flex md:flex-wrap">
               {ONBOARDING_STEPS.map((id, i) => {
                 const Icon = ICONS[id];
                 const current = i === index;
@@ -248,7 +249,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
                       disabled={busy || i > reached || current}
                       aria-current={current ? "step" : undefined}
                       title={t(`onboarding.steps.${id}.title`)}
-                      className={`relative inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium ${
+                      className={`relative inline-flex h-9 w-full items-center justify-center gap-2 rounded-full border text-xs font-medium md:w-auto md:px-3 ${
                         current
                           ? "border-blue-600 bg-blue-600 text-white"
                           : i <= reached

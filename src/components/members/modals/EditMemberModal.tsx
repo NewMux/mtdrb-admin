@@ -5,8 +5,6 @@ import * as z from "zod";
 import {
   FiUser,
   FiTarget,
-  FiUpload,
-  FiCheck,
   FiActivity,
 } from "react-icons/fi";
 import { m as motion, AnimatePresence } from "framer-motion";
@@ -27,22 +25,23 @@ type EditMemberForm = {
   fitnessGoal?: MemberGoalType;
   injuries?: string;
   staffNotes?: string;
-  idDocument?: File | null;
+  address?: string;
 };
 
+// The messages are translation keys: the schema is made once, the language can change.
 const schema = z.object({
-  name: z.string().min(1, "Full Name is required"),
+  name: z.string().min(1, "members.validation.nameRequired"),
   age: z.coerce
-    .number<number>()
-    .min(16, "Must be at least 16 years old")
-    .max(100, "Invalid age"),
+    .number<number>({ error: "members.validation.ageRange" })
+    .min(16, "members.validation.ageRange")
+    .max(100, "members.validation.ageRange"),
   gender: z.enum(["Male", "Female", "Other"]),
-  email: z.string().email("Invalid email address").optional().or(z.literal("")),
-  phone: z.string().min(1, "Phone number is required"),
+  email: z.string().email("members.validation.emailInvalid").optional().or(z.literal("")),
+  phone: z.string().min(1, "members.validation.phoneRequired"),
   fitnessGoal: z.enum(MEMBER_GOAL_TYPES).optional(),
   injuries: z.string().optional(),
   staffNotes: z.string().optional(),
-  idDocument: z.any().optional(),
+  address: z.string().max(300).optional(),
 });
 
 interface EditMemberModalProps {
@@ -65,14 +64,12 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const {
     control,
     handleSubmit,
     reset,
-    setValue,
     formState: { errors, isValid },
   } = useForm<EditMemberForm>({
     resolver: zodResolver(schema),
@@ -86,7 +83,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
       fitnessGoal: undefined,
       injuries: "",
       staffNotes: "",
-      idDocument: null,
+      address: "",
     },
   });
 
@@ -105,19 +102,10 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
           ? member.injuries.join(", ")
           : member.injuries || "",
         staffNotes: member.staffNotes || "",
-        idDocument: null,
+        address: member.address || "",
       });
-      setUploadedFile(null);
     }
   }, [isOpen, member, reset]);
-
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setValue("idDocument", file);
-    }
-  };
 
   const onSubmit = async (data: EditMemberForm) => {
     setIsLoading(true);
@@ -127,14 +115,13 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
             .split(",")
             .map((item) => item.trim())
             .filter(Boolean)
-        : undefined;
+        : [];
       const updatedData: Partial<Member> = {
         ...data,
         // Only a changed goal is sent: it starts a new goal (member_goal_save), and
         // its target, date and weigh-ins are kept in the profile's Goals & progress.
         fitnessGoal: data.fitnessGoal && data.fitnessGoal !== member?.fitnessGoal ? data.fitnessGoal : undefined,
         injuries,
-        idDocument: uploadedFile || undefined,
       };
       await onSuccess(member?.id || "", updatedData);
       onClose();
@@ -146,7 +133,8 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
   };
 
   const getError = (field: keyof EditMemberForm) => {
-    return errors[field]?.message;
+    const key = errors[field]?.message;
+    return typeof key === "string" ? t(key) : undefined;
   };
 
   if (!member) return null;
@@ -168,7 +156,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 disabled={isLoading || loading}
                 className="px-6 py-2.5"
               >
-                {t("members.cancel", "إلغاء")}
+                {t("members.cancel")}
               </SmartButton>
               <SmartButton
                 variant="primary"
@@ -177,7 +165,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 disabled={!isValid}
                 className="px-6 py-2.5"
               >
-                {isLoading || loading ? t("members.updating", "جاري التحديث...") : t("members.updateMember", "تحديث بيانات العضو")}
+                {isLoading || loading ? t("members.updating") : t("members.updateMember")}
               </SmartButton>
             </div>
           }
@@ -203,17 +191,17 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div className="text-start">
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("members.basicInformation", "المعلومات الأساسية")}
+                    {t("members.basicInformation")}
                   </h3>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    {t("members.personalDetails", "البيانات الشخصية للعضو")}
+                    {t("members.personalDetails")}
                   </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="text-start">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t("members.fullName", "الاسم الكامل")} *
+                    {t("members.fullName")} *
                   </label>
                   <Controller
                     name="name"
@@ -223,7 +211,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         {...field}
                         type="text"
                         className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
-                        placeholder={t("members.enterFullName", "أدخل الاسم الكامل")}
+                        placeholder={t("members.enterFullName")}
                         dir={isRTL ? "rtl" : "ltr"}
                       />
                     )}
@@ -236,7 +224,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div className="text-start">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t("members.age", "العمر")} *
+                    {t("members.age")} *
                   </label>
                   <Controller
                     name="age"
@@ -246,7 +234,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         {...field}
                         type="number"
                         className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
-                        placeholder={t("members.enterAge", "أدخل العمر")}
+                        placeholder={t("members.enterAge")}
                         dir={isRTL ? "rtl" : "ltr"}
                       />
                     )}
@@ -259,7 +247,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div className="text-start">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    {t("members.gender", "الجنس")} *
+                    {t("members.gender")} *
                   </label>
                   <Controller
                     name="gender"
@@ -270,10 +258,10 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                         className="w-full ps-4 pe-9 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
                         dir={isRTL ? "rtl" : "ltr"}
                       >
-                        <option value="">{t("members.selectGender", "اختر الجنس")}</option>
-                        <option value="Male">{t("members.male", "ذكر")}</option>
-                        <option value="Female">{t("members.female", "أنثى")}</option>
-                        <option value="Other">{t("members.other", "آخر")}</option>
+                        <option value="">{t("members.selectGender")}</option>
+                        <option value="Male">{t("members.male")}</option>
+                        <option value="Female">{t("members.female")}</option>
+                        <option value="Other">{t("members.other")}</option>
                       </select>
                     )}
                   />
@@ -285,7 +273,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Phone Number *
+                    {t("members.phone")} *
                   </label>
                   <Controller
                     name="phone"
@@ -327,6 +315,24 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                     </p>
                   )}
                 </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="edit-member-address" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    {t("members.address")}
+                  </label>
+                  <Controller
+                    name="address"
+                    control={control}
+                    render={({ field }) => (
+                      <input
+                        {...field}
+                        id="edit-member-address"
+                        type="text"
+                        maxLength={300}
+                        className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white text-start"
+                      />
+                    )}
+                  />
+                </div>
               </div>
             </motion.div>
             {/* Fitness Goals Section */}
@@ -336,7 +342,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
               transition={{ delay: 0.2 }}
               className="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 mb-6"
             >
-              <div className="flex items-center space-x-3 mb-4">
+              <div className="flex items-center gap-3 mb-4">
                 <div className=" [&_svg]:w-4 [&_svg]:h-4">
                   <FiTarget className="h-5 w-5 text-green-600 dark:text-green-400" />
                 </div>
@@ -381,7 +387,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
               transition={{ delay: 0.3 }}
               className="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 mb-6"
             >
-              <div className="flex items-center space-x-3 mb-4">
+              <div className="flex items-center gap-3 mb-4">
                 <div className=" [&_svg]:w-4 [&_svg]:h-4">
                   <FiActivity className="h-5 w-5 text-red-600 dark:text-red-400" />
                 </div>
@@ -428,64 +434,6 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({
                       />
                     )}
                   />
-                </div>
-              </div>
-            </motion.div>
-            {/* Document Upload Section */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="bg-gray-50 dark:bg-gray-800 rounded-xl p-8"
-            >
-              <div className="flex items-center space-x-3 mb-4">
-                <div className=" [&_svg]:w-4 [&_svg]:h-4">
-                  <FiUpload className="h-5 w-5 text-orange-600" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("members.editForm.documents")}
-                  </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    {t("members.editForm.documentsSubtitle")}
-                  </p>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t("members.editForm.idDocument")}
-                </label>
-                <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center hover:border-gray-400 dark:hover:border-gray-500 transition-colors">
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="file-upload-edit"
-                  />
-                  <label htmlFor="file-upload-edit" className="cursor-pointer">
-                    {uploadedFile ? (
-                      <div className="space-y-2">
-                        <FiCheck className="w-8 h-8 text-green-500 mx-auto" />
-                        <p className="text-green-600 dark:text-green-400 font-medium">
-                          {uploadedFile.name}
-                        </p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                          {t("members.editForm.uploaded")}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <FiUpload className="w-8 h-8 text-gray-500 dark:text-gray-400 mx-auto" />
-                        <p className="text-gray-600 dark:text-gray-400">
-                          {t("members.editForm.uploadHint")}
-                        </p>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                          {t("members.editForm.uploadTypes")}
-                        </p>
-                      </div>
-                    )}
-                  </label>
                 </div>
               </div>
             </motion.div>

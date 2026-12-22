@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiLogOut, FiMoon, FiSun } from "react-icons/fi";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { fetchPlan, fetchTracking, type CustomerPlan } from "../../api/portal";
+import { hasSignupBusiness, setupKindFor } from "../../utils/ensureGym";
 import { todayIso } from "../../components/members/goalFormat";
 import { primaryButton } from "../../components/portal/styles";
 import type { PortalContextValue } from "../../components/portal/portalContext";
@@ -32,7 +33,11 @@ const OPEN_BEFORE_SETUP = ["/me/setup", "/me/memberships", "/me/account"];
  */
 export default function PortalLayout() {
   const { t } = useTranslation();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  // CustomerGuard has already sent anyone with a business away, so a sign-up for one
+  // that is still here never finished setting it up (an emailed sign-in link opens /me).
+  // It is offered, not made: opening this page must never make a business by itself.
+  const unfinished = user && hasSignupBusiness(user) ? setupKindFor(user) : null;
   const { isDark, toggleTheme } = useTheme();
   const { pathname } = useLocation();
   const today = todayIso();
@@ -125,6 +130,20 @@ export default function PortalLayout() {
         </div>
       </header>
       <main id="me-main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-6 focus:outline-none">
+        {unfinished && (
+          <section
+            aria-labelledby="me-finish-setup"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 p-4 text-start dark:border-blue-800 dark:bg-blue-950"
+          >
+            <div className="min-w-0 flex-1 basis-60">
+              <h2 id="me-finish-setup" className="text-sm font-semibold text-gray-900 dark:text-white">
+                {t(unfinished === "trainer" ? "portal.finishSetup.trainerTitle" : "portal.finishSetup.gymTitle")}
+              </h2>
+              <p className="text-sm text-gray-700 dark:text-gray-300">{t("portal.finishSetup.body")}</p>
+            </div>
+            <Link to="/welcome" className={primaryButton}>{t("portal.finishSetup.action")}</Link>
+          </section>
+        )}
         {body}
       </main>
     </div>

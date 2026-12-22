@@ -1,0 +1,24 @@
+// The business's staff by name (public.team_directory()): who a task can be given to.
+
+import { supabase } from "../supabaseClient";
+
+export interface TeamPerson {
+  userId: string;
+  name: string;
+  role: string;
+}
+
+export function parseTeam(data: unknown): TeamPerson[] {
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((p: { user_id?: unknown; name?: unknown; role?: unknown } | null) =>
+    typeof p?.user_id === "string" ? [{ userId: p.user_id, name: typeof p.name === "string" ? p.name : "", role: String(p.role ?? "") }] : [],
+  );
+}
+
+export async function fetchTeam(): Promise<TeamPerson[]> {
+  const { data, error } = await (supabase as unknown as {
+    rpc: (fn: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  }).rpc("team_directory");
+  if (error) throw new Error(error.message);
+  return parseTeam(data);
+}

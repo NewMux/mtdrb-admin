@@ -66,10 +66,7 @@ const ExportClassDataModal: React.FC<ExportClassDataModalProps> = ({
   const [selectedExport, setSelectedExport] = useState<string>("");
   const [exportProgress, setExportProgress] = useState(0);
 
-  const { classData, fetchClass } = useSmartClassModal({
-    classId: classId || "",
-    isPro,
-  });
+  const { classData, fetchClass } = useSmartClassModal({ classId });
   const { tenantId } = useAuth();
 
   // Load class data when modal opens

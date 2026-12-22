@@ -21,7 +21,10 @@ import MemberTrainingLog from "../MemberTrainingLog";
 import Can from "../../auth/Can";
 import { useAuth } from "../../../contexts/AuthContext";
 import { fetchMemberActivity, type MemberActivity } from "../../../api/memberActivity";
+import { useBusinessKind } from "../../../hooks/useBusinessKind";
+import { supabase } from "../../../supabaseClient";
 import { formatDay } from "../goalFormat";
+import type { TableMember } from "../../../utils/memberTableRow";
 
 interface ViewMemberProfileModalProps {
   isOpen: boolean;
@@ -57,6 +60,29 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
     };
   }, [isOpen, memberId, maySeeVisits]);
 
+  const { isTrainer } = useBusinessKind();
+  // The list opens this with its own row, which knows a little more than a Member.
+  const row = member as Partial<TableMember> | null | undefined;
+  const trainerId = member?.trainer_id ?? row?.assignedTrainerId;
+  // Left out until (and unless) the name is known: an id says nothing to anyone.
+  const [trainerName, setTrainerName] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setTrainerName(null);
+    if (!isOpen || !trainerId) return;
+    let live = true;
+    void supabase
+      .from("trainers")
+      .select("first_name, last_name")
+      .eq("id", trainerId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (live && data) setTrainerName([data.first_name, data.last_name].filter(Boolean).join(" ") || null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [isOpen, trainerId]);
+
   if (!member) {
     return null;
   }
@@ -73,8 +99,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
     .join("")
     .toUpperCase();
   const joinDateValue = member.join_date ?? member.joinDate ?? member.created_at;
-  const healthConditions =
-    member.health_conditions ?? member.medical_conditions ?? [];
+  const healthConditions = member.health_conditions ?? member.medical_conditions ?? [];
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -146,6 +171,11 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
                     {membershipLabel}
                   </span>
                 </div>
+                {row?.endsOn && (
+                  <p className="mt-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+                    {t("members.profileView.ending", { date: formatDay(row.endsOn, i18n.language) })}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -287,29 +317,15 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
               </div>
             )}
 
-            {/* Trainer Assignment */}
-            {member.trainer_id && (
-              <div className="space-y-4">
+            {/* The trainer this member is assigned to. A personal trainer's clients are all
+                their own, so there it would only say their own name. */}
+            {trainerId && trainerName && !isTrainer && (
+              <div className="space-y-4" data-testid="assigned-trainer">
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-                  <FiUser className="w-5 h-5" />
+                  <FiUser className="w-5 h-5" aria-hidden="true" />
                   {t("members.profileView.trainer")}
                 </h3>
-
-                <div className="bg-gray-50 dark:bg-white/[0.04] rounded-lg p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center">
-                      <span className="text-white font-medium text-sm">PT</span>
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {t("members.profileView.trainer")}
-                      </p>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        Assigned trainer ID: {member.trainer_id}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <p className="bg-gray-50 dark:bg-white/[0.04] rounded-lg p-4 text-sm font-medium text-gray-900 dark:text-white">{trainerName}</p>
               </div>
             )}
 

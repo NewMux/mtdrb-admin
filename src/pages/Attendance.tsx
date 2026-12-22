@@ -396,7 +396,7 @@ const Attendance: React.FC = () => {
               </div>
               <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-800/70">
                 <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{t("attendance.fallback", "Fallback")}</p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">QR + PIN</p>
+                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">{t("attendance.fallbackMethods")}</p>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("attendance.fallbackDescription", "Works without hardware")}</p>
               </div>
             </div>

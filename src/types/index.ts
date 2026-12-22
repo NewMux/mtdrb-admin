@@ -52,10 +52,14 @@ export type PaymentMethodType =
   | "cash"
   | "card"
   | "bank_transfer"
+  | "online"
+  | "other"
+  // Expenses only: an invoice takes the methods in utils/invoiceFields.ts.
   | "cheque"
   | "digital_wallet";
 
-export type InvoiceType = "Membership" | "PT" | "Class" | "Facility" | "Other";
+// The values the `invoices_type_check` CHECK constraint accepts.
+export type InvoiceType = "membership" | "personal_training" | "class" | "product" | "other";
 
 // Matches the live database's `invoices_status_check` CHECK constraint
 // exactly - see src/utils/invoiceStatus.ts. Any other casing (e.g.
@@ -358,49 +362,6 @@ export interface FinancialMetrics {
     expenses: number;
     profit: number;
   }[];
-}
-
-export interface AutomationWorkflow {
-  id: string;
-  tenant_id: string;
-  name: string;
-  type: "member" | "trainer" | "class" | "billing";
-  trigger: {
-    event: string;
-    conditions: Record<string, unknown>;
-  };
-  actions: {
-    type: string;
-    params: Record<string, unknown>;
-  }[];
-  status: "active" | "paused" | "draft";
-  created_at: string;
-  last_run?: string;
-  stats?: {
-    runs: number;
-    successes: number;
-    failures: number;
-  };
-}
-
-export interface AutomationSettings {
-  id: string;
-  tenant_id: string;
-  enabled_workflows: string[];
-  notification_preferences: {
-    email: boolean;
-    sms: boolean;
-    push: boolean;
-  };
-  schedule_preferences: {
-    timezone: string;
-    quiet_hours: {
-      start: string;
-      end: string;
-    };
-  };
-  created_at: string;
-  updated_at: string;
 }
 
 export interface Task {

@@ -210,21 +210,21 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
     const newErrors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = "Name is required";
+      newErrors.name = t("members.validation.nameRequired");
     }
 
     if (!formData.email.trim()) {
-      newErrors.email = "Email is required";
+      newErrors.email = t("members.validation.emailRequired");
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = "Please enter a valid email address";
+      newErrors.email = t("members.validation.emailInvalid");
     }
 
     if (!formData.phone.trim()) {
-      newErrors.phone = "Phone number is required";
+      newErrors.phone = t("members.validation.phoneRequired");
     }
 
     if (!formData.membershipType) {
-      newErrors.membershipType = "Membership type is required";
+      newErrors.membershipType = t("members.validation.typeRequired");
     }
 
     setErrors(newErrors);
@@ -261,6 +261,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
         status: formData.status,
         membership_type: formData.membershipType,
         gender: normalizedGender,
+        address: formData.address.trim() || undefined,
         emergency_contact: formData.emergency_contact || null,
         assigned_trainer_id:
           formData.assigned_trainer_id || formData.trainer_id || null,

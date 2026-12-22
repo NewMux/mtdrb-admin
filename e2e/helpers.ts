@@ -59,7 +59,7 @@ export async function useDemoNewGym(page: Page) {
 }
 
 /** Signs the demo in as an MTDRB Go account instead of the gym's admin (src/mocks/portalMock.ts). */
-export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer") {
+export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer" | "trainer_signup") {
   await page.addInitScript((who) => {
     try {
       sessionStorage.setItem("mtdrb.demoAccount", who);

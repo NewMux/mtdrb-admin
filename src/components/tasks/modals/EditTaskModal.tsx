@@ -9,56 +9,53 @@ import {
   FiActivity,
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
-import { useSmartTaskModal } from "./useSmartTaskModal";
+import { useSmartTaskModal, type Task } from "./useSmartTaskModal";
+import type { TeamPerson } from "../../../api/team";
+import { isTaskOverdue } from "../../../utils/tasks";
+import { toZonedDateString } from "../../../utils/periodBoundaries";
+import { useGymConfig } from "../../../contexts/gym-config-context";
 
 interface EditTaskModalProps {
   open: boolean;
   onClose: () => void;
   taskId: string;
-  isPro?: boolean;
+  /** Who it can be given to. */
+  team: TeamPerson[];
 }
 
-type TaskType =
-  | "onboarding"
-  | "class_setup"
-  | "maintenance"
-  | "cleaning"
-  | "equipment_check"
-  | "member_support"
-  | "admin"
-  | "custom";
-type TaskPriority = "low" | "medium" | "high" | "urgent";
+type TaskType = Task["type"];
+type TaskPriority = Task["priority"];
 
 interface TaskFormData {
   title: string;
   description: string;
   type: TaskType;
   priority: TaskPriority;
+  status: Task["status"];
   dueDate: string;
   assignedTo: string;
-  tags: string[];
 }
 
 export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   open,
   onClose,
   taskId,
-  isPro = false,
+  team,
 }) => {
   const { t, i18n } = useTranslation();
-  const { loading, task, updateTask, alerts, clearAlerts } =
-    useSmartTaskModal({ taskId, isPro });
+  const { loading, task, updateTask } = useSmartTaskModal({ taskId });
+  const { config } = useGymConfig();
   const dueDateRef = React.useRef<HTMLInputElement>(null);
-  const assigneeRef = React.useRef<HTMLInputElement>(null);
+  const assigneeRef = React.useRef<HTMLSelectElement>(null);
 
   const [formData, setFormData] = React.useState<TaskFormData>({
     title: "",
     description: "",
     type: "custom",
     priority: "medium",
+    status: "pending",
     dueDate: "",
     assignedTo: "",
-    tags: [] as string[],
   });
 
   const [showHistory, setShowHistory] = React.useState(false);
@@ -71,11 +68,9 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
         description: task.description,
         type: task.type,
         priority: task.priority,
-        dueDate: task.dueDate
-          ? new Date(task.dueDate).toISOString().slice(0, 16)
-          : "",
+        status: task.status,
+        dueDate: task.dueDate ?? "",
         assignedTo: task.assignedTo || "",
-        tags: task.tags,
       });
     }
   }, [task]);
@@ -100,24 +95,17 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
 
   const formatDate = (value: string) => new Date(value).toLocaleDateString(i18n.language);
 
-  const isOverdue = task?.dueDate && new Date(task.dueDate) < new Date();
-  const isPastDue =
-    task?.dueDate &&
-    new Date(task.dueDate) < new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const today = toZonedDateString(new Date(), config.timezone);
+  const yesterday = toZonedDateString(new Date(Date.now() - 24 * 60 * 60 * 1000), config.timezone);
+  const late = (day: string) => (task ? isTaskOverdue({ status: task.status, due_date: task.dueDate ?? null }, day) : false);
+  const isOverdue = late(today);
+  const isPastDue = late(yesterday);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!task) return;
 
-    const result = await updateTask(task.id, {
-      ...formData,
-      dueDate: formData.dueDate
-        ? new Date(formData.dueDate).toISOString()
-        : undefined,
-    });
-    if (result.success) {
-      onClose();
-    }
+    if (await updateTask(task, formData)) onClose();
   };
 
   const handleTypeChange = (type: TaskType) => {
@@ -128,7 +116,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
     setFormData((prev) => ({ ...prev, priority }));
   };
 
-  const focusField = (ref: React.RefObject<HTMLInputElement>) => {
+  const focusField = (ref: React.RefObject<HTMLInputElement | HTMLSelectElement>) => {
     ref.current?.scrollIntoView({ block: "center", behavior: "smooth" });
     ref.current?.focus();
   };
@@ -149,33 +137,6 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
       subtitle={t("tasks.editForm.subtitle", { title: task.title })}
     >
       <div className="space-y-6">
-        {/* Alerts */}
-        {alerts.length > 0 && (
-          <div className="space-y-2">
-            {alerts.map((alert, index) => (
-              <div
-                key={index}
-                className={`p-3 rounded-lg ${
-                  alert.type === "error"
-                    ? "bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300"
-                    : alert.type === "warning"
-                      ? "bg-yellow-50 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-300"
-                      : "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300"
-                }`}
-              >
-                {alert.message}
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={clearAlerts}
-              className="text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            >
-              {t("tasks.editForm.clearAlerts")}
-            </button>
-          </div>
-        )}
-
         {/* Overdue Warning */}
         {isOverdue && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 dark:bg-red-900/20 dark:border-red-800">
@@ -305,6 +266,21 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             </div>
           </div>
 
+          {/* Status */}
+          <div>
+            <label htmlFor="edit-task-status" className={labelClass}>{t("tasks.status")}</label>
+            <select
+              id="edit-task-status"
+              value={formData.status}
+              onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value as Task["status"] }))}
+              className={`${fieldClass} pe-9`}
+            >
+              {(["pending", "in_progress", "paused", "completed", "cancelled"] as const).map((status) => (
+                <option key={status} value={status}>{t(`tasks.statuses.${status}`)}</option>
+              ))}
+            </select>
+          </div>
+
           {/* Due Date */}
           <div>
             <label htmlFor="edit-task-due" className={labelClass}>
@@ -315,7 +291,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
               <input
                 id="edit-task-due"
                 ref={dueDateRef}
-                type="datetime-local"
+                type="date"
                 value={formData.dueDate}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, dueDate: e.target.value }))
@@ -332,21 +308,21 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             </label>
             <div className="relative">
               <FiUser className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400" aria-hidden="true" />
-              <input
+<select
                 id="edit-task-assignee"
                 ref={assigneeRef}
-                type="email"
-                dir="ltr"
                 value={formData.assignedTo}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    assignedTo: e.target.value,
-                  }))
-                }
-                className={`${fieldClass} ps-10`}
-                placeholder="email@mtdrb.net"
-              />
+                onChange={(e) => setFormData((prev) => ({ ...prev, assignedTo: e.target.value }))}
+                className={`${fieldClass} ps-10 pe-9`}
+              >
+                <option value="">{t("tasks.unassigned")}</option>
+                {task.assignedTo && !team.some((p) => p.userId === task.assignedTo) && (
+                  <option value={task.assignedTo}>{t("tasks.formerStaff")}</option>
+                )}
+                {team.map((p) => (
+                  <option key={p.userId} value={p.userId}>{p.name}</option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -373,10 +349,14 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                 animate={{ opacity: 1, height: "auto" }}
                 className="space-y-2"
               >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdBy")}</span>
-                  <span className="font-medium text-gray-900 dark:text-gray-100">{task.createdBy}</span>
-                </div>
+                {task.createdBy && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdBy")}</span>
+                    <span className="font-medium text-gray-900 dark:text-gray-100">
+                      {team.find((p) => p.userId === task.createdBy)?.name ?? t("tasks.formerStaff")}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-gray-600 dark:text-gray-400">{t("tasks.editForm.createdAt")}</span>
                   <span className="font-medium text-gray-900 dark:text-gray-100">{formatDate(task.createdAt)}</span>

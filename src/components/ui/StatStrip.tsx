@@ -5,7 +5,7 @@ export interface StatItem {
   value: React.ReactNode;
   /** Secondary line under the value (change, context). */
   detail?: React.ReactNode;
-  /** Trailing control on the label row, e.g. a "Target" button. */
+  /** Short trailing note on the label row, e.g. the change since last month. */
   accessory?: React.ReactNode;
   /** 0-100; renders a thin level meter under the value. */
   meter?: number;
@@ -37,8 +37,9 @@ export const StatStrip: React.FC<StatStripProps> = ({ items, className = "" }) =
     >
       {items.map((item, index) => (
         <div key={index} className="bg-gray-50 dark:bg-gray-800 px-4 py-3 text-start min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-gray-500 dark:text-gray-400 truncate">{item.label}</span>
+          {/* The label says what the number is, so it wraps rather than being cut to "Tot…". */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="text-sm text-gray-500 dark:text-gray-400">{item.label}</span>
             {item.accessory}
           </div>
           <div className="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-white truncate">
@@ -65,7 +66,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ items, className = "" }) =
             </div>
           )}
           {item.detail && (
-            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 truncate">{item.detail}</div>
+            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">{item.detail}</div>
           )}
         </div>
       ))}

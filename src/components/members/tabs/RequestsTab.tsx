@@ -9,6 +9,7 @@ import {
   listJoinRequests,
   listMembershipRequests,
   resolveMembershipRequest,
+  REQUESTS_CHANGED_EVENT,
   type JoinRequest,
   type MembershipRequest,
 } from "../../../api/customers";
@@ -55,6 +56,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
     try {
       await action();
       setNotes((n) => ({ ...n, [id]: "" }));
+      window.dispatchEvent(new Event(REQUESTS_CHANGED_EVENT));
       refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));

@@ -27,6 +27,7 @@ import { UnifiedModal } from "../ui/UnifiedModal";
 import { SmartButton } from "../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import { INVOICE_PAYMENT_METHODS, INVOICE_TYPES, newInvoiceNumber } from "../../utils/invoiceFields";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { buildTaxBreakdown, taxRateToApply } from "../../config/gymConfig";
 import { splitVat, getCurrencyDecimals } from "../../utils/invoiceMath";
@@ -42,37 +43,36 @@ interface AddInvoiceModalProps {
 
 // Smart categorization patterns
 const SMART_CATEGORIZATION = {
-  MEMBERSHIP: { category: "Membership", description: "Gym Membership Payment" },
-  TRAINING: { category: "PT", description: "Personal Training Session" },
-  CLASS: { category: "Class", description: "Group Class Session" },
-  EQUIPMENT: { category: "Facility", description: "Equipment Purchase" },
-  SUPPLEMENT: { category: "Other", description: "Supplement Purchase" },
-  MERCHANDISE: { category: "Other", description: "Gym Merchandise" },
-  SERVICE: { category: "Other", description: "Gym Service" },
-  CONSULTATION: { category: "PT", description: "Fitness Consultation" },
-  ASSESSMENT: { category: "PT", description: "Fitness Assessment" },
-  PERSONAL: { category: "PT", description: "Personal Training" },
-  GROUP: { category: "Class", description: "Group Class" },
-  MERCH: { category: "Other", description: "Merchandise" },
-  CONSULT: { category: "PT", description: "Consultation" },
-  ASSESS: { category: "PT", description: "Assessment" },
+  MEMBERSHIP: { category: "membership", description: "Gym Membership Payment" },
+  TRAINING: { category: "personal_training", description: "Personal Training Session" },
+  CLASS: { category: "class", description: "Group Class Session" },
+  EQUIPMENT: { category: "product", description: "Equipment Purchase" },
+  SUPPLEMENT: { category: "product", description: "Supplement Purchase" },
+  MERCHANDISE: { category: "product", description: "Gym Merchandise" },
+  SERVICE: { category: "other", description: "Gym Service" },
+  CONSULTATION: { category: "personal_training", description: "Fitness Consultation" },
+  ASSESSMENT: { category: "personal_training", description: "Fitness Assessment" },
+  PERSONAL: { category: "personal_training", description: "Personal Training" },
+  GROUP: { category: "class", description: "Group Class" },
+  MERCH: { category: "product", description: "Merchandise" },
+  CONSULT: { category: "personal_training", description: "Consultation" },
+  ASSESS: { category: "personal_training", description: "Assessment" },
 };
 
-// Validation schema
+// Validation schema. The messages are looked up when shown, in the language of the screen.
+const required = { error: () => i18n.t("billing.requiredField") };
 const invoiceSchema = z.object({
   title: z
     .string()
-    .min(1, "Title is required")
-    .max(100, "Title must be less than 100 characters"),
-  amount: z.coerce.number<number>().min(0.01, "Amount must be greater than 0"),
-  date: z.string().min(1, "Date is required"),
-  category: z.string().min(1, "Category is required"),
-  payment_method: z.string().min(1, "Payment method is required"),
-  member_id: z.string().min(1, "Client is required"),
+    .min(1, required)
+    .max(100, { error: () => i18n.t("billing.titleTooLong") }),
+  amount: z.coerce.number<number>().positive({ error: () => i18n.t("billing.amountPositive") }),
+  date: z.string().min(1, required),
+  category: z.string().min(1, required),
+  payment_method: z.string().min(1, required),
+  member_id: z.string().min(1, required),
   description: z.string().optional(),
-  status: z.string().min(1, "Status is required"),
-  recurring: z.boolean().default(false),
-  recurring_frequency: z.string().optional(),
+  status: z.string().min(1, required),
   vat_included: z.boolean().default(false),
   vat_rate: z.coerce.number<number>().min(0).max(100).optional(),
   internal_notes: z.string().optional(),
@@ -131,13 +131,11 @@ export function AddInvoiceModal({
       title: "",
       amount: 0,
       date: toLocalDateString(new Date()),
-      category: "Other",
+      category: "other",
       payment_method: "card",
       member_id: "",
       description: "",
       status: "pending",
-      recurring: false,
-      recurring_frequency: "monthly",
       vat_included: gymConfig.tax.pricesIncludeTax,
       vat_rate: defaultVatRate,
       internal_notes: "",
@@ -148,7 +146,6 @@ export function AddInvoiceModal({
 
   const watchedTitle = watch("title");
   const watchedDescription = watch("description");
-  const watchedRecurring = Boolean(watch("recurring"));
   const watchedVatIncluded = Boolean(watch("vat_included"));
   const watchedAmount = watch("amount");
 
@@ -176,13 +173,11 @@ export function AddInvoiceModal({
         amount: typeof editingInvoice.amount === 'number' ? editingInvoice.amount : (typeof editingInvoice.total === 'number' ? editingInvoice.total : 0),
         date:
           editingInvoice.issue_date || toLocalDateString(new Date()),
-        category: editingInvoice.type || "Other",
+        category: editingInvoice.type || "other",
         payment_method: editingInvoice.payment_method || "card",
         member_id: editingInvoice.member?.id || "",
         description: editingInvoice.notes || "",
         status: editingInvoice.status || "pending",
-        recurring: false,
-        recurring_frequency: "monthly",
         vat_included: false,
         vat_rate: defaultVatRate,
         internal_notes: "",
@@ -321,6 +316,7 @@ export function AddInvoiceModal({
         vat_total: vat,
         tax_breakdown: buildTaxBreakdown(gymConfig, vat, rateUsed, currency),
         metadata: {
+          invoice_number: newInvoiceNumber(data.date),
           title: data.title,
           notes: data.description || null,
           invoice_url: invoiceUrl,
@@ -353,9 +349,7 @@ export function AddInvoiceModal({
   // Handle modal close with data preservation
   const handleClose = () => {
     if (isDirty) {
-      const shouldClose = window.confirm(
-        "You have unsaved changes. Are you sure you want to close?",
-      );
+      const shouldClose = window.confirm(t("billing.unsavedConfirm"));
       if (!shouldClose) return;
     }
     onClose();
@@ -430,7 +424,7 @@ export function AddInvoiceModal({
                 <AppleInput
                   label={t("billing.amount", "المبلغ الإجمالي")}
                   type="number"
-                  step="0.01"
+                  step={10 ** -getCurrencyDecimals(currency)}
                   {...register("amount")}
                   error={errors.amount?.message}
                   required
@@ -452,11 +446,9 @@ export function AddInvoiceModal({
                   required
                 >
                   <option value="">{t("billing.selectCategory", "اختر الفئة")}</option>
-                  <option value="Membership">{t("billing.membershipType", "اشتراك عضوية")}</option>
-                  <option value="PT">{t("billing.ptType", "تدريب شخصي")}</option>
-                  <option value="Class">{t("billing.classType", "حصص جماعية")}</option>
-                  <option value="Facility">{t("billing.facilityType", "مرافق وخدمات")}</option>
-                  <option value="Other">{t("billing.otherType", "أخرى")}</option>
+                  {INVOICE_TYPES.map((type) => (
+                    <option key={type} value={type}>{t(`billing.invoiceTypes.${type}`)}</option>
+                  ))}
                 </AppleSelect>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-start">
@@ -480,11 +472,9 @@ export function AddInvoiceModal({
                   required
                 >
                   <option value="">{t("billing.selectPaymentMethod", "اختر طريقة الدفع")}</option>
-                  <option value="cash">{t("billing.cash", "نقداً")}</option>
-                  <option value="card">{t("billing.card", "بطاقة ائتمان / خصم")}</option>
-                  <option value="bank_transfer">{t("billing.bankTransfer", "تحويل بنكي")}</option>
-                  <option value="cheque">{t("billing.cheque", "شيك")}</option>
-                  <option value="digital_wallet">{t("billing.digitalWallet", "محفظة رقمية (BenefitPay)")}</option>
+                  {INVOICE_PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>{t(`billing.paymentMethods.${method}`)}</option>
+                  ))}
                 </AppleSelect>
               </div>
           <AppleTextarea
@@ -644,27 +634,7 @@ export function AddInvoiceModal({
                   <option value="draft">{t("billing.draft", "مسودة")}</option>
                   <option value="cancelled">{t("billing.cancelled", "ملغاة")}</option>
                 </AppleSelect>
-                <div className="flex items-center space-x-3 text-start">
-                  <AppleToggle
-                    label={t("billing.recurringInvoice", "فاتورة متكررة دورية")}
-                    checked={watchedRecurring}
-                    onChange={(checked) => setValue("recurring", checked)}
-                  />
-                </div>
               </div>
-              {watchedRecurring && (
-                <AppleSelect
-                  label={t("billing.recurringFrequency", "تكرار الفاتورة")}
-                  {...register("recurring_frequency")}
-                  error={errors.recurring_frequency?.message}
-                >
-                  <option value="">{t("billing.selectFrequency", "اختر تكرار الفاتورة")}</option>
-                  <option value="weekly">{t("billing.weekly", "أسبوعياً")}</option>
-                  <option value="monthly">{t("billing.monthly", "شهرياً")}</option>
-                  <option value="quarterly">{t("billing.quarterly", "ربع سنوي")}</option>
-                  <option value="yearly">{t("billing.yearly", "سنوياً")}</option>
-                </AppleSelect>
-              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-start">
                 <AppleTextarea
                   label={t("billing.internalNotes", "ملاحظات داخلية (للموظفين فقط)")}

@@ -21,7 +21,19 @@ export interface MemberRowMetadata {
   membership_price?: number | string;
   tags?: string[];
   membership_type?: string;
+  address?: string | null;
+  emergency_contact?: string | null;
+  injuries?: string[] | null;
+  staff_notes?: string | null;
+  notes?: string | null;
+  health_conditions?: string[] | null;
+  medical_conditions?: string[] | null;
+  /** Written by api/cancelMembership.ts. */
+  cancellation?: { type?: string; ends_on?: string } | null;
 }
+
+const texts = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v !== "") : [];
 
 // The shape the members table renders.
 export type TableMember = Member & {
@@ -37,6 +49,8 @@ export type TableMember = Member & {
   membershipPrice?: number;
   tags: string[];
   assignedTrainerId?: string;
+  /** The last day of a membership cancelled at the end of its period; gone once it is renewed. */
+  endsOn?: string;
   /** The active goal's type (member_goals), e.g. "lose_weight". */
   fitnessGoal?: MemberGoalType;
 };
@@ -75,6 +89,18 @@ export function toTableMember(m: MemberRow): TableMember {
     membershipPrice: parseFloat(String(metadata.membership_price ?? "")) || undefined,
     tags: metadata.tags || [],
     assignedTrainerId: m.trainer_id || undefined,
+    endsOn:
+      status === "active" && metadata.cancellation?.type === "end_of_period" && metadata.cancellation.ends_on === m.expiry_date
+        ? m.expiry_date ?? undefined
+        : undefined,
+    // For the profile and the edit form, which start from this row: anything missing here
+    // looks unset there, and saving the form would then clear what was on record.
+    address: metadata.address || undefined,
+    emergency_contact: metadata.emergency_contact || undefined,
+    injuries: texts(metadata.injuries),
+    staffNotes: metadata.staff_notes || undefined,
+    notes: metadata.notes || undefined,
+    health_conditions: [...new Set([...texts(metadata.health_conditions), ...texts(metadata.medical_conditions)])],
     fitnessGoal: activeGoalType(m),
     membership_type: m.membership_type || metadata.membership_type,
     membership_status: m.membership_status as Member["membership_status"],

@@ -17,7 +17,6 @@ interface DeleteClassModalProps {
   onClose: () => void;
   classId: string;
   onSuccess?: () => void;
-  isPro?: boolean;
 }
 
 const DeleteClassModal: React.FC<DeleteClassModalProps> = ({
@@ -25,7 +24,6 @@ const DeleteClassModal: React.FC<DeleteClassModalProps> = ({
   onClose,
   classId,
   onSuccess,
-  isPro = false,
 }) => {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
@@ -37,7 +35,6 @@ const DeleteClassModal: React.FC<DeleteClassModalProps> = ({
 
   const { classData, deleteClass, fetchClass } = useSmartClassModal({
     classId,
-    isPro,
   });
 
   // Load class data when modal opens

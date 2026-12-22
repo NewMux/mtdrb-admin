@@ -361,6 +361,9 @@ export interface RequestCounts {
   change: number;
 }
 
+/** Fired on window after a request was answered, so the bell and the badges catch up (usePendingRequests). */
+export const REQUESTS_CHANGED_EVENT = "mtdrb:requests-changed";
+
 export async function fetchRequestCounts(): Promise<RequestCounts> {
   const data = await call("customer_request_counts");
   if (!isRecord(data)) return { join: 0, change: 0 };

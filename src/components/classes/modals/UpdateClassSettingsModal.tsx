@@ -49,7 +49,6 @@ interface UpdateClassSettingsModalProps {
   onClose: () => void;
   classId: string;
   onSuccess?: () => void;
-  isPro?: boolean;
 }
 
 const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
@@ -57,7 +56,6 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
   onClose,
   classId,
   onSuccess,
-  isPro = false,
 }) => {
   const { t } = useTranslation();
   const { config: gymConfig } = useGymConfig();
@@ -81,7 +79,7 @@ const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<"basic" | "advanced">("basic");
   const [hasChanges, setHasChanges] = useState(false);
 
-  const { classData, fetchClass } = useSmartClassModal({ classId, isPro });
+  const { classData, fetchClass } = useSmartClassModal({ classId });
 
   useEffect(() => {
     if (isOpen && classId) {

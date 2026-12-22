@@ -15,7 +15,7 @@ import { useBusinessKind } from "../../../hooks/useBusinessKind";
 import { ownerTrainerId } from "../../../api/trainerBusiness";
 import { importMemberGoals } from "../../../api/memberGoals";
 import { describeError } from "../goalFormat";
-import { importedMemberRow, type ImportedMember } from "../../../utils/importedMember";
+import { importedMemberRow, readMembersFile, type ImportedMember } from "../../../utils/importedMember";
 import { toLocalDateString } from "../../../utils/analyticsRange";
 import toast from "react-hot-toast";
 
@@ -40,75 +40,29 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
   const [importedData, setImportedData] = React.useState<ImportedMember[]>([]);
   const [isUploading, setIsUploading] = React.useState(false);
   const [errors, setErrors] = React.useState<string[]>([]);
+  // Lines of the file that can't be imported; the others still can.
+  const [skipped, setSkipped] = React.useState<string[]>([]);
+  const [emptyFile, setEmptyFile] = React.useState(false);
   const [previewMode, setPreviewMode] = React.useState(false);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
     if (selectedFile) {
       setFile(selectedFile);
-      parseCSV(selectedFile);
+      void readFile(selectedFile);
     }
+    // So choosing the same file again, once it is corrected, is read again.
+    event.target.value = "";
   };
 
-  const parseCSV = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const text = e.target?.result as string;
-      const lines = text.split("\n");
-      const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
-
-      const data: ImportedMember[] = [];
-      const newErrors: string[] = [];
-
-      for (let i = 1; i < lines.length; i++) {
-        if (lines[i].trim()) {
-          const values = lines[i].split(",").map((v) => v.trim());
-          const row: Record<string, string> = {};
-
-          headers.forEach((header, index) => {
-            row[header] = values[index] || "";
-          });
-
-          // Validate required fields
-          if (!row.name || !row.email) {
-            newErrors.push(
-              `Row ${i + 1}: Missing required fields (name or email)`,
-            );
-            continue;
-          }
-
-          // Validate email format
-          if (!/\S+@\S+\.\S+/.test(row.email)) {
-            newErrors.push(`Row ${i + 1}: Invalid email format`);
-            continue;
-          }
-
-          data.push({
-            name: row.name,
-            email: row.email,
-            phone: row.phone || "",
-            status: row.status || "active",
-            membershipType:
-              row.membershiptype || row.membership_type || "Standard",
-            gender: row.gender || "other",
-            address: row.address || "",
-            emergency_contact: row.emergency_contact || "",
-            fitness_level: row.fitness_level || "beginner",
-            goals: row.goals
-              ? row.goals.split(";").map((g: string) => g.trim())
-              : [],
-            health_conditions: row.health_conditions
-              ? row.health_conditions.split(";").map((h: string) => h.trim())
-              : [],
-            notes: row.notes || "",
-          });
-        }
-      }
-
-      setImportedData(data);
-      setErrors(newErrors);
-    };
-    reader.readAsText(file);
+  const readFile = async (chosen: File) => {
+    const { members, problems } = readMembersFile(await chosen.text());
+    setImportedData(members);
+    setErrors([]);
+    setSkipped(
+      problems.map((p) => t(p.reason === "missing" ? "members.importForm.rowMissing" : "members.importForm.rowEmail", { line: p.line })),
+    );
+    setEmptyFile(members.length === 0 && problems.length === 0);
   };
 
   const handleImport = async () => {
@@ -121,7 +75,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        throw new Error("No user found");
+        throw new Error(t("toasts.noTenantSignIn"));
       }
 
       // Get tenant_id from memberships table
@@ -132,7 +86,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
         .single();
 
       if (membershipError || !membershipData?.tenant_id) {
-        throw new Error("Failed to get organization details");
+        throw new Error(t("toasts.noTenantSignIn"));
       }
 
       const tenantId = membershipData.tenant_id;
@@ -152,6 +106,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
 
       let successCount = 0;
       const importErrors: string[] = [];
+      const notAdded: ImportedMember[] = [];
       let goalsFailed: unknown = null;
 
       for (let i = 0; i < batches.length; i++) {
@@ -162,9 +117,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
           .select("id");
 
         if (insertError) {
-          importErrors.push(
-            `Batch ${i + 1}: ${insertError.message}`,
-          );
+          importErrors.push(insertError.message);
+          notAdded.push(...importedData.slice(i * batchSize, i * batchSize + batch.length));
         } else {
           successCount += batch.length;
           // The file's goals become each member's first goal (member_goal_import).
@@ -178,20 +132,16 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
         }
       }
 
-      if (importErrors.length > 0 && successCount === 0) {
-        throw new Error(
-          `Import failed: ${importErrors.join("; ")}`,
-        );
-      }
-
-      if (importErrors.length > 0) {
-        setErrors([
-          `Imported ${successCount} members. Some errors occurred: ${importErrors.join("; ")}`,
-        ]);
-      }
+      if (importErrors.length > 0 && successCount === 0) throw new Error([...new Set(importErrors)].join("; "));
 
       if (goalsFailed) toast.error(t("toasts.goalNotSaved", { message: describeError(goalsFailed, t) }));
 
+      if (importErrors.length > 0) {
+        // Stay open with the ones that are left, so trying again doesn't add the rest twice.
+        setImportedData(notAdded);
+        setErrors([t("members.importForm.partly", { added: successCount, left: notAdded.length, reason: [...new Set(importErrors)].join("; ") })]);
+        return;
+      }
       await onSuccess(importedData);
     } catch (error) {
       console.error("Import failed:", error);
@@ -207,6 +157,8 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
     setFile(null);
     setImportedData([]);
     setErrors([]);
+    setSkipped([]);
+    setEmptyFile(false);
     setPreviewMode(false);
     onClose();
   };
@@ -215,7 +167,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
     const csvContent =
       "data:text/csv;charset=utf-8," +
       "Name,Email,Phone,Status,Membership Type,Gender,Address,Emergency Contact,Fitness Level,Goals,Health Conditions,Notes\n" +
-      "John Doe,john.doe@email.com,+1 (555) 123-4567,active,Standard,male,123 Main St,+1 (555) 987-6543,beginner,weight_loss;strength,,Very motivated member\n" +
+      "John Doe,john.doe@email.com,+1 (555) 123-4567,active,Standard,male,\"123 Main St, Floor 2\",+1 (555) 987-6543,beginner,weight_loss;strength,,Very motivated member\n" +
       "Jane Smith,jane.smith@email.com,+1 (555) 234-5678,active,Premium,female,456 Oak Ave,+1 (555) 876-5432,intermediate,muscle_gain,asthma,Prefers morning sessions";
 
     const encodedUri = encodeURI(csvContent);
@@ -233,34 +185,34 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
         <ColorfulModalUI
           open={isOpen}
           onClose={handleClose}
-          title={t("members.importMembers", "استيراد الأعضاء")}
-          subtitle={t("members.uploadCsvFile", "تحميل ملف CSV للاستيراد")}
+          title={t("members.importMembers")}
+          subtitle={t("members.uploadCsvFile")}
           modalRef={modalRef}
         >
           <div className="space-y-6 text-start" dir={isRTL ? "rtl" : "ltr"}>
             {/* File Upload */}
             <div className="space-y-4">
-              <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
+              <div className="relative border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center">
                 <FiUpload className="w-12 h-12 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
                 <div className="space-y-2">
                   <p className="text-lg font-medium text-gray-900 dark:text-white">
-                    {file ? file.name : t("members.dropCsvHere", "اسحب ملف CSV هنا")}
+                    {file ? file.name : t("members.dropCsvHere")}
                   </p>
                   <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {t("members.orClickToBrowse", "أو انقر للتصفح")}
+                    {t("members.orClickToBrowse")}
                   </p>
                   <input
                     type="file"
                     accept=".csv"
                     onChange={handleFileChange}
-                    className="hidden"
+                    className="peer sr-only"
                     id="file-upload"
                   />
                   <label
                     htmlFor="file-upload"
-                    className="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500"
                   >
-                    {t("common.chooseFile", "اختر الملف")}
+                    {t("common.chooseFile")}
                   </label>
                 </div>
               </div>
@@ -270,10 +222,10 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                 <div className="flex items-center justify-between gap-4">
                   <div className="text-start">
                     <h4 className="text-sm font-medium text-blue-800 dark:text-blue-200">
-                      {t("members.needTemplate", "هل تحتاج إلى نموذج؟")}
+                      {t("members.needTemplate")}
                     </h4>
                     <p className="text-xs text-blue-600 dark:text-blue-300 mt-1">
-                      {t("members.downloadTemplateDesc", "قم بتنزيل نموذج CSV التجريبي لترتيب البيانات")}
+                      {t("members.downloadTemplateDesc")}
                     </p>
                   </div>
                   <SmartButton
@@ -282,7 +234,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                     icon={<FiDownload className="w-4 h-4" />}
                     onClick={downloadTemplate}
                   >
-                    {t("members.downloadTemplate", "تحميل النموذج")}
+                    {t("members.downloadTemplate")}
                   </SmartButton>
                 </div>
               </div>
@@ -295,7 +247,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                   <FiAlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
                   <div className="text-start">
                     <h4 className="text-sm font-medium text-red-800 dark:text-red-200 mb-2">
-                      {t("members.importErrors", "أخطاء الاستيراد ({{count}})", { count: errors.length })}
+                      {t("members.importErrors", { count: errors.length })}
                     </h4>
                     <ul className="space-y-1 text-xs text-red-700 dark:text-red-300">
                       {errors.map((error, index) => (
@@ -310,44 +262,58 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
               </div>
             )}
 
+            {emptyFile && (
+              <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t("members.importForm.empty")}</p>
+            )}
+            {skipped.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-start text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                <h4 className="font-medium">{t("members.importForm.skipped", { count: skipped.length })}</h4>
+                <ul className="mt-1 max-h-32 list-inside list-disc overflow-y-auto text-xs">
+                  {skipped.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {/* Preview */}
             {importedData.length > 0 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("members.previewMembers", "معاينة ({{count}} عضو)", { count: importedData.length })}
+                    {t("members.previewMembers", { count: importedData.length })}
                   </h3>
                   <SmartButton
                     variant="ghost"
                     size="sm"
                     onClick={() => setPreviewMode(!previewMode)}
                   >
-                    {previewMode ? t("members.hideDetails", "إخفاء التفاصيل") : t("members.showDetails", "عرض التفاصيل")}
+                    {previewMode ? t("members.hideDetails") : t("members.showDetails")}
                   </SmartButton>
                 </div>
 
                 {previewMode && (
-                  <div className="max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+                  <div className="max-h-64 overflow-auto border border-gray-200 dark:border-gray-700 rounded-lg">
                     <table className="w-full text-sm">
                       <thead className="bg-gray-50 dark:bg-gray-800">
                         <tr>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+                          <th className="px-4 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                             {t("members.importForm.name")}
                           </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+                          <th className="px-4 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                             {t("common.email")}
                           </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+                          <th className="px-4 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                             {t("common.status")}
                           </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
+                          <th className="px-4 py-2 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                             {t("members.importForm.type")}
                           </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                         {importedData.slice(0, 10).map((member, index) => (
-                          <tr key={index} className="bg-whitebg-gray-900">
+                          <tr key={index} className="bg-white dark:bg-gray-900">
                             <td className="px-4 py-2 text-gray-900 dark:text-white">
                               {member.name}
                             </td>
@@ -374,17 +340,17 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                     </table>
                     {importedData.length > 10 && (
                       <div className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 text-center">
-                        Showing first 10 of {importedData.length} members
+                        {t("members.importForm.firstTen", { count: importedData.length })}
                       </div>
                     )}
                   </div>
                 )}
 
                 <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center gap-2">
                     <FiCheck className="w-5 h-5 text-green-600 dark:text-green-400" />
                     <span className="text-sm font-medium text-green-800 dark:text-green-200">
-                      {importedData.length} members ready to import
+                      {t("members.importForm.ready", { count: importedData.length })}
                     </span>
                   </div>
                 </div>
@@ -392,7 +358,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
             )}
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-end space-x-3 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-end gap-3 pt-6 border-t border-gray-200 dark:border-gray-700">
               <SmartButton
                 variant="secondary"
                 onClick={handleClose}
@@ -405,7 +371,7 @@ const ImportMembersModal: React.FC<ImportMembersModalProps> = ({
                 onClick={handleImport}
                 loading={isUploading}
                 disabled={
-                  importedData.length === 0 || errors.length > 0 || isUploading
+                  importedData.length === 0 || isUploading
                 }
                 icon={<FiUpload className="w-4 h-4" />}
               >

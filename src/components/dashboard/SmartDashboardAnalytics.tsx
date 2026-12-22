@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { fetchAllRows } from "../../utils/fetchAllRows";
+import { usePermissions } from "../../hooks/usePermissions";
 import { getDateRange } from "../../utils/dashboardRange";
 import { getCurrencyDecimals, resolveInvoiceGrossAmount } from "../../utils/invoiceMath";
 import { countMembersActiveAsOf, isMemberCurrentlyActive, type MemberActivityRow } from "../../utils/memberActivity";
@@ -60,6 +61,7 @@ export default function SmartDashboardAnalytics({
 
   const { t } = useTranslation();
   const { isRTL } = useRTL();
+  const { canSeeMoney } = usePermissions();
   const { tenantId: authTenantId } = useAuth();
   const [selectedTimeRange, setSelectedTimeRange] = useState<
     "week" | "month" | "quarter" | "year"
@@ -143,7 +145,7 @@ export default function SmartDashboardAnalytics({
         );
         return invoices.reduce((sum, inv) => sum + resolveInvoiceGrossAmount(inv), 0);
       };
-      const [currentRevenue, previousRevenue] = await Promise.all([revenueIn(cur), revenueIn(prev)]);
+      const [currentRevenue, previousRevenue] = canSeeMoney ? await Promise.all([revenueIn(cur), revenueIn(prev)]) : [0, 0];
 
       setRevenueData({ current: currentRevenue, previous: previousRevenue });
 
@@ -220,7 +222,7 @@ export default function SmartDashboardAnalytics({
       const avgRating =
         ratings.length > 0
           ? ratings.reduce((sum, r) => sum + r, 0) / ratings.length
-          : 4.5;
+          : null; // nobody is rated yet: the card is left out rather than showing a made-up 4.5
 
       // Member retention: share of all members who are currently active.
       const totalMembers = members.length;
@@ -229,16 +231,16 @@ export default function SmartDashboardAnalytics({
 
       // Build metrics array
       const metrics: DashboardMetric[] = [
-        {
+        ...(canSeeMoney ? [{
           name: t("dashboard.totalRevenue"),
           current: currentRevenue,
           previous: previousRevenue,
           target: savedTargets?.revenue || null,
-          trend: currentRevenue >= previousRevenue ? "up" : "down",
-          format: "currency",
+          trend: currentRevenue >= previousRevenue ? "up" as const : "down" as const,
+          format: "currency" as const,
           icon: <FiDollarSign className="h-5 w-5" />,
           color: "green",
-        },
+        }] : []),
         {
           name: t("dashboard.activeMembers"),
           current: currentActiveMembers,
@@ -259,16 +261,16 @@ export default function SmartDashboardAnalytics({
           icon: <FiCalendar className="h-5 w-5" />,
           color: "purple",
         },
-        {
+        ...(avgRating === null ? [] : [{
           name: t("dashboard.trainerRating"),
           current: Math.round(avgRating * 10) / 10,
           previous: null, // ratings are stored as a single current value: there is no history to compare
           target: savedTargets?.memberSatisfaction || null,
-          trend: "stable",
-          format: "decimal",
+          trend: "stable" as const,
+          format: "decimal" as const,
           icon: <FiStar className="h-5 w-5" />,
           color: "yellow",
-        },
+        }]),
         {
           name: t("dashboard.memberRetention"),
           current: retentionRate,
@@ -285,63 +287,11 @@ export default function SmartDashboardAnalytics({
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
       setLoadError(true);
-      // Set empty metrics on error instead of hardcoded fallback
-      setDashboardMetrics([
-        {
-          name: t("dashboard.totalRevenue"),
-          current: 0,
-          previous: 0,
-          target: null,
-          trend: "stable",
-          format: "currency",
-          icon: <FiDollarSign className="h-5 w-5" />,
-          color: "green",
-        },
-        {
-          name: t("dashboard.activeMembers"),
-          current: 0,
-          previous: 0,
-          target: null,
-          trend: "stable",
-          format: "number",
-          icon: <FiUsers className="h-5 w-5" />,
-          color: "blue",
-        },
-        {
-          name: t("dashboard.classAttendance"),
-          current: 0,
-          previous: 0,
-          target: null,
-          trend: "stable",
-          format: "percentage",
-          icon: <FiCalendar className="h-5 w-5" />,
-          color: "purple",
-        },
-        {
-          name: t("dashboard.trainerRating"),
-          current: 0,
-          previous: 0,
-          target: null,
-          trend: "stable",
-          format: "decimal",
-          icon: <FiStar className="h-5 w-5" />,
-          color: "yellow",
-        },
-        {
-          name: t("dashboard.memberRetention"),
-          current: 0,
-          previous: 0,
-          target: null,
-          trend: "stable",
-          format: "percentage",
-          icon: <FiTarget className="h-5 w-5" />,
-          color: "red",
-        },
-      ]);
+      setDashboardMetrics([]); // the error line says so; rows of zeros would read as real figures
     } finally {
       setLoading(false);
     }
-  }, [selectedTimeRange, t, gymConfig.currency, authTenantId]);
+  }, [selectedTimeRange, t, gymConfig.currency, authTenantId, canSeeMoney]);
 
   useEffect(() => {
     fetchDashboardData();
@@ -385,7 +335,7 @@ export default function SmartDashboardAnalytics({
       {/* Additional Analytics Sections */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Revenue Trends */}
-        <motion.div
+        {canSeeMoney && <motion.div
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2, duration: 0.3 }}
@@ -452,7 +402,7 @@ export default function SmartDashboardAnalytics({
               </span>
             </div>
           </div>
-        </motion.div>
+        </motion.div>}
 
         {/* Member Insights */}
         <motion.div

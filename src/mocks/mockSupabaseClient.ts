@@ -211,6 +211,12 @@ function matchesOr(row: Record<string, unknown>, expr: string): boolean {
   return splitTopLevel(expr).some((condition) => matchesCondition(row, condition));
 }
 
+/** A column, or one of an embedded row's ("classes.start_time"), as PostgREST filters it. */
+function fieldOf(row: Record<string, unknown>, field: string): unknown {
+  if (!field.includes(".")) return row[field];
+  return field.split(".").reduce<unknown>((value, key) => (value as Record<string, unknown> | null | undefined)?.[key], row);
+}
+
 function applyFilters(
   rows: Record<string, unknown>[],
   filters: Filter[],
@@ -219,33 +225,33 @@ function applyFilters(
     filters.every((f) => {
       switch (f.kind) {
         case "eq":
-          return row[f.field] === f.value;
+          return fieldOf(row, f.field) === f.value;
         case "neq":
-          return row[f.field] !== f.value;
+          return fieldOf(row, f.field) !== f.value;
         case "gte": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) >= String(f.value);
         }
         case "lte": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) <= String(f.value);
         }
         case "lt": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) < String(f.value);
         }
         case "gt": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           return v != null && String(v) > String(f.value);
         }
         case "is":
-          return f.value === null ? row[f.field] == null : row[f.field] != null;
+          return f.value === null ? fieldOf(row, f.field) == null : fieldOf(row, f.field) != null;
         case "in":
-          return (f.value as unknown[]).includes(row[f.field]);
+          return (f.value as unknown[]).includes(fieldOf(row, f.field));
         case "or":
           return matchesOr(row, f.expr);
         case "not": {
-          const v = row[f.field];
+          const v = fieldOf(row, f.field);
           if (f.operator === "is" && f.value === null) return v != null;
           if (f.operator === "eq") return v !== f.value;
           return true;

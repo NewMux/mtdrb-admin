@@ -320,7 +320,7 @@ The database rules are tested in SQL (`supabase/tests/*.test.sql`): row level
 security and cross-tenant isolation (`tenant_isolation`), the platform console,
 subscription and billing guards (`cancel_subscription`, `past_due_grace`,
 `extra_locations`, `self_serve_entitlement`, `account_deletion`,
-`multiple_taxes`), POS money (`pos_currency_decimals`) and the MTDRB Go side
+`multiple_taxes`), the names staff see of each other (`team_directory`), POS money (`pos_currency_decimals`) and the MTDRB Go side
 (`trainers_portal_marketplace`, `marketplace_storefront`, `fitness_tracking`, and
 `progress_performance`, which fails if `portal_progress` reads the log more than once or
 two years of logs take 3 seconds). CI runs them on every
@@ -1056,6 +1056,50 @@ The rules:
   check-in removes that visit and no other; if they were checked in to another class that
   day, the visit moves to that one. After the class has ended the visit is recorded
   at the class's start and as `access`, so nobody appears to be in the gym now.
+
+## Repeating classes
+
+Add Class and Edit Class are one form (`ClassFormModal`). A new class can repeat every day,
+on chosen weekdays, on chosen weekdays every two weeks, or monthly, until a date or for a
+number of sessions, up to 366 (`src/utils/classSeries.ts`). Times are the gym's time zone
+(Settings), whatever the browser's, so a clock change does not move a session. Monthly keeps
+the day of the month and uses the last day of a shorter month. Each session is an ordinary
+row in `classes`; `metadata.series_id` records which were made together. Editing or
+cancelling still acts on one session.
+
+## Cancelling a membership
+
+Members → Cancel membership (`src/api/cancelMembership.ts`) offers two endings:
+
+- **Now.** The membership ends today and every future class booking is cancelled.
+- **At the end of the period.** The member stays active until the expiry date, the lists show
+  "Cancelled: the last day is ...", and only bookings after that day are cancelled. It is
+  offered only while there is a paid period left.
+
+Cancelled bookings give their places back, so the waitlist moves up. Who left, why and when
+is kept in `members.metadata.cancellation`. If the bookings cannot be cancelled the
+membership is put back as it was, so the two never disagree.
+
+## Tasks and the team's names
+
+Tasks are given to staff logins. `team_directory()`
+(`20270104090000_team_directory.sql`) returns the caller's own colleagues: id, name and
+role, never an email address, for any staff tier. The full team list with emails and invites
+stays admin-only (`tenant_staff()`). Apply that migration before deploying the web app that
+goes with it, or the Tasks screen cannot name anyone.
+
+## Requests waiting, and who sees revenue
+
+- Join requests and membership requests from MTDRB Go show as a number on Members in the
+  sidebar, on its Requests tab and on the bell. The bell lists only these; nothing else
+  writes notifications.
+- Trainers, and custom roles without `billing.view` or `billing.manage`, do not see revenue on the dashboard
+  (`canSeeMoney`, `src/hooks/usePermissions.ts`). RLS already kept invoices from them, so the
+  card used to read 0.
+- Billing → **Tax and currency** shows what new invoices use and links to Settings. It
+  replaced switches for automatic invoices, reminders and VAT that saved nothing.
+- Members → Import reads quoted fields with commas, quotes and line breaks (`src/utils/csv.ts`)
+  and names the lines it leaves out.
 
 ## Member activity and who needs attention
 
@@ -2175,6 +2219,9 @@ client, `src/pages/portal/` the screens).
 - **Who gets it** (`CustomerGuard`, `customerAreaRedirect()`). Anyone signed in with no
   staff membership. Staff are sent to the dashboard and a platform owner to the
   console. Opening it never makes a business: `setupKindFor()` stays the only gate.
+- **Someone who signed up as a trainer or a gym and never finished** also lands here. A
+  banner says so and takes them to `/welcome` to finish (`setupKindFor()`); ordinary
+  customers never see it.
 - **Signing in.** Email and password, or "Email me a sign-in link" on `/login`
   (`EmailLinkSignIn`, Supabase's magic link, `shouldCreateUser: false`), because most
   customers signed up with Apple and have no password. An unknown address gets the same

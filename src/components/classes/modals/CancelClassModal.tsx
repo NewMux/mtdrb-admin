@@ -20,7 +20,6 @@ interface CancelClassModalProps {
   onClose: () => void;
   classId: string;
   onSuccess?: () => void;
-  isPro?: boolean;
 }
 
 const CancelClassModal: React.FC<CancelClassModalProps> = ({
@@ -28,7 +27,6 @@ const CancelClassModal: React.FC<CancelClassModalProps> = ({
   onClose,
   classId,
   onSuccess,
-  isPro = false,
 }) => {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
@@ -39,7 +37,7 @@ const CancelClassModal: React.FC<CancelClassModalProps> = ({
   const [customReason, setCustomReason] = useState("");
   const [refundAmount, setRefundAmount] = useState(0);
 
-  const { classData, fetchClass } = useSmartClassModal({ classId, isPro });
+  const { classData, fetchClass } = useSmartClassModal({ classId });
 
   // Load class data when modal opens
   useEffect(() => {

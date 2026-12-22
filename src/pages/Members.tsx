@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiPlus,
@@ -39,6 +39,7 @@ import {
 import { assignMemberPlan } from "../api/membershipPlans";
 import { ownerTrainerId } from "../api/trainerBusiness";
 import { useBusinessKind } from "../hooks/useBusinessKind";
+import type { LayoutContext } from "../components/Layout";
 import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 
 // Import hooks
@@ -125,7 +126,26 @@ const Members: React.FC = () => {
   const planId = searchParams.get("plan") ?? "";
   const trainerId = searchParams.get("trainer") ?? "";
   const listFromUrl = Boolean(segment || planId || trainerId);
-  const [activeTab, setActiveTab] = React.useState(searchFromUrl || goalFromUrl || listFromUrl ? "list" : "dashboard");
+  // The bell links here with ?tab=requests, also while this page is already open.
+  const requestsFromUrl = searchParams.get("tab") === "requests";
+  const { pendingRequests } = useOutletContext<LayoutContext | null>() ?? {};
+  const requestsWaiting = pendingRequests ? pendingRequests.join + pendingRequests.change : 0;
+  const [activeTab, setActiveTab] = React.useState(
+    requestsFromUrl ? "requests" : searchFromUrl || goalFromUrl || listFromUrl ? "list" : "dashboard",
+  );
+  React.useEffect(() => {
+    if (!requestsFromUrl) return;
+    setActiveTab("requests");
+    // Taken from the address once: another tab chosen by hand must stay chosen.
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("tab");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [requestsFromUrl, setSearchParams]);
   const [refreshKey, setRefreshKey] = React.useState(0);
   // A goal changed in the open profile; the list is refreshed when it closes.
   const goalChanged = React.useRef(false);
@@ -746,6 +766,7 @@ const Members: React.FC = () => {
           metadata: {
             gender: memberData.gender || "Other",
             fitness_level: memberData.fitness_level || "Beginner",
+            address: memberData.address || null,
             medical_conditions: memberData.medical_conditions || [],
             injuries: memberData.injuries || [],
             health_conditions: memberData.health_conditions || [],
@@ -865,6 +886,7 @@ const Members: React.FC = () => {
           ...existingMetadata,
           gender: memberData.gender ?? existingMetadata.gender ?? null,
           injuries: (memberData.injuries as Json | undefined) ?? existingMetadata.injuries ?? null,
+          address: memberData.address ?? existingMetadata.address ?? null,
           staff_notes: memberData.staffNotes ?? existingMetadata.staff_notes ?? null,
           age: memberData.age ?? existingMetadata.age ?? null,
         };
@@ -1222,6 +1244,11 @@ const Members: React.FC = () => {
           >
             <tab.icon className="w-3.5 h-3.5" />
             <span>{tab.name}</span>
+            {tab.id === "requests" && requestsWaiting > 0 && (
+              <span className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white">
+                {requestsWaiting}
+              </span>
+            )}
           </button>
         ))}
       </div>

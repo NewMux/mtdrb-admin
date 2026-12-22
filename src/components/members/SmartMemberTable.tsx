@@ -193,7 +193,7 @@ const Pagination: React.FC<PaginationProps> = ({
           aria-label={t("members.show")}
           value={itemsPerPage}
           onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
-          className="form-select text-sm border-gray-300 dark:border-gray-600 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100"
+          className="form-select ps-3 pe-9 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100"
           dir={isRTL ? "rtl" : "ltr"}
         >
           <option value={5}>5</option>
@@ -217,6 +217,7 @@ const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === 1}
           className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
           title={t("members.firstPage")}
+          aria-label={t("members.firstPage")}
         >
           <FiChevronsLeft className="w-4 h-4" />
         </button>
@@ -227,6 +228,7 @@ const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === 1}
           className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
           title={t("members.previousPage")}
+          aria-label={t("members.previousPage")}
         >
           <FiChevronLeft className="w-4 h-4" />
         </button>
@@ -257,6 +259,7 @@ const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === totalPages}
           className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
           title={t("members.nextPage")}
+          aria-label={t("members.nextPage")}
         >
           <FiChevronRight className="w-4 h-4" />
         </button>
@@ -267,6 +270,7 @@ const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage === totalPages}
           className="p-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed rounded-md hover:bg-gray-100 dark:hover:bg-gray-700"
           title={t("members.lastPage")}
+          aria-label={t("members.lastPage")}
         >
           <FiChevronsRight className="w-4 h-4" />
         </button>
@@ -398,6 +402,11 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                     {/* Status Badge */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <StatusBadge standing={standing} daysLeft={daysUntil(member.planEnd, today)} />
+                      {member.endsOn && (
+                        <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                          {t("members.profileView.ending", { date: showDate(member.endsOn) })}
+                        </div>
+                      )}
                     </td>
 
                     {/* Last visit, as the business recorded it */}

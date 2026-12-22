@@ -47,6 +47,13 @@ export function usePermissions() {
   const isEmployee = hasRoleAccess("employee");
   const isTrainer = hasRoleAccess("trainer");
 
+  /**
+   * The business's money: revenue, invoices and targets for them. As in MTDRB Go
+   * (lib/access.ts), it is for employees and up, never a trainer-tier coach, and a
+   * custom role needs one of the billing permissions.
+   */
+  const canSeeMoney = isEmployee && can(["billing.view", "billing.manage"]);
+
   return {
     // Role checks
     userRole,
@@ -54,6 +61,7 @@ export function usePermissions() {
     isEmployee,
     isTrainer,
     hasRoleAccess,
+    canSeeMoney,
 
     // Custom-role limits: can("billing.view") or can(["pos.use", "pos.manage"]) for any-of
     can,

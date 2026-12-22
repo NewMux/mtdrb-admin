@@ -400,6 +400,7 @@ INSERT INTO public.memberships (user_id, tenant_id, role, custom_role_id) VALUES
 SELECT test.become('00000000-0000-0000-0000-0000000000d2');
 SELECT test.ok(test.rls_refused($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('invoice-files', 'invoices/dddddddd-dddd-4ddd-8ddd-dddddddddddd/x.pdf')$q$), 'a custom role without billing cannot upload an invoice file');
 SELECT test.ok(test.rls_refused($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('expense-receipts', 'receipts/dddddddd-dddd-4ddd-8ddd-dddddddddddd/x.pdf')$q$), 'nor an expense receipt');
+SELECT test.ok(jsonb_array_length(public.team_directory()) = 2 AND public.team_directory()::text NOT LIKE '%@%', 'every custom role can see who a task can go to, by name');
 SELECT test.become('00000000-0000-0000-0000-0000000000d1');   -- a built-in employee
 INSERT INTO storage.objects (bucket_id, name) VALUES ('invoice-files', 'invoices/dddddddd-dddd-4ddd-8ddd-dddddddddddd/y.pdf');
 INSERT INTO storage.objects (bucket_id, name) VALUES ('expense-receipts', 'receipts/dddddddd-dddd-4ddd-8ddd-dddddddddddd/y.pdf');

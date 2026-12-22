@@ -11,7 +11,7 @@ test.describe("Starter plan", () => {
 
   test("has no Analytics or Insights item in the sidebar", async ({ page }) => {
     await openPage(page, "/dashboard");
-    await expect(page.getByRole("navigation").getByRole("link", { name: /^members$/i })).toBeVisible();
+    await expect(page.getByRole("navigation").getByRole("link", { name: /^members\b/i })).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link", { name: /analytics/i })).toHaveCount(0);
     await expect(page.getByRole("navigation").getByRole("link", { name: /^insights$/i })).toHaveCount(0);
   });

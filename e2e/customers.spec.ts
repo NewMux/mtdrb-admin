@@ -14,7 +14,7 @@ async function scan(page: Page) {
 
 async function openRequests(page: Page) {
   await openPage(page, "/dashboard/members");
-  await page.getByRole("tab", { name: /^requests$/i }).click();
+  await page.getByRole("tab", { name: /^requests/i }).click();
   await expect(page.getByRole("heading", { name: /join requests from the app/i })).toBeVisible();
 }
 

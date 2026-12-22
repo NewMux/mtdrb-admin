@@ -14,7 +14,6 @@ import { UIProvider } from "./contexts/UIContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { PageThemeProvider } from "./contexts/PageThemeContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { WorkoutPlansProvider } from "./contexts/WorkoutPlansContext";
 import { Toaster } from "react-hot-toast";
 import { errorHandler } from "./services/errorHandler";
 import { ErrorContext } from "./services/errorHandler";
@@ -39,7 +38,6 @@ const Trainers = lazy(() => import("./pages/Trainers"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Attendance = lazy(() => import("./pages/Attendance"));
 const Kiosk = lazy(() => import("./pages/Kiosk"));
-const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Billing = lazy(() => import("./pages/Billing"));
 const POS = lazy(() => import("./pages/POS"));
@@ -199,9 +197,7 @@ const App = () => {
                         path="/dashboard"
                         element={
                           <AuthSetup>
-                            <WorkoutPlansProvider>
-                              <Layout />
-                            </WorkoutPlansProvider>
+                            <Layout />
                           </AuthSetup>
                         }
                       >
@@ -296,15 +292,8 @@ const App = () => {
                             </PermissionGuard>
                           } 
                         />
-                        {/* Reports - requires employee or higher */}
-                        <Route 
-                          path="reports" 
-                          element={
-                            <PermissionGuard requiredRole="employee" fallbackPath="/dashboard">
-                              <Reports />
-                            </PermissionGuard>
-                          } 
-                        />
+                        {/* An old address some people bookmarked: the reports are on Analytics. */}
+                        <Route path="reports" element={<Navigate to="/dashboard/analytics" replace />} />
                         {/* Settings - requires admin or higher */}
                         <Route 
                           path="settings" 

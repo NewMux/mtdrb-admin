@@ -8,6 +8,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { readDemoKind } from "./demoKind";
 import { isDemoNewGym } from "./demoSetup";
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 
@@ -83,6 +84,14 @@ export function mockStaffRpc(name: string, args: Record<string, unknown> = {}): 
           custom_role_name: roles.find((r) => r.id === p.custom_role_id)?.name ?? null,
           pending_invite: p.last_sign_in_at === null,
         })),
+      );
+
+    case "team_directory":
+      return ok(
+        // A trainer works alone.
+        (readDemoKind() === "trainer" ? people.slice(0, 1) : people)
+          .map((p) => ({ user_id: p.user_id, name: p.name ?? p.email.split("@")[0], role: p.role }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
       );
 
     case "staff_role_save": {

@@ -698,7 +698,7 @@ export interface Database {
           id: string;
           tenant_id: string;
           title: string;
-          description?: string;
+          description?: string | null;
           type:
             | "onboarding"
             | "class_setup"
@@ -710,11 +710,11 @@ export interface Database {
             | "custom";
           priority: "low" | "medium" | "high" | "urgent";
           status: "pending" | "in_progress" | "paused" | "completed" | "cancelled";
-          assigned_to?: string;
-          created_by?: string;
-          member_id?: string;
-          due_date?: string;
-          completed_at?: string;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          member_id?: string | null;
+          due_date?: string | null;
+          completed_at?: string | null;
           tags: string[];
           automation?: Json;
           created_at: string;
@@ -725,7 +725,7 @@ export interface Database {
           id?: string;
           tenant_id: string;
           title: string;
-          description?: string;
+          description?: string | null;
           type?:
             | "onboarding"
             | "class_setup"
@@ -737,11 +737,11 @@ export interface Database {
             | "custom";
           priority?: "low" | "medium" | "high" | "urgent";
           status?: "pending" | "in_progress" | "paused" | "completed" | "cancelled";
-          assigned_to?: string;
-          created_by?: string;
-          member_id?: string;
-          due_date?: string;
-          completed_at?: string;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          member_id?: string | null;
+          due_date?: string | null;
+          completed_at?: string | null;
           tags?: string[];
           automation?: Json;
           created_at?: string;
@@ -752,7 +752,7 @@ export interface Database {
           id?: string;
           tenant_id?: string;
           title?: string;
-          description?: string;
+          description?: string | null;
           type?:
             | "onboarding"
             | "class_setup"
@@ -764,11 +764,11 @@ export interface Database {
             | "custom";
           priority?: "low" | "medium" | "high" | "urgent";
           status?: "pending" | "in_progress" | "paused" | "completed" | "cancelled";
-          assigned_to?: string;
-          created_by?: string;
-          member_id?: string;
-          due_date?: string;
-          completed_at?: string;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          member_id?: string | null;
+          due_date?: string | null;
+          completed_at?: string | null;
           tags?: string[];
           automation?: Json;
           created_at?: string;

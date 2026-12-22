@@ -25,9 +25,9 @@ test.describe("a personal trainer's business", () => {
     await openPage(page, "/dashboard");
     const nav = page.getByRole("navigation").first();
     for (const name of ["Clients", "Sessions", "Packages"]) {
-      await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+      await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
     }
-    for (const name of [/^members$/i, /^classes$/i, /trainers/i, /attendance/i, /point of sale/i, /branches/i]) {
+    for (const name of [/^members\b/i, /^classes$/i, /trainers/i, /attendance/i, /point of sale/i, /branches/i]) {
       await expect(nav.getByRole("link", { name })).toHaveCount(0);
     }
     await expect(page.getByRole("banner")).toContainText("Dashboard");
@@ -136,7 +136,7 @@ test.describe("signing up as a personal trainer", () => {
     await expect(page).toHaveURL(/\/(subscribe|dashboard)/);
 
     await openPage(page, "/dashboard");
-    await expect(page.getByRole("navigation").first().getByRole("link", { name: "Clients", exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation").first().getByRole("link", { name: /^Clients/ })).toBeVisible();
   });
 
   test("still signs up a gym with its name", async ({ page }) => {

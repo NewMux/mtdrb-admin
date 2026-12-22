@@ -17,6 +17,7 @@ import { useRTL } from "../../hooks/useRTL";
 import { useNavigate } from "react-router-dom";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { countMembersActiveAsOf, isMemberCurrentlyActive } from "../../utils/memberActivity";
+import { usePermissions } from "../../hooks/usePermissions";
 import { monthBoundary, weekBoundary } from "../../utils/periodBoundaries";
 
 interface SmartDashboardOverviewProps {
@@ -31,6 +32,8 @@ interface KPICardProps {
   icon: React.ReactNode;
   color: string;
   subtitle?: string;
+  /** Left out for staff who may not see the business's money. */
+  money?: true;
 }
 
 interface SmartInsightProps {
@@ -90,6 +93,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
   const { tenantId } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { canSeeMoney } = usePermissions();
   const [kpis, setKpis] = useState<KPICardProps[]>([
     {
       title: t("dashboard.activeMembers"),
@@ -101,6 +105,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
       subtitle: t("dashboard.vsLastMonth"),
     },
     {
+      money: true,
       title: t("dashboard.monthlyRevenue"),
       value: "0",
       change: t("common.loading"),
@@ -274,6 +279,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
           subtitle: t("dashboard.vsLastMonth"),
         },
         {
+          money: true,
           title: t("dashboard.monthlyRevenue"),
           value: `${currencySymbol} ${(currentRevenue / 1000).toFixed(1)}k`,
           change: revenueChange >= 0 ? `+${revenueChange.toFixed(1)}%` : `${revenueChange.toFixed(1)}%`,
@@ -361,7 +367,7 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
 
       {/* KPIs */}
       <StatStrip
-        items={kpis.map((kpi) => {
+        items={kpis.filter((kpi) => canSeeMoney || !kpi.money).map((kpi) => {
           const TrendIcon =
             kpi.trend === "up" ? FiArrowUpRight : kpi.trend === "down" ? FiArrowDownRight : FiMinus;
           const trendColor =

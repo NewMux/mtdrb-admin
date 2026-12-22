@@ -21,7 +21,7 @@ import { toast } from 'react-hot-toast';
 import { supabase } from '../../supabaseClient';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchAllRows } from '../../utils/fetchAllRows';
-import { AddClassModal, EditClassModal, ViewClassDetailsModal } from './modals';
+import { ClassFormModal, ViewClassDetailsModal } from './modals';
 import './FullCalendar.css';
 import { useTranslation } from 'react-i18next';
 
@@ -435,14 +435,9 @@ const ClassCalendar: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
         </div>
       </div>
 
-      <AddClassModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={() => {
-          setIsCreateModalOpen(false);
-          changed();
-        }}
-      />
+      {isCreateModalOpen && (
+        <ClassFormModal isOpen mode="add" onClose={() => setIsCreateModalOpen(false)} onSuccess={changed} />
+      )}
 
       {selectedEvent && openAs === "roster" && (
         <ViewClassDetailsModal
@@ -455,8 +450,9 @@ const ClassCalendar: React.FC<{ onChanged?: () => void }> = ({ onChanged }) => {
         />
       )}
       {selectedEvent && openAs === "edit" && (
-        <EditClassModal
+        <ClassFormModal
           isOpen
+          mode="edit"
           onClose={() => setSelectedEvent(null)}
           classId={selectedEvent.id}
           onSuccess={() => {

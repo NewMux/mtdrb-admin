@@ -7,7 +7,7 @@
 export const DEMO_SETUP_KEY = "mtdrb.demoSetup";
 
 /** What even a brand new gym has: itself, its owner, and lists that are not the gym's own. */
-const TABLES_OF_A_NEW_GYM = ["tenants", "memberships", "class_categories", "health_check"];
+const TABLES_OF_A_NEW_GYM = ["tenants", "memberships", "health_check"];
 
 export function isDemoNewGym(): boolean {
   try {

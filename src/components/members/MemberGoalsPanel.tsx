@@ -19,7 +19,6 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import {
   STATUS_STYLES,
-  dayToDate,
   describeError,
   formatDay,
   formatNumber,
@@ -31,6 +30,9 @@ import {
   shiftDay,
   todayIso,
 } from "./goalFormat";
+
+// The chart library is only loaded for a member with weigh-ins to draw.
+const MemberWeightChart = React.lazy(() => import("./MemberWeightChart"));
 
 // A member's goal as the business keeps it (member_goals), how it is going, the
 // weigh-ins it took and sessions a week against the target. The database works
@@ -122,6 +124,7 @@ export default function MemberGoalsPanel({ memberId, onGoalChanged }: Props) {
           <SessionWeeks weeks={data.weeks} target={data.goal?.weeklySessionsTarget ?? null} />
           <Measurements
             rows={data.measurements}
+            targetKg={data.goal?.targetWeightKg ?? null}
             canManage={canManage}
             busy={busy}
             onSave={(input) => run(() => saveMeasurement(memberId, input), "toasts.measurementSaved")}
@@ -392,51 +395,17 @@ function SessionWeeks({ weeks, target }: { weeks: MemberProgress["weeks"]; targe
   );
 }
 
-function WeightChart({ rows }: { rows: MemberMeasurement[] }) {
-  const { t, i18n } = useTranslation();
-  const points = rows.filter((r) => r.weightKg !== null).slice().reverse();
-  if (points.length < 2) return null;
-  const values = points.map((p) => p.weightKg as number);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const w = 300;
-  const h = 80;
-  // Spaced by date, so a gap between weigh-ins looks like one.
-  const firstDay = dayToDate(points[0].day).getTime();
-  const daySpan = dayToDate(points[points.length - 1].day).getTime() - firstDay || 1;
-  const coords = points.map((p) => {
-    const x = ((dayToDate(p.day).getTime() - firstDay) / daySpan) * (w - 8) + 4;
-    const y = h - 6 - (((p.weightKg as number) - min) / span) * (h - 12);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const first = points[0];
-  const last = points[points.length - 1];
-  const label = t("memberGoals.measurements.chartLabel", {
-    from: formatNumber(first.weightKg, i18n.language),
-    fromDate: formatDay(first.day, i18n.language),
-    to: formatNumber(last.weightKg, i18n.language),
-    toDate: formatDay(last.day, i18n.language),
-  });
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-24 w-full" role="img" aria-label={label}>
-      <polyline points={coords.join(" ")} fill="none" className="stroke-sky-600 dark:stroke-sky-400" strokeWidth={2} strokeLinejoin="round" />
-      {coords.map((c, i) => {
-        const [x, y] = c.split(",");
-        return <circle key={points[i].id} cx={x} cy={y} r={2.5} className="fill-sky-600 dark:fill-sky-400" />;
-      })}
-    </svg>
-  );
-}
-
 function Measurements({
   rows,
+  targetKg,
   canManage,
   busy,
   onSave,
   onDelete,
 }: {
   rows: MemberMeasurement[];
+  /** The goal's target weight, drawn on the chart. */
+  targetKg: number | null;
   canManage: boolean;
   busy: boolean;
   onSave: (input: Parameters<typeof saveMeasurement>[1]) => Promise<boolean>;
@@ -536,7 +505,11 @@ function Measurements({
           </div>
         </form>
       )}
-      <WeightChart rows={rows} />
+      {rows.filter((r) => r.weightKg !== null).length > 1 && (
+        <React.Suspense fallback={<div className="h-48" />}>
+          <MemberWeightChart rows={rows} targetKg={targetKg} />
+        </React.Suspense>
+      )}
       {rows.length === 0 ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">{t("memberGoals.measurements.none")}</p>
       ) : (
