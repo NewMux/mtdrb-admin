@@ -96,3 +96,9 @@ verify_jwt = false
 # without the x-cron-secret header matching PLATFORM_ALERTS_CRON_SECRET (compared
 # in constant time; 503 while that secret isn't set).
 verify_jwt = false
+
+[functions.member-automations]
+# Sends the emails of a business's automations. Called by the database every 15 minutes
+# like platform-alerts above, with the same x-cron-secret (PLATFORM_ALERTS_CRON_SECRET,
+# compared in constant time; 503 while it isn't set) and no user session.
+verify_jwt = false

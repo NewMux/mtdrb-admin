@@ -15,6 +15,7 @@ import {
   FiMapPin,
   FiPackage,
   FiTarget,
+  FiSend,
 } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
@@ -30,6 +31,8 @@ interface SidebarProps {
   onClose?: () => void;
   /** Requests from MTDRB Go nobody has answered yet: a badge on Members. */
   requestsWaiting?: number;
+  /** Messages waiting for staff to send: a badge on Follow-ups. */
+  followUpsWaiting?: number;
 }
 
 interface NavItem {
@@ -42,6 +45,8 @@ interface NavItem {
   feature?: "analytics";
   /** Only the business's admin sees it (the page itself needs admin too). */
   adminOnly?: boolean;
+  /** Not for coaches (the page needs employee or higher). */
+  employeeOnly?: boolean;
 }
 
 interface NavSection {
@@ -76,6 +81,7 @@ const getTrainerNavigation = (t: TFunction): NavSection[] => [
   {
     title: t("sidebar.sectionWorkspace"),
     items: [
+      { name: t("sidebar.followUps"), href: "/dashboard/follow-ups", icon: FiSend, permission: ["members.manage"], employeeOnly: true },
       { name: t("sidebar.tasks"), href: "/dashboard/tasks", icon: FiCheckSquare },
       { name: t("sidebar.settings"), href: "/dashboard/settings", icon: FiSettings },
     ],
@@ -110,6 +116,7 @@ const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] =
   {
     title: t("sidebar.sectionWorkspace"),
     items: [
+      { name: t("sidebar.followUps"), href: "/dashboard/follow-ups", icon: FiSend, permission: ["members.manage"], employeeOnly: true },
       { name: t("sidebar.tasks"), href: "/dashboard/tasks", icon: FiCheckSquare },
       { name: t("sidebar.branches"), href: "/dashboard/branches", icon: FiMapPin },
       { name: t("sidebar.settings"), href: "/dashboard/settings", icon: FiSettings },
@@ -125,6 +132,7 @@ function getActiveSidebarItem(pathname: string): string {
   if (pathname.startsWith("/dashboard/pos")) return "/dashboard/pos";
   if (pathname.startsWith("/dashboard/analytics")) return "/dashboard/analytics";
   if (pathname.startsWith("/dashboard/attendance")) return "/dashboard/attendance";
+  if (pathname.startsWith("/dashboard/follow-ups")) return "/dashboard/follow-ups";
   if (pathname.startsWith("/dashboard/tasks")) return "/dashboard/tasks";
   if (pathname.startsWith("/dashboard/branches")) return "/dashboard/branches";
   if (pathname.startsWith("/dashboard/plans")) return "/dashboard/plans";
@@ -139,13 +147,14 @@ function getActiveSidebarItem(pathname: string): string {
     : pathname;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0 }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, followUpsWaiting = 0 }) => {
   const location = useLocation();
   const { signOut, user, isLoading, can, userMetadata } = useAuth();
   const { canUseAnalytics } = useSubscription();
   const { kind } = useBusinessKind();
   const { logoPath } = useGymConfig().config;
   const isAdmin = userMetadata?.role === "admin";
+  const isEmployee = isAdmin || userMetadata?.role === "employee";
   const { t, i18n } = useTranslation();
   const activeItem = getActiveSidebarItem(location.pathname);
   // Force re-render when language changes by using i18n.language as dependency
@@ -159,12 +168,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0 }
             (item) =>
               (!item.permission || can(item.permission)) &&
               (item.feature !== "analytics" || canUseAnalytics) &&
-              (!item.adminOnly || isAdmin),
+              (!item.adminOnly || isAdmin) &&
+              (!item.employeeOnly || isEmployee),
           ),
         }))
         .filter((section) => section.items.length > 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- currentLang forces a recompute when the language changes
-    [t, currentLang, can, canUseAnalytics, kind, isAdmin],
+    [t, currentLang, can, canUseAnalytics, kind, isAdmin, isEmployee],
   );
   const isRTL = currentLang === "ar";
 
@@ -224,7 +234,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0 }
             <ul className="space-y-px">
               {section.items.map((item) => {
                 const isActive = item.href === activeItem;
-                const badge = item.href === "/dashboard/members" ? requestsWaiting : 0;
+                const followUps = item.href === "/dashboard/follow-ups";
+                const badge = followUps ? followUpsWaiting : item.href === "/dashboard/members" ? requestsWaiting : 0;
                 return (
                   <li key={item.href}>
                     <NavLink
@@ -248,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0 }
                           <span aria-hidden="true" className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white">
                             {badge > 99 ? "99+" : badge}
                           </span>
-                          <span className="sr-only">{t("sidebar.requestsWaiting", { count: badge })}</span>
+                          <span className="sr-only">{followUps ? t("sidebar.followUpsWaiting", { count: badge }) : t("sidebar.requestsWaiting", { count: badge })}</span>
                         </>
                       )}
                     </NavLink>

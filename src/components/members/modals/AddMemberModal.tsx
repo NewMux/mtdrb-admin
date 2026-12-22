@@ -84,7 +84,7 @@ interface AddMemberFormData {
   corporate_membership: boolean;
   family_plan: boolean;
   preferred_contact_method: "app" | "email" | "sms";
-  workout_reminders: boolean;
+  reminders_ok: boolean;
   progress_tracking_consent: boolean;
   marketing_consent: boolean;
   auto_schedule_intro: boolean;
@@ -187,7 +187,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
     family_plan: false,
     // Communication
     preferred_contact_method: "app" as const,
-    workout_reminders: true,
+    reminders_ok: true,
     progress_tracking_consent: true,
     marketing_consent: false,
     auto_schedule_intro: true,
@@ -277,6 +277,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
         date_of_birth: formData.date_of_birth || null,
         national_id: formData.national_id || null,
         language: formData.language,
+        reminders_ok: formData.reminders_ok,
         membership_status: formData.membership_status,
         membership_price: formData.membership_price,
         start_date: formData.start_date || null,
@@ -374,7 +375,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
       family_plan: false,
       // Communication
       preferred_contact_method: "app",
-      workout_reminders: true,
+      reminders_ok: true,
       progress_tracking_consent: true,
       marketing_consent: false,
       auto_schedule_intro: true,
@@ -552,6 +553,19 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
               <option value="Arabic">{t("members.arabic")}</option>
             </AppleSelect>
           </div>
+
+          <label className="flex items-start gap-3 text-sm text-gray-900 dark:text-white">
+            <input
+              type="checkbox"
+              checked={formData.reminders_ok}
+              onChange={(e) => setFormData((prev) => ({ ...prev, reminders_ok: e.target.checked }))}
+              className="mt-0.5 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span>
+              {t("members.reminders.label")}
+              <span className="block text-gray-600 dark:text-gray-400">{t("members.reminders.hint")}</span>
+            </span>
+          </label>
 
           <AppleInput
             label={t("members.address")}

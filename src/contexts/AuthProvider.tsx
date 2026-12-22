@@ -252,7 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let loggedIn = typeof window !== "undefined" ? sessionStorage.getItem("mock_logged_in") : null;
         
         if (loggedIn === null && typeof window !== "undefined") {
-          const publicRoutes = ["/", "/login", "/signup", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/oauth/consent"];
+          const publicRoutes = ["/", "/login", "/signup", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/reminders", "/oauth/consent"];
           if (publicRoutes.includes(location.pathname)) {
             loggedIn = "false";
           } else {
@@ -288,6 +288,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "/terms",
           "/privacy",
           "/refund",
+          "/reminders",
           "/oauth/consent",
         ];
         if (publicRoutes.includes(location.pathname)) {
@@ -355,6 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/terms",
         "/privacy",
         "/refund",
+        "/reminders",
         "/oauth/consent",
       ];
       if (publicRoutes.includes(location.pathname)) {
@@ -397,6 +399,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/terms",
         "/privacy",
         "/refund",
+        "/reminders",
         "/oauth/consent",
       ];
       // CustomerGuard keeps the way back when it sends someone to sign in.
@@ -453,7 +456,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             pathnameRef.current === "/forgot-password" ||
             pathnameRef.current === "/terms" ||
             pathnameRef.current === "/privacy" ||
-            pathnameRef.current === "/refund"
+            pathnameRef.current === "/refund" ||
+            pathnameRef.current === "/reminders"
           ) {
             break;
           }

@@ -118,7 +118,8 @@ below runs on your Hetzner box (or wherever you manage DNS/Supabase Cloud).
    - POS tables have RLS enabled and POS RPCs reject anonymous/under-role
      callers
    - The alert job calls your own server, not the hosted project: the Vault secret
-     `platform_alerts_url` is `https://<your API domain>/functions/v1/platform-alerts`.
+     `platform_alerts_url` is `https://<your API domain>/functions/v1/platform-alerts` (the automations' emails go
+     through `member-automations` at the same address).
      Restoring production's data copies its secret, so check this **before** the job
      runs (`DEPLOYMENT.md`, "Alerts"). The console's links to a function's logs only
      show for a project on supabase.co

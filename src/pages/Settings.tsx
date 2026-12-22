@@ -14,6 +14,7 @@ import {
   FiUsers,
   FiLock,
   FiGlobe,
+  FiSend,
 } from "react-icons/fi";
 import { SmartButton } from "../components/ui/DesignSystem";
 import TabsNav from "../components/ui/TabsNav";
@@ -35,6 +36,7 @@ import BillingTab, { type SubscriptionInfo } from "../components/settings/Billin
 import BusinessSettingsTab from "../components/settings/BusinessSettingsTab";
 import DataPrivacyTab from "../components/settings/DataPrivacyTab";
 import TeamSettingsTab from "../components/settings/TeamSettingsTab";
+import AutomationsTab from "../components/settings/AutomationsTab";
 import MarketplaceTab from "../components/settings/MarketplaceTab";
 import { resumeSubscription } from "../api/billing";
 import { validatePassword } from "../utils/passwordPolicy";
@@ -80,7 +82,7 @@ const Settings: React.FC = () => {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    requestedTab && ["general", "business", "team", "marketplace", "profile", "security", "billing", "privacy"].includes(requestedTab)
+    requestedTab && ["general", "business", "team", "marketplace", "automations", "profile", "security", "billing", "privacy"].includes(requestedTab)
       ? requestedTab
       : "general",
   );
@@ -337,6 +339,7 @@ const Settings: React.FC = () => {
       ? [{ id: "team", name: t("team.title"), icon: FiUsers }]
       : []),
     ...(userMetadata?.role === "admin" ? [{ id: "marketplace", name: t("customers.marketplace.tab"), icon: FiGlobe }] : []),
+    ...(userMetadata?.role === "admin" ? [{ id: "automations", name: t("automations.title"), icon: FiSend }] : []),
     { id: "profile", name: t("settings.profile"), icon: FiUser },
     { id: "security", name: t("settings.security"), icon: FiShield },
     { id: "billing", name: t("settings.billing"), icon: FiCreditCard },
@@ -540,6 +543,8 @@ const Settings: React.FC = () => {
           )}
 
           {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
+
+          {activeTab === "automations" && userMetadata?.role === "admin" && <AutomationsTab />}
 
           {activeTab === "privacy" && <DataPrivacyTab paymentProvider={subscriptionInfo.paymentProvider} />}
 

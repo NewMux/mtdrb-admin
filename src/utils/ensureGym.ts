@@ -228,6 +228,7 @@ const NO_GYM_ALLOWED_PATHS = [
   "/terms",
   "/privacy",
   "/refund",
+  "/reminders",
 ];
 
 export function needsGymSetupRedirect(pathname: string): boolean {

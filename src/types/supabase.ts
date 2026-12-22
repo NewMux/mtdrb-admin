@@ -402,6 +402,9 @@ export interface Database {
           cancel_at?: string | null;
           freeze_from?: string | null;
           freeze_until?: string | null;
+          /** False: no automatic reminders. The database fills in who turned them off, and staff cannot undo 'member'. */
+          reminders_ok?: boolean;
+          reminders_off_by?: "member" | "staff" | null;
           trainer_id?: string;
           assigned_branch_id?: string;
           date_of_birth?: string;
@@ -423,6 +426,7 @@ export interface Database {
           trainer_id?: string;
           assigned_branch_id?: string;
           date_of_birth?: string;
+          reminders_ok?: boolean;
           metadata?: Json;
         };
         Update: {
@@ -441,6 +445,7 @@ export interface Database {
           trainer_id?: string;
           assigned_branch_id?: string;
           date_of_birth?: string;
+          reminders_ok?: boolean;
           metadata?: Json;
         };
       };

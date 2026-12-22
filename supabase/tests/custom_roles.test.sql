@@ -332,6 +332,16 @@ SELECT test.become('00000000-0000-0000-0000-0000000000a3');
 SELECT test.ok(public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel') ->> 'status' = 'suspended', 'front desk: can freeze a membership');
 SELECT test.ok(public.member_unfreeze('11111111-0000-0000-0000-000000000001') ->> 'status' = 'active', 'front desk: and end it');
 SELECT test.expect_err($q$SELECT public.booking_rules_save('{}')$q$, '42501', 'Only an admin', 'front desk: cannot change the booking rules');
+
+-- Automations are the admin's; the Follow-ups list (20270112090000) follows members.manage.
+SELECT test.expect_err($q$SELECT public.automation_settings()$q$, '42501', 'Only an admin', 'front desk: cannot open the automations');
+SELECT test.ok((public.followups_list() ->> 'total')::integer = 0 AND public.followups_waiting() = 0, 'front desk: can read the follow-ups');
+SELECT test.expect_err($q$SELECT public.followup_done('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'not found', 'front desk: passes the permission check for a follow-up');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.followups_list()$q$, '42501', 'manage members', 'accountant: cannot read the follow-ups');
+SELECT test.expect_err($q$SELECT public.followup_done('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot answer one');
+SELECT test.become('00000000-0000-0000-0000-0000000000a5');
+SELECT test.expect_err($q$SELECT public.followups_waiting()$q$, '42501', 'manage members', 'coach: cannot count the follow-ups');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------

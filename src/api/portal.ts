@@ -1004,3 +1004,45 @@ export function portalErrorKey(error: unknown): string | null {
   const known = KNOWN_REFUSALS.find(([pattern]) => pattern.test(message));
   return known ? `portal.errors.${known[1]}` : null;
 }
+
+// --- Messages from a gym or coach ------------------------------------------------
+
+export interface InboxMessage {
+  id: string;
+  business: string;
+  language: "en" | "ar";
+  title: string;
+  body: string;
+  at: string;
+  read: boolean;
+}
+
+export interface Inbox {
+  unread: number;
+  messages: InboxMessage[];
+  /** Whether each business may send reminders. */
+  reminders: Array<{ memberId: string; business: string; on: boolean }>;
+}
+
+export function parseInbox(v: unknown): Inbox {
+  const d = rec(v);
+  return {
+    unread: count(d.unread),
+    messages: list(d.messages).flatMap((m) => {
+      const id = str(m.id);
+      const at = str(m.at);
+      if (!id || !at) return [];
+      return [{ id, at, business: str(m.business) ?? "", language: m.language === "ar" ? "ar" : "en", title: str(m.title) ?? "", body: str(m.body) ?? "", read: m.read === true }];
+    }),
+    reminders: list(d.reminders).flatMap((r) => {
+      const memberId = str(r.member_id);
+      return memberId ? [{ memberId, business: str(r.business) ?? "", on: r.on === true }] : [];
+    }),
+  };
+}
+
+export const fetchInbox = async (): Promise<Inbox> => parseInbox(await call("portal_inbox", { p_limit: 20 }));
+export const markInboxRead = async (ids: string[]): Promise<void> => { await call("portal_inbox_read", { p_ids: ids }); };
+export const setReminders = async (memberId: string, on: boolean): Promise<void> => {
+  await call("portal_reminders_set", { p_member_id: memberId, p_on: on });
+};

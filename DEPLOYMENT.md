@@ -1202,6 +1202,72 @@ Apply both migrations before deploying the web app that goes with them.
 Tests: `supabase/tests/member_freeze.test.sql`, and `custom_roles.test.sql` for the
 permission.
 
+## Automations and follow-ups
+
+`20270112090000_automations_and_follow_ups.sql`, the `member-automations` Edge Function,
+Settings → **Automations** (`AutomationsTab.tsx`) and `/dashboard/follow-ups`
+(`src/pages/FollowUps.tsx`; both call `src/api/automations.ts`). A business has seven
+messages it can turn on; none is on by default:
+
+| Kind | About | Default | Key (one message per...) |
+|------|-------|---------|--------------------------|
+| `renewal` | Current memberships about to end, until the last day | 7 days before | expiry date |
+| `expired` | Memberships that ran out, for a week; not cancelled ones | 3 days after | expiry date |
+| `overdue_invoice` | Everything a member owes in one message, for two weeks | 3 days after | newest due date |
+| `birthday` | Current members with a date of birth on the staff record | on the day | year |
+| `inactive` | Nobody seen, for two weeks; not with a class booked or just back from a freeze | after 14 days | last visit |
+| `welcome` | New members, for a week; not imported ones (`metadata.imported`) | same day | once |
+| `class_reminder` | People booked before the day it goes out | 1 day before | class and date |
+
+- **Never twice.** `automation_deliveries` is unique on business, kind, member and key.
+  Changing a rule, turning it off and on or running the job again cannot make a second
+  copy, and rows are deleted only after 400 days.
+- **Only while it is true.** `automation_due()` works the list out from the records, and
+  `automation_build()` drops whatever is waiting and no longer in it. It runs hourly, before
+  each batch of emails and when somebody opens Follow-ups, so whoever just paid is left alone.
+- **How it goes.** Email when the sender works and the address is real; the MTDRB Go inbox
+  as well, or instead, if the rule says so; and the Follow-ups list for whoever is left, with
+  the message ready for WhatsApp. An email refused, or failing three times, goes to
+  Follow-ups too. One whose fate is unknown after 20 hours is given to nobody: it may have
+  arrived.
+- **When.** 09:00 to 20:00 in the business's time zone, and only with an active plan.
+- **Words.** `automation_kinds()` holds MTDRB's own in both languages; a rule keeps a text only
+  if the admin changed it. The member's language comes from their record. `{first_name}`,
+  `{gym}`, `{days}`, `{amount}`, `{date}`, `{class}` and `{time}` are filled in, and a field
+  that a kind does not have is refused when saving.
+- **Consent.** `members.reminders_ok`, on unless someone turns it off: these are messages about
+  a membership the person has, not adverts, and the settings page asks admins not to put
+  offers in them. The member turns it off from the link in an email (`/reminders`), at
+  `/me/memberships` or in the app; then `members_reminders_guard` stops staff turning it back
+  on. Staff can turn it off for someone who asks (Edit Member).
+- **Who.** Rules: admins (`automation_*`). Follow-ups: employee or higher with `members.manage`
+  (`followups_*`, `followup_*`); reminders about invoices also need `billing.view` or
+  `billing.manage`. The tables are closed. The activity feed says that a reminder was sent to
+  someone, never what about.
+
+**The job.** pg_cron runs `member_automations_run()` every 15 minutes. It makes the lists
+(hourly), then calls the function next to `platform-alerts`: the address and the shared secret
+are the alert job's (`platform_alerts_url`, `platform_alerts_cron_secret`), so there is
+nothing new to configure and a copy of the database never emails anyone's members. Each call
+says whether `RESEND_API_KEY` is set (`automation_status`); with no call for three hours, email
+counts as unavailable and messages go to the app and Follow-ups. The function sends at most 25
+messages a run, two a second, each with its row's id as Resend's `Idempotency-Key`.
+
+Going live: `supabase db push`, deploy `member-automations`, then the site. Email needs what
+"Alerts" already set up. Optional: `MEMBER_EMAILS_FROM` (default `reminders@mtdrb.net`, on the
+domain verified in Resend). Check Resend's daily limit: all businesses share it, and past it
+the rest wait, then go to Follow-ups after 20 hours.
+
+**For MTDRB Go.** `portal_inbox(p_limit)` returns `unread`, `messages` (`id`, `kind`,
+`member_id`, `business`, `language`, `title`, `body`, `at`, `read`) and `reminders` (`member_id`,
+`business`, `on`); `portal_inbox_read(p_ids)` marks them read, all of them without an argument;
+`portal_reminders_set(p_member_id, p_on)` is the switch. These are free (no tracking gate). There
+is no push notification: the app shows the inbox when it is opened. Staff in the app can use
+`followups_list`, `followups_waiting`, `followup_done` and `followup_undo` as the dashboard does.
+
+Tests: `supabase/tests/automations.test.sql`, `supabase/functions/member-automations/handler.test.ts`,
+`e2e/automations.spec.ts`. The demo's stand-in is `src/mocks/automationsMock.ts` (no email there).
+
 ## Tasks and the team's names
 
 Tasks are given to staff logins. `team_directory()`
@@ -1213,13 +1279,14 @@ goes with it, or the Tasks screen cannot name anyone.
 ## Requests waiting, and who sees revenue
 
 - Join requests and membership requests from MTDRB Go show as a number on Members in the
-  sidebar, on its Requests tab and on the bell. The bell lists only these; nothing else
-  writes notifications.
+  sidebar, on its Requests tab and on the bell. The bell lists only these; follow-ups have
+  their own number in the sidebar.
 - Trainers, and custom roles without `billing.view` or `billing.manage`, do not see revenue on the dashboard
   (`canSeeMoney`, `src/hooks/usePermissions.ts`). RLS already kept invoices from them, so the
   card used to read 0.
 - Billing → **Tax and currency** shows what new invoices use and links to Settings. It
-  replaced switches for automatic invoices, reminders and VAT that saved nothing.
+  replaced switches for automatic invoices, reminders and VAT that saved nothing (reminders are
+  now real: "Automations and follow-ups").
 - Members → Import reads quoted fields with commas, quotes and line breaks (`src/utils/csv.ts`)
   and names the lines it leaves out.
 
@@ -1571,7 +1638,7 @@ Going live, once:
    running. (`20270106090000_alert_job_address.sql` fills it in where alert checks had
    already been recorded. A copy made by restoring production's data brings the secret
    with it: change or delete it there.)
-5. `supabase db push`, then deploy `platform-alerts`, `apple-subscription-sync`,
+5. `supabase db push`, then deploy `platform-alerts`, `member-automations`, `apple-subscription-sync`,
    `delete-account`, `invite-staff`, `platform-invite-gym`, `platform-delete-business`,
    `attendance-ingest` and `mtdrb-mcp`; then the site.
 6. Within 15 minutes Needs you shows the alert check ran and no `setup:` items
@@ -2406,12 +2473,13 @@ client, `src/pages/portal/` the screens).
 - **Goal** (`/me/goal`): the goal, targets with how they were worked out, own numbers
   instead, the profile, the weekly workout goal, and the history of goals.
 - **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
-  invoices to read (never pay), requests to renew, freeze or cancel, the share switch,
+  messages from the gym or coach and the switch for its reminders, invoices to read (never
+  pay), requests to renew, freeze or cancel, the share switch,
   connecting with a code and disconnecting.
 - **Account** (`/me/account`): personal tracking, *Download my data*, sign out, delete the
   account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
   file with the account, profile, goals and their history, the whole log, badges, shares,
-  memberships with their bookings, waitlists, visits, invoices, shop purchases and requests, and communities. It
+  memberships with their bookings, messages, waitlists, visits, invoices, shop purchases and requests, and communities. It
   answers for `auth.uid()` only. It leaves out what a business wrote for itself about the
   person (its own notes on the member record) and other members' names. **A new table that holds something about
   a customer has to be added to it**, and to the privacy policy's section 9.
