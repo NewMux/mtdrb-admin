@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openPage, useAppearance, useDemoAccount, type Lang, type Theme } from "./helpers";
-import { CUSTOMER_PAGES, MAIN_PAGES, PUBLIC_PAGES } from "./pages";
+import { openPage, useAppearance, useDemoAccount, useDemoNewGym, type Lang, type Theme } from "./helpers";
+import { CUSTOMER_PAGES, MAIN_PAGES, PUBLIC_PAGES, SETUP_PAGES } from "./pages";
 
 // Every screen is checked against WCAG 2.2 level AA with axe, in light and dark
 // mode and in English and Arabic. Any finding fails the run, so a new screen or a
@@ -27,10 +27,18 @@ for (const { theme, lang } of COMBOS) {
       await useAppearance(page, theme, lang);
     });
 
-    for (const { path, name } of [...PUBLIC_PAGES, ...MAIN_PAGES]) {
+    for (const { path, name } of [...PUBLIC_PAGES, ...MAIN_PAGES, ...SETUP_PAGES]) {
       test(name, async ({ page }) => {
         await openPage(page, path);
         expect(await page.locator("html").getAttribute("lang")).toBeTruthy();
+        expect(await scan(page)).toEqual([]);
+      });
+    }
+    for (const path of ["/onboarding", "/dashboard"]) {
+      test(`a new gym: ${path}`, async ({ page }) => {
+        await useDemoNewGym(page);
+        await openPage(page, path);
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
         expect(await scan(page)).toEqual([]);
       });
     }

@@ -217,6 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose }) => {
                   <li key={item.href}>
                     <NavLink
                       to={item.href}
+                      data-tour={item.href}
                       aria-label={item.name}
                       aria-current={isActive ? "page" : undefined}
                       className={`flex items-center gap-2 h-7 px-2 rounded-md text-sm text-start transition-colors duration-75 ${

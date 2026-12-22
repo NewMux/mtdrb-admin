@@ -11,6 +11,8 @@ import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
 import { isOAuthConsentPath } from "../utils/oauthConsent";
 import { CUSTOMER_AREA_PATH, isCustomerAreaPath } from "../utils/customerArea";
+import { needsGymOnboarding } from "../api/onboarding";
+import { mayInterruptForOnboarding, ONBOARDING_PATH } from "../utils/gymOnboarding";
 import { hasSignupBusiness, needsGymSetupRedirect, setupKindFor } from "../utils/ensureGym";
 import {
   AuthContext,
@@ -472,14 +474,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             navigate("/subscribe");
             break;
           }
-          // The onboarding wizard sets up a gym (branch, staff, branding); a
-          // personal trainer's business was set up by create_trainer_workspace().
+          // The onboarding wizard sets up a gym, so only its admin is sent there, until
+          // the gym itself says it is done (needsGymOnboarding); a personal trainer's
+          // business was set up by create_trainer_workspace().
           if (
             metadata?.paid &&
             metadata.business_kind !== "trainer" &&
-            !sessionUser.user_metadata?.onboarding_completed
+            mayInterruptForOnboarding(window.location.pathname) &&
+            (await needsGymOnboarding({ tenantId: metadata.tenant_id, role: metadata.role, user: sessionUser }))
           ) {
-            navigate("/onboarding");
+            navigate(ONBOARDING_PATH);
             break;
           }
           if (pathnameRef.current === "/login") {

@@ -207,6 +207,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick }) => {
                 the list with the results. It used to be a box that did nothing. */}
             <form
               role="search"
+              data-tour="search"
               className="relative w-56 me-2 hidden md:block"
               onSubmit={(event) => {
                 event.preventDefault();

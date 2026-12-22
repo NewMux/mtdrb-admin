@@ -763,6 +763,41 @@ in the repo and the app cannot check them):
 - A user who signs up and never confirms leaves an unconfirmed Auth user and no
   gym — nothing to clean up on the app side.
 
+## Gym set-up wizard and dashboard tour
+
+**The wizard** (`/onboarding`, `src/pages/Onboarding.tsx`, one component per step in
+`src/components/onboarding/`) is for the admin of a gym with an active plan: gym details
+and tax, main location and opening hours, team, first membership plans, member import,
+check-in, marketplace listing, and connecting members to MTDRB Go.
+
+- **When it opens.** Signing in, opening the dashboard (`AuthSetup`) and `/subscribe`
+  all ask `needsGymOnboarding()` (`src/api/onboarding.ts`). It is false for other staff,
+  a personal trainer's business and a gym without a plan, and also when the check fails or
+  takes over four seconds: a slow read never keeps someone out of the dashboard. The front-desk
+  screen is never interrupted. The wizard never creates a business.
+- **Where it is remembered.** On the gym, so any admin can continue it and nobody is asked
+  twice: `gym_settings.metadata.setup` holds `onboarding_step` (where to pick up),
+  `onboarded_at` (finished or skipped) and `onboarding_skipped`. Gyms set up by the earlier
+  wizard count as done (`setup.configured_at` with no step, or the old
+  `onboarding_completed` flag, which is no longer written). No migration.
+- **What it saves.** Each step saves as it is left; every step but the first can be
+  skipped, and so can the whole wizard. Opening hours go into
+  `branches.metadata.business_hours`, the shape Branches edits; `tenants.metadata` is merged,
+  never replaced; staff are invited through `invite-staff` to an address the admin typed; a
+  plan is created only for a length that was given a price (30, 90 or 365 days); the logo goes
+  to the `gym-logos` bucket. A failed save is shown and the wizard stays on the step.
+- After it is done the wizard stays open to the admin from the dashboard checklist
+  ("Open the set-up guide") and `/onboarding?step=<id>`.
+
+**The tour.** A person who has not been asked yet is offered a short tour on the dashboard:
+one card at a time beside the sidebar links they have and the search box. Either answer is
+remembered for that person (`user_metadata.tour_seen_at` and this browser), and Profile can
+start it again. It is a preference only: nothing is decided from it.
+
+**Trying it without a backend.** `sessionStorage["mtdrb.demoSetup"] = "new"` makes the demo
+gym one that has only just subscribed (`src/mocks/demoSetup.ts`; `useDemoNewGym()` in
+`e2e/helpers.ts`).
+
 ## Gym configuration (region, currency, tax)
 
 Each gym configures itself in the setup wizard (first step) and afterwards in
@@ -819,11 +854,12 @@ point, not tax advice, and the owner can change every value).
   `supabase/tests/pos_currency_decimals.test.sql`. This is a working figure for the gym, not a filed
   return - check it with the gym's accountant.
 
-**Setup checklist.** A gym that has not finished the basics sees a "Get your gym
-set up" card on its dashboard (configure region and tax, create a plan, add a
-member, schedule a class, create an invoice). Each tick is computed from real
-data, not stored; the card hides itself when all five are done or when
-dismissed (remembered per gym in that browser only).
+**Setup checklist.** The admin of a gym that has not finished the basics sees a "Get
+your gym set up" card on the dashboard: region and tax, logo, a plan, the team, a member,
+a class, check-in (a credential made or a visit recorded), a published marketplace listing
+and an invoice. A personal trainer's list is a package, a client, a session and the
+listing. Each tick is computed from real data, not stored; the card hides itself when
+everything is done or when dismissed (remembered per business in that browser only).
 
 ## Membership plans and expense categories
 
@@ -1055,7 +1091,7 @@ the sandbox, run the smoke test, then repeat steps 3-6 for live.
    | Sign up with a fresh email | "Check your email" panel, resend works after 60 s |
    | Open the email link | `/welcome` creates the gym, lands on `/subscribe` |
    | Subscribe to Starter | Paddle overlay shows USD 49 (plus tax per your setting); after paying, `platform_subscriptions` has `active`, `starter`, `amount 49`, `currency USD`, and the dashboard opens |
-   | Wizard step 1 | Country suggests currency, timezone and tax; finishing saves them |
+   | Wizard step 1 | Country suggests currency, timezone and tax; continuing saves them. Close the tab and sign in again: it opens at the next step |
    | Branches → add an extra location | Paddle subscription shows two items (plan x1, extra x1); `extra_locations = 1`; a second branch can now be created |
    | Settings → Billing → Cancel | Paddle shows it set to cancel at period end; access continues; "Keep subscription" clears it |
    | Pay with a failing card (`4000 0000 0000 0341`) at renewal / dashboard "retry" | Status `past_due`, banner with a 7-day grace, access continues |
@@ -2251,6 +2287,7 @@ npm run build:deploy
 | `e2e/a11y.spec.ts` | Every public and signed-in screen scanned with axe against WCAG 2.2 level A/AA, in light and dark mode and in English and Arabic (colour contrast, labels, names, keyboard focus in dialogs, skip link). Any finding fails the run. |
 | `e2e/responsive.spec.ts` | Runs on a phone (393 px) and a tablet (768 px): no sideways scrolling, minimum tap-target size, the menu button opens the navigation. English and Arabic. |
 | `e2e/members.spec.ts`, `pos.spec.ts`, `billing.spec.ts`, `settings.spec.ts`, `app.spec.ts` | The main flows: member search, paging and adding a member on a plan; selling in the shop with a discount and VAT; invoices and expenses; the team, custom roles and expense categories; language, right-to-left layout, dark mode and navigation. |
+| `e2e/onboarding.spec.ts` | The gym set-up wizard from start to finish, picking it up again, skipping it, who it turns away; the checklists of a new gym and a new trainer; the dashboard tour on a computer and a phone. |
 | `e2e/portal.spec.ts` | The customer area at `/me`: set-up from the first question to a saved plan, home, the read-only view without personal tracking, class booking and requests, and that staff keep the dashboard. |
 
 Useful variations:

@@ -6,13 +6,16 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { PaymentFailedBanner } from "./PaymentFailedBanner";
 import PageThemeDetector from "./PageThemeDetector";
+import ProductTour, { type TourOutletContext } from "./ProductTour";
 import { useRTL } from "../hooks/useRTL";
 
 const Layout: React.FC = () => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const [touring, setTouring] = React.useState(false);
   const location = useLocation();
+  const outletContext = React.useMemo<TourOutletContext>(() => ({ startTour: () => setTouring(true) }), []);
 
   // Close the mobile drawer on every navigation (covers back/forward and
   // any navigation that isn't a direct Sidebar link click, which already
@@ -87,11 +90,12 @@ const Layout: React.FC = () => {
               key={location.pathname}
               className="px-4 py-5 sm:px-6 lg:px-8 max-w-7xl mx-auto animate-window-in"
             >
-              <Outlet />
+              <Outlet context={outletContext} />
             </div>
           </main>
         </div>
       </div>
+      {touring && <ProductTour onClose={() => setTouring(false)} onSidebar={setSidebarOpen} />}
     </div>
   );
 };

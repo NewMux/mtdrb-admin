@@ -47,6 +47,17 @@ export async function useDemoKind(page: Page, kind: "gym" | "trainer") {
   }, kind);
 }
 
+/** Makes the demo gym one that has only just subscribed: nothing set up, the wizard not finished (src/mocks/demoSetup.ts). */
+export async function useDemoNewGym(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      sessionStorage.setItem("mtdrb.demoSetup", "new");
+    } catch {
+      // storage unavailable: the demo gym stays set up
+    }
+  });
+}
+
 /** Signs the demo in as an MTDRB Go account instead of the gym's admin (src/mocks/portalMock.ts). */
 export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer") {
   await page.addInitScript((who) => {

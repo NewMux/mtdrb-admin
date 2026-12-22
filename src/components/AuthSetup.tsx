@@ -6,6 +6,8 @@ import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
 import { setupKindFor } from "../utils/ensureGym";
 import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
+import { needsGymOnboarding } from "../api/onboarding";
+import { mayInterruptForOnboarding, ONBOARDING_PATH } from "../utils/gymOnboarding";
 
 /** Where an account without a business goes from the dashboard: a customer to their own area, anyone else to /welcome. */
 const homeWithoutBusiness = (user: Parameters<typeof setupKindFor>[0]): string =>
@@ -34,21 +36,34 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       setIsLoading(false);
     };
 
+    // A paid gym whose set-up was never finished goes to the wizard first, however its
+    // admin got here: a bookmark, a restored session, or straight from subscribing.
+    const goToOnboarding = async (
+      user: Parameters<typeof needsGymOnboarding>[0]["user"],
+      membership: { tenant_id: string; role: string },
+    ): Promise<boolean> => {
+      if (!mayInterruptForOnboarding(window.location.pathname)) return false;
+      const unfinished = await needsGymOnboarding({ tenantId: membership.tenant_id, role: membership.role, user });
+      if (unfinished && !cancelled) navigateRef.current(ONBOARDING_PATH, { replace: true });
+      return unfinished;
+    };
+
     // Skip backend setup on localhost (frontend-only dev mode), except the routing
     // below: a demo account without a business goes to /me or /welcome, as a real one does.
     if (IS_MOCK_MODE) {
       void (async () => {
         const { data: { user } } = await supabase.auth.getUser();
-        if (user && setupKindFor(user) !== "gym") {
+        if (user) {
           const { data: membership } = await supabase
             .from("memberships")
-            .select("id")
+            .select("tenant_id, role")
             .eq("user_id", user.id)
             .maybeSingle();
-          if (!membership) {
+          if (!membership && setupKindFor(user) !== "gym") {
             if (!cancelled) navigateRef.current(homeWithoutBusiness(user), { replace: true });
             return;
           }
+          if (membership && (await goToOnboarding(user, membership))) return;
         }
         finishSetup();
       })();
@@ -197,8 +212,9 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
         }
 
         if (existingMembership) {
-          finishSetup();
           clearTimeout(timeoutId);
+          if (await goToOnboarding(user, existingMembership)) return;
+          finishSetup();
           return;
         }
 

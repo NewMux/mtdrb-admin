@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import { FiSave } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { AppleInput } from "../components/AppleStyleModal";
 import { supabase } from "../supabaseClient";
+import type { TourOutletContext } from "../components/ProductTour";
 
 function splitName(fullName: string): { first: string; last: string } {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -18,6 +19,7 @@ function splitName(fullName: string): { first: string; last: string } {
 export default function Profile() {
   const { user, userMetadata } = useAuth();
   const { t } = useTranslation();
+  const outlet = useOutletContext<TourOutletContext | null>();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -117,6 +119,19 @@ export default function Profile() {
           </button>
         </div>
       </form>
+
+      {outlet && (
+        <section
+          aria-labelledby="profile-tour"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
+        >
+          <div className="text-start">
+            <h2 id="profile-tour" className="text-base font-semibold text-gray-900 dark:text-white">{t("tour.profileTitle")}</h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("tour.profileBody")}</p>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={outlet.startTour}>{t("tour.start")}</button>
+        </section>
+      )}
     </div>
   );
 }

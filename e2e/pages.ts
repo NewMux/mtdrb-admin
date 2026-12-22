@@ -31,6 +31,11 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/superadmin/customers/demo-c-1", name: "Owner console: subscribed customer" },
 ];
 
+// The gym set-up wizard, as a gym that has been through it sees each step.
+export const SETUP_PAGES: Array<{ path: string; name: string }> = [
+  "gym", "location", "team", "plans", "members", "checkIn", "listing", "app",
+].map((step) => ({ path: `/onboarding?step=${step}`, name: `Gym set-up: ${step}` }));
+
 export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/", name: "Landing" },
   { path: "/login", name: "Sign in" },

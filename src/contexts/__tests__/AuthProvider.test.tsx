@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   callback: null as null | AuthCallback,
   current: null as User | null,
   userChecks: 0,
+  role: "admin",
+  settings: null as Record<string, unknown> | null,
   plan: { status: "active", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null } as Record<string, unknown>,
 }));
 
@@ -42,8 +44,10 @@ vi.mock("../../supabaseClient", () => {
       from: (table: string) =>
         chain(
           table === "memberships"
-            ? { tenant_id: "t1", role: "admin" }
-            : h.plan,
+            ? { tenant_id: "t1", role: h.role }
+            : table === "gym_settings"
+              ? { metadata: h.settings }
+              : h.plan,
         ),
       rpc: async () => ({ data: null, error: null }),
       auth: {
@@ -80,6 +84,8 @@ beforeEach(() => {
   h.callback = null;
   h.current = makeUser();
   h.userChecks = 0;
+  h.role = "admin";
+  h.settings = null;
   h.plan = { status: "active", plan_tier: "starter", trial_end: null, current_period_end: null, grace_until: null };
 });
 
@@ -113,6 +119,19 @@ describe("AuthProvider session events", () => {
       await h.callback!("SIGNED_IN", { user: makeUser() });
     });
     expect(seen.path).toBe("/dashboard");
+  });
+
+  it.each([
+    ["other staff of an unfinished gym", "employee", null],
+    ["the admin of a gym another admin set up", "admin", { setup: { onboarded_at: "2026-12-01T00:00:00Z" } }],
+  ])("leaves %s where they are", async (_label, role, settings) => {
+    h.role = role as string;
+    h.settings = settings;
+    await mount("/dashboard/members");
+    await act(async () => {
+      await h.callback!("SIGNED_IN", { user: makeUser() });
+    });
+    expect(seen.path).toBe("/dashboard/members");
   });
 
   it("keeps the same user object when an identical session is re-emitted", async () => {

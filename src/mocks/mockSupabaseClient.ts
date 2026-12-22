@@ -10,6 +10,7 @@ import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
+import { mockAttendanceRpc } from "./attendanceMock";
 import { mockCustomersRpc } from "./customersMock";
 import { mockMemberGoalsRpc } from "./memberGoalsMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
@@ -21,6 +22,7 @@ import {
   withDemoAccountMemberships,
   withDemoKind,
 } from "./demoKind";
+import { DEMO_TOUR_SEEN_AT, withDemoSetup, withDemoSetupUser } from "./demoSetup";
 
 type Filter =
   | { kind: "eq"; field: string; value: unknown }
@@ -50,6 +52,7 @@ const MOCK_USER: User = {
     role: "admin",
     subscription_tier: "enterprise",
     onboarding_completed: true,
+    tour_seen_at: DEMO_TOUR_SEEN_AT,
     name: "Local Dev User",
   },
   identities: [],
@@ -66,7 +69,7 @@ const getMockUser = (): User | null => {
       return null;
     }
     if (loggedIn === "true") {
-      return withDemoAccountIntent(currentMockUser);
+      return withDemoSetupUser(withDemoAccountIntent(currentMockUser));
     }
     
     // If it's not set (first load), check the current path
@@ -78,7 +81,7 @@ const getMockUser = (): User | null => {
     
     // For protected routes, default to logged in (bypass auth)
     sessionStorage.setItem("mock_logged_in", "true");
-    return withDemoAccountIntent(currentMockUser);
+    return withDemoSetupUser(withDemoAccountIntent(currentMockUser));
   }
   return currentMockUser;
 };
@@ -129,7 +132,7 @@ function persistMockTableStore(): void {
 function getMutableTableRows(table: string): MockRow[] {
   const store = getMockTableStore();
   if (!(table in store)) {
-    store[table] = clone(DEMO_TABLES[table] ?? []) as MockRow[];
+    store[table] = clone(withDemoSetup(table, DEMO_TABLES[table] ?? [])) as MockRow[];
   }
   return store[table];
 }
@@ -602,7 +605,7 @@ export function createMockSupabaseClient() {
   return {
     from: (table: string) => new MockQueryBuilder(table),
     rpc: (name: string, args?: Record<string, unknown>) =>
-      Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockMemberGoalsRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
+      Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockCustomersRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockAttendanceRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockMemberGoalsRpc(name, args, { rows: getMutableTableRows, persist: persistMockTableStore }) ?? mockRpc(name)),
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
       subscribe: () => noopSub,

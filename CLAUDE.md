@@ -72,6 +72,20 @@ for subscriptions it billed before, and every one of those paths is limited to
   (client-safe) and `PADDLE_*` (server secret) vars this integration
   needs.
 
+## Gym set-up wizard, checklist and tour
+
+`DEPLOYMENT.md`, "Gym set-up wizard and dashboard tour". When touching them:
+
+- Whether a gym is set up is the gym's record, `gym_settings.metadata.setup`
+  (`src/utils/gymOnboarding.ts`), never a flag on a login. Every route into the dashboard
+  asks `needsGymOnboarding()`, which must keep failing open.
+- The wizard is for the admin of a paid gym. It never creates a business, never writes an
+  invented email or price, merges `tenants.metadata` and `gym_settings.metadata`, and keeps
+  opening hours in `branches.metadata.business_hours` in `EditBranchModal`'s shape.
+- A checklist tick is always worked out from real data. A new step gets a row in
+  `SETUP_PAGES` (`e2e/pages.ts`).
+- `user_metadata.tour_seen_at` is a preference; never decide access from it.
+
 ## Platform owner console
 
 The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`

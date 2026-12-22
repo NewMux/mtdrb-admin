@@ -63,6 +63,15 @@ export const TRAINER_WORDING: Record<string, Words> = {
   "setupChecklist.items.class.title": { en: "Schedule a session", ar: "جدول جلسة" },
   "setupChecklist.items.class.hint": { en: "Put your sessions in so clients can book.", ar: "أضف جلساتك حتى يتمكن العملاء من الحجز." },
 
+  "tour.steps.members.title": { en: "Clients", ar: "العملاء" },
+  "tour.steps.members.body": {
+    en: "Everyone you train: their package, goals, payments and app access.",
+    ar: "كل من تدربهم: باقاتهم وأهدافهم ومدفوعاتهم ووصولهم إلى التطبيق.",
+  },
+  "tour.steps.classes.title": { en: "Sessions", ar: "الجلسات" },
+  "tour.steps.classes.body": { en: "Your calendar. Schedule a session, and see who booked and who came.", ar: "تقويمك. أضف جلسة وشاهد من حجز ومن حضر." },
+  "tour.steps.search.body": { en: "Find a client by name, email or phone from any screen.", ar: "ابحث عن عميل بالاسم أو البريد أو الهاتف من أي شاشة." },
+
   "members.smartMemberManagement": { en: "Clients", ar: "العملاء" },
   "members.intelligentTracking": { en: "Your clients, packages and sessions.", ar: "عملاؤك وباقاتهم وجلساتهم." },
   "members.title": { en: "Clients", ar: "العملاء" },

@@ -8,7 +8,7 @@
 //   general { country, timezone, language, gym_name, logo_url, ... }
 //   tax     { name, number, prices_include_tax }
 //   business{ legal_name, address, phone, email, website }
-//   setup   { configured_at }
+//   setup   { configured_at } (and the set-up wizard's progress: utils/gymOnboarding.ts)
 // Writes MERGE into the existing metadata so other namespaces (security,
 // dashboardTargets) and other keys are never dropped.
 

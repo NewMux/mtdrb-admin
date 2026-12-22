@@ -8,6 +8,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { isDemoNewGym } from "./demoSetup";
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 
 type MockResult = { data: unknown; error: { message: string; code?: string } | null };
@@ -55,6 +56,8 @@ function getState(): MockState {
         { user_id: "mock-staff-2", email: "omar@example.com", name: null, role: "trainer", custom_role_id: null, joined_at: new Date(Date.now() - 10 * day).toISOString(), last_sign_in_at: null },
       ],
     };
+    // A gym that has only just subscribed has no one but its owner.
+    if (isDemoNewGym()) state.people = state.people.slice(0, 1);
   }
   return state;
 }

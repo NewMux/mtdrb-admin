@@ -980,6 +980,7 @@ export const DEMO_GYM_SETTINGS = {
       require_special_chars: true,
       lockout_threshold: 5,
     },
+    setup: { configured_at: d(-365), onboarded_at: d(-365) },
   },
   created_at: d(-365),
   updated_at: d(0),

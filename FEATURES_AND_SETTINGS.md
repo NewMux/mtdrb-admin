@@ -101,22 +101,30 @@ Gym selects an MTDRB SaaS plan before using the app.
 Each plan includes **one location**. Extra branches are a paid add-on billed with the subscription (Starter +BHD 10/month, Pro +BHD 15/month per extra location); the database refuses a branch beyond the paid number. See `DEPLOYMENT.md` → "Extra locations".
 
 Sets `paid`, `subscription_tier`, and `subscription_start` in user metadata.  
-If onboarding is incomplete → `/onboarding`; otherwise → `/dashboard`.
+If the gym has not been through the set-up wizard → `/onboarding` (its admin only); otherwise → `/dashboard`.
 
 > **Note:** Payment is metadata-based today — no live Stripe checkout in the subscribe flow.
 
 ### Onboarding (`/onboarding`)
 
-Four-step wizard:
+For the admin of a gym with an active plan. Each step saves as it is left, and every step but the first can be skipped:
 
 | Step | Content |
 |------|---------|
-| 1. Gym Info | Gym name, contact details, timezone |
-| 2. Branch Setup | First branch location |
-| 3. Staff Setup | Initial trainer/staff records |
-| 4. Branding | Logo and visual identity |
+| 1. Gym | Name, language, logo, country, currency, timezone, sales tax, business details |
+| 2. Location | Main branch: name, contact details, opening hours |
+| 3. Team | Invite trainers and employees by email |
+| 4. Plans | Monthly, quarterly and annual plans, created only when given a price |
+| 5. Members | Import a CSV file |
+| 6. Check-in | QR codes, cards, the front-desk screen |
+| 7. Listing | Headline, city, description and publishing in the MTDRB Go marketplace |
+| 8. App | Codes that connect members to MTDRB Go |
 
-Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true` and navigates to dashboard with a welcome message.
+Progress and completion are kept on the gym (`gym_settings.metadata.setup`), so any admin can continue it. See `DEPLOYMENT.md` → "Gym set-up wizard and dashboard tour".
+
+### Dashboard tour
+
+Offered once per person on the dashboard; can be started again from Profile.
 
 ### Auth infrastructure
 
@@ -132,7 +140,7 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 |-----------|-------------|
 | Not authenticated on protected route | `/login` |
 | Authenticated but unpaid (past trial) | `/subscribe` |
-| Paid but onboarding incomplete | `/onboarding` |
+| Admin of a paid gym that has not finished or skipped the set-up wizard | `/onboarding` |
 | MTDRB Go customer (no staff membership) | `/me` |
 | Staff or platform owner on `/me` | `/dashboard` or `/superadmin` |
 | Sign out | `/` (landing) |
