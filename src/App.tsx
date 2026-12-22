@@ -58,12 +58,22 @@ const SuperAdminTenantDetail = lazy(() => import("./pages/superadmin/TenantDetai
 const SuperAdminCustomers = lazy(() => import("./pages/superadmin/Customers"));
 const SuperAdminCustomerDetail = lazy(() => import("./pages/superadmin/CustomerDetail"));
 
+// The customer area (/me): MTDRB Go on the web, for accounts without a business
+const PortalLayout = lazy(() => import("./pages/portal/PortalLayout"));
+const PortalSetup = lazy(() => import("./pages/portal/Setup"));
+const PortalHome = lazy(() => import("./pages/portal/Home"));
+const PortalLog = lazy(() => import("./pages/portal/Log"));
+const PortalMemberships = lazy(() => import("./pages/portal/Memberships"));
+const PortalGoal = lazy(() => import("./pages/portal/Goal"));
+const PortalAccount = lazy(() => import("./pages/portal/Account"));
+
 // Components
 import Layout from "./components/Layout";
 import AuthSetup from "./components/AuthSetup";
 import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
+import CustomerGuard from "./components/auth/CustomerGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
 import { GymOnly } from "./components/auth/GymOnly";
 
@@ -165,6 +175,24 @@ const App = () => {
                       <Route path="/refund" element={<Legal initialTab="refund" />} />
                       <Route path="/support" element={<Support />} />
                       <Route path="/oauth/consent" element={<OAuthConsent />} />
+
+                      {/* Customers (no staff membership). Outside AuthSetup on purpose: that is what sets up a business. */}
+                      <Route
+                        path="/me"
+                        element={
+                          <CustomerGuard>
+                            <PortalLayout />
+                          </CustomerGuard>
+                        }
+                      >
+                        <Route index element={<PortalHome />} />
+                        <Route path="setup" element={<PortalSetup />} />
+                        <Route path="log" element={<PortalLog />} />
+                        <Route path="memberships" element={<PortalMemberships />} />
+                        <Route path="goal" element={<PortalGoal />} />
+                        <Route path="account" element={<PortalAccount />} />
+                        <Route path="*" element={<Navigate to="/me" replace />} />
+                      </Route>
 
                       {/* Protected routes with AuthSetup wrapper */}
                       <Route

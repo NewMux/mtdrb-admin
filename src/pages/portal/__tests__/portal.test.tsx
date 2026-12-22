@@ -1,0 +1,256 @@
+import React from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import toast from "react-hot-toast";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import i18n, { i18nReady } from "../../../i18n";
+import { DEMO_ACCOUNT_KEY } from "../../../mocks/oauthMock";
+import { mockPortalRpc, resetDemoPortal } from "../../../mocks/portalMock";
+
+// The screens run on the demo's stand-in for the portal functions, which follows the
+// database's rules (portalMock.test.ts), so these cover the whole path of an answer.
+const auth = vi.hoisted(() => ({ user: { id: "u1", email: "rana@example.com" } as { id: string; email: string } | null, isLoading: false, signOut: vi.fn() }));
+const answers = vi.hoisted(() => ({ access: null as unknown, platform: null as unknown, fail: false }));
+const calls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+
+vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+// recharts needs a real layout; the browser tests cover the drawing.
+vi.mock("../../../components/portal/WeightChart", () => ({ default: () => <p>weight chart</p> }));
+vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../../contexts/ThemeContext", () => ({ useTheme: () => ({ isDark: false, toggleTheme: vi.fn() }) }));
+vi.mock("../../../supabaseClient", () => ({
+  supabase: {
+    rpc: async (name: string, args?: Record<string, unknown>) => {
+      calls.push({ name, args });
+      if (answers.fail) return { data: null, error: { message: "offline" } };
+      if (name === "my_staff_access") return { data: answers.access, error: null };
+      if (name === "platform_admin_status") return { data: answers.platform, error: null };
+      return mockPortalRpc(name, args);
+    },
+  },
+}));
+
+import CustomerGuard from "../../../components/auth/CustomerGuard";
+import PortalLayout from "../PortalLayout";
+import Home from "../Home";
+import Setup from "../Setup";
+import Goal from "../Goal";
+import Log from "../Log";
+import Memberships from "../Memberships";
+
+const open = (path: string, account: "customer" | "free" | "new_customer") => {
+  sessionStorage.setItem(DEMO_ACCOUNT_KEY, account);
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/login" element={<p>sign-in page</p>} />
+        <Route path="/dashboard" element={<p>staff dashboard</p>} />
+        <Route path="/superadmin" element={<p>owner console</p>} />
+        <Route path="/me" element={<CustomerGuard><PortalLayout /></CustomerGuard>}>
+          <Route index element={<Home />} />
+          <Route path="setup" element={<Setup />} />
+          <Route path="goal" element={<Goal />} />
+          <Route path="log" element={<Log />} />
+          <Route path="memberships" element={<Memberships />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+};
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pick = (label: string | RegExp) => fireEvent.click(screen.getByRole("radio", { name: label }));
+const step = (name: string) => screen.findByRole("heading", { level: 1, name });
+
+beforeEach(async () => {
+  resetDemoPortal();
+  calls.length = 0;
+  auth.user = { id: "u1", email: "rana@example.com" };
+  Object.assign(answers, { access: null, platform: null, fail: false });
+  await i18nReady;
+  await i18n.changeLanguage("en");
+});
+
+describe("who sees /me", () => {
+  it("asks a signed-out visitor to sign in", async () => {
+    auth.user = null;
+    open("/me", "customer");
+    expect(await screen.findByText("sign-in page")).toBeInTheDocument();
+  });
+
+  it("sends staff to the dashboard without loading any customer data", async () => {
+    answers.access = { role: "admin", tenant_id: "t1" };
+    open("/me", "customer");
+    expect(await screen.findByText("staff dashboard")).toBeInTheDocument();
+    expect(calls.filter((c) => c.name.startsWith("portal_"))).toEqual([]);
+  });
+
+  it("offers another try when it can't tell who this is", async () => {
+    answers.fail = true;
+    open("/me", "customer");
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    answers.fail = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
+  });
+});
+
+describe("first-run set-up", () => {
+  const toGoal = async (birthDate = "1996-04-10", weight = "80") => {
+    open("/me", "new_customer");
+    await step("Let's set up your plan");
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    await step("About you");
+    pick("Female");
+    type("Date of birth", birthDate);
+    type("Height (cm)", "168");
+    type("Current weight (kg)", weight);
+    next();
+    await step("Activity level");
+    pick(/Moderately active/);
+    next();
+    await step("What's your goal?");
+  };
+
+  it("goes from nothing to a saved plan, and saves only at the end", async () => {
+    await toGoal();
+    pick(/Lose weight/);
+    next();
+    await step("Your target and pace");
+    type("Target weight (kg)", "70");
+    next();
+    await step("How you train");
+    next();
+    await step("Your plan");
+    expect(await screen.findByText("Daily calories")).toBeInTheDocument();
+    expect(screen.getByText(/not medical advice/)).toBeInTheDocument();
+    expect(calls.some((c) => c.name === "portal_fitness_profile_save")).toBe(false);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save my plan" }));
+    expect(await screen.findByRole("heading", { name: "Goal progress" })).toBeInTheDocument();
+    expect(calls.find((c) => c.name === "portal_goal_set")?.args).toMatchObject({ p_goal_type: "lose_weight", p_target_weight_kg: 70, p_mode: "auto" });
+    expect(screen.queryByText("Finish your plan")).toBeNull();
+  });
+
+  it("explains a target below the healthy range instead of sending it", async () => {
+    await toGoal();
+    pick(/Lose weight/);
+    next();
+    await step("Your target and pace");
+    type("Target weight (kg)", "45");
+    expect(screen.getByText(/below the healthy range for your height. Pick a higher target/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    type("Target weight (kg)", "");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("offers no weight loss to someone underweight", async () => {
+    await toGoal("1996-04-10", "48");
+    pick(/Lose weight/);
+    expect(screen.getByText(/we don't set a weight-loss goal/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    pick(/Get stronger/);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("keeps someone under 18 at maintenance, and says why", async () => {
+    await toGoal(`${new Date().getFullYear() - 16}-01-01`);
+    pick(/Lose weight/);
+    next();
+    await step("Your target and pace");
+    expect(screen.getByText(/While you're under 18/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Target weight/)).toBeNull();
+  });
+
+  it("can be skipped, and home then offers to finish it", async () => {
+    open("/me", "new_customer");
+    await step("Let's set up your plan");
+    fireEvent.click(screen.getByRole("button", { name: "Skip the rest for now" }));
+    expect(await screen.findByRole("heading", { name: "Finish your plan" })).toBeInTheDocument();
+    expect(calls.some((c) => c.name === "portal_goal_set")).toBe(false);
+  });
+
+  it("saves a goal without targets when the calculator is missing answers", async () => {
+    open("/me/setup", "new_customer");
+    await step("Let's set up your plan");
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    await step("About you");
+    next();
+    await step("Activity level");
+    next();
+    await step("What's your goal?");
+    pick(/General fitness/);
+    next();
+    await step("How you train");
+    next();
+    expect(await screen.findByText(/we still need: sex, date of birth, height, current weight, activity level/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save my plan" }));
+    await screen.findByRole("heading", { name: "Finish your plan" });
+    expect(calls.find((c) => c.name === "portal_goal_set")?.args).toMatchObject({ p_mode: "manual", p_calorie_target: null });
+  });
+});
+
+describe("home and log", () => {
+  it("shows the day, and moves the water with a tap", async () => {
+    open("/me", "customer");
+    expect(await screen.findByText(/1 L of /)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add 0.25 L" }));
+    expect(await screen.findByText(/1.25 L of /)).toBeInTheDocument();
+  });
+
+  it("is read-only without personal tracking, with no price and no link to buy", async () => {
+    open("/me", "free");
+    await screen.findByText(/1 L of /);
+    expect(screen.getByText(/a subscription in the MTDRB Go app on iPhone/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add 0.25 L/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Log weight|Update)$/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /subscri|buy|upgrade|app store/i })).toBeNull();
+    // The daily check-in is free.
+    expect(screen.getByRole("button", { name: /I trained today|Undo today's check-in/ })).toBeEnabled();
+  });
+
+  it("still lets a customer without tracking delete an entry", async () => {
+    open("/me/log", "free");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Chicken machboos" }));
+    await waitFor(() => expect(screen.queryByText("Chicken machboos")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Add food" })).toBeNull();
+  });
+
+  it("adds food to the day", async () => {
+    open("/me/log", "customer");
+    fireEvent.change(await screen.findByLabelText("What did you eat?"), { target: { value: "Lentil soup" } });
+    const form = within(screen.getByRole("form", { name: "Add food" }));
+    // Arabic-Indic digits are numbers too.
+    fireEvent.change(form.getByLabelText("Calories"), { target: { value: "٢٣٠" } });
+    fireEvent.click(form.getByRole("button", { name: "Add food" }));
+    expect(await screen.findByText("Lentil soup")).toBeInTheDocument();
+    expect(calls.find((c) => c.name.startsWith("portal_food"))?.args).toEqual(expect.objectContaining({ p_calories: 230 }));
+  });
+});
+
+describe("goal and memberships", () => {
+  it("keeps the old goal in the history when it changes", async () => {
+    open("/me/goal", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Change goal" }));
+    pick(/^Maintain/);
+    fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await screen.findByRole("button", { name: "Change goal" });
+    await waitFor(() => expect(screen.getAllByText(/Lose weight/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText(/Maintain/).length).toBeGreaterThan(1);
+  });
+
+  it("books a class and cancels it again", async () => {
+    open("/me/memberships", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Browse classes" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Book Reformer Pilates" }))[0]);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Cancel booking: Reformer Pilates" }).length).toBeGreaterThan(0));
+    expect(screen.getByRole("button", { name: "Book Strength circuit" })).toBeDisabled();
+  });
+
+  it("refuses a wrong code in plain words", async () => {
+    open("/me/memberships", "new_customer");
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "WRONG1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This code isn't valid. Check it with your gym or coach."));
+  });
+});

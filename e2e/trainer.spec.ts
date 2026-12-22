@@ -157,10 +157,12 @@ test.describe("accounts without a business", () => {
     }, account);
   }
 
-  test("a customer's MTDRB Go account is pointed at the app, and gets no gym", async ({ page }) => {
+  test("a customer's MTDRB Go account gets its own area, and no gym", async ({ page }) => {
     await as(page, "customer");
     await openPage(page, "/dashboard");
-    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page).toHaveURL(/\/me$/);
+    await openPage(page, "/welcome");
+    await expect(page.getByRole("link", { name: "Open my account" })).toHaveAttribute("href", "/me");
     await expect(page.getByRole("heading", { name: "This is an MTDRB Go account" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     expect(await scan(page)).toEqual([]);

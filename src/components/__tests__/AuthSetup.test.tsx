@@ -57,6 +57,7 @@ function renderAt() {
         />
         <Route path="/superadmin" element={<div>owner console</div>} />
         <Route path="/welcome" element={<div>business setup</div>} />
+        <Route path="/me" element={<div>customer area</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -126,15 +127,15 @@ describe("AuthSetup with accounts that didn't sign up here as a gym", () => {
     name === "platform_admin_status" ? { data: "not_admin", error: null } : { data: "new-tenant", error: null };
 
   it.each([
-    ["a customer's MTDRB Go account", { intent: "client", first_name: "Sara" }],
-    ["a personal trainer without a business yet", { intent: "trainer", first_name: "Sara" }],
-    ["an account that says neither", {}],
-  ])("sends %s to /welcome and makes no gym for it", async (_label, metadata) => {
+    ["a customer's MTDRB Go account", { intent: "client", first_name: "Sara" }, "customer area"],
+    ["a personal trainer without a business yet", { intent: "trainer", first_name: "Sara" }, "business setup"],
+    ["an account that says neither", {}, "business setup"],
+  ])("sends %s to its own page and makes no gym for it", async (_label, metadata, landing) => {
     userMetadata = metadata;
     maybeMembership.mockReturnValue(NO_MEMBERSHIP);
     rpc.mockImplementation(notAdmin);
     renderAt();
-    expect(await screen.findByText("business setup")).toBeInTheDocument();
+    expect(await screen.findByText(landing)).toBeInTheDocument();
     expect(rpcCalls("create_tenant_with_membership")).toHaveLength(0);
     expect(rpcCalls("create_trainer_workspace")).toHaveLength(0);
   });

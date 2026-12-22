@@ -9,6 +9,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useRTL } from "../hooks/useRTL";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
+import EmailLinkSignIn from "../components/auth/EmailLinkSignIn";
 import { useCaptcha } from "../hooks/useCaptcha";
 
 // Extract the intended post-login redirect path from router location state,
@@ -357,6 +358,8 @@ export default function Login() {
                 )}
               </motion.button>
             </form>
+
+            <EmailLinkSignIn email={email} captcha={captcha} isLocked={isLocked} registerFailure={registerFailure} />
 
             {/* Sign Up Link */}
             <div className="mt-8 text-center">

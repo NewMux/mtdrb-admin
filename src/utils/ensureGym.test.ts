@@ -86,12 +86,12 @@ describe("ensureGym", () => {
 
 describe("needsGymSetupRedirect", () => {
   it("leaves auth, welcome and legal pages alone", () => {
-    for (const p of ["/", "/login", "/signup", "/welcome", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund"]) {
+    for (const p of ["/", "/login", "/signup", "/welcome", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/me", "/me/goal"]) {
       expect(needsGymSetupRedirect(p)).toBe(false);
     }
   });
   it("sends app, checkout and onboarding pages to /welcome", () => {
-    for (const p of ["/dashboard", "/members", "/subscribe", "/subscribe/callback", "/onboarding"]) {
+    for (const p of ["/dashboard", "/members", "/subscribe", "/subscribe/callback", "/onboarding", "/metrics"]) {
       expect(needsGymSetupRedirect(p)).toBe(true);
     }
   });

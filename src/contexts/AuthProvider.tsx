@@ -10,7 +10,8 @@ import { withTimeout } from "../utils/withTimeout";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
 import { isOAuthConsentPath } from "../utils/oauthConsent";
-import { hasSignupBusiness, needsGymSetupRedirect } from "../utils/ensureGym";
+import { CUSTOMER_AREA_PATH, isCustomerAreaPath } from "../utils/customerArea";
+import { hasSignupBusiness, needsGymSetupRedirect, setupKindFor } from "../utils/ensureGym";
 import {
   AuthContext,
   type AuthErrorState,
@@ -291,7 +292,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (loggedIn !== "true") {
-          navigate("/login", { replace: true });
+          // CustomerGuard sends a signed-out visitor to sign in, and keeps the way back.
+          if (!isCustomerAreaPath(location.pathname)) navigate("/login", { replace: true });
           setIsLoading(false);
           return;
         }
@@ -363,6 +365,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      // The customer area belongs to accounts without a business; its own guard
+      // (CustomerGuard) sends staff to the dashboard, which asks for the plan.
+      if (isCustomerAreaPath(location.pathname)) {
+        return;
+      }
+
       // metadata.paid already reflects isSubscriptionEntitled() computed from
       // the RLS-protected platform_subscriptions row in handleUserMetadata.
       // Do not re-derive entitlement here from user_metadata.trial_end: it is
@@ -387,7 +395,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "/refund",
         "/oauth/consent",
       ];
-      if (!publicRoutes.includes(location.pathname)) {
+      // CustomerGuard keeps the way back when it sends someone to sign in.
+      if (!publicRoutes.includes(location.pathname) && !isCustomerAreaPath(location.pathname)) {
         navigate("/login", {
           replace: true,
           state: {
@@ -474,7 +483,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             break;
           }
           if (pathnameRef.current === "/login") {
-            navigate("/dashboard");
+            navigate(!metadata && setupKindFor(sessionUser) === "app_customer" ? CUSTOMER_AREA_PATH : "/dashboard");
           }
           break;
 

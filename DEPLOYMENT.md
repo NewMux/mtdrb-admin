@@ -711,8 +711,9 @@ in the repo and the app cannot check them):
 - Authentication → Providers → Email: **Confirm email ON**. Without it anyone
   can register with someone else's address.
 - Authentication → URL Configuration: **Site URL** = the production URL, and add
-  `<production URL>/welcome` (and the preview URL pattern if you test there) to
-  **Redirect URLs**. A confirmation link to an unlisted URL falls back to the
+  `<production URL>/welcome` and `<production URL>/me` (and the preview URL pattern
+  if you test there) to **Redirect URLs**. `/me` is where the "Email me a sign-in
+  link" button on the sign-in page returns to. A confirmation link to an unlisted URL falls back to the
   Site URL and the user lands on the wrong page.
 - Authentication → SMTP: configure **custom SMTP**. Supabase's built-in mailer is
   heavily rate-limited (a handful of emails per hour) and meant for testing; at
@@ -2037,8 +2038,8 @@ screens the way the app does.
   only for an account that signed up here as one (`user_metadata.gym_name`). Every
   other account without a membership goes to `/welcome` (`setupKindFor()`):
   - a trainer finishes setting up;
-  - a customer's MTDRB Go account (`intent: "client"`) is told the app is its home,
-    and can sign out;
+  - a customer's MTDRB Go account (`intent: "client"`) goes to its own area, `/me`
+    ("Customers on the web" below); `/welcome` still explains the account and links there;
   - an account that says neither is asked whether it is a gym or a trainer.
 
   Before this, `AuthSetup` gave each of them a "My Gym", which also made an app
@@ -2051,6 +2052,63 @@ screens the way the app does.
 
   `e2e/trainer.spec.ts` covers the words, the hidden pages, sign-up and `/welcome`,
   with axe.
+
+### Customers on the web (`/me`)
+
+MTDRB Go is an iPhone app, so a member with an Android phone had nowhere to go. `/me`
+is the customer's side of it in any browser, in English and Arabic, light and dark.
+It needed no migration: every read and write is a `portal_*` function answering for
+`auth.uid()`, and there is no tenant table in it (`src/api/portal.ts` is the only
+client, `src/pages/portal/` the screens).
+
+- **Who gets it** (`CustomerGuard`, `customerAreaRedirect()`). Anyone signed in with no
+  staff membership. Staff are sent to the dashboard and a platform owner to the
+  console. Opening it never makes a business: `setupKindFor()` stays the only gate.
+- **Signing in.** Email and password, or "Email me a sign-in link" on `/login`
+  (`EmailLinkSignIn`, Supabase's magic link, `shouldCreateUser: false`), because most
+  customers signed up with Apple and have no password. An unknown address gets the same
+  answer as a known one. It needs `<production URL>/me` in Supabase Auth's Redirect URLs.
+  Sign in with Apple is not offered on the web, and an account that hid its email has to
+  use its relay address.
+- **First-run set-up** (`/me/setup`), until the profile has `onboarded_at`: welcome,
+  about you, activity, goal, target and pace (only for losing weight and gaining
+  muscle), training, then the plan from `portal_goal_preview`. Nothing is written before
+  the last step, which saves the profile and then the goal. Every question can be left
+  empty and the rest can be skipped; if the calculator is missing answers, the goal is
+  kept with no targets and home offers "Finish your plan". Under 18, pregnant or nursing,
+  a BMI under 18.5 and a target below the healthy range are explained on the step where
+  they matter. The limits in `src/utils/customerPlan.ts` mirror the database's and only
+  save a round trip; `fitness_targets()` decides.
+- **Home** (`/me`): today against the targets, goal progress, the weight trend, last
+  week's check-in (accept or keep), this week, and streak, level and the free "I trained
+  today" check-in. Weight is stated, never cheered.
+- **Log** (`/me/log`): food, water, weight and measurements by day. Workouts are read
+  here and logged in the app.
+- **Goal** (`/me/goal`): the goal, targets with how they were worked out, own numbers
+  instead, the profile, the weekly workout goal, and the history of goals.
+- **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
+  invoices to read (never pay), requests to renew, freeze or cancel, the share switch,
+  connecting with a code and disconnecting.
+- **Account** (`/me/account`): personal tracking, sign out, delete the account.
+  Memberships and Account open before set-up is done.
+- **Personal tracking** is not sold here. Without it the log is read-only and one
+  sentence says it is a subscription in the app: no price, no button, no link. The lock
+  is the database's `fitness_tracking_gate`; hiding the forms is only a courtesy.
+  Deleting, the check-ins, the goal and memberships stay free. (The database also
+  lets a locked account correct a day it already has; the web shows it read-only.)
+- **Trying it.** In the demo backend `sessionStorage["mtdrb.demoAccount"]` set to
+  `customer`, `free` (no personal tracking) or `new_customer` (`useDemoAccount()` in
+  `e2e/helpers.ts`; the stand-in is `src/mocks/portalMock.ts`).
+
+What the iOS app should mirror, so a person meets the same steps in both:
+
+| Web | iOS |
+| --- | --- |
+| `/me/setup` | First-run set-up with the same steps, order and skip rules, and the plan with its breakdown and disclaimer |
+| `/me` | Today against targets, goal progress, weight trend, last week's check-in |
+| `/me/log` | Water, weight and measurements beside the food and workout log |
+| `/me/goal` | Goal, targets (worked out or own numbers), profile and goal history |
+| `/me/memberships` | The membership, booking, invoice and request screens the app already has |
 
 ### AI connector: ChatGPT, Claude and other AI apps
 
@@ -2157,6 +2215,7 @@ npm run build:deploy
 | `e2e/a11y.spec.ts` | Every public and signed-in screen scanned with axe against WCAG 2.2 level A/AA, in light and dark mode and in English and Arabic (colour contrast, labels, names, keyboard focus in dialogs, skip link). Any finding fails the run. |
 | `e2e/responsive.spec.ts` | Runs on a phone (393 px) and a tablet (768 px): no sideways scrolling, minimum tap-target size, the menu button opens the navigation. English and Arabic. |
 | `e2e/members.spec.ts`, `pos.spec.ts`, `billing.spec.ts`, `settings.spec.ts`, `app.spec.ts` | The main flows: member search, paging and adding a member on a plan; selling in the shop with a discount and VAT; invoices and expenses; the team, custom roles and expense categories; language, right-to-left layout, dark mode and navigation. |
+| `e2e/portal.spec.ts` | The customer area at `/me`: set-up from the first question to a saved plan, home, the read-only view without personal tracking, class booking and requests, and that staff keep the dashboard. |
 
 Useful variations:
 

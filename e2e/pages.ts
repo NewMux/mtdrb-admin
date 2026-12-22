@@ -43,3 +43,14 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   // The demo user is a gym admin, so this shows the "use a personal account" refusal.
   { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
 ];
+
+// The customer area. "free" is a customer without personal tracking.
+export const CUSTOMER_PAGES: Array<{ path: string; name: string; account: "customer" | "free" | "new_customer" }> = [
+  { path: "/me", name: "My account: home", account: "customer" },
+  { path: "/me", name: "My account: home without tracking", account: "free" },
+  { path: "/me/setup", name: "My account: set-up", account: "new_customer" },
+  { path: "/me/log", name: "My account: log", account: "customer" },
+  { path: "/me/goal", name: "My account: goal", account: "customer" },
+  { path: "/me/memberships", name: "My account: memberships", account: "customer" },
+  { path: "/me/account", name: "My account: account", account: "free" },
+];

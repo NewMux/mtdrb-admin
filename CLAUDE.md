@@ -206,6 +206,11 @@ trainers, customer app and marketplace"). When touching it:
   two in step. Opening the dashboard never makes a business for an account that didn't sign
   up here as a gym: trainers, customers' MTDRB Go accounts and anyone else go to `/welcome`
   (`setupKindFor()`).
+- Customers have the web area `/me` (`DEPLOYMENT.md`, "Customers on the web"). It calls
+  `portal_*` functions only, through `src/api/portal.ts`; never read a tenant table there,
+  never make a business from it, and never show a price or a link to buy tracking.
+  `CustomerGuard` sends staff and platform owners away. Its set-up steps are shared with the
+  app: change both. A new screen gets a row in `CUSTOMER_PAGES` (`e2e/pages.ts`).
 - Gym staff can run their gym from the app's business side. The app mirrors this
   dashboard's route guards and `can()` through `my_staff_access()` (`mtdrb-go/lib/access.ts`);
   keep the two in step when a guard or permission changes here, and remember the app

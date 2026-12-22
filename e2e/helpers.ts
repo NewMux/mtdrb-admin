@@ -46,3 +46,14 @@ export async function useDemoKind(page: Page, kind: "gym" | "trainer") {
     }
   }, kind);
 }
+
+/** Signs the demo in as an MTDRB Go account instead of the gym's admin (src/mocks/portalMock.ts). */
+export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer") {
+  await page.addInitScript((who) => {
+    try {
+      sessionStorage.setItem("mtdrb.demoAccount", who);
+    } catch {
+      // storage unavailable: the demo stays the gym's admin
+    }
+  }, account);
+}

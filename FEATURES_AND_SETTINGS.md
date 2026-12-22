@@ -69,6 +69,7 @@ Landing (/) → Sign Up → Subscribe → Onboarding → Dashboard
 ### Login (`/login`)
 
 - Email + password via Supabase Auth
+- "Email me a sign-in link" for existing accounts without a password (opens `/me`; staff go on to the dashboard)
 - Redirects authenticated users to dashboard (or prior destination)
 - Unpaid users are sent to `/subscribe`
 - On **localhost**, auth is bypassed with a mock admin user (see [§21](#21-environment--development-mode))
@@ -132,6 +133,8 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 | Not authenticated on protected route | `/login` |
 | Authenticated but unpaid (past trial) | `/subscribe` |
 | Paid but onboarding incomplete | `/onboarding` |
+| MTDRB Go customer (no staff membership) | `/me` |
+| Staff or platform owner on `/me` | `/dashboard` or `/superadmin` |
 | Sign out | `/` (landing) |
 
 ---
@@ -159,6 +162,19 @@ Persists tenant, branch, and staff to Supabase. Sets `onboarding_completed: true
 | `/dashboard/profile` | User profile scaffold | trainer |
 | `/dashboard/plans` | Membership plan management | admin |
 | `/dashboard/reports` | Redirects to `/dashboard/analytics?tab=reports` | employee |
+
+### Customer area (MTDRB Go customers, no staff role)
+
+| Route | Purpose |
+|-------|---------|
+| `/me/setup` | First-run set-up: about you, activity, goal, target and pace, training, the plan |
+| `/me` | Today against targets, goal progress, weight trend, weekly check-in, streak |
+| `/me/log` | Food, water, weight and measurements (adding needs personal tracking, sold in the iPhone app) |
+| `/me/goal` | Goal, daily targets, profile, goal history |
+| `/me/memberships` | Memberships, class booking, invoices (read-only), requests, sharing, connect with a code |
+| `/me/account` | Personal tracking status, sign out, delete account |
+
+See `DEPLOYMENT.md`, "Customers on the web".
 
 ### Legacy redirects
 

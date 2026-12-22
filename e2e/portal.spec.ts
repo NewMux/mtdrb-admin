@@ -1,0 +1,120 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { openPage, useAppearance, useDemoAccount } from "./helpers";
+
+// The customer area at /me: first-run set-up, home, memberships, and who gets it.
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const scan = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 1, name });
+
+test.describe("customer set-up", () => {
+  test("a new customer answers the questions, sees the plan and lands on home", async ({ page }) => {
+    await useDemoAccount(page, "new_customer");
+    await openPage(page, "/me");
+    await expect(page).toHaveURL(/\/me\/setup$/);
+    await expect(heading(page, "Let's set up your plan")).toBeVisible();
+    await page.getByRole("button", { name: "Get started" }).click();
+
+    const next = page.getByRole("button", { name: "Continue", exact: true });
+    await expect(heading(page, "About you")).toBeFocused();
+    await page.getByRole("radio", { name: "Male", exact: true }).check();
+    await page.getByLabel("Date of birth").fill("1995-05-20");
+    await page.getByLabel("Height (cm)").fill("180");
+    await page.getByLabel("Current weight (kg)").fill("88");
+    expect(await scan(page)).toEqual([]);
+    await next.click();
+
+    await page.getByRole("radio", { name: /Moderately active/ }).check();
+    expect(await scan(page)).toEqual([]);
+    await next.click();
+
+    await page.getByRole("radio", { name: /Lose weight/ }).check();
+    expect(await scan(page)).toEqual([]);
+    await next.click();
+
+    await page.getByLabel("Target weight (kg)").fill("50");
+    await expect(page.getByText("That's below the healthy range for your height.", { exact: false })).toBeVisible();
+    await expect(next).toBeDisabled();
+    await page.getByLabel("Target weight (kg)").fill("80");
+    expect(await scan(page)).toEqual([]);
+
+    // Back keeps the answers.
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("radio", { name: /Lose weight/ })).toBeChecked();
+    await next.click();
+    await expect(page.getByLabel("Target weight (kg)")).toHaveValue("80");
+    await next.click();
+
+    await page.getByRole("radio", { name: /Beginner/ }).check();
+    await page.getByRole("checkbox", { name: "Dumbbells" }).check();
+    expect(await scan(page)).toEqual([]);
+    await next.click();
+
+    await expect(heading(page, "Your plan")).toBeVisible();
+    await expect(page.getByText("Daily calories")).toBeVisible();
+    await expect(page.getByText("not medical advice", { exact: false })).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+    await page.getByRole("button", { name: "Save my plan" }).click();
+
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(page.getByRole("heading", { name: "Goal progress" })).toBeVisible();
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/me$/);
+  });
+
+  test("set-up reads right to left in Arabic", async ({ page }) => {
+    await useAppearance(page, "dark", "ar");
+    await useDemoAccount(page, "new_customer");
+    await openPage(page, "/me");
+    await expect(heading(page, "لنُعدّ خطتك")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await page.getByRole("button", { name: "ابدأ" }).click();
+    await expect(heading(page, "عنك")).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+  });
+});
+
+test.describe("customer home", () => {
+  test("shows today, the goal, the trend and last week's check-in, which can be answered", async ({ page }) => {
+    await useDemoAccount(page, "customer");
+    await openPage(page, "/me");
+    await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+    await expect(page.getByRole("img", { name: /^Weight trend from/ })).toBeVisible();
+    await page.getByRole("button", { name: "Use the new targets" }).click();
+    await expect(page.getByText("You updated your targets.")).toBeVisible();
+    await page.getByLabel("Weight (kg)").fill("73.4");
+    await page.getByRole("button", { name: /^(Log weight|Update)$/ }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+  });
+
+  test("without personal tracking it is read-only, and sells nothing", async ({ page }) => {
+    await useDemoAccount(page, "free");
+    await openPage(page, "/me");
+    await expect(page.getByText("a subscription in the MTDRB Go app on iPhone", { exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Log weight|Update)$/ })).toHaveCount(0);
+    await expect(page.locator('main a[href*="apple.com"], main a[href*="subscribe"], main a[href*="plans"]')).toHaveCount(0);
+  });
+
+  test("the goal editor and the memberships panels are accessible", async ({ page }) => {
+    await useDemoAccount(page, "customer");
+    await openPage(page, "/me/goal");
+    await page.getByRole("button", { name: "Change goal" }).click();
+    await expect(page.getByText("Daily calories")).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+    await openPage(page, "/me/memberships");
+    await page.getByRole("button", { name: "Browse classes" }).click();
+    await expect(page.getByRole("button", { name: "Book Morning mobility" }).or(page.getByRole("button", { name: "Cancel booking: Morning mobility" })).first()).toBeVisible();
+    expect(await scan(page)).toEqual([]);
+    await page.getByRole("button", { name: "Ask to renew" }).click();
+    expect(await scan(page)).toEqual([]);
+    await page.getByRole("button", { name: "Send request" }).click();
+    await expect(page.getByText("Request sent.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
+  });
+});
+
+test("staff keep the dashboard", async ({ page }) => {
+  await openPage(page, "/me");
+  await expect(page).toHaveURL(/\/(dashboard|superadmin)/);
+});

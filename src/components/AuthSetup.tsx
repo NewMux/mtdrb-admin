@@ -5,6 +5,11 @@ import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
 import { setupKindFor } from "../utils/ensureGym";
+import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
+
+/** Where an account without a business goes from the dashboard: a customer to their own area, anyone else to /welcome. */
+const homeWithoutBusiness = (user: Parameters<typeof setupKindFor>[0]): string =>
+  setupKindFor(user) === "app_customer" ? CUSTOMER_AREA_PATH : "/welcome";
 
 interface AuthSetupProps {
   children: React.ReactNode;
@@ -30,7 +35,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
     };
 
     // Skip backend setup on localhost (frontend-only dev mode), except the routing
-    // below: a demo account without a business goes to /welcome, as a real one does.
+    // below: a demo account without a business goes to /me or /welcome, as a real one does.
     if (IS_MOCK_MODE) {
       void (async () => {
         const { data: { user } } = await supabase.auth.getUser();
@@ -41,7 +46,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
             .eq("user_id", user.id)
             .maybeSingle();
           if (!membership) {
-            if (!cancelled) navigateRef.current("/welcome", { replace: true });
+            if (!cancelled) navigateRef.current(homeWithoutBusiness(user), { replace: true });
             return;
           }
         }
@@ -219,12 +224,12 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
         // Only an account that signed up here as a gym gets one made by opening
         // the dashboard. A personal trainer, a customer's MTDRB Go account and an
         // account that says neither go to /welcome, which sets up a trainer's
-        // business, explains the app to a customer, or asks: they used to be given
+        // business or asks, except a customer, whose account is at /me: they used to be given
         // a stray "My Gym" here, which also made an app customer a gym's staff.
         if (setupKindFor(user) !== "gym") {
           clearTimeout(timeoutId);
           if (!cancelled) {
-            navigateRef.current("/welcome", { replace: true });
+            navigateRef.current(homeWithoutBusiness(user), { replace: true });
           }
           return;
         }
