@@ -16,6 +16,7 @@ import { mockCustomersRpc } from "./customersMock";
 import { mockClassRosterRpc } from "./classRosterMock";
 import { mockMemberActivityRpc, mockSegmentIds } from "./memberActivityMock";
 import { mockMemberGoalsRpc } from "./memberGoalsMock";
+import { mockMemberLifecycleRpc } from "./memberLifecycleMock";
 import { demoSubscriptionRows, mockBillingInfo, mockChangePlan } from "./demoPlan";
 import {
   demoKindFromSignup,
@@ -620,7 +621,7 @@ export function createMockSupabaseClient() {
         const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
-      return Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),

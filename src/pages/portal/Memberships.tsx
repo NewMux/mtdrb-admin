@@ -2,10 +2,12 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
-  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, requestChange, shareLog, unlinkMembership,
-  withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalMembership,
+  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, requestChange,
+  requestFreeze, shareLog, unlinkMembership, withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalClass, type PortalMembership,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
+import { addDays } from "../../api/memberLifecycle";
+import { bookingRuleLines } from "../../utils/bookingRuleLines";
 import { formatMoney } from "../../utils/formatMoney";
 import { MEMBER_GOAL_TYPES } from "../../utils/memberGoalTypes";
 import Loadable from "../../components/portal/Loadable";
@@ -28,11 +30,11 @@ export default function Memberships() {
   const sharing = useRemoteData(async () => (await fetchDay(today)).sharedMemberIds, [today]);
   const [busy, setBusy] = useState(false);
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
+  const run: Run = async (action, message) => {
     setBusy(true);
     try {
-      await action();
-      toast.success(message);
+      const answer = await action();
+      toast.success(typeof message === "function" ? message(answer) : message);
       overview.refresh();
       sharing.refresh();
       goals.refresh();
@@ -73,18 +75,39 @@ export default function Memberships() {
                         <div className="min-w-0 text-sm">
                           <p className="font-medium text-gray-900 dark:text-white">{b.name}</p>
                           <p className={mutedClass}>{[format.time(b.start), b.room, b.trainerName, b.business].filter(Boolean).join(" · ")}</p>
+                          {b.fromWaitlist && <p className="font-medium text-emerald-800 dark:text-emerald-300">{t("portal.waitlist.gotPlace")}</p>}
+                          {b.cancelFreeUntil && Date.parse(b.cancelFreeUntil) > Date.now() && (
+                            <p className={mutedClass}>{t("portal.bookings.freeUntil", { time: format.time(b.cancelFreeUntil) })}</p>
+                          )}
                         </div>
                         {b.status === "booked" && (
-                          <button
-                            type="button" className={linkButton} disabled={busy} aria-label={t("portal.bookings.cancelNamed", { name: b.name })}
-                            onClick={() => void run(() => cancelBooking(b.id), t("toasts.portalBookingCancelled"))}
-                          >
-                            {t("portal.bookings.cancel")}
-                          </button>
+                          <CancelBooking bookingId={b.id} name={b.name} freeUntil={b.cancelFreeUntil} className={linkButton} busy={busy} run={run} />
                         )}
                       </li>
                     ))}
                   </ul>
+                )}
+                {o.waitlists.length > 0 && (
+                  <>
+                    <h3 className="mt-4 text-sm font-semibold text-gray-900 dark:text-white">{t("portal.waitlist.title")}</h3>
+                    <p className={mutedClass}>{t("portal.waitlist.hint")}</p>
+                    <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+                      {o.waitlists.map((w) => (
+                        <li key={`${w.memberId}-${w.classId}`} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                          <div className="min-w-0 text-sm">
+                            <p className="font-medium text-gray-900 dark:text-white">{w.name}</p>
+                            <p className={mutedClass}>{[format.time(w.start), w.room, w.business, t("portal.waitlist.place", { place: w.position })].filter(Boolean).join(" · ")}</p>
+                          </div>
+                          <button
+                            type="button" className={linkButton} disabled={busy} aria-label={t("portal.waitlist.leaveNamed", { name: w.name })}
+                            onClick={() => void run(() => leaveWaitlist(w.memberId, w.classId), t("toasts.portalWaitlistLeft"))}
+                          >
+                            {t("portal.waitlist.leave")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 )}
               </Card>
             )}
@@ -131,6 +154,7 @@ export default function Memberships() {
                         <p className="font-medium text-gray-900 dark:text-white">
                           {t(`portal.requests.kinds.${r.kind}`)}
                           {r.planName ? ` · ${r.planName}` : ""}
+                          {r.freezeFrom && r.freezeUntil ? ` · ${t("portal.requests.dates", { from: format.day(r.freezeFrom), until: format.day(r.freezeUntil) })}` : ""}
                         </p>
                         <p className={mutedClass}>
                           {[r.business, r.createdAt ? format.dayOf(r.createdAt) : null, REQUEST_STATUSES.includes(r.status) ? t(`portal.requests.statuses.${r.status}`) : r.status]
@@ -156,7 +180,45 @@ export default function Memberships() {
   );
 }
 
-type Run = (action: () => Promise<unknown>, message: string) => Promise<boolean>;
+/** Does something, says how it went and refreshes. The message may depend on the answer. */
+type Run = <T>(action: () => Promise<T>, message: string | ((answer: T) => string)) => Promise<boolean>;
+
+/** Cancelling late still works, so it is asked about first instead of refused. */
+function CancelBooking({ bookingId, name, freeUntil, className, busy, run, onDone }: {
+  bookingId: string; name: string; freeUntil: string | null; className: string; busy: boolean; run: Run; onDone?: () => void;
+}) {
+  const { t } = useTranslation();
+  const format = useBodyFormat("metric");
+  const [asking, setAsking] = useState(false);
+  const cancel = async () => {
+    await run(() => cancelBooking(bookingId), (r) => {
+      if (r.blockedUntil) return t("toasts.portalCancelledPaused", { date: format.dayOf(r.blockedUntil) });
+      if (r.late && r.strikeLimit > 0) return t("toasts.portalCancelledCounted", { strikes: r.strikes, limit: r.strikeLimit });
+      return t(r.late ? "toasts.portalCancelledLate" : "toasts.portalBookingCancelled");
+    });
+    setAsking(false);
+    onDone?.();
+  };
+  if (asking) {
+    return (
+      <div className="w-full space-y-2 rounded-xl bg-amber-50 p-3 text-start text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" role="group" aria-label={t("portal.bookings.cancelNamed", { name })}>
+        <p>{t("portal.bookings.lateWarning")}</p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className={secondaryButton} disabled={busy} onClick={() => void cancel()}>{t("portal.bookings.cancelAnyway")}</button>
+          <button type="button" className={secondaryButton} disabled={busy} onClick={() => setAsking(false)}>{t("portal.bookings.keep")}</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button" className={className} disabled={busy} aria-label={t("portal.bookings.cancelNamed", { name })}
+      onClick={() => (freeUntil && Date.parse(freeUntil) <= Date.now() ? setAsking(true) : void cancel())}
+    >
+      {t("portal.bookings.cancel")}
+    </button>
+  );
+}
 
 const MEMBERSHIP_STATUSES = ["active", "trial", "expired", "suspended", "inactive"];
 
@@ -170,7 +232,8 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
   const toggle = (next: typeof panel) => setPanel((p) => (p === next ? null : next));
   const due = m.amountDue > 0 ? formatMoney(m.amountDue, m.currency, format.language) : null;
   const facts = [
-    MEMBERSHIP_STATUSES.includes(m.membershipStatus) ? t(`portal.memberships.statuses.${m.membershipStatus}`) : null,
+    // A frozen or cancelled membership says so in its own words below.
+    m.freeze?.active || m.cancelAt ? null : MEMBERSHIP_STATUSES.includes(m.membershipStatus) ? t(`portal.memberships.statuses.${m.membershipStatus}`) : null,
     m.planName,
     m.expiryDate ? (m.daysLeft !== null && m.daysLeft < 0 ? t("portal.memberships.ended", { date: format.day(m.expiryDate) }) : t("portal.memberships.until", { date: format.day(m.expiryDate) })) : null,
     m.trainerName ? t("portal.memberships.coach", { name: m.trainerName }) : null,
@@ -180,6 +243,13 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
     <Card title={m.business}>
       <div className="space-y-3">
         <p className={mutedClass}>{facts.filter(Boolean).join(" · ")}</p>
+        {m.freeze && (
+          <p className={noteClass}>
+            {t(m.freeze.active ? "portal.memberships.frozen" : "portal.memberships.freezePlanned", { from: format.day(m.freeze.from), until: format.day(m.freeze.until) })}
+          </p>
+        )}
+        {m.cancelAt && <p className={noteClass}>{t("portal.memberships.leaving", { date: format.day(m.cancelAt) })}</p>}
+        {m.blockedUntil && <p className={noteClass}>{t("portal.memberships.paused", { date: format.dayOf(m.blockedUntil) })}</p>}
         {due && <p className="text-sm text-gray-900 dark:text-white">{t("portal.memberships.due", { amount: due })}</p>}
         {goal && (
           <p className={mutedClass}>
@@ -195,7 +265,7 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
             {m.kind === "trainer" ? t("portal.classes.browseSessions") : t("portal.classes.browse")}
           </button>
           {(["renew", "freeze", "cancel"] as const).map((kind) =>
-            m.pendingRequests.includes(kind) ? null : (
+            m.pendingRequests.includes(kind) || (kind === "freeze" && (m.freeze || m.cancelAt)) || (kind === "cancel" && m.cancelAt) ? null : (
               <button key={kind} type="button" className={secondaryButton} aria-expanded={panel === kind} onClick={() => toggle(kind)}>
                 {t(`portal.requests.ask.${kind}`)}
               </button>
@@ -238,17 +308,31 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
   );
 }
 
+/** Whether booking has not opened yet, or has closed already. */
+const bookingTiming = (c: PortalClass): "early" | "over" | null =>
+  c.opensAt && Date.parse(c.opensAt) > Date.now() ? "early" : c.closesAt && Date.parse(c.closesAt) <= Date.now() ? "over" : null;
+
 function ClassList({ membership: m, busy, run }: { membership: PortalMembership; busy: boolean; run: Run }) {
   const { t } = useTranslation();
   const format = useBodyFormat("metric");
   const classes = useRemoteData(() => fetchClasses(m.memberId), [m.memberId]);
-  const act = async (action: () => Promise<unknown>, message: string) => {
-    await run(action, message);
+  const act: Run = async (action, message) => {
+    const worked = await run(action, message);
     classes.refresh(); // after a refusal too: the class may have filled up or gone
+    return worked;
   };
+  const rules = bookingRuleLines(m.rules, t);
+  const stopped = m.freeze?.active ? t("portal.errors.frozen") : m.blockedUntil ? t("portal.errors.bookingPaused") : m.canBook ? null : t("portal.errors.notActive");
   return (
     <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
-      {!m.canBook && <p className={`mb-2 ${noteClass}`}>{t("portal.errors.notActive")}</p>}
+      {stopped && <p className={`mb-2 ${noteClass}`}>{stopped}</p>}
+      {rules.length > 0 && (
+        <details className={`mb-2 ${mutedClass}`}>
+          <summary className="cursor-pointer font-medium text-gray-900 dark:text-white">{t("portal.classes.rules")}</summary>
+          <ul className="mt-1 list-inside list-disc space-y-1">{rules.map((line) => <li key={line}>{line}</li>)}</ul>
+          {m.strikes > 0 && m.rules.strikeLimit > 0 && <p className="mt-1">{t("portal.classes.strikes", { strikes: m.strikes, limit: m.rules.strikeLimit })}</p>}
+        </details>
+      )}
       <Loadable state={classes}>
         {(list) =>
           list.length === 0 ? (
@@ -257,6 +341,7 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
             <ul className="divide-y divide-gray-200 dark:divide-gray-700">
               {list.map((c) => {
                 const full = c.spotsLeft !== null && c.spotsLeft <= 0;
+                const timing = bookingTiming(c);
                 return (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                     <div className="min-w-0 text-sm">
@@ -265,17 +350,30 @@ function ClassList({ membership: m, busy, run }: { membership: PortalMembership;
                         {[format.time(c.start), c.room, c.trainerName, full ? t("portal.classes.full") : c.spotsLeft === null ? null : t("portal.classes.spots", { count: c.spotsLeft })]
                           .filter(Boolean).join(" · ")}
                       </p>
+                      {!c.bookingId && c.waitlistPosition === null && timing && (
+                        <p className={mutedClass}>{timing === "early" ? t("portal.classes.opensAt", { time: format.time(c.opensAt as string) }) : t("portal.classes.closed")}</p>
+                      )}
+                      {c.waitlistPosition !== null && !c.bookingId && <p className="font-medium text-gray-900 dark:text-white">{t("portal.waitlist.place", { place: c.waitlistPosition })}</p>}
                     </div>
                     {c.bookingId ? (
+                      <CancelBooking bookingId={c.bookingId} name={c.name} freeUntil={c.cancelFreeUntil} className={secondaryButton} busy={busy} run={act} />
+                    ) : c.waitlistPosition !== null ? (
                       <button
-                        type="button" className={secondaryButton} disabled={busy} aria-label={t("portal.bookings.cancelNamed", { name: c.name })}
-                        onClick={() => void act(() => cancelBooking(c.bookingId as string), t("toasts.portalBookingCancelled"))}
+                        type="button" className={secondaryButton} disabled={busy} aria-label={t("portal.waitlist.leaveNamed", { name: c.name })}
+                        onClick={() => void act(() => leaveWaitlist(m.memberId, c.id), t("toasts.portalWaitlistLeft"))}
                       >
-                        {t("portal.bookings.cancel")}
+                        {t("portal.waitlist.leave")}
+                      </button>
+                    ) : timing ? null : full && c.waitlistOpen ? (
+                      <button
+                        type="button" className={secondaryButton} disabled={busy || stopped !== null} aria-label={t("portal.waitlist.joinNamed", { name: c.name })}
+                        onClick={() => void act(() => joinWaitlist(m.memberId, c.id), (place) => t("toasts.portalWaitlistJoined", { name: c.name, place }))}
+                      >
+                        {t("portal.waitlist.join")}
                       </button>
                     ) : (
                       <button
-                        type="button" className={primaryButton} disabled={busy || full || !m.canBook} aria-label={t("portal.classes.bookNamed", { name: c.name })}
+                        type="button" className={primaryButton} disabled={busy || full || stopped !== null} aria-label={t("portal.classes.bookNamed", { name: c.name })}
                         onClick={() => void act(() => bookClass(m.memberId, c.id), t("toasts.portalBooked", { name: c.name }))}
                       >
                         {t("portal.classes.book")}
@@ -296,12 +394,18 @@ function RequestForm({ membership: m, kind, busy, run, onDone }: {
   membership: PortalMembership; kind: MembershipRequestKind; busy: boolean; run: Run; onDone: () => void;
 }) {
   const { t } = useTranslation();
+  const { today } = usePortal();
   const { language } = useBodyFormat("metric");
+  const [from, setFrom] = useState(today);
+  const [until, setUntil] = useState(() => addDays(today, 13));
+  const datesWrong = kind === "freeze" && (!from || !until || from < today || until < from);
   const [planId, setPlanId] = useState(m.plans.some((p) => p.id === m.planId) ? (m.planId ?? "") : (m.plans[0]?.id ?? ""));
   const [note, setNote] = useState("");
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await run(() => requestChange(m.memberId, kind, note, planId || null), t("toasts.portalRequestSent"))) onDone();
+    if (datesWrong) return;
+    const ask = () => (kind === "freeze" ? requestFreeze(m.memberId, from, until, note) : requestChange(m.memberId, kind, note, planId || null));
+    if (await run(ask, t("toasts.portalRequestSent"))) onDone();
   };
   return (
     <form onSubmit={(e) => void send(e)} className="space-y-3 rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
@@ -314,12 +418,27 @@ function RequestForm({ membership: m, kind, busy, run, onDone }: {
           </select>
         </label>
       )}
+      {kind === "freeze" && (
+        <div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className={labelClass}>{t("portal.requests.from")}</span>
+              <input type="date" className={inputClass} required min={today} max={addDays(today, 365)} value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className={labelClass}>{t("portal.requests.until")}</span>
+              <input type="date" className={inputClass} required min={from || today} value={until} aria-invalid={datesWrong} onChange={(e) => setUntil(e.target.value)} />
+            </label>
+          </div>
+          {datesWrong && <p className="mt-1 text-sm text-red-700 dark:text-red-300" role="alert">{t("portal.errors.freezeDates")}</p>}
+        </div>
+      )}
       <label className="block">
         <span className={labelClass}>{t("portal.requests.note")}</span>
         <textarea className={inputClass} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="flex gap-3">
-        <button type="submit" className={primaryButton} disabled={busy}>{t("portal.requests.send")}</button>
+        <button type="submit" className={primaryButton} disabled={busy || datesWrong}>{t("portal.requests.send")}</button>
         <button type="button" className={linkButton} onClick={onDone}>{t("portal.cancel")}</button>
       </div>
     </form>

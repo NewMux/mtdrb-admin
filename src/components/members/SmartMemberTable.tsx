@@ -43,6 +43,8 @@ interface SmartMemberTableProps {
   onEdit: (member: Member) => void;
   onDelete: (member: Member) => void;
   onCancelMembership?: (member: Member) => void;
+  /** Freeze the membership, or manage the freeze it has. */
+  onFreeze?: (member: Member) => void;
   /** Put the member on a plan, or renew them. */
   onChangePlan?: (member: Member) => void;
   onView: (member: Member) => void;
@@ -63,6 +65,7 @@ const STANDING: Record<MemberStanding, { color: string; icon: React.ComponentTyp
   active: { color: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400", icon: FiCheckCircle },
   trial: { color: "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300", icon: FiClock },
   inactive: { color: "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300", icon: FiClock },
+  frozen: { color: "bg-sky-100 dark:bg-sky-900/30 text-sky-900 dark:text-sky-200", icon: FiPauseCircle },
   suspended: { color: "bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-300", icon: FiPauseCircle },
   expired: { color: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400", icon: FiXCircle },
 };
@@ -291,6 +294,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
   onEdit,
   onDelete,
   onCancelMembership,
+  onFreeze,
   onChangePlan,
   onView,
   loading = false,
@@ -408,6 +412,13 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                     {/* Status Badge */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <StatusBadge standing={standing} daysLeft={daysUntil(member.planEnd, today)} />
+                      {member.freeze && member.freeze.until >= today && (
+                        <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                          {t(standing === "frozen" ? "members.lifecycle.frozenUntil" : "members.lifecycle.freezePlanned", {
+                            from: showDate(member.freeze.from), until: showDate(member.freeze.until),
+                          })}
+                        </div>
+                      )}
                       {member.endsOn && (
                         <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                           {t("members.profileView.ending", { date: showDate(member.endsOn) })}
@@ -473,7 +484,18 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
 
                         <WhatsAppButton member={member} template={whatsAppTemplate(visits, standing)} today={today} />
 
-                        {onCancelMembership && member.status === "active" && (
+                        {canEdit && onFreeze && (member.freeze || standing === "active" || standing === "trial") && (
+                          <button
+                            onClick={() => onFreeze(member)}
+                            className="p-1.5 -m-1 rounded-md text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300"
+                            title={t(member.freeze ? "members.lifecycle.freeze.manage" : "members.lifecycle.freeze.title")}
+                            aria-label={t(member.freeze ? "members.lifecycle.freeze.manage" : "members.lifecycle.freeze.title")}
+                          >
+                            <FiPauseCircle className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        {onCancelMembership && (member.status === "active" || member.freeze) && (
                           <button
                             onClick={() => onCancelMembership(member)}
                             className="p-1.5 -m-1 rounded-md text-amber-600 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300"

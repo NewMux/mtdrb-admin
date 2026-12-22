@@ -5,7 +5,7 @@ vi.mock("../supabaseClient", () => ({ supabase: { rpc: (...args: unknown[]) => r
 
 import {
   EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, previewGoal, requestChange,
-  saveProfile, setGoal,
+  saveProfile, setGoal, cancelBooking, joinWaitlist, parseOverview, requestFreeze, fetchClasses,
 } from "./portal";
 
 const answer = (data: unknown) => rpc.mockResolvedValueOnce({ data, error: null });
@@ -97,7 +97,54 @@ describe("writing through the portal functions", () => {
   });
 });
 
+describe("booking, the waitlist and a freeze", () => {
+  it("reads a frozen, leaving or paused membership and the place in the queue", () => {
+    const o = parseOverview({
+      memberships: [{
+        member_id: "m1", tenant_name: "Gym", freeze: { from: "2026-06-01", until: "2026-06-14", active: true }, cancel_at: "2026-07-01",
+        booking_rules: { cancel_hours: 12, strike_limit: 3 }, strikes: 2, booking_blocked_until: "2026-06-20T08:00:00Z",
+      }, { member_id: "m2" }],
+      upcoming: [{ booking_id: "b1", start_time: "2026-06-20T08:00:00Z", from_waitlist: true, cancel_free_until: "2026-06-19T20:00:00Z" }],
+      waitlists: [{ member_id: "m1", class_id: "c1", name: "Yoga", start_time: "2026-06-21T08:00:00Z", position: 2 }],
+      requests: [{ id: "r1", kind: "freeze", status: "pending", freeze_from: "2026-06-01", freeze_until: "2026-06-14" }],
+    });
+    expect(o.memberships[0]).toMatchObject({
+      freeze: { from: "2026-06-01", until: "2026-06-14", active: true }, cancelAt: "2026-07-01", strikes: 2, blockedUntil: "2026-06-20T08:00:00Z",
+      rules: { cancelHours: 12, strikeLimit: 3 },
+    });
+    expect(o.memberships[1]).toMatchObject({ freeze: null, cancelAt: null, strikes: 0, blockedUntil: null });
+    expect(o.upcoming[0]).toMatchObject({ fromWaitlist: true, cancelFreeUntil: "2026-06-19T20:00:00Z" });
+    expect(o.waitlists).toEqual([{ memberId: "m1", classId: "c1", name: "Yoga", start: "2026-06-21T08:00:00Z", room: null, business: "", position: 2 }]);
+    expect(o.requests[0]).toMatchObject({ freezeFrom: "2026-06-01", freezeUntil: "2026-06-14" });
+  });
+
+  it("reads a class's times and its waitlist", async () => {
+    answer([{ class_id: "c1", start_time: "2026-06-20T08:00:00Z", opens_at: "2026-06-13T00:00:00Z", waitlist_open: true, waitlist_position: null }]);
+    expect((await fetchClasses("m1"))[0]).toMatchObject({ opensAt: "2026-06-13T00:00:00Z", closesAt: null, waitlistOpen: true, waitlistPosition: null });
+  });
+
+  it("tells a late cancellation and where it leaves them", async () => {
+    answer({ late: true, strikes: 3, strike_limit: 3, blocked_until: "2026-06-27T08:00:00Z" });
+    await expect(cancelBooking("b1")).resolves.toEqual({ late: true, strikes: 3, strikeLimit: 3, blockedUntil: "2026-06-27T08:00:00Z" });
+    answer(null); // a database without the rules yet
+    await expect(cancelBooking("b1")).resolves.toEqual({ late: false, strikes: 0, strikeLimit: 0, blockedUntil: null });
+  });
+
+  it("joins a waitlist and asks for a freeze with its days", async () => {
+    answer({ position: 3 });
+    await expect(joinWaitlist("m1", "c1")).resolves.toBe(3);
+    answer("r1");
+    await requestFreeze("m1", "2026-06-01", "2026-06-14", " ");
+    expect(rpc).toHaveBeenLastCalledWith("portal_request_freeze", { p_member_id: "m1", p_from: "2026-06-01", p_to: "2026-06-14", p_note: null });
+  });
+});
+
 describe("refusals", () => {
+  it("tells the booking refusals apart by their hint", () => {
+    expect(portalErrorKey(new PortalError("Whatever", "55000", "not_open"))).toBe("portal.errors.notOpen");
+    expect(portalErrorKey(new PortalError("Whatever", "55000", "waitlist_full"))).toBe("portal.errors.waitlistFull");
+  });
+
   it("knows the tracking gate by its hint, whatever the message says", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "Anything", code: "42501", hint: "tracking_locked" } });
     const error = await logWeight("2026-06-01", 70, null).catch((e: unknown) => e);

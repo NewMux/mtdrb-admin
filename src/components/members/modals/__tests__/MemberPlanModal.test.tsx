@@ -6,6 +6,11 @@ const assignMemberPlan = vi.fn();
 vi.mock("../../../../api/membershipPlans", () => ({
   listActivePlans: (...a: unknown[]) => listActivePlans(...a),
   assignMemberPlan: (...a: unknown[]) => assignMemberPlan(...a),
+  MembershipPlanError: class extends Error {
+    constructor(message: string, readonly frozen = false) {
+      super(message);
+    }
+  },
   PLAN_PAYMENT_METHODS: ["cash", "card", "bank_transfer", "online", "other"],
 }));
 vi.mock("../../../../contexts/AuthContext", () => ({ useAuth: () => ({ tenantId: "t1" }) }));
@@ -21,6 +26,7 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { MembershipPlanError } from "../../../../api/membershipPlans";
 import MemberPlanModal from "../MemberPlanModal";
 
 const future = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
@@ -81,6 +87,15 @@ describe("MemberPlanModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This plan is not active");
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("explains in the reader's language that a frozen membership cannot get a plan yet", async () => {
+    assignMemberPlan.mockRejectedValue(new MembershipPlanError("This membership is frozen", true));
+    open(null);
+    await screen.findByRole("option", { name: "Monthly" });
+    fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
+    fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("members.lifecycle.errors.member_frozen");
   });
 
   it("tells the owner to create a plan when there are none", async () => {

@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import MemberAppAccess from "../MemberAppAccess";
 import MemberGoalsPanel from "../MemberGoalsPanel";
+import MembershipHistory from "../MembershipHistory";
 import MemberTrainingLog from "../MemberTrainingLog";
 import Can from "../../auth/Can";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -30,8 +31,8 @@ interface ViewMemberProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   member?: Member | null;
-  /** After the member's goal changed here. */
-  onGoalChanged?: () => void;
+  /** After something the list shows changed here: the goal, a freeze, a cancellation. */
+  onMemberChanged?: () => void;
   modalRef?: React.RefObject<HTMLDivElement>;
 }
 
@@ -39,7 +40,7 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
   isOpen,
   onClose,
   member,
-  onGoalChanged,
+  onMemberChanged,
 }) => {
   const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
@@ -332,10 +333,11 @@ const ViewMemberProfileModal: React.FC<ViewMemberProfileModalProps> = ({
             {/* MTDRB Go customer app */}
             {member.id && <MemberAppAccess memberId={member.id} memberName={memberName} />}
 
-            {/* Goals, progress and the training log: members.manage, as in the database */}
+            {/* The membership's history, goals, progress and the training log: members.manage, as in the database */}
             {member.id && (
               <Can permission="members.manage">
-                <MemberGoalsPanel memberId={member.id} onGoalChanged={onGoalChanged} />
+                <MembershipHistory memberId={member.id} memberName={memberName} onChanged={onMemberChanged} />
+                <MemberGoalsPanel memberId={member.id} onGoalChanged={onMemberChanged} />
                 <MemberTrainingLog memberId={member.id} />
               </Can>
             )}

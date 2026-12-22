@@ -314,6 +314,24 @@ SELECT test.expect_err($q$SELECT public.member_progress('11111111-0000-0000-0000
 SELECT test.expect_err($q$SELECT public.member_goal_import(ARRAY['11111111-0000-0000-0000-000000000001']::uuid[])$q$, '42501', 'manage members', 'accountant: cannot import goals');
 SELECT test.expect_err($q$SELECT public.member_goal_summary()$q$, '42501', 'manage members', 'accountant: cannot read the members-by-goal counts');
 SELECT test.ok((SELECT count(*) FROM public.member_goals) = 0 AND (SELECT count(*) FROM public.member_measurements) = 0, 'accountant: the goal tables read empty (restrictive policy)');
+
+-- Freezing and cancelling (20270110090000_member_freeze_and_cancellation.sql) follow
+-- members.manage; excusing a missed class (20270111090000) is roster work; the booking
+-- rules are the admin's.
+SELECT test.expect_err($q$SELECT public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel')$q$, '42501', 'manage members', 'accountant: cannot freeze a membership');
+SELECT test.expect_err($q$SELECT public.member_unfreeze('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot end a freeze');
+SELECT test.expect_err($q$SELECT public.member_cancel('11111111-0000-0000-0000-000000000001', 'end_of_period', 'other')$q$, '42501', 'manage members', 'accountant: cannot cancel a membership');
+SELECT test.expect_err($q$SELECT public.member_cancel_undo('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot take a cancellation back');
+SELECT test.expect_err($q$SELECT public.member_history('11111111-0000-0000-0000-000000000001')$q$, '42501', 'manage members', 'accountant: cannot read a membership''s history');
+SELECT test.expect_err($q$SELECT public.member_cancellation_summary()$q$, '42501', 'manage members', 'accountant: cannot see why people left');
+SELECT test.expect_err($q$SELECT public.class_booking_excuse('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage classes or members', 'accountant: cannot excuse a missed class');
+SELECT test.become('00000000-0000-0000-0000-0000000000a5');
+SELECT test.expect_err($q$SELECT public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel')$q$, '42501', 'manage members', 'coach (classes.manage only): cannot freeze a membership');
+SELECT test.expect_err($q$SELECT public.class_booking_excuse('00000000-0000-0000-0000-00000000dead')$q$, 'P0002', 'no strike', 'coach: passes the permission check for excusing a missed class');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+SELECT test.ok(public.member_freeze('11111111-0000-0000-0000-000000000001', current_date, current_date + 6, 'travel') ->> 'status' = 'suspended', 'front desk: can freeze a membership');
+SELECT test.ok(public.member_unfreeze('11111111-0000-0000-0000-000000000001') ->> 'status' = 'active', 'front desk: and end it');
+SELECT test.expect_err($q$SELECT public.booking_rules_save('{}')$q$, '42501', 'Only an admin', 'front desk: cannot change the booking rules');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------

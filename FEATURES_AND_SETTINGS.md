@@ -178,7 +178,7 @@ Offered once per person on the dashboard; can be started again from Profile.
 | `/me` | Today against targets, goal progress, weight trend, weekly check-in, streak |
 | `/me/log` | Food, water, weight and measurements (adding needs personal tracking, sold in the iPhone app) |
 | `/me/goal` | Goal, daily targets, profile, goal history |
-| `/me/memberships` | Memberships, class booking, invoices (read-only), requests, sharing, connect with a code |
+| `/me/memberships` | Memberships, class booking and waitlists, invoices (read-only), requests (a freeze with its days), sharing, connect with a code |
 | `/me/account` | Personal tracking status, sign out, delete account |
 
 See `DEPLOYMENT.md`, "Customers on the web".
@@ -345,7 +345,8 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `ViewMemberProfileModal` | Profile, app access, **Goals & progress** (goal, sessions a week, weight and measurements) and **Training log** (sessions staff log; the member's own log only while shared) |
 | `ImportMembersModal` | Bulk CSV import, goals included |
 | `AssignTrainerModal` | Link member to trainer |
-| `CancelMembershipModal` | Cancel membership *(component exists, not wired to page)* |
+| `FreezeMemberModal` | Freeze a membership between two days, end the freeze early or call it off |
+| `CancelMembershipModal` | Cancel now or at the end of the paid period, or take a cancellation back |
 | `MemberFilterPanel` | Plan and trainer filters |
 
 ### Analytics tab
@@ -354,6 +355,7 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 - Membership type breakdown
 - Members at risk, by reason, with links to the lists
 - Branch-level member distribution
+- Why members left in the last 90 days, who is still to leave and who is frozen
 
 ---
 
@@ -402,13 +404,14 @@ Pro is determined by active `subscriptions` table record, demo/test email patter
 | `ViewClassDetailsModal` | Details, **Roster** and analytics |
 | `AssignTrainerModal` | Assign/reassign trainer |
 | `ExportClassDataModal` | Export class data |
-| `UpdateClassSettingsModal` | Class-level settings |
+| `UpdateClassSettingsModal` | Class-level settings, and the class's own booking rules |
 
 ### Roster, bookings and waitlist
 
 - Find a member and book them, or book and check in at once; a warning when their membership has ended
 - Check in, no-show and cancel, each with Undo
-- Waitlist when the class is full; a freed place goes to the next person automatically
+- Waitlist when the class is full; a freed place goes to the next person automatically. Customers join and leave it themselves
+- The booking rules customers are held to, late cancellations, and **Excuse** for one that should not count
 - `src/api/classRoster.ts` calls the `class_*` functions (`DEPLOYMENT.md`, "Class roster")
 
 ---
@@ -655,6 +658,18 @@ What new invoices and sales are worked out with (tax, whether prices include it,
 | Dark mode | Toggle light/dark theme | off |
 | Language switcher | UI language toggle (EN / AR) | — |
 
+#### Business & tax: booking rules
+
+For customers who book for themselves; 0 means no limit (`DEPLOYMENT.md`, "Booking rules and the waitlist").
+
+| Setting | Default |
+|---------|---------|
+| Booking opens (days before) and closes (hours before) | no limit |
+| Classes a day, per person | no limit |
+| Customers can join the waitlist, places on it, when to stop moving people up | on, no limit, at the start |
+| Free cancellation until (hours before) | never late |
+| Pause booking after so many late cancellations and missed classes, counted over days, for days | off |
+
 #### Profile
 
 | Setting | Description |
@@ -829,6 +844,7 @@ Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, 
 | `trainer_schedule` | Trainer availability |
 | `class_bookings` | Reservations and attendance |
 | `class_waitlist` | Waitlist queue |
+| `member_status_history` | Freezes and cancellations of memberships (functions only) |
 | `invoices` | Billing invoices |
 | `expenses` | Business expenses |
 | `vat_returns` | VAT filing records |
@@ -846,8 +862,8 @@ Notification types: `member_checkin`, `class_capacity_alert`, `new_assignment`, 
 | VAT API | `api/vat.ts` | VAT dashboard, returns, compliance |
 | Class API | `api/class.ts` | The list of classes |
 | Team API | `api/team.ts` | Colleagues by name (`team_directory()`) |
-| Cancellation | `api/cancelMembership.ts` | Ends a membership now or at the end of the period |
-| Waitlist API | `api/waitlist.ts` | Waitlist management |
+| Freeze and cancellation | `api/memberLifecycle.ts` | Freezes, ends and restores memberships, and their history |
+| Booking rules | `api/bookingRules.ts` | Reads and saves the business's booking rules |
 | Validation | `api/validation.ts` | Zod schemas for all entities |
 
 ### Context providers

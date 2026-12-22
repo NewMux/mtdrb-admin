@@ -1,6 +1,6 @@
 /**
  * Dev-only stand-in for the class roster (class_roster, class_staff_book,
- * class_booking_set_status, class_waitlist_add / _remove / _promote), used by the mock
+ * class_booking_set_status, class_booking_excuse, class_waitlist_add / _remove / _promote), used by the mock
  * Supabase client so Classes -> Roster can be clicked through without a database. Rows
  * live in the mock table store. The real rules (permissions, the plan, row locks) are in
  * supabase/migrations/20270102090000_class_roster.sql; the refusals and the automatic
@@ -10,6 +10,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { parseBookingRules } from "../utils/bookingRules";
 import { isoDay } from "./memberGoalsMock";
 import type { MockTables } from "./posMock";
 
@@ -26,12 +27,13 @@ const now = (): string => new Date().toISOString();
 
 /** The same rule as portal_member_can_book(). */
 const canBook = (m: Row): boolean =>
+  !(m.freeze_from && m.freeze_until && String(m.freeze_from) <= isoDay(new Date()) && isoDay(new Date()) <= String(m.freeze_until)) &&
   m.status === "active" &&
   ["active", "trial"].includes(String(m.membership_status ?? "active")) &&
   (m.expiry_date == null || String(m.expiry_date) >= isoDay(new Date()));
 
 export function mockClassRosterRpc(name: string, args: Record<string, unknown> = {}, tables: MockTables): MockResult | undefined {
-  if (!["class_roster", "class_staff_book", "class_booking_set_status", "class_waitlist_add", "class_waitlist_remove", "class_waitlist_promote"].includes(name)) {
+  if (!["class_roster", "class_staff_book", "class_booking_set_status", "class_waitlist_add", "class_waitlist_remove", "class_waitlist_promote", "class_booking_excuse"].includes(name)) {
     return undefined;
   }
   const bookings = tables.rows("class_bookings");
@@ -42,8 +44,8 @@ export function mockClassRosterRpc(name: string, args: Record<string, unknown> =
     for (let i = rows.length - 1; i >= 0; i -= 1) if (match(rows[i])) rows.splice(i, 1);
   };
 
-  const booking = name === "class_booking_set_status" ? bookings.find((b) => b.id === args.p_booking_id) : undefined;
-  if (name === "class_booking_set_status" && !booking) return missing("Booking");
+  const booking = name === "class_booking_set_status" || name === "class_booking_excuse" ? bookings.find((b) => b.id === args.p_booking_id) : undefined;
+  if ((name === "class_booking_set_status" || name === "class_booking_excuse") && !booking) return missing("Booking");
   const entry = name === "class_waitlist_remove" || args.p_entry_id ? waitlist.find((w) => w.id === args.p_entry_id) : undefined;
   if ((name === "class_waitlist_remove" || args.p_entry_id) && !entry) return missing("Waitlist entry");
   const classId = args.p_class_id ?? booking?.class_id ?? entry?.class_id;
@@ -114,7 +116,9 @@ export function mockClassRosterRpc(name: string, args: Record<string, unknown> =
     const b = place(args.p_member_id, "staff");
     if (args.p_check_in === true) change(b, "checked_in");
   }
-  if (booking) {
+  if (booking && name === "class_booking_excuse") {
+    booking.metadata = { ...((booking.metadata as Row | undefined) ?? {}), excused: args.p_excused !== false };
+  } else if (booking) {
     const refused = change(booking, String(args.p_status));
     if (refused) return refused;
   }
@@ -144,6 +148,13 @@ export function mockClassRosterRpc(name: string, args: Record<string, unknown> =
     tables.persist();
   }
 
+  const saved = (tables.rows("gym_settings")[0]?.metadata as Row | undefined)?.booking as Row | undefined;
+  const rules: Row = { ...saved, ...((cls.metadata as Row | undefined)?.booking as Row | undefined) };
+  const limit = parseBookingRules(rules).strikeLimit;
+  const meta = (b: Row): Row => (b.metadata as Row | undefined) ?? {};
+  const strikes = (memberId: unknown): number =>
+    bookings.filter((b) => b.member_id === memberId && meta(b).excused !== true && (b.status === "no_show" || (b.status === "cancelled" && meta(b).late_cancel === true))).length;
+
   const describe = (row: Row): Row => {
     const m = person(row.member_id);
     return {
@@ -155,13 +166,17 @@ export function mockClassRosterRpc(name: string, args: Record<string, unknown> =
     data: {
       class: {
         id: cls.id, name: cls.name, status: cls.status, room: cls.room, start_time: cls.start_time, end_time: cls.end_time,
-        capacity: cls.capacity, taken: taken(), spots_left: Math.max(Number(cls.capacity) - taken(), 0),
+        capacity: cls.capacity, rules, taken: taken(), spots_left: Math.max(Number(cls.capacity) - taken(), 0),
       },
       bookings: bookings
         .filter((b) => b.class_id === cls.id)
         .map((b) => ({
           ...describe(b), status: b.status, check_in_time: b.check_in_time ?? null, booked_at: b.created_at,
-          from_waitlist: (b.metadata as Row | undefined)?.source === "waitlist",
+          from_waitlist: meta(b).source === "waitlist",
+          late_cancel: b.status === "cancelled" && meta(b).late_cancel === true, excused: meta(b).excused === true,
+          strikes: limit > 0 ? strikes(b.member_id) : null,
+          blocked_until: limit > 0 && strikes(b.member_id) >= limit
+            ? new Date(Date.now() + parseBookingRules(rules).blockDays * 86_400_000).toISOString() : null,
         }))
         .sort((a, b) => String((a as Row).first_name).localeCompare(String((b as Row).first_name))),
       waitlist: queue().map((w) => ({ ...describe(w), joined_at: w.created_at })),

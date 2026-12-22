@@ -55,6 +55,9 @@ interface DemoState {
   connected: boolean;
   shared: boolean;
   bookings: string[];
+  waiting: string[];
+  /** Late cancellations made in the demo. */
+  strikes: number;
   requests: Row[];
 }
 
@@ -164,7 +167,7 @@ const REFUSALS: Record<string, string> = {
 function seed(who: string): DemoState {
   const empty: DemoState = {
     profile: null, goal: null, weeklyWorkouts: null, history: [], weights: {}, food: [], water: {}, measurements: {}, checkins: [],
-    workouts: [], decisions: {}, connected: false, shared: false, bookings: [], requests: [],
+    workouts: [], decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
   };
   if (isNew(who)) return empty;
 
@@ -208,10 +211,10 @@ function seed(who: string): DemoState {
     { ...state.goal, goal_type: "general_fitness", target_weight_kg: null, weekly_rate_kg: null, start_weight_kg: 76.4, started_on: addDays(start, -60),
       calorie_target: 2120, protein_target_g: 122, ended_on: start, end_reason: "changed", set_at: `${addDays(start, -60)}T09:00:00Z` },
   ];
-  state.bookings = [classes()[1].class_id];
+  state.bookings = [classes()[2].class_id, classes()[0].class_id];
   state.requests = [{
     id: "demo-request-1", member_id: MEMBER_ID, tenant_name: GYM, kind: "freeze", status: "approved", note: "Travelling for a week",
-    response_note: "Done, see you when you're back.", created_at: `${addDays(now, -20)}T10:00:00Z`, resolved_at: `${addDays(now, -19)}T10:00:00Z`, plan_name: null,
+    response_note: "Done, see you when you're back.", freeze_from: addDays(now, -18), freeze_until: addDays(now, -12), created_at: `${addDays(now, -20)}T10:00:00Z`, resolved_at: `${addDays(now, -19)}T10:00:00Z`, plan_name: null,
   }];
   return state;
 }
@@ -431,16 +434,30 @@ function classes(): Array<{ class_id: string; name: string; start_time: string; 
   const slots: Array<[number, number, string, string, string, number]> = [
     [1, 18, "Reformer Pilates", "Studio 2", "Layla Mansoor", 4], [2, 7, "Morning mobility", "Studio 1", "Omar Saleh", 9],
     [3, 19, "Strength circuit", "Main floor", "Omar Saleh", 0], [5, 18, "Reformer Pilates", "Studio 2", "Layla Mansoor", 6],
+    [10, 18, "Reformer Pilates", "Studio 2", "Layla Mansoor", 12],
   ];
-  return slots.map(([ahead, hour, name, room, trainer, spots]) => {
+  // Always three to four hours away, so cancelling it is always late in the demo.
+  const soon = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 4 * 3_600_000;
+  return [{
+    class_id: "demo-class-soon", name: "Evening stretch", start_time: new Date(soon).toISOString(), end_time: new Date(soon + 3_600_000).toISOString(),
+    room: "Studio 1", trainer_name: "Omar Saleh", capacity: 12, spots_left: 5,
+  }, ...slots.map(([ahead, hour, name, room, trainer, spots]) => {
     const day = addDays(today(), ahead);
     const at = (h: number) => new Date(`${day}T${String(h).padStart(2, "0")}:00:00`).toISOString();
     return { class_id: `demo-class-${day}-${hour}`, name, start_time: at(hour), end_time: at(hour + 1), room, trainer_name: trainer, capacity: 12, spots_left: spots };
-  });
+  })];
 }
 
+/** The demo gym's rules: a week ahead, free to cancel until 12 hours before, three strikes. */
+const RULES = {
+  open_days: 7, close_hours: 0, cancel_hours: 12, per_day: 2, waitlist: true, waitlist_max: 10, promote_hours: 2, strike_limit: 3, strike_days: 30, block_days: 7,
+};
+const hoursBefore = (iso: string, hours: number): string => new Date(Date.parse(iso) - hours * 3_600_000).toISOString();
+/** Two people are ahead of whoever joins in the demo. */
+const WAITING_AHEAD = 2;
+
 function overview(state: DemoState): Row {
-  if (!state.connected) return { memberships: [], upcoming: [], invoices: [], requests: state.requests, join_requests: [] };
+  if (!state.connected) return { memberships: [], upcoming: [], waitlists: [], invoices: [], requests: state.requests, join_requests: [] };
   const now = today();
   const pending = state.requests.filter((r) => r.status === "pending").map((r) => r.kind);
   return {
@@ -449,10 +466,14 @@ function overview(state: DemoState): Row {
       status: "active", membership_status: "active", plan_id: "demo-plan-month", plan_name: "Monthly", expiry_date: addDays(now, 12), days_left: 12,
       can_book: true, trainer_name: "Layla Mansoor", amount_due: 25,
       plans: [{ id: "demo-plan-month", name: "Monthly", price: 25, duration_days: 30 }, { id: "demo-plan-quarter", name: "Quarterly", price: 66, duration_days: 90 }],
-      pending_requests: pending, tenant_active: true,
+      pending_requests: pending, tenant_active: true, freeze: null, cancel_at: null, booking_rules: RULES, strikes: state.strikes, booking_blocked_until: null,
     }],
     upcoming: classes().filter((c) => state.bookings.includes(c.class_id)).map((c) => ({
       booking_id: `booking-${c.class_id}`, status: "booked", member_id: MEMBER_ID, ...c, tenant_name: GYM, tenant_kind: "gym",
+      from_waitlist: c.name === "Morning mobility", promoted_at: null, cancel_free_until: hoursBefore(c.start_time, RULES.cancel_hours),
+    })),
+    waitlists: classes().filter((c) => state.waiting.includes(c.class_id)).map((c) => ({
+      member_id: MEMBER_ID, ...c, tenant_name: GYM, tenant_kind: "gym", position: WAITING_AHEAD + 1,
     })),
     invoices: [
       { id: "demo-inv-2", tenant_name: GYM, type: "membership", status: "pending", issued: addDays(now, -3), due_date: addDays(now, 11), total: 25, paid_amount: 0, currency: "BHD", invoice_number: "INV-1042" },
@@ -662,17 +683,41 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
     case "portal_classes":
       return classes().map((c) => ({
         ...c, booking_id: state.bookings.includes(c.class_id) ? `booking-${c.class_id}` : null, booking_status: state.bookings.includes(c.class_id) ? "booked" : null,
+        opens_at: new Date(`${addDays(isoDay(new Date(c.start_time)), -RULES.open_days)}T00:00:00`).toISOString(), closes_at: c.start_time,
+        cancel_free_until: state.bookings.includes(c.class_id) ? hoursBefore(c.start_time, RULES.cancel_hours) : null,
+        waitlist_open: true, waitlist_count: c.spots_left === 0 ? WAITING_AHEAD : 0, waitlist_position: state.waiting.includes(c.class_id) ? WAITING_AHEAD + 1 : null,
       }));
     case "portal_book_class": {
       const c = classes().find((x) => x.class_id === a.p_class_id);
       if (!c) throw new Refusal("Class not found", "P0002");
-      if (c.spots_left === 0) throw new Refusal("This class is full", "55000");
+      if (c.spots_left === 0) throw new Refusal("This class is full", "55000", "class_full");
       if (!state.bookings.includes(c.class_id)) state.bookings.push(c.class_id);
       return `booking-${c.class_id}`;
     }
-    case "portal_cancel_booking":
-      state.bookings = state.bookings.filter((id) => `booking-${id}` !== a.p_booking_id);
+    case "portal_waitlist_join": {
+      const c = classes().find((x) => x.class_id === a.p_class_id);
+      if (!c) throw new Refusal("Class not found", "P0002");
+      if (c.spots_left > 0) throw new Refusal("This class still has places: book it", "55000", "has_places");
+      if (!state.waiting.includes(c.class_id)) state.waiting.push(c.class_id);
+      return { position: WAITING_AHEAD + 1 };
+    }
+    case "portal_waitlist_leave":
+      state.waiting = state.waiting.filter((id) => id !== a.p_class_id);
       return null;
+    case "portal_cancel_booking": {
+      const c = classes().find((x) => `booking-${x.class_id}` === a.p_booking_id && state.bookings.includes(x.class_id));
+      if (!c) throw new Refusal("This booking can no longer be cancelled", "55000", "booking_gone");
+      const late = Date.parse(hoursBefore(c.start_time, RULES.cancel_hours)) < Date.now();
+      state.bookings = state.bookings.filter((id) => id !== c.class_id);
+      if (late) state.strikes += 1;
+      return { late, strikes: state.strikes, strike_limit: RULES.strike_limit, blocked_until: null };
+    }
+    case "portal_request_freeze": {
+      if (String(a.p_from) < today() || String(a.p_to) < String(a.p_from)) throw new Refusal("A freeze starts between today and a year from now, and lasts at most a year", "22023", "dates");
+      answer("portal_request_change", { ...a, p_kind: "freeze" }, state);
+      Object.assign(state.requests[0], { freeze_from: a.p_from, freeze_until: a.p_to });
+      return state.requests[0].id;
+    }
     case "portal_request_change":
       if (state.requests.some((r) => r.status === "pending" && r.kind === a.p_kind)) throw new Refusal("You already have this request waiting", "23505");
       state.requests.unshift({
@@ -694,6 +739,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       state.connected = false;
       state.shared = false;
       state.bookings = [];
+      state.waiting = [];
       return null;
     case "portal_fitness_share":
       state.shared = a.p_share === true;

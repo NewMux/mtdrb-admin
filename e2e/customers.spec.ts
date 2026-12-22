@@ -94,8 +94,13 @@ test.describe("customer app: requests inbox", () => {
     await openRequests(page);
     const row = page.getByRole("listitem").filter({ hasText: /freeze · mohammed/i });
     await expect(row).toContainText(/travelling for two weeks/i);
-    await row.getByRole("button", { name: /^approve$/i }).click();
-    await expect(page.getByText(/your answer was sent/i)).toBeVisible();
+    // Approving a freeze is the freeze: the days they asked for are already filled in.
+    await row.getByRole("button", { name: "Freeze and approve" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Frozen for 14 days");
+    await dialog.getByLabel("Reason").selectOption({ label: "Travel" });
+    await dialog.getByRole("button", { name: "Freeze", exact: true }).click();
+    await expect(dialog).toBeHidden();
     await expect(row).toContainText(/approved/i);
   });
 

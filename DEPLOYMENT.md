@@ -1087,6 +1087,7 @@ which answers with the new roster:
 | `class_booking_set_status` | Check in, no-show, cancel, or undo any of them |
 | `class_waitlist_add` / `class_waitlist_remove` | The waitlist |
 | `class_waitlist_promote` | Gives a place to the next person, or to a chosen one |
+| `class_booking_excuse` | Takes a no-show or a late cancellation out of the count, or puts it back |
 
 The rules:
 
@@ -1096,6 +1097,8 @@ The rules:
   membership is current**, in the same trigger, so a customer cancelling in the app fills it
   too. Promotion removes the waitlist row. Someone whose membership has ended is passed over
   and keeps their turn; staff can still give them a place by hand.
+- **The roster shows the booking rules** customers are held to in that class, late
+  cancellations, and who has booking paused ("Booking rules and the waitlist" below).
 - **Staff may book a member whose membership has ended.** The screen warns; the desk decides.
   Customers in the app may not.
 - **Check-in opens 12 hours before the class**; no-show opens when it starts. Neither closes,
@@ -1116,19 +1119,88 @@ the day of the month and uses the last day of a shorter month. Each session is a
 row in `classes`; `metadata.series_id` records which were made together. Editing or
 cancelling still acts on one session.
 
-## Cancelling a membership
+## Booking rules and the waitlist
 
-Members → Cancel membership (`src/api/cancelMembership.ts`) offers two endings:
+`20270111090000_booking_rules_and_waitlist.sql`. The rules used to be a "Booking Policies"
+form on each branch that nothing read. They now belong to the business, in
+`gym_settings.metadata.booking`, and the database applies them.
 
-- **Now.** The membership ends today and every future class booking is cancelled.
-- **At the end of the period.** The member stays active until the expiry date, the lists show
-  "Cancelled: the last day is ...", and only bookings after that day are cancelled. It is
-  offered only while there is a paid period left.
+Settings → Business has the form (`BookingRulesCard`, admins only). `booking_rules_save()`
+is the only writer; it refuses a number outside its limits, and other settings screens keep
+the block because they merge the metadata. A class can have its own opening, closing and
+cancellation times and its own waitlist setting (Classes → Class settings → Advanced, kept in
+`classes.metadata.booking`; empty means "same as the business").
 
-Cancelled bookings give their places back, so the waitlist moves up; the member leaves the
-waitlists of those classes too. Who left, why and when
-is kept in `members.metadata.cancellation`. If the bookings cannot be cancelled the
-membership is put back as it was, so the two never disagree.
+| Rule | Meaning | Nothing set |
+|------|---------|-------------|
+| `open_days` | Booking opens at midnight, this many days before (business's time zone) | Always open |
+| `close_hours` | Booking closes this many hours before the start | At the start |
+| `cancel_hours` | Cancelling later than this is recorded as late | Never late |
+| `per_day` | Most classes one person books on one day | No limit |
+| `waitlist`, `waitlist_max` | Customers may join a full class's waitlist, and its length | On, no limit |
+| `promote_hours` | Nobody is moved up automatically later than this before the start | Until the start |
+| `strike_limit`, `strike_days`, `block_days` | That many late cancellations and no-shows within the days pause booking for some days | Off, 30, 7 |
+
+- **They bind people booking for themselves**, in the app and on `/me` (`portal_book_class`,
+  `portal_waitlist_join`). The front desk can always book, cancel and promote; the roster
+  shows the rules, and the desk decides.
+- **A late cancellation is never refused.** The place is worth more to the next person than
+  an empty mat, so it goes through and is recorded. Without a strike limit it has no
+  consequence.
+- **Strikes are worked out from the bookings**, never stored. Turning the limit on counts
+  from that moment, not backwards. **Excuse** on the roster (`class_booking_excuse`) takes
+  one no-show or late cancellation out of the count, and can put it back. A class the
+  business cancels is never late, nor is a place that came from the waitlist after the
+  free-cancellation time had passed.
+- **The waitlist.** Customers join and leave a full class themselves. A place that comes
+  free, or is added by a bigger capacity, goes to the first person who can take it: someone
+  frozen, leaving before the class, or with as many bookings that day as allowed is passed
+  over and keeps their turn.
+- **Existing gyms.** The migration carries a branch's old form over only where it had been
+  changed from its defaults, and removes it from the branches. Nothing else changes for
+  anybody until an admin saves a rule.
+
+Tests: `supabase/tests/booking_rules.test.sql`.
+
+## Freezing and cancelling a membership
+
+`20270110090000_member_freeze_and_cancellation.sql`; the web client is
+`src/api/memberLifecycle.ts`. Everything goes through functions that need `members.manage`,
+in one step each, so the dates, the bookings and the history cannot disagree:
+
+| Function | Does |
+|----------|------|
+| `member_freeze` / `member_unfreeze` | Freezes from a day to a day (both included), ends a freeze early, or calls off a planned one |
+| `member_cancel` / `member_cancel_undo` | Ends a membership now or on its last paid day, and takes that back |
+| `member_history` | What happened to one membership, newest first |
+| `member_cancellation_summary` | Why people left, for the Analytics tab |
+| `portal_request_freeze` | The customer's request, with its days |
+
+- **Freeze.** While frozen a member cannot check in at the door or book. The paid period
+  moves out by the length of the freeze when it starts; ended early, only the days used are
+  kept. Class places inside the freeze are given back, so the waitlist moves up. It starts at
+  most a year ahead and lasts at most a year. A plan cannot be assigned while it runs.
+- **Cancel now** ends the membership today and cancels every future booking. **At the end of
+  the period** the member stays active, `members.cancel_at` holds the last day, the lists show
+  "Cancelled: the last day is ...", and only bookings after it are cancelled. It is offered
+  only while a paid period is left, and renewing clears it.
+- **Reasons are a fixed list** (freeze: travel, health, work, financial, other), with an
+  optional note for staff. The note is never shown to the customer, nor included in their
+  data download; the dates and reasons are.
+- **Requests from the app.** Approving a freeze or a cancellation in Members → Requests opens
+  the form filled in from the request, and saving it approves the request in the same step.
+- **The job.** pg_cron runs `member_lifecycle_run()` every 15 minutes (`member-lifecycle`):
+  it starts and ends freezes on their day and ends memberships after `cancel_at`, in each
+  business's time zone. Check in Supabase → Integrations → Cron that it is there after the
+  migration. Check-in and booking read the dates themselves, so they are right even if the
+  job is late.
+- `member_status_history` has no browser privileges, and the three columns
+  (`freeze_from`, `freeze_until`, `cancel_at`) can be changed only by these functions
+  (`members_lifecycle_guard`). Cancellations recorded before are copied into the history.
+
+Apply both migrations before deploying the web app that goes with them.
+Tests: `supabase/tests/member_freeze.test.sql`, and `custom_roles.test.sql` for the
+permission.
 
 ## Tasks and the team's names
 
@@ -1730,8 +1802,33 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days)
   and `join_request_accept()`. Customers never read tables directly; the
   `portal_*` functions return only their own memberships, bookings, invoices and
-  requests, and let them book or cancel classes, ask to renew / freeze / cancel,
-  and unlink.
+  requests, and let them book or cancel classes, join a waitlist, ask to renew /
+  freeze / cancel, and unlink.
+- **Booking rules, the waitlist and freezes: what the app has to do** (the database side is
+  "Booking rules and the waitlist" and "Freezing and cancelling a membership"; `/me` is a
+  working example of every one of these). An app that has not been updated keeps working:
+  nothing was taken away, and a refusal still arrives as a sentence with a `HINT`.
+  - **Join waitlist button.** On a class with `spots_left = 0`, no booking and
+    `waitlist_open`, show **Join waitlist** instead of a greyed-out Book: it calls
+    `portal_waitlist_join(p_member_id, p_class_id)`, which answers `{position}`. With
+    `waitlist_position` set, show the place and **Leave** (`portal_waitlist_leave`, same
+    arguments).
+  - `portal_classes` also returns `opens_at`, `closes_at`, `cancel_free_until` and
+    `waitlist_count`: say when booking opens or that it has closed.
+  - `portal_overview` has a top-level `waitlists` list. Each upcoming booking has
+    `from_waitlist` and `promoted_at` ("You got a place from the waitlist") and
+    `cancel_free_until`; each membership has `freeze` (`from`, `until`, `active`),
+    `cancel_at`, `booking_rules`, `strikes` and `booking_blocked_until`.
+  - `portal_cancel_booking` answers `{late, strikes, strike_limit, blocked_until}`. After
+    `cancel_free_until`, ask before calling it.
+  - `portal_request_freeze(p_member_id, p_from, p_to, p_note)` replaces
+    `portal_request_change` for a freeze, so the business gets the days.
+  - Hints to translate: `class_gone`, `class_full`, `not_active`, `frozen`, `leaving`,
+    `blocked`, `not_open`, `closed`, `day_limit`, `already_booked`, `no_waitlist`,
+    `has_places`, `waitlist_full`, `booking_gone`, `dates`.
+  - For staff in the app: `member_freeze`, `member_unfreeze`, `member_cancel`,
+    `member_cancel_undo` and `member_history` need `members.manage`. The old way of
+    cancelling, writing the member row directly, is refused for the new columns.
 - **Marketplace.** `marketplace_profiles` is opt-in: a business appears only after
   its admin publishes a listing (**Settings → Marketplace**, or the app's More →
   Marketplace listing), and only while it is entitled and not suspended. `marketplace_search()` and
@@ -2274,7 +2371,7 @@ screens the way the app does.
 
 MTDRB Go is an iPhone app, so a member with an Android phone had nowhere to go. `/me`
 is the customer's side of it in any browser, in English and Arabic, light and dark.
-It needed no migration: every read and write is a `portal_*` function answering for
+Every read and write is a `portal_*` function answering for
 `auth.uid()`, and there is no tenant table in it (`src/api/portal.ts` is the only
 client, `src/pages/portal/` the screens).
 

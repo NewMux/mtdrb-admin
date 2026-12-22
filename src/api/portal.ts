@@ -12,6 +12,7 @@ import {
   ACTIVITY_LEVELS, EQUIPMENT, EXPERIENCE_LEVELS, TRAINING_LOCATIONS,
 } from "../utils/customerPlan";
 import type { Units } from "../utils/bodyUnits";
+import { parseBookingRules, type BookingRules } from "../utils/bookingRules";
 
 export class PortalError extends Error {
   code?: string;
@@ -687,6 +688,15 @@ export interface PortalMembership {
   amountDue: number;
   plans: Array<{ id: string; name: string; price: number; durationDays: number | null }>;
   pendingRequests: string[];
+  /** A freeze that is running or planned; `until` is its last day. */
+  freeze: { from: string; until: string; active: boolean } | null;
+  /** The last day of a membership that has been cancelled. */
+  cancelAt: string | null;
+  rules: BookingRules;
+  /** Late cancellations and missed classes that still count. */
+  strikes: number;
+  /** Booking is paused until then. */
+  blockedUntil: string | null;
 }
 
 export interface PortalBooking {
@@ -698,6 +708,20 @@ export interface PortalBooking {
   room: string | null;
   business: string;
   trainerName: string | null;
+  /** The place came from the waitlist. */
+  fromWaitlist: boolean;
+  /** Cancelling after this counts as late; null when it never does. */
+  cancelFreeUntil: string | null;
+}
+
+export interface PortalWaiting {
+  memberId: string;
+  classId: string;
+  name: string;
+  start: string;
+  room: string | null;
+  business: string;
+  position: number;
 }
 
 export interface PortalInvoice {
@@ -720,11 +744,14 @@ export interface PortalRequest {
   responseNote: string | null;
   createdAt: string | null;
   planName: string | null;
+  freezeFrom: string | null;
+  freezeUntil: string | null;
 }
 
 export interface PortalOverview {
   memberships: PortalMembership[];
   upcoming: PortalBooking[];
+  waitlists: PortalWaiting[];
   invoices: PortalInvoice[];
   requests: PortalRequest[];
 }
@@ -739,7 +766,14 @@ export function parseOverview(v: unknown): PortalOverview {
     responseNote: str(q.response_note),
     createdAt: str(q.created_at),
     planName: str(q.plan_name),
+    freezeFrom: str(q.freeze_from),
+    freezeUntil: str(q.freeze_until),
   });
+  const freeze = (f: Rec): PortalMembership["freeze"] => {
+    const from = str(f.from);
+    const until = str(f.until);
+    return from && until ? { from, until, active: f.active === true } : null;
+  };
   return {
     memberships: list(r.memberships).filter((m) => str(m.member_id)).map((m) => ({
       memberId: String(m.member_id),
@@ -758,6 +792,11 @@ export function parseOverview(v: unknown): PortalOverview {
         id: String(p.id), name: str(p.name) ?? "", price: count(p.price), durationDays: num(p.duration_days),
       })),
       pendingRequests: strings(m.pending_requests),
+      freeze: freeze(rec(m.freeze)),
+      cancelAt: str(m.cancel_at),
+      rules: parseBookingRules(m.booking_rules),
+      strikes: count(m.strikes),
+      blockedUntil: str(m.booking_blocked_until),
     })),
     upcoming: list(r.upcoming).filter((b) => str(b.booking_id) && str(b.start_time)).map((b) => ({
       id: String(b.booking_id),
@@ -768,6 +807,17 @@ export function parseOverview(v: unknown): PortalOverview {
       room: str(b.room),
       business: str(b.tenant_name) ?? "",
       trainerName: str(b.trainer_name),
+      fromWaitlist: b.from_waitlist === true,
+      cancelFreeUntil: str(b.cancel_free_until),
+    })),
+    waitlists: list(r.waitlists).filter((w) => str(w.member_id) && str(w.class_id) && str(w.start_time)).map((w) => ({
+      memberId: String(w.member_id),
+      classId: String(w.class_id),
+      name: str(w.name) ?? "",
+      start: String(w.start_time),
+      room: str(w.room),
+      business: str(w.tenant_name) ?? "",
+      position: count(w.position),
     })),
     invoices: list(r.invoices).map((i) => ({
       id: String(i.id ?? ""),
@@ -798,6 +848,12 @@ export interface PortalClass {
   trainerName: string | null;
   spotsLeft: number | null;
   bookingId: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  cancelFreeUntil: string | null;
+  waitlistOpen: boolean;
+  /** Their place on the waitlist, or null when they are not on it. */
+  waitlistPosition: number | null;
 }
 
 /** A booking counts while it is not cancelled (portal_classes returns cancelled ones too). */
@@ -816,19 +872,46 @@ export async function fetchClasses(memberId: string, days = 14): Promise<PortalC
       trainerName: str(c.trainer_name),
       spotsLeft: num(c.spots_left),
       bookingId: bookedId(c),
+      opensAt: str(c.opens_at),
+      closesAt: str(c.closes_at),
+      cancelFreeUntil: str(c.cancel_free_until),
+      waitlistOpen: c.waitlist_open === true,
+      waitlistPosition: num(c.waitlist_position),
     }));
 }
 
 export const bookClass = async (memberId: string, classId: string): Promise<void> => {
   await call("portal_book_class", { p_member_id: memberId, p_class_id: classId });
 };
-export const cancelBooking = async (bookingId: string): Promise<void> => { await call("portal_cancel_booking", { p_booking_id: bookingId }); };
+
+export interface CancelledBooking {
+  late: boolean;
+  strikes: number;
+  /** 0 when late cancellations have no consequence here. */
+  strikeLimit: number;
+  blockedUntil: string | null;
+}
+export async function cancelBooking(bookingId: string): Promise<CancelledBooking> {
+  const r = rec(await call("portal_cancel_booking", { p_booking_id: bookingId }));
+  return { late: r.late === true, strikes: count(r.strikes), strikeLimit: count(r.strike_limit), blockedUntil: str(r.blocked_until) };
+}
+
+/** Joins the waitlist of a full class; answers with the place on it. */
+export const joinWaitlist = async (memberId: string, classId: string): Promise<number> =>
+  count(rec(await call("portal_waitlist_join", { p_member_id: memberId, p_class_id: classId })).position);
+export const leaveWaitlist = async (memberId: string, classId: string): Promise<void> => {
+  await call("portal_waitlist_leave", { p_member_id: memberId, p_class_id: classId });
+};
 
 export type MembershipRequestKind = "renew" | "freeze" | "cancel";
 export const requestChange = async (memberId: string, kind: MembershipRequestKind, note: string, planId: string | null): Promise<void> => {
   await call("portal_request_change", {
     p_member_id: memberId, p_kind: kind, p_note: note.trim() || null, p_plan_id: kind === "renew" ? planId : null,
   });
+};
+/** Asks for a freeze on these days (`until` included). The business answers it. */
+export const requestFreeze = async (memberId: string, from: string, until: string, note: string): Promise<void> => {
+  await call("portal_request_freeze", { p_member_id: memberId, p_from: from, p_to: until, p_note: note.trim() || null });
 };
 export const withdrawRequest = async (id: string): Promise<void> => { await call("portal_withdraw_request", { p_request_id: id }); };
 
@@ -905,9 +988,18 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Sign in first/, "signIn"],
 ];
 
+/** Refusals of the booking and freeze functions, told apart by their HINT. */
+const REFUSAL_HINTS: Record<string, string | undefined> = {
+  class_gone: "classGone", class_full: "classFull", booking_gone: "bookingGone", not_active: "notActive", frozen: "frozen", leaving: "leaving",
+  blocked: "bookingPaused", not_open: "notOpen", closed: "bookingClosed", day_limit: "dayLimit", already_booked: "alreadyBooked",
+  no_waitlist: "noWaitlist", has_places: "hasPlaces", waitlist_full: "waitlistFull", dates: "freezeDates",
+};
+
 /** The portal.errors.* key for a refusal, or null when it is not one we know. */
 export function portalErrorKey(error: unknown): string | null {
   if (error instanceof PortalError && error.trackingLocked) return "portal.errors.trackingLocked";
+  const hinted = error instanceof PortalError ? REFUSAL_HINTS[error.hint ?? ""] : undefined;
+  if (hinted) return `portal.errors.${hinted}`;
   const message = error instanceof Error ? error.message : "";
   const known = KNOWN_REFUSALS.find(([pattern]) => pattern.test(message));
   return known ? `portal.errors.${known[1]}` : null;

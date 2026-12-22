@@ -72,3 +72,32 @@ describe("the demo customer", () => {
     expect(rpc("portal_not_there").error?.code).toBe("42883");
   });
 });
+
+describe("the demo's bookings", () => {
+  const list = () => rpc("portal_classes", { p_member_id: "demo-portal-member" }).data as Array<Record<string, unknown>>;
+  const full = () => list().find((c) => c.spots_left === 0) as Record<string, unknown>;
+
+  it("queues for a full class and leaves again", () => {
+    const id = full().class_id;
+    expect(rpc("portal_book_class", { p_class_id: id }).error?.hint).toBe("class_full");
+    expect(rpc("portal_waitlist_join", { p_class_id: id }).data).toEqual({ position: 3 });
+    expect(full().waitlist_position).toBe(3);
+    expect(parseOverview(rpc("portal_overview").data).waitlists).toHaveLength(1);
+    rpc("portal_waitlist_leave", { p_class_id: id });
+    expect(full().waitlist_position).toBeNull();
+    expect(rpc("portal_waitlist_join", { p_class_id: list().find((c) => c.spots_left !== 0)?.class_id }).error?.hint).toBe("has_places");
+  });
+
+  it("counts a cancellation as late only after the free time", () => {
+    const [soon, later] = parseOverview(rpc("portal_overview").data).upcoming;
+    expect(rpc("portal_cancel_booking", { p_booking_id: later.id }).data).toMatchObject({ late: false, strikes: 0 });
+    expect(rpc("portal_cancel_booking", { p_booking_id: soon.id }).data).toMatchObject({ late: true, strikes: 1, strike_limit: 3 });
+    expect(rpc("portal_cancel_booking", { p_booking_id: soon.id }).error?.hint).toBe("booking_gone");
+  });
+
+  it("keeps the days of a freeze request", () => {
+    rpc("portal_request_freeze", { p_member_id: "demo-portal-member", p_from: addDays(today, 3), p_to: addDays(today, 9) });
+    expect(parseOverview(rpc("portal_overview").data).requests[0]).toMatchObject({ kind: "freeze", status: "pending", freezeFrom: addDays(today, 3) });
+    expect(rpc("portal_request_freeze", { p_from: addDays(today, -3), p_to: today }).error?.hint).toBe("dates");
+  });
+});

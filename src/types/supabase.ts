@@ -398,6 +398,10 @@ export interface Database {
           membership_status?: "active" | "inactive" | "trial" | "expired" | "suspended";
           join_date: string;
           expiry_date?: string;
+          /** Written only by the member_* functions (api/memberLifecycle.ts). */
+          cancel_at?: string | null;
+          freeze_from?: string | null;
+          freeze_until?: string | null;
           trainer_id?: string;
           assigned_branch_id?: string;
           date_of_birth?: string;

@@ -31,15 +31,21 @@ describe("toTableMember", () => {
   });
 });
 
-describe("a membership cancelled at the end of its period", () => {
-  const row = (over: object) =>
-    toTableMember({ id: "m", first_name: "A", last_name: "B", email: "a@x.dev", status: "active", expiry_date: "2026-06-30",
-      metadata: { cancellation: { type: "end_of_period", ends_on: "2026-06-30" } }, ...over } as unknown as MemberRow).endsOn;
+describe("a cancellation or a freeze", () => {
+  const row = (over: object) => toTableMember({ id: "m", first_name: "A", last_name: "B", email: "a@x.dev", status: "active", ...over } as unknown as MemberRow);
 
-  it("says its last day until it is renewed or over", () => {
-    expect(row({})).toBe("2026-06-30");
-    expect(row({ expiry_date: "2026-07-30" })).toBeUndefined();
-    expect(row({ status: "inactive" })).toBeUndefined();
+  it("carries the last day and the frozen days the database keeps", () => {
+    expect(row({ cancel_at: "2026-06-30" }).endsOn).toBe("2026-06-30");
+    expect(row({ freeze_from: "2026-06-10", freeze_until: "2026-06-14" }).freeze).toEqual({ from: "2026-06-10", until: "2026-06-14" });
+    expect(row({})).toMatchObject({ endsOn: undefined, freeze: undefined });
+  });
+
+  it("is frozen on the days themselves, whatever the status still says", () => {
+    const freeze = { from: "2026-06-10", until: "2026-06-14" };
+    expect(memberStanding(m({ freeze }), "2026-06-09")).toBe("active");
+    expect(memberStanding(m({ freeze, status: "suspended", membership_status: "suspended" }), "2026-06-14")).toBe("frozen");
+    expect(memberStanding(m({ freeze, status: "suspended", membership_status: "suspended" }), "2026-06-15")).toBe("active");
+    expect(memberStanding(m({ status: "suspended" }), "2026-06-15")).toBe("suspended");
   });
 });
 

@@ -121,6 +121,25 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   plus `free_access`, because apps already in people's hands know only `purchase` and
   `business`. The customer pages show account facts only, never the food or workout log.
 
+## Freezes, cancellations and booking rules
+
+`DEPLOYMENT.md`, "Freezing and cancelling a membership" and "Booking rules and the waitlist".
+
+- `members.freeze_from`, `freeze_until` and `cancel_at` are written only by the `member_*`
+  functions and the `member-lifecycle` job (`members_lifecycle_guard`), and
+  `member_status_history` stays closed. Never end or freeze a membership by updating the row.
+- Whether someone may check in or book on a day is `member_can_book_on()` and
+  `member_away_on()`; use them rather than comparing `status` or `expiry_date` again.
+- The booking rules are `gym_settings.metadata.booking`, written only by
+  `booking_rules_save()`, with a class's own in `classes.metadata.booking`. 0 means no rule,
+  and nothing restricts anybody until an admin saves one. They bind the `portal_*` functions
+  only: never the front desk. Keep the limits in `src/utils/bookingRules.ts` and
+  `booking_rules_of()` in step.
+- Late cancellations are recorded, never refused, and strikes are worked out from bookings,
+  never stored.
+- A demo stand-in (`src/mocks/`) must not import from `src/api/`: that imports the Supabase
+  client, which imports the stand-ins. Share pure code through `src/utils/`.
+
 ## Custom staff roles
 
 Gym admins can define custom roles (`tenant_roles`, `memberships.custom_role_id`;

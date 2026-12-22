@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import {
-  addToWaitlist, bookMember, fetchRoster, promoteFromWaitlist, removeFromWaitlist, RosterError, searchMembers, setBookingStatus,
+  addToWaitlist, bookMember, excuseBooking, fetchRoster, promoteFromWaitlist, removeFromWaitlist, RosterError, searchMembers, setBookingStatus,
   type BookingStatus, type ClassRoster, type MemberOption, type RosterBooking, type RosterPerson,
 } from "../../api/classRoster";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
+import { bookingRuleLines } from "../../utils/bookingRuleLines";
 import { toZonedDateString } from "../../utils/periodBoundaries";
 
 // The front desk's view of one class: who is coming, who is here, who did not turn up and
@@ -119,6 +120,10 @@ export default function ClassRosterPanel({ classId, onShown, onChanged }: ClassR
   const time = (iso: string) =>
     new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: config.timezone }).format(new Date(iso));
 
+  const rules = bookingRuleLines(roster.rules, t);
+  const strikeLimit = roster.rules.strikeLimit;
+  const dayOf = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: config.timezone }).format(new Date(iso));
+
   const setStatus = (b: RosterBooking, status: BookingStatus, done: string) =>
     void act(b.id, () => setBookingStatus(b.id, status), t(done, { name: b.name }));
 
@@ -136,6 +141,16 @@ export default function ClassRosterPanel({ classId, onShown, onChanged }: ClassR
           </div>
         ))}
       </dl>
+
+      {rules.length > 0 && !cancelled && (
+        <details className="text-sm text-gray-700 dark:text-gray-300" data-testid="roster-rules">
+          <summary className="cursor-pointer font-medium text-gray-900 dark:text-white">{t("classes.roster.rules")}</summary>
+          <ul className="mt-2 list-inside list-disc space-y-1">
+            {rules.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">{t("classes.roster.rulesDesk")}</p>
+        </details>
+      )}
 
       {cancelled ? (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">{t("classes.roster.classCancelled")}</p>
@@ -181,6 +196,16 @@ export default function ClassRosterPanel({ classId, onShown, onChanged }: ClassR
                       {b.fromWaitlist && b.status === "booked" && (
                         <span className="text-xs text-gray-600 dark:text-gray-300">{t("classes.roster.fromWaitlist")}</span>
                       )}
+                      {b.lateCancel && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{t("classes.roster.lateCancel")}</span>
+                      )}
+                      {b.excused && <span className="text-xs text-gray-600 dark:text-gray-300">{t("classes.roster.excused")}</span>}
+                      {strikeLimit > 0 && b.strikes > 0 && (
+                        <span className="text-xs text-gray-600 dark:text-gray-300">{t("classes.roster.strikes", { strikes: b.strikes, limit: strikeLimit })}</span>
+                      )}
+                      {b.blockedUntil && (
+                        <span className="text-xs font-medium text-red-700 dark:text-red-300">{t("classes.roster.blockedUntil", { date: dayOf(b.blockedUntil) })}</span>
+                      )}
                     </PersonLine>
                     {!cancelled && (
                       <div className="flex flex-wrap gap-2" role="group" aria-label={t("classes.roster.actionsFor", { name: b.name })}>
@@ -202,6 +227,16 @@ export default function ClassRosterPanel({ classId, onShown, onChanged }: ClassR
                         {b.status === "no_show" && (
                           <button type="button" className={PRIMARY} disabled={busy !== null || full} onClick={() => setStatus(b, "checked_in", "toasts.rosterCheckedIn")}>
                             {t("classes.roster.checkIn")}
+                          </button>
+                        )}
+                        {strikeLimit > 0 && (b.status === "no_show" || b.lateCancel) && (
+                          <button
+                            type="button"
+                            className={ACTION}
+                            disabled={busy !== null}
+                            onClick={() => void act(b.id, () => excuseBooking(b.id, !b.excused), t(b.excused ? "toasts.rosterCounted" : "toasts.rosterExcused", { name: b.name }))}
+                          >
+                            {t(b.excused ? "classes.roster.countAgain" : "classes.roster.excuse")}
                           </button>
                         )}
                         {(b.status === "checked_in" || b.status === "no_show" || (b.status === "cancelled" && !ended)) && (

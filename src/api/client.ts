@@ -27,7 +27,6 @@ function fromBranchRow(row: BranchRow): Branch {
     is_active: row.is_active,
     manager_name: metadata.manager_name as string | undefined,
     business_hours: metadata.business_hours as Branch["business_hours"],
-    booking_policies: metadata.booking_policies as Branch["booking_policies"],
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -37,14 +36,13 @@ function toBranchRow(
   data: Partial<Branch>,
   existingMetadata: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  const { manager_name, business_hours, booking_policies, ...rest } = data;
+  const { manager_name, business_hours, ...rest } = data;
   const row: Record<string, unknown> = { ...rest };
-  if (manager_name !== undefined || business_hours !== undefined || booking_policies !== undefined) {
+  if (manager_name !== undefined || business_hours !== undefined) {
     row.metadata = {
       ...existingMetadata,
       ...(manager_name !== undefined && { manager_name }),
       ...(business_hours !== undefined && { business_hours }),
-      ...(booking_policies !== undefined && { booking_policies }),
     };
   }
   return row;
@@ -74,7 +72,7 @@ export const api = {
   },
 
   branches: {
-    // `manager_name`/`business_hours`/`booking_policies` aren't real columns
+    // `manager_name`/`business_hours` aren't real columns
     // on `branches` - they live under `metadata`. This boundary keeps the
     // rest of the app working with the flat `Branch` shape it already uses.
     getAll: async (): Promise<ApiResponse<Branch[]>> => {

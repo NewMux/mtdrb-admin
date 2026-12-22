@@ -1,3 +1,4 @@
+import { isoDay } from "../../../mocks/memberGoalsMock";
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import toast from "react-hot-toast";
@@ -274,7 +275,38 @@ describe("goal and memberships", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Browse classes" }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Book Reformer Pilates" }))[0]);
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Cancel booking: Reformer Pilates" }).length).toBeGreaterThan(0));
-    expect(screen.getByRole("button", { name: "Book Strength circuit" })).toBeDisabled();
+    // Not open yet (a week ahead is the rule), so there is nothing to press.
+    expect(screen.getByText(/^Booking opens (?!7 days)/)).toBeInTheDocument();
+  });
+
+  it("joins the waitlist of a full class, and leaves it", async () => {
+    open("/me/memberships", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Browse classes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Join waitlist: Strength circuit" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("You're on the waitlist for Strength circuit, place 3."));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Leave waitlist: Strength circuit" }))[0]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Leave waitlist: Strength circuit" })).not.toBeInTheDocument());
+  });
+
+  it("asks first when it is too late to cancel for free", async () => {
+    open("/me/memberships", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel booking: Evening stretch" }));
+    expect(screen.getByText(/counts as a late cancellation/)).toBeInTheDocument();
+    expect(calls.some((c) => c.name === "portal_cancel_booking")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel anyway" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Booking cancelled late. Late or missed so far: 1 of 3."));
+  });
+
+  it("asks for a freeze with its days", async () => {
+    open("/me/memberships", "customer");
+    fireEvent.click(await screen.findByRole("button", { name: "Ask to freeze" }));
+    const first = screen.getByLabelText("First day");
+    fireEvent.change(first, { target: { value: "2020-01-01" } });
+    expect(screen.getByRole("button", { name: "Send request" })).toBeDisabled();
+    fireEvent.change(first, { target: { value: isoDay(new Date()) } });
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Request sent."));
+    expect(calls.find((c) => c.name === "portal_request_freeze")?.args).toMatchObject({ p_from: isoDay(new Date()) });
   });
 
   it("refuses a wrong code in plain words", async () => {

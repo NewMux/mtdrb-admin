@@ -401,29 +401,6 @@ export interface BusinessHours {
 }
 
 /** Booking policies configuration */
-export interface BookingPolicies {
-  /** Minimum hours before class start to allow booking */
-  min_booking_hours: number;
-  /** Maximum days in advance to allow booking */
-  max_advance_booking_days: number;
-  /** Hours before class to allow cancellation without penalty */
-  cancellation_hours: number;
-  /** Enable waitlist when class is full */
-  enable_waitlist: boolean;
-  /** Maximum waitlist size (0 = unlimited) */
-  max_waitlist_size: number;
-  /** Automatically move waitlist to booking when spot opens */
-  auto_promote_waitlist: boolean;
-  /** Allow same-day bookings */
-  allow_same_day_booking: boolean;
-  /** Require payment at booking time */
-  require_payment_on_booking: boolean;
-  /** Maximum bookings per member per day */
-  max_bookings_per_day: number;
-  /** No-show penalty (e.g., restrict bookings for X days) */
-  no_show_penalty_days: number;
-}
-
 export interface Branch {
   id: string;
   tenant_id: string;
@@ -434,7 +411,6 @@ export interface Branch {
   manager_name?: string;
   is_active: boolean;
   business_hours?: BusinessHours;
-  booking_policies?: BookingPolicies;
   created_at?: string;
   updated_at?: string;
 }

@@ -5,6 +5,7 @@
 // comes free the database gives it to the next person waiting; this file never decides that.
 
 import { supabase } from "../supabaseClient";
+import { parseBookingRules, type BookingRules } from "../utils/bookingRules";
 import { memberSearchClauses } from "./memberList";
 
 export type BookingStatus = "booked" | "checked_in" | "completed" | "cancelled" | "no_show";
@@ -51,6 +52,14 @@ export interface RosterBooking extends RosterPerson {
   status: BookingStatus;
   checkInTime: string | null;
   fromWaitlist: boolean;
+  /** They cancelled after the free-cancellation time. */
+  lateCancel: boolean;
+  /** The desk decided this late cancellation or no-show should not count. */
+  excused: boolean;
+  /** Late cancellations and no-shows that still count; 0 when no limit is set. */
+  strikes: number;
+  /** They cannot book for themselves until then. */
+  blockedUntil: string | null;
 }
 
 export interface RosterWaiting extends RosterPerson {
@@ -67,6 +76,8 @@ export interface ClassRoster {
   capacity: number;
   taken: number;
   spotsLeft: number;
+  /** What customers booking for themselves are held to in this class. */
+  rules: BookingRules;
   bookings: RosterBooking[];
   waitlist: RosterWaiting[];
 }
@@ -97,6 +108,7 @@ export function parseRoster(data: unknown): ClassRoster {
     capacity: count(c.capacity),
     taken: count(c.taken),
     spotsLeft: count(c.spots_left),
+    rules: parseBookingRules(c.rules),
     bookings: records(data.bookings)
       .filter((b) => BOOKING_STATUSES.includes(str(b.status)))
       .map((b) => ({
@@ -105,6 +117,10 @@ export function parseRoster(data: unknown): ClassRoster {
         status: b.status as BookingStatus,
         checkInTime: str(b.check_in_time) || null,
         fromWaitlist: b.from_waitlist === true,
+        lateCancel: b.late_cancel === true,
+        excused: b.excused === true,
+        strikes: count(b.strikes),
+        blockedUntil: str(b.blocked_until) || null,
       })),
     waitlist: records(data.waitlist).map((w) => ({ ...person(w), id: str(w.id), joinedAt: str(w.joined_at) || null })),
   };
@@ -125,6 +141,10 @@ export const bookMember = (classId: string, memberId: string, checkIn = false) =
 export const setBookingStatus = (bookingId: string, status: BookingStatus) =>
   call("class_booking_set_status", { p_booking_id: bookingId, p_status: status });
 
+/** Stops a late cancellation or a no-show from counting against someone, or counts it again. */
+export const excuseBooking = (bookingId: string, excused: boolean) =>
+  call("class_booking_excuse", { p_booking_id: bookingId, p_excused: excused });
+
 export const addToWaitlist = (classId: string, memberId: string) =>
   call("class_waitlist_add", { p_class_id: classId, p_member_id: memberId });
 
@@ -140,14 +160,15 @@ export interface MemberOption {
   phone: string;
   plan: string;
   /** Null when they may book; otherwise why the front desk should think twice. */
-  warning: "expired" | "not_active" | null;
+  warning: "expired" | "not_active" | "frozen" | null;
 }
 
 /** Why booking this member deserves a second look; the same rule as portal_member_can_book(). */
 export function memberWarning(
-  m: { status?: string | null; membership_status?: string | null; expiry_date?: string | null },
+  m: { status?: string | null; membership_status?: string | null; expiry_date?: string | null; freeze_from?: string | null; freeze_until?: string | null },
   today: string,
 ): MemberOption["warning"] {
+  if (m.freeze_from && m.freeze_until && m.freeze_from <= today && today <= m.freeze_until) return "frozen";
   if (m.membership_status === "expired" || (m.expiry_date != null && m.expiry_date < today)) return "expired";
   if (m.status !== "active" || !["active", "trial"].includes(m.membership_status ?? "active")) return "not_active";
   return null;
@@ -159,7 +180,7 @@ export const PICKER_LIMIT = 8;
 export async function searchMembers(tenantId: string, term: string, today: string): Promise<MemberOption[]> {
   let query = supabase
     .from("members")
-    .select("id, first_name, last_name, phone, status, membership_status, membership_type, expiry_date")
+    .select("id, first_name, last_name, phone, status, membership_status, membership_type, expiry_date, freeze_from, freeze_until")
     .eq("tenant_id", tenantId);
   for (const clause of memberSearchClauses(term)) query = query.or(clause);
   const { data, error } = await query

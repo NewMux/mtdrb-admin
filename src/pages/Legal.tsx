@@ -301,8 +301,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   <ul className="list-disc space-y-3 ps-5">
                     <li>
                       {isArabic
-                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي."
-                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription."}
+                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك."
+                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, and your copy of your data includes them."}
                     </li>
                     <li>
                       {isArabic

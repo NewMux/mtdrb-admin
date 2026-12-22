@@ -32,6 +32,7 @@ import {
   EditMemberModal,
   DeleteMemberModal,
   CancelMembershipModal,
+  FreezeMemberModal,
   ViewMemberProfileModal,
   ImportMembersModal,
   AssignTrainerModal,
@@ -49,6 +50,7 @@ import { useSmartMemberModal } from "../hooks/useSmartMemberModal";
 import TabFallback from "../components/ui/TabFallback";
 // The charts (and the charting library) are fetched when the analytics tab is first opened.
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
+const CancellationReasons = React.lazy(() => import("../components/members/CancellationReasons"));
 const RequestsTab = React.lazy(() => import("../components/members/tabs/RequestsTab"));
 import { usePermissions } from "../hooks/usePermissions";
 import { type Member } from "../types/member";
@@ -148,7 +150,7 @@ const Members: React.FC = () => {
   }, [requestsFromUrl, setSearchParams]);
   const [refreshKey, setRefreshKey] = React.useState(0);
   // A goal changed in the open profile; the list is refreshed when it closes.
-  const goalChanged = React.useRef(false);
+  const memberChanged = React.useRef(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
 
   // State management for members. The table shows ONE page, fetched from the
@@ -716,6 +718,7 @@ const Members: React.FC = () => {
     [],
   );
 
+  const [freezing, setFreezing] = React.useState<TableMember | null>(null);
   const handleCancelMembership = React.useCallback(
     (member: { id: string }) => {
       try {
@@ -1031,6 +1034,7 @@ const Members: React.FC = () => {
                 onEdit={handleEditMember}
                 onDelete={handleDeleteMember}
                 onCancelMembership={handleCancelMembership}
+                onFreeze={setFreezing}
                 onChangePlan={handleChangePlan}
                 onView={handleViewMember}
                 onAssignTrainer={handleAssignTrainer}
@@ -1046,6 +1050,9 @@ const Members: React.FC = () => {
           <div className="space-y-6">
             <React.Suspense fallback={<TabFallback />}>
               <AnalyticsTab refreshKey={refreshKey} />
+              <Can permission="members.manage">
+                <CancellationReasons refreshKey={refreshKey} />
+              </Can>
             </React.Suspense>
           </div>
         );
@@ -1112,6 +1119,7 @@ const Members: React.FC = () => {
                 onEdit={handleEditMember}
                 onDelete={handleDeleteMember}
                 onCancelMembership={handleCancelMembership}
+                onFreeze={setFreezing}
                 onChangePlan={handleChangePlan}
                 onView={handleViewMember}
                 onAssignTrainer={handleAssignTrainer}
@@ -1312,12 +1320,12 @@ const Members: React.FC = () => {
             isOpen={modalState.viewProfile}
             onClose={() => {
               closeModal("viewProfile");
-              if (!goalChanged.current) return;
-              goalChanged.current = false;
+              if (!memberChanged.current) return;
+              memberChanged.current = false;
               setRefreshKey((prev) => prev + 1);
             }}
-            onGoalChanged={() => {
-              goalChanged.current = true;
+            onMemberChanged={() => {
+              memberChanged.current = true;
             }}
             member={modalData.selectedMember}
           />
@@ -1340,6 +1348,17 @@ const Members: React.FC = () => {
           />
         )}
       </AnimatePresence>
+
+      {freezing && (
+        <FreezeMemberModal
+          member={freezing}
+          onClose={() => setFreezing(null)}
+          onDone={() => {
+            setFreezing(null);
+            setRefreshKey((prev) => prev + 1);
+          }}
+        />
+      )}
 
       {planMember && (
         <MemberPlanModal

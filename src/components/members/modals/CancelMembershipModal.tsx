@@ -5,16 +5,16 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { SmartModal } from "../../ui/SmartModal";
 import { SmartButton } from "../../ui/DesignSystem";
-import type { Member } from "../../../types/member";
 import {
   CANCELLATION_REASONS,
-  CancelMembershipError,
+  LifecycleError,
   cancelMembership,
-  cancellationEnd,
+  paidUntil,
+  undoCancellation,
   type CancellationReason,
   type CancellationType,
-} from "../../../api/cancelMembership";
-import { useAuth } from "../../../contexts/AuthContext";
+  type LifecycleMember,
+} from "../../../api/memberLifecycle";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { useRTL } from "../../../hooks/useRTL";
 import { formatDay } from "../goalFormat";
@@ -22,17 +22,18 @@ import { formatDay } from "../goalFormat";
 interface CancelMembershipModalProps {
   isOpen: boolean;
   onClose: () => void;
-  member: Member | null;
-  onSuccess: (member: Member) => void;
+  member: LifecycleMember | null;
+  /** The customer's request this answers: it is approved with the cancellation. */
+  request?: { id: string; note: string | null; response: string };
+  onSuccess: () => void;
 }
 
 /**
  * Ends a member's membership now, or at the end of the period already paid
- * (api/cancelMembership.ts), with the reason on record. What will happen is spelled out
+ * (api/memberLifecycle.ts), with the reason on record. What will happen is spelled out
  * for the choice made, because the two are quite different for the member.
  */
-const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, onClose, member, onSuccess }) => {
-  const { tenantId } = useAuth();
+const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, onClose, member, request, onSuccess }) => {
   const { config } = useGymConfig();
   const { t, i18n } = useTranslation();
   const { isRTL } = useRTL();
@@ -47,10 +48,10 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
 
   if (!member) return null;
 
-  const memberName = member.name || member.full_name || t("members.member");
-  const membershipType = member.membership_type || member.membershipType || t("members.profileView.standard");
-  const expiry = member.expiry_date || member.end_date || member.planEnd || null;
-  const periodEnd = cancellationEnd("end_of_period", expiry, config.timezone, new Date())?.lastDay ?? null;
+  const memberName = member.name || t("members.member");
+  const membershipType = member.membership_type || t("members.profileView.standard");
+  const expiry = member.planEnd || null;
+  const periodEnd = paidUntil(expiry, config.timezone, new Date());
 
   const handleClose = () => {
     setType("immediate");
@@ -62,12 +63,12 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
   };
 
   const submit = async () => {
-    if (!member.id || !tenantId || !reason || !confirmed) return;
+    if (!member.id || !reason || !confirmed) return;
     setWorking(true);
     setError(null);
     try {
       const { lastDay, cancelledBookings } = await cancelMembership({
-        memberId: member.id, tenantId, type, reason, notes, timezone: config.timezone,
+        memberId: member.id, type, reason, note: notes, request: request ? { id: request.id, response: request.response } : undefined,
       });
       toast.success(
         [
@@ -75,11 +76,26 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
           cancelledBookings > 0 ? t("toasts.bookingsCancelled", { count: cancelledBookings }) : "",
         ].filter(Boolean).join(" "),
       );
-      onSuccess(member);
+      onSuccess();
       handleClose();
     } catch (err) {
-      console.error("Cancelling the membership failed:", err);
-      setError(t(`members.cancelForm.errors.${err instanceof CancelMembershipError ? err.code : "failed"}`));
+      setError(t(`members.lifecycle.errors.${err instanceof LifecycleError ? err.key : "failed"}`));
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const stay = async () => {
+    if (!member.id) return;
+    setWorking(true);
+    setError(null);
+    try {
+      await undoCancellation(member.id);
+      toast.success(t("toasts.cancellationUndone", { name: memberName }));
+      onSuccess();
+      handleClose();
+    } catch (err) {
+      setError(t(`members.lifecycle.errors.${err instanceof LifecycleError ? err.key : "failed"}`));
     } finally {
       setWorking(false);
     }
@@ -148,6 +164,16 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
                 {[member.email, membershipType, expiry ? t("members.cancelForm.expires", { date: formatDay(expiry.slice(0, 10), i18n.language) }) : ""].filter(Boolean).join(" · ")}
               </p>
             </div>
+
+            {member.endsOn && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-600">
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{t("members.profileView.ending", { date: formatDay(member.endsOn, i18n.language) })}</p>
+                <SmartButton variant="secondary" onClick={() => void stay()} disabled={working}>{t("members.lifecycle.undoCancel")}</SmartButton>
+              </div>
+            )}
+            {request?.note && (
+              <blockquote className="whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-white/[0.04] dark:text-gray-300">{request.note}</blockquote>
+            )}
 
             <fieldset>
               <legend className={labelClass}>{t("members.cancelForm.when")}</legend>

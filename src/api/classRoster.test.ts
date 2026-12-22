@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("../supabaseClient", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 
-import { bookMember, memberWarning, parseRoster, promoteFromWaitlist, rosterErrorKey } from "./classRoster";
+import { bookMember, excuseBooking, memberWarning, parseRoster, promoteFromWaitlist, rosterErrorKey } from "./classRoster";
 
 const cls = { id: "c1", name: "Yoga", status: "scheduled", start_time: "s", end_time: "e", capacity: 2, taken: 1, spots_left: 1 };
 
@@ -23,6 +23,17 @@ describe("parseRoster", () => {
     expect(r.bookings).toHaveLength(1);
     expect(r.bookings[0]).toMatchObject({ name: "Sara", fromWaitlist: true, checkInTime: null });
     expect(r.waitlist[0]).toMatchObject({ name: "Omar Ali", canBook: false });
+  });
+
+  it("reads the class's rules and what counts against someone", () => {
+    const r = parseRoster({
+      class: { ...cls, rules: { cancel_hours: 12, strike_limit: 3 } },
+      bookings: [{ id: "b1", member_id: "m1", first_name: "Sara", status: "cancelled", late_cancel: true, excused: false, strikes: 3, blocked_until: "2026-07-01T00:00:00Z" }],
+    });
+    expect(r.rules).toMatchObject({ cancelHours: 12, strikeLimit: 3, waitlist: true });
+    expect(r.bookings[0]).toMatchObject({ lateCancel: true, excused: false, strikes: 3, blockedUntil: "2026-07-01T00:00:00Z" });
+    // An older answer without them changes nothing.
+    expect(parseRoster({ class: cls }).rules.strikeLimit).toBe(0);
   });
 
   it("refuses anything that is not a roster", () => {
@@ -50,8 +61,20 @@ it("asks for the next person when nobody is named", async () => {
   expect(rpc).toHaveBeenCalledWith("class_waitlist_promote", { p_class_id: "c1", p_entry_id: null });
 });
 
+it("excuses a strike, or counts it again", async () => {
+  rpc.mockResolvedValue({ data: { class: cls }, error: null });
+  await excuseBooking("b1", false);
+  expect(rpc).toHaveBeenCalledWith("class_booking_excuse", { p_booking_id: "b1", p_excused: false });
+});
+
 describe("memberWarning", () => {
   const today = "2026-06-10";
+  it("says when they are frozen, both ends included", () => {
+    const frozen = { status: "suspended", membership_status: "active", expiry_date: "2026-08-01", freeze_from: "2026-06-01", freeze_until: today };
+    expect(memberWarning(frozen, today)).toBe("frozen");
+    expect(memberWarning({ ...frozen, status: "active" }, "2026-06-11")).toBeNull();
+  });
+
   it("follows the rule the database books by", () => {
     expect(memberWarning({ status: "active", membership_status: "active", expiry_date: today }, today)).toBeNull();
     expect(memberWarning({ status: "active", membership_status: "trial", expiry_date: null }, today)).toBeNull();

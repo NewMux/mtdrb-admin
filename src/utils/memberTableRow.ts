@@ -28,8 +28,6 @@ export interface MemberRowMetadata {
   notes?: string | null;
   health_conditions?: string[] | null;
   medical_conditions?: string[] | null;
-  /** Written by api/cancelMembership.ts. */
-  cancellation?: { type?: string; ends_on?: string } | null;
 }
 
 const texts = (value: unknown): string[] =>
@@ -51,6 +49,8 @@ export type TableMember = Member & {
   assignedTrainerId?: string;
   /** The last day of a membership cancelled at the end of its period; gone once it is renewed. */
   endsOn?: string;
+  /** The freeze they have, planned or running, both days included. */
+  freeze?: { from: string; until: string };
   /** The active goal's type (member_goals), e.g. "lose_weight". */
   fitnessGoal?: MemberGoalType;
 };
@@ -89,10 +89,8 @@ export function toTableMember(m: MemberRow): TableMember {
     membershipPrice: parseFloat(String(metadata.membership_price ?? "")) || undefined,
     tags: metadata.tags || [],
     assignedTrainerId: m.trainer_id || undefined,
-    endsOn:
-      status === "active" && metadata.cancellation?.type === "end_of_period" && metadata.cancellation.ends_on === m.expiry_date
-        ? m.expiry_date ?? undefined
-        : undefined,
+    endsOn: m.cancel_at ?? undefined,
+    freeze: m.freeze_from && m.freeze_until ? { from: m.freeze_from, until: m.freeze_until } : undefined,
     // For the profile and the edit form, which start from this row: anything missing here
     // looks unset there, and saving the form would then clear what was on record.
     address: metadata.address || undefined,
@@ -113,14 +111,17 @@ export function daysUntil(day: string | null | undefined, today: string): number
   return Number.isFinite(ms) ? Math.round(ms / 86_400_000) : null;
 }
 
-export type MemberStanding = "active" | "trial" | "inactive" | "suspended" | "expired";
+export type MemberStanding = "active" | "trial" | "inactive" | "suspended" | "expired" | "frozen";
 
 /** The membership as it stands on the gym's calendar day: a plan is good through its last day. */
 export function memberStanding(
-  m: { status: string; membership_status?: string | null; planEnd?: string | null },
+  m: { status: string; membership_status?: string | null; planEnd?: string | null; freeze?: { from: string; until: string } },
   today: string,
 ): MemberStanding {
-  if (m.status === "suspended" || m.membership_status === "suspended") return "suspended";
+  if (m.freeze && m.freeze.from <= today && today <= m.freeze.until) return "frozen";
+  // The day after a freeze they are back, before the database has put the status right.
+  const back = m.freeze !== undefined && m.freeze.until < today;
+  if (!back && (m.status === "suspended" || m.membership_status === "suspended")) return "suspended";
   const left = daysUntil(m.planEnd, today);
   if (m.status === "expired" || m.membership_status === "expired" || (left !== null && left < 0)) return "expired";
   if (m.status === "inactive" || m.membership_status === "inactive" || m.membership_status === "cancelled") return "inactive";

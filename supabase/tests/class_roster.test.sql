@@ -220,7 +220,7 @@ SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 1, 'the vis
 SELECT public.class_booking_set_status(test.bid('c0000000-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000006'), 'no_show');
 SELECT test.ok(test.visits('11111111-0000-0000-0000-000000000006') = 0, 'and goes with it');
 
--- Every answer is a whole roster, so the day is worked out once, not once a person.
+-- Every answer is a whole roster, so the days are worked out once, not once a person.
 RESET ROLE;
 SET LOCAL track_functions = 'all';
 UPDATE public.members SET expiry_date = current_date + 30 WHERE id IN ('11111111-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000007');
@@ -228,7 +228,7 @@ CREATE FUNCTION test.day_calls() RETURNS bigint LANGUAGE sql AS
 $$ SELECT COALESCE(sum(s.calls), 0)::bigint FROM pg_stat_xact_user_functions AS s WHERE s.schemaname = 'public' AND s.funcname = 'attendance_local_date' $$;
 SELECT test.put('calls', to_jsonb(test.day_calls()));
 SELECT test.ok(jsonb_array_length(public.class_roster_json('c0000000-0000-0000-0000-000000000001') -> 'bookings') >= 5, 'a roster of several people');
-SELECT test.ok(test.day_calls() - (test.v('calls') #>> '{}')::bigint = 1, 'works out the gym''s day once');
+SELECT test.ok(test.day_calls() - (test.v('calls') #>> '{}')::bigint = 2, 'works out the gym''s day, and the class''s, once each');
 SET LOCAL track_functions = 'none';
 
 -- ==========================================================================
