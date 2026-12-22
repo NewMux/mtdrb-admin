@@ -265,3 +265,17 @@ trainers, customer app and marketplace"). When touching it:
   check-in (`portal_checkin`) stay free. A check-in or a gym visit counts as one workout on a
   day with nothing logged (`fitness_workout_days`), so free members can take part in
   challenges; the subscription buys the editors, never XP (XP still comes from the log).
+- Coaching tools (`DEPLOYMENT.md`, "Coaching and business tools"): `programme_*`,
+  `member_file` and its tables, `recurring_invoices`, `share_links`, `calendar_feeds`. Every
+  table is closed; staff functions start with `fitness_staff_tenant()` (trainer tier +
+  `members.manage`) or `billing_staff_tenant()`. Exercises are stored by their English name
+  or as typed. Reading a coach's programme and marking a session done are free; logging its
+  sets in one's own log needs the tracker, as ever.
+- The client file (notes, injuries, tags, questionnaire, waiver, photos) is the business's
+  own: customers get only their goals and measurements (`portal_client_progress`) and their
+  own questionnaire and waiver. Never put a note, an injury, a photo, a surname or contact
+  details into a `share_*` page: `share_open()` is callable by `anon`, so everything it
+  returns is public. A signed waiver keeps the text that was signed.
+- A row that owns a file in `client-photos` queues it in `storage_cleanup` when it goes; the
+  platform-alerts job removes it. A new bucket needs the same, and a line in
+  `_shared/tenant-storage.ts`.

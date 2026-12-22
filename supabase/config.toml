@@ -90,3 +90,9 @@ verify_jwt = false
 # without the x-cron-secret header matching PLATFORM_ALERTS_CRON_SECRET (compared
 # in constant time; 503 while that secret isn't set).
 verify_jwt = false
+
+[functions.calendar-feed]
+# Calendar apps (Apple, Google, Outlook) subscribe to a private address and send
+# no session, so verify_jwt is off. The 64-character token in the address is the
+# key; the database keeps only its hash (calendar_feeds).
+verify_jwt = false

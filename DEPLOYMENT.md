@@ -1865,6 +1865,35 @@ To run the connector against a local database without deploying, serve
 same thing PostgREST does), then connect with `@modelcontextprotocol/sdk`'s
 `StreamableHTTPClientTransport`.
 
+### Coaching and business tools
+
+Trainers' tools in MTDRB Go, in three migrations (apply in order, before the website and
+the app that use them):
+
+- **`20261227090000_programmes_and_logger.sql`**: workout programmes (blocks of weeks, training
+  days, exercises), one running programme per client, and the sessions done, in order, so a
+  missed week skips nothing. Sets in the logger gain effort (RPE), a warm-up mark, a note and
+  the exercise they were swapped from; apps that don't send them keep working.
+- **`20261228090000_client_file.sql`**: notes, injuries (with movements to avoid), tags, goals,
+  measurements, the seven-question health questionnaire, a waiver worded by the admin, and
+  progress photos in the private `client-photos` bucket. Customers fill in and sign their own.
+  This is health data: say so in the privacy policy, and have the waiver's wording checked
+  by a lawyer.
+- **`20261229090000_business_tools.sql`**: repeating invoices, `business_report()`,
+  `business_insights()`, links for clients, calendar feeds and signed-in devices.
+  - Repeating invoices are made by the `recurring-invoices` pg_cron job (hourly, at :17), as
+    drafts unless told to issue themselves. Nothing is sent to a client.
+  - `mtdrb.net/s/<token>` (`src/pages/SharedPage.tsx`) opens a workout recap (90 days), a
+    monthly report or an invoice (a year). Sending again, or closing the link, erases the
+    earlier page.
+
+Edge Functions: deploy the new `calendar-feed` (the address a calendar app subscribes to is
+`<project URL>/functions/v1/calendar-feed/<token>.ics`), and redeploy `platform-alerts` (it now
+removes files queued in `storage_cleanup`; that needs its cron secret, "Needs you") and
+`delete-account` (it now covers `client-photos`).
+
+Tests: `supabase/tests/programmes.test.sql`, `client_file.test.sql`, `business_tools.test.sql`.
+
 ## Financial document migration
 
 New receipt and invoice records store an object path rather than a public URL. The UI requests a five-minute signed URL only when a user opens a document. Existing values that use the old Supabase public URL format are converted to their object path by `src/utils/storage.ts`; arbitrary external URLs are rejected. After confirming signed access works, remove any old public bucket access and invalidate old public URLs where your storage policy permits.

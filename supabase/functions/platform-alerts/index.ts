@@ -19,6 +19,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { errorMessage, reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
+import { cleanStorage } from "../_shared/storage-cleanup.ts";
 import { handleAlerts, KEEP_DAYS, nextFailures, REQUIRED_SECRETS, type AlertDeps, type TodayItems } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -147,6 +148,23 @@ const deps: AlertDeps = {
       const failed = results.find((r) => r.error);
       if (failed?.error) throw failed.error;
     },
+
+    cleanStorage: () =>
+      cleanStorage({
+        async list(limit) {
+          const { data, error } = await service.from("storage_cleanup").select("bucket, path").order("queued_at").limit(limit);
+          if (error) throw error;
+          return data ?? [];
+        },
+        async remove(bucket, paths) {
+          const { error } = await service.storage.from(bucket).remove(paths);
+          if (error) throw error;
+        },
+        async done(bucket, paths) {
+          const { error } = await service.from("storage_cleanup").delete().eq("bucket", bucket).in("path", paths);
+          if (error) throw error;
+        },
+      }),
   },
 
   async sendEmail(to, subject, html) {

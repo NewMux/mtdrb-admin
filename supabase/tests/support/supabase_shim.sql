@@ -65,7 +65,9 @@ CREATE TABLE auth.sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   aal auth.aal_level,
-  created_at timestamptz DEFAULT now()
+  created_at timestamptz DEFAULT now(),
+  refreshed_at timestamp without time zone,
+  user_agent text
 );
 
 CREATE TABLE auth.mfa_factors (

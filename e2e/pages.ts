@@ -39,6 +39,10 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/privacy", name: "Privacy" },
   { path: "/refund", name: "Refund policy" },
   { path: "/support", name: "Support" },
+  { path: "/s/demo-workout", name: "Shared workout" },
+  { path: "/s/demo-month-ar", name: "Shared month (Arabic)" },
+  { path: "/s/demo-invoice", name: "Shared invoice" },
+  { path: "/s/closed", name: "Shared page that is closed" },
   // The demo user is a gym admin, so this shows the "use a personal account" refusal.
   { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
 ];

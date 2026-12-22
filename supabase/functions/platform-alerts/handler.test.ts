@@ -67,6 +67,7 @@ function setup(over: FakeOverrides = {}, start = "2026-12-19T10:00:00Z") {
       alertLog.push({ ...row, sent_at: clock });
     }),
     purge: vi.fn(async (_now: Date) => undefined),
+    cleanStorage: vi.fn(async () => 0),
   };
   const deps = {
     secret: SECRET,
@@ -141,6 +142,7 @@ describe("each run", () => {
     expect(t.db.saveCheck).toHaveBeenCalledWith("setup", true, { missing: [] });
     expect(t.db.snapshot).toHaveBeenCalledTimes(1);
     expect(t.db.purge).toHaveBeenCalledWith(new Date("2026-12-19T10:00:00Z"));
+    expect(t.db.cleanStorage).toHaveBeenCalled();
     expect(json(r)).toEqual({
       ok: true,
       site_ok: true,

@@ -14,7 +14,8 @@
 //      in one email, then one platform_alert_log row per item.
 //   6. Morning email: on the first run at or after 04:00 UTC (07:00 in Bahrain),
 //      every open item (or "Nothing needs you"), then its log row.
-//   7. Deletes old error, alert-log and site-check rows.
+//   7. Deletes old error, alert-log and site-check rows, and the files whose rows
+//      are gone (_shared/storage-cleanup.ts).
 //   8. Answers with counts only.
 // A step that fails is logged and the run goes on; the answer is then a 500 that
 // names the failed steps. Without RESEND_API_KEY nothing is sent or logged as
@@ -86,6 +87,8 @@ export type AlertDeps = {
     logAlert(row: { kind: string; item_key: string | null; subject: string; ok: boolean; error: string | null }): Promise<void>;
     /** Deletes rows older than KEEP_DAYS. */
     purge(now: Date): Promise<void>;
+    /** Removes files queued in storage_cleanup. */
+    cleanStorage(): Promise<unknown>;
   };
   /** Resend: POST https://api.resend.com/emails. Throws when it is refused or times out. */
   sendEmail(to: string[], subject: string, html: string): Promise<void>;
@@ -375,6 +378,7 @@ export async function handleAlerts(req: AlertRequest, deps: AlertDeps): Promise<
 
   // 7. Old rows.
   await step("purge", () => deps.db.purge(now));
+  await step("file clean-up", () => deps.db.cleanStorage());
 
   // 8. Counts only.
   return reply(failed.length ? 500 : 200, {}, {
