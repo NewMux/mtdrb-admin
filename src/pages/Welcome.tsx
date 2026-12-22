@@ -15,6 +15,7 @@ import {
   existingTenantId,
   guessTrainerCountry,
   setupKindFor,
+  SignupsPausedError,
   trainerCountry,
   trainerNameFor,
   type GymSetupClient,
@@ -64,7 +65,7 @@ export default function Welcome() {
 
   const failed = React.useCallback(
     (setup: Setup | null, err: unknown) => {
-      const message = err instanceof Error ? err.message : "";
+      const message = err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : "";
       setView({
         step: "error",
         setup,
@@ -145,6 +146,9 @@ export default function Welcome() {
     void run();
   }, [attempt, navigate, failed]);
 
+  const problem = (err: unknown): string =>
+    err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : "";
+
   const createTrainer = async (event: React.FormEvent) => {
     event.preventDefault();
     const user = userRef.current;
@@ -157,7 +161,7 @@ export default function Welcome() {
       await ensureTrainerWorkspace(supabase as unknown as TrainerSetupClient, user, { name, country });
       navigate("/subscribe", { replace: true });
     } catch (err) {
-      setFormError(err instanceof Error && err.message ? err.message : t("welcome.businessFailed"));
+      setFormError(problem(err) || t("welcome.businessFailed"));
     } finally {
       setBusy(false);
     }
@@ -177,7 +181,7 @@ export default function Welcome() {
       });
       navigate("/subscribe", { replace: true });
     } catch (err) {
-      setFormError(err instanceof Error && err.message ? err.message : t("welcome.failed"));
+      setFormError(problem(err) || t("welcome.failed"));
     } finally {
       setBusy(false);
     }

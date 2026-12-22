@@ -9,6 +9,9 @@ const api = {
   banUser: vi.fn(),
   unbanUser: vi.fn(),
   resetUserMfa: vi.fn(),
+  deleteUser: vi.fn(),
+  sendSignInEmail: vi.fn(),
+  confirmEmail: vi.fn(),
 };
 vi.mock("../../../api/platformAdmin", () => ({
   fetchCustomerDetail: (...a: unknown[]) => api.fetchCustomerDetail(...a),
@@ -17,6 +20,9 @@ vi.mock("../../../api/platformAdmin", () => ({
   banUser: (...a: unknown[]) => api.banUser(...a),
   unbanUser: (...a: unknown[]) => api.unbanUser(...a),
   resetUserMfa: (...a: unknown[]) => api.resetUserMfa(...a),
+  deleteUser: (...a: unknown[]) => api.deleteUser(...a),
+  sendSignInEmail: (...a: unknown[]) => api.sendSignInEmail(...a),
+  confirmEmail: (...a: unknown[]) => api.confirmEmail(...a),
 }));
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -43,6 +49,7 @@ const open = () =>
     <MemoryRouter initialEntries={["/superadmin/customers/c1"]}>
       <Routes>
         <Route path="/superadmin/customers/:userId" element={<CustomerDetail />} />
+        <Route path="/superadmin/customers" element={<p>CUSTOMER LIST</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -56,6 +63,30 @@ beforeEach(() => {
 });
 
 describe("CustomerDetail", () => {
+  it("deletes a customer after their email is typed, warning about Apple's billing", async () => {
+    api.deleteUser.mockResolvedValue(undefined);
+    api.fetchCustomerDetail.mockResolvedValue(
+      detail({
+        tracking: {
+          state: "subscribed", free_access: null,
+          purchase: { status: "active", product_id: "mtdrb_tracking_annual", sandbox: false, purchased_at: null, expires_at: "2027-10-01T00:00:00Z" },
+        },
+      }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete customer" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/doesn’t stop Apple billing them/);
+    fireEvent.change(screen.getByLabelText(/reason/i), { target: { value: "They asked us to" } });
+    const confirm = screen.getByRole("button", { name: "Delete customer permanently" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: "sara@mail.dev" } });
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(api.deleteUser).toHaveBeenCalledWith({ userId: "c1", confirmEmail: "sara@mail.dev", reason: "They asked us to" }),
+    );
+    expect(await screen.findByText("CUSTOMER LIST")).toBeInTheDocument();
+  });
+
   it("shows the account, community counts, and the gyms and coaches they belong to", async () => {
     api.fetchCustomerDetail.mockResolvedValue(
       detail({ links: [{ tenant_id: "t9", name: "Al Noor Fitness", kind: "gym", member_status: "active" }] }),

@@ -90,4 +90,64 @@ test.describe("owner console", () => {
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.locator("tbody tr").first()).toBeVisible();
   });
+
+  test("removes a reported post, and the activity log says so", async ({ page }) => {
+    await openPage(page, "/superadmin");
+    const nav = page.getByRole("navigation", { name: "Platform sections" });
+    await nav.getByRole("link", { name: "Moderation 1 open" }).click();
+    await expect(page.getByText("Cheap supplements, message me")).toBeVisible();
+    await page.getByRole("button", { name: "Remove post" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/reason/i).fill("Advertising");
+    await dialog.getByRole("button", { name: "Remove post" }).click();
+    await expect(page.getByText("No open reports.")).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Moderation", exact: true })).toBeVisible();
+    await nav.getByRole("link", { name: "Activity" }).click();
+    await expect(page.getByText(/^Removed a reported post in Pearl Runners/)).toBeVisible();
+  });
+
+  test("pausing new gyms stops the sign-up form until it is turned on again", async ({ page }) => {
+    // The demo has one login; someone signing up is signed out.
+    const signedIn = (value: boolean) => page.evaluate((v) => sessionStorage.setItem("mock_logged_in", String(v)), value);
+    const flip = async (button: string, confirm: string) => {
+      await openPage(page, "/superadmin/controls");
+      await page.getByRole("button", { name: button }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/reason/i).fill("Testing the switch");
+      await dialog.getByRole("button", { name: confirm, exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await signedIn(false);
+    };
+    await flip("Pause New gyms", "Pause");
+    await openPage(page, "/signup");
+    await expect(page.getByText(/new sign-ups are paused/i)).toBeVisible();
+    // Trainers have their own switch.
+    await page.getByRole("radio", { name: /trainer/i }).check();
+    await expect(page.getByText(/new sign-ups are paused/i)).toBeHidden();
+    await signedIn(true);
+    await flip("Turn on New gyms", "Turn on");
+    await openPage(page, "/signup");
+    await expect(page.getByRole("radio", { name: /gym/i })).toBeChecked();
+    await expect(page.getByText(/new sign-ups are paused/i)).toBeHidden();
+  });
+
+  test("an announcement shows on the dashboard until it is closed", async ({ page }) => {
+    await openPage(page, "/superadmin/controls");
+    await page.getByRole("button", { name: "New announcement" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Who sees it").selectOption("gyms");
+    await dialog.getByLabel("Message in English").fill("Maintenance tonight at 2 am");
+    await dialog.getByLabel("Message in Arabic").fill("صيانة الليلة الساعة 2");
+    await dialog.getByRole("button", { name: "Publish" }).click();
+    await expect(dialog).toBeHidden();
+
+    await openPage(page, "/dashboard");
+    const banner = page.getByRole("region", { name: "Announcements" });
+    await expect(banner).toContainText("Maintenance tonight at 2 am");
+    await banner.getByRole("button", { name: "Close this announcement" }).click();
+    await expect(banner).toBeHidden();
+    await openPage(page, "/dashboard");
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(banner).toBeHidden();
+  });
 });

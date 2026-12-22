@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { FiLogOut } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
-import { fetchToday } from "../../api/platformAdmin";
+import { fetchToday, listReports } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -17,22 +17,19 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
  * side: a page rendered on its own (in a test) has none.
  */
 export interface SuperAdminOutletContext {
-  /** Re-reads the Needs you count in the nav, e.g. after hiding an item. */
+  /** Re-reads the counts in the nav (Needs you, open reports), e.g. after hiding an item. */
   refreshNeedsYou: () => void;
 }
 
 /**
- * The open Needs you items next to the nav link: red when one is urgent. Nothing on error or with none open.
+ * A nav link with how many things are open in it: red when one is urgent. Nothing on error or with none open.
  * The link's name starts with its visible text ("Needs you 2 open, urgent"), so voice control finds it.
  */
-function NeedsYouLink({ count, urgent }: { count: number | null; urgent: boolean }) {
+function CountedLink({ to, label, count, urgent }: { to: string; label: string; count: number | null; urgent: boolean }) {
   const show = count !== null && count > 0;
   return (
-    <NavLink
-      to="/superadmin/needs-you"
-      className={navClass}
-    >
-      Needs you
+    <NavLink to={to} className={navClass}>
+      {label}
       {show ? " " : null}
       {show ? (
         <span
@@ -59,7 +56,18 @@ export default function SuperAdminLayout() {
   const { user, signOut } = useAuth();
   const today = useRemoteData(fetchToday, []);
   const items = today.error ? null : (today.data?.items ?? null);
-  const outletContext = useMemo<SuperAdminOutletContext>(() => ({ refreshNeedsYou: today.refresh }), [today.refresh]);
+  const reports = useRemoteData(() => listReports({ status: "open", limit: 1 }), []);
+  const { refresh: refreshToday } = today;
+  const { refresh: refreshReports } = reports;
+  const outletContext = useMemo<SuperAdminOutletContext>(
+    () => ({
+      refreshNeedsYou: () => {
+        refreshToday();
+        refreshReports();
+      },
+    }),
+    [refreshToday, refreshReports],
+  );
 
   useEffect(() => {
     const previous = document.title;
@@ -72,20 +80,25 @@ export default function SuperAdminLayout() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-        {/* One row from lg up; below that the sections get a row of their own
-            (a scroller, should they outgrow it) under the title. */}
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:h-14 lg:flex-nowrap lg:gap-x-6">
-          <span className="flex h-14 items-center whitespace-nowrap font-semibold text-gray-900 dark:text-white lg:h-auto">
+        {/* The sections have a row of their own under the title: a scroller on a phone. `relative`
+            keeps the counts' sr-only words inside it. */}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6">
+          <span className="flex h-14 items-center whitespace-nowrap font-semibold text-gray-900 dark:text-white">
             MTDRB Platform
           </span>
           <nav
-            className="order-last flex w-full gap-1 overflow-x-auto pb-2 lg:order-none lg:w-auto lg:shrink-0 lg:pb-0"
+            className="relative order-last flex w-full gap-1 overflow-x-auto pb-2"
             aria-label="Platform sections"
           >
             <NavLink to="/superadmin" end className={navClass}>
               Dashboard
             </NavLink>
-            <NeedsYouLink count={items ? items.length : null} urgent={!!items?.some((i) => i.urgency === "urgent")} />
+            <CountedLink
+              to="/superadmin/needs-you"
+              label="Needs you"
+              count={items ? items.length : null}
+              urgent={!!items?.some((i) => i.urgency === "urgent")}
+            />
             <NavLink to="/superadmin/money" className={navClass}>
               Money
             </NavLink>
@@ -97,6 +110,18 @@ export default function SuperAdminLayout() {
             </NavLink>
             <NavLink to="/superadmin/customers" className={navClass}>
               Customers
+            </NavLink>
+            <CountedLink
+              to="/superadmin/moderation"
+              label="Moderation"
+              count={reports.error ? null : (reports.data?.open ?? null)}
+              urgent={false}
+            />
+            <NavLink to="/superadmin/controls" className={navClass}>
+              Controls
+            </NavLink>
+            <NavLink to="/superadmin/activity" className={navClass}>
+              Activity
             </NavLink>
           </nav>
           <div className="ms-auto flex min-w-0 items-center gap-3">

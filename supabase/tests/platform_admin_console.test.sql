@@ -274,7 +274,13 @@ DECLARE
     'platform_gyms_by_country',
     -- 20261226090000_owner_console_dashboard.sql
     'platform_save_cost', 'platform_delete_cost', 'platform_hide_today_item', 'platform_unhide_today_item',
-    'platform_money', 'platform_growth', 'platform_today'
+    'platform_money', 'platform_growth', 'platform_today',
+    -- 20270113090000_owner_console_controls.sql
+    'platform_list_switches', 'platform_set_switch', 'platform_list_reports', 'platform_resolve_report',
+    'platform_list_communities', 'platform_delete_community', 'platform_list_listings', 'platform_hide_listing',
+    'platform_show_listing', 'platform_list_announcements', 'platform_save_announcement', 'platform_end_announcement',
+    'platform_business_settings', 'platform_update_business', 'platform_confirm_email', 'platform_record_sign_in_email',
+    'platform_list_owners'
   ];
   seen integer := 0;
 BEGIN

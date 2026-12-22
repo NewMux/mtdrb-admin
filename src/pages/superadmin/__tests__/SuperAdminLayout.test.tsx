@@ -3,8 +3,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router-dom";
 
 const fetchToday = vi.fn();
+const listReports = vi.fn();
 vi.mock("../../../api/platformAdmin", () => ({
   fetchToday: (...a: unknown[]) => fetchToday(...a),
+  listReports: (...a: unknown[]) => listReports(...a),
 }));
 vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: () => ({ user: { email: "owner@mtdrb.example" }, signOut: vi.fn() }),
@@ -44,7 +46,10 @@ const renderLayout = () =>
     </MemoryRouter>,
   );
 
-beforeEach(() => fetchToday.mockReset());
+beforeEach(() => {
+  fetchToday.mockReset();
+  listReports.mockReset().mockResolvedValue({ total: 0, open: 0, rows: [] });
+});
 
 describe("SuperAdminLayout", () => {
   it("lists the console's sections, Dashboard first", async () => {
@@ -52,7 +57,7 @@ describe("SuperAdminLayout", () => {
     renderLayout();
     const nav = screen.getByRole("navigation", { name: "Platform sections" });
     const names = Array.from(nav.querySelectorAll("a")).map((a) => a.textContent);
-    expect(names).toEqual(["Dashboard", "Needs you", "Money", "Growth and usage", "Businesses", "Customers"]);
+    expect(names).toEqual(["Dashboard", "Needs you", "Money", "Growth and usage", "Businesses", "Customers", "Moderation", "Controls", "Activity"]);
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Money" })).toHaveAttribute("href", "/superadmin/money");
     expect(screen.getByRole("link", { name: "Growth and usage" })).toHaveAttribute("href", "/superadmin/growth");
@@ -76,5 +81,22 @@ describe("SuperAdminLayout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hide something" }));
     expect(await screen.findByRole("link", { name: "Needs you 1 open" })).toBeInTheDocument();
     expect(fetchToday).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows how many community reports are open, and re-reads that too", async () => {
+    fetchToday.mockResolvedValue(today([]));
+    listReports.mockResolvedValueOnce({ total: 3, open: 3, rows: [] });
+    renderLayout();
+    expect(await screen.findByRole("link", { name: "Moderation 3 open" })).toHaveAttribute("href", "/superadmin/moderation");
+    fireEvent.click(screen.getByRole("button", { name: "Hide something" }));
+    expect(await screen.findByRole("link", { name: "Moderation" })).toBeInTheDocument();
+  });
+
+  it("works without the reports count, on a database that has none yet", async () => {
+    fetchToday.mockResolvedValue(today([]));
+    listReports.mockRejectedValue(new Error("no such function"));
+    renderLayout();
+    await waitFor(() => expect(listReports).toHaveBeenCalled());
+    expect(screen.getByRole("link", { name: "Moderation" })).toBeInTheDocument();
   });
 });

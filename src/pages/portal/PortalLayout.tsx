@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiLogOut, FiMoon, FiSun } from "react-icons/fi";
+import AnnouncementBanner from "../../components/AnnouncementBanner";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -129,6 +130,7 @@ export default function PortalLayout() {
           )}
         </div>
       </header>
+      <AnnouncementBanner />
       <main id="me-main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-6 focus:outline-none">
         {unfinished && (
           <section

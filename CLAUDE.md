@@ -120,6 +120,12 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `'complimentary'`, and `portal_tracking_status()` reports that as `via: 'purchase'`
   plus `free_access`, because apps already in people's hands know only `purchase` and
   `business`. The customer pages show account facts only, never the food or workout log.
+- Reports, switches, announcements and hidden listings (`DEPLOYMENT.md`, "Moderation,
+  controls and activity") are written only by `platform_*` functions. Never return who
+  reported something, show a community post nobody reported, or let the console add an
+  owner. A switch is enforced in the database (hint `paused`); screens only explain it, and
+  a new part that can be paused needs a key in `platform_switches`, `app_switches()`,
+  `SWITCHES` (`src/utils/platformControls.ts`) and the check where it writes.
 
 ## Freezes, cancellations and booking rules
 

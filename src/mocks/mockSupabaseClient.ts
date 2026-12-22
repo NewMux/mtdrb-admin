@@ -5,11 +5,12 @@
 
 import { mockShareRpc } from "./shareMock";
 import { mockMfa, mockMfaRpc } from "./mfaMock";
-import { clearDemoStaleLogin, mockOAuth } from "./oauthMock";
+import { clearDemoStaleLogin, isDemoCustomer, mockOAuth } from "./oauthMock";
 import { mockPortalRpc } from "./portalMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockDeleteBusiness, mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
+import { mockAppNoticesRpc } from "./platformControlsMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc } from "./posMock";
 import { mockAttendanceRpc } from "./attendanceMock";
@@ -23,6 +24,7 @@ import {
   demoKindFromSignup,
   mockCreateGym,
   mockCreateTrainerWorkspace,
+  readDemoKind,
   withDemoAccountIntent,
   withDemoAccountMemberships,
   withDemoKind,
@@ -622,7 +624,7 @@ export function createMockSupabaseClient() {
         const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
-      return Promise.resolve(mockShareRpc(name, args) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms") ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
@@ -669,6 +671,7 @@ export function createMockSupabaseClient() {
         };
       },
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      resend: async () => ({ data: {}, error: null }),
       signInWithOtp: async () => ({ data: {}, error: null }),
       oauth: mockOAuth,
       mfa: mockMfa,

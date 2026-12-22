@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { FiArrowLeft } from "react-icons/fi";
 import { SmartButton, SmartLoading } from "../../components/ui";
 import AuditList from "../../components/superadmin/AuditList";
 import ConfirmActionModal from "../../components/superadmin/ConfirmActionModal";
 import GrantTrackingModal from "../../components/superadmin/GrantTrackingModal";
 import KindBadge from "../../components/superadmin/KindBadge";
+import SignInHelpModal from "../../components/superadmin/SignInHelpModal";
 import TrackingStateBadge from "../../components/superadmin/TrackingStateBadge";
-import { banUser, fetchCustomerDetail, resetUserMfa, revokeTracking, unbanUser } from "../../api/platformAdmin";
+import { banUser, deleteUser, fetchCustomerDetail, resetUserMfa, revokeTracking, unbanUser } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { formatDate, formatDateTime, formatRelativeDays } from "../../utils/platformAdmin";
 
@@ -29,7 +30,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-type Dialog = "grant" | "revoke" | "ban" | "unban" | "mfa";
+type Dialog = "grant" | "revoke" | "ban" | "unban" | "mfa" | "help" | "delete";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -41,6 +42,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 export default function CustomerDetail() {
   const { userId = "" } = useParams<{ userId: string }>();
+  const navigate = useNavigate();
   const { data, error, loading, refresh } = useRemoteData(() => fetchCustomerDetail(userId), [userId]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
@@ -110,6 +112,11 @@ export default function CustomerDetail() {
                 Ban
               </SmartButton>
             )}
+            {customer.email && (
+              <SmartButton size="sm" variant="danger" onClick={() => setDialog("delete")}>
+                Delete customer
+              </SmartButton>
+            )}
           </div>
         </div>
         {appStoreLive && (
@@ -176,7 +183,12 @@ export default function CustomerDetail() {
 
         <Card title="Account">
           <dl className="divide-y divide-gray-100 dark:divide-gray-700">
-            <Row label="Email">{email}</Row>
+            <Row label="Email">
+              {email}
+              {customer.email_confirmed === false && (
+                <span className="block text-xs font-normal text-amber-800 dark:text-amber-300">Not confirmed yet</span>
+              )}
+            </Row>
             <Row label="Signed up">{formatDate(customer.created_at)}</Row>
             <Row label="Last signed in">{customer.last_sign_in_at ? formatDateTime(customer.last_sign_in_at) : "Never"}</Row>
             <Row label="Sign-in">{customer.banned ? "Banned" : "Allowed"}</Row>
@@ -197,8 +209,15 @@ export default function CustomerDetail() {
               )}
             </Row>
           </dl>
+          {customer.email && (
+            <div className="mt-3 text-start">
+              <SmartButton size="sm" variant="secondary" onClick={() => setDialog("help")}>
+                Help with signing in
+              </SmartButton>
+            </div>
+          )}
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            Customers delete their own account in MTDRB Go (Account, then Delete account).
+            Customers can also delete their own account in MTDRB Go (Account, then Delete account).
           </p>
         </Card>
 
@@ -302,6 +321,42 @@ export default function CustomerDetail() {
           successMessage={`${email} unbanned`}
           description={<p>They will be able to sign in again.</p>}
           action={({ reason }) => unbanUser(customer.user_id, reason)}
+        />
+      )}
+
+      {dialog === "help" && customer.email && (
+        <SignInHelpModal
+          user={{ id: customer.user_id, email: customer.email, emailConfirmed: customer.email_confirmed !== false }}
+          onClose={closeDialog}
+          onDone={done}
+        />
+      )}
+
+      {dialog === "delete" && customer.email && (
+        <ConfirmActionModal
+          key="delete"
+          isOpen
+          onClose={closeDialog}
+          onDone={() => navigate("/superadmin/customers")}
+          title="Delete customer"
+          subtitle={email}
+          variant="danger"
+          confirmLabel="Delete customer permanently"
+          successMessage={`${email} deleted`}
+          confirmText={customer.email}
+          description={
+            <div className="space-y-2">
+              <p className="font-medium text-red-700 dark:text-red-300">This can’t be undone.</p>
+              <p>
+                It deletes their account with their food and workout log, goals, weights, badges and communities they own.
+                A gym or coach they belong to keeps its own record of them.
+              </p>
+              {appStoreLive && (
+                <p>Deleting doesn’t stop Apple billing them: ask them to cancel in their Apple ID settings first.</p>
+              )}
+            </div>
+          }
+          action={({ reason }) => deleteUser({ userId: customer.user_id, confirmEmail: customer.email as string, reason })}
         />
       )}
 

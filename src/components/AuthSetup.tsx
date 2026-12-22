@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
@@ -269,6 +270,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
           },
         );
 
+        if (newTenantError?.hint === "paused") throw new Error(i18n.t("auth.signupsPaused"));
         if (newTenantError || !newTenantId) {
           console.error("Error creating tenant:", newTenantError);
           throw new Error("Unable to create your organization. Please try again.");

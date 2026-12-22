@@ -23,6 +23,8 @@ export interface McpAccount {
   staff: boolean;
   /** A customer without personal tracking: refused (see LOCKED_REFUSAL). */
   locked: boolean;
+  /** The platform owner has paused the connector for everyone (see PAUSED_REFUSAL). */
+  paused: boolean;
 }
 
 export interface RateDecision {
@@ -71,6 +73,10 @@ export const STAFF_REFUSAL =
 // subscription (app_entitlements; the database refuses new entries without it anyway).
 export const LOCKED_REFUSAL =
   "AI apps come with MTDRB Go's personal tracker subscription. Subscribe in the MTDRB Go app (Account → Personal tracker), then connect again.";
+
+// The owner's switch (platform_switches, ai_connector): nothing is read or logged while it is off.
+export const PAUSED_REFUSAL =
+  "MTDRB Go has paused AI apps for now. Nothing was read or saved; everything is still in the MTDRB Go app. Try again later.";
 
 // Shown with every set of targets, as the apps do (CLAUDE.md, goals and targets).
 export const ESTIMATE_NOTE =
@@ -1676,6 +1682,15 @@ export function createMcpHandler(
         "MTDRB Go couldn't check this account just now. Try again in a minute.",
         Array.isArray(body) ? null : (messages[0]!.id ?? null),
         { "Retry-After": "60" },
+      );
+    // Not a 403 either: the connection is kept, and works again when it is turned on.
+    if (account.paused)
+      return problem(
+        503,
+        -32000,
+        PAUSED_REFUSAL,
+        Array.isArray(body) ? null : (messages[0]!.id ?? null),
+        { "Retry-After": "3600" },
       );
     if (account.staff)
       return json(

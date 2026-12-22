@@ -9,11 +9,13 @@ import {
   ensureGym,
   ensureTrainerWorkspace,
   guessTrainerCountry,
+  SignupsPausedError,
   type GymSetupClient,
   type TrainerSetupClient,
 } from "../utils/ensureGym";
 import type { RegionPreset } from "../config/regions";
 import TrainerCountryField from "../components/auth/TrainerCountryField";
+import { useAppSwitches } from "../hooks/useAppSwitches";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
@@ -72,6 +74,10 @@ export default function Signup() {
     searchParams.get("type") === "trainer" ? "trainer" : "gym",
   );
   const isTrainer = businessType === "trainer";
+  // The platform owner can pause new accounts; the database refuses the business then,
+  // so nobody should fill in this form for nothing.
+  const switches = useAppSwitches();
+  const signupsPaused = switches !== null && !(isTrainer ? switches.trainer_signups : switches.gym_signups);
   const [trainerCountry, setTrainerCountry] = React.useState<RegionPreset | null>(() => guessTrainerCountry());
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -113,6 +119,7 @@ export default function Signup() {
   // ===== HANDLE SIGNUP SUBMIT =====
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signupsPaused) return;
     if (isLocked) {
       setError(t("auth.tooManyAttempts", { seconds: remainingSeconds }));
       return;
@@ -219,7 +226,7 @@ export default function Signup() {
       navigate("/subscribe");
     } catch (err: unknown) {
       if (import.meta.env.DEV) console.error("Tenant creation error:", err);
-      const message = err instanceof Error ? err.message : undefined;
+      const message = err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : undefined;
       setOnboardingError(message || (isTrainer ? t("welcome.businessFailed") : t("welcome.failed")));
       setOnboardingLoading(false);
     }
@@ -366,6 +373,12 @@ export default function Signup() {
                   <p className="text-xs text-gray-600 dark:text-gray-400">{t("auth.signupTrainerHint")}</p>
                 )}
               </fieldset>
+
+              {signupsPaused && (
+                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
+                  {t("auth.signupsPaused")}
+                </p>
+              )}
 
               {/* Gym Name Field */}
               {!isTrainer && (
@@ -538,7 +551,7 @@ export default function Signup() {
                 className="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
                 whileHover={{ scale: loading || isLocked ? 1 : 1.02 }}
                 whileTap={{ scale: loading || isLocked ? 1 : 0.98 }}
-                disabled={loading || isLocked || captcha.pending}
+                disabled={loading || isLocked || captcha.pending || signupsPaused}
               >
                 {loading ? (
                   <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''}`}>

@@ -7,10 +7,12 @@ import AccessStateBadge from "../../components/superadmin/AccessStateBadge";
 import KindBadge, { TestPurchaseBadge } from "../../components/superadmin/KindBadge";
 import AddNoteForm from "../../components/superadmin/AddNoteForm";
 import AuditList from "../../components/superadmin/AuditList";
+import BusinessSettingsCard from "../../components/superadmin/BusinessSettingsCard";
 import ChangeRoleModal from "../../components/superadmin/ChangeRoleModal";
 import ConfirmActionModal from "../../components/superadmin/ConfirmActionModal";
 import GrantAccessModal from "../../components/superadmin/GrantAccessModal";
 import RevokeAccessModal from "../../components/superadmin/RevokeAccessModal";
+import SignInHelpModal from "../../components/superadmin/SignInHelpModal";
 import {
   banUser,
   deleteGym,
@@ -57,7 +59,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 type Dialog =
   | { kind: "grant" | "revoke" | "suspend" | "unsuspend" | "deleteGym" }
-  | { kind: "ban" | "unban" | "mfa" | "role" | "deleteUser"; user: PlatformStaffMember };
+  | { kind: "ban" | "unban" | "mfa" | "role" | "deleteUser" | "help"; user: PlatformStaffMember };
 
 const rowButtonClass =
   "rounded px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-900/30";
@@ -284,6 +286,8 @@ export default function TenantDetail() {
         </Card>
       </div>
 
+      <BusinessSettingsCard tenantId={tenant.id} onChanged={refresh} />
+
       <Card title={isTrainer ? "Account" : "Staff"}>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -302,7 +306,15 @@ export default function TenantDetail() {
                   <td className="max-w-[16rem] truncate py-2 pe-4 text-gray-900 dark:text-gray-100" title={s.email}>{s.email}</td>
                   <td className="py-2 pe-4 capitalize text-gray-700 dark:text-gray-300">{s.role}</td>
                   <td className="whitespace-nowrap py-2 pe-4 text-gray-700 dark:text-gray-300">
-                    {s.is_platform_admin ? "Platform admin" : s.banned ? (suspension ? "Suspended" : "Banned") : "Active"}
+                    {s.is_platform_admin
+                      ? "Platform admin"
+                      : s.banned
+                        ? suspension
+                          ? "Suspended"
+                          : "Banned"
+                        : s.email_confirmed === false
+                          ? "Email not confirmed"
+                          : "Active"}
                   </td>
                   <td className="whitespace-nowrap py-2 pe-4 text-gray-700 dark:text-gray-300">
                     {s.last_sign_in_at ? formatRelativeDays(s.last_sign_in_at) : "never"}
@@ -314,6 +326,9 @@ export default function TenantDetail() {
                       <div className="flex flex-wrap gap-1">
                         <button type="button" className={rowButtonClass} aria-label={`Change role for ${s.email}`} onClick={() => setDialog({ kind: "role", user: s })}>
                           Role
+                        </button>
+                        <button type="button" className={rowButtonClass} aria-label={`Sign-in help for ${s.email}`} onClick={() => setDialog({ kind: "help", user: s })}>
+                          Sign-in help
                         </button>
                         {!suspension && (
                           <button
@@ -504,6 +519,15 @@ export default function TenantDetail() {
             </p>
           }
           action={({ reason }) => resetUserMfa(user.user_id, reason)}
+        />
+      )}
+
+      {user && dialog?.kind === "help" && (
+        <SignInHelpModal
+          key={`help-${user.user_id}`}
+          user={{ id: user.user_id, email: user.email, emailConfirmed: user.email_confirmed !== false }}
+          onClose={closeDialog}
+          onDone={done}
         />
       )}
 

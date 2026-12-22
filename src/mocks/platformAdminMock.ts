@@ -8,6 +8,7 @@
  */
 
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
+import { mockCommunityFacts, mockPlatformControls, type ControlsDeps } from "./platformControlsMock";
 import type {
   BillingEventSummary,
   CountryPlanCounts,
@@ -123,7 +124,6 @@ const appleSub = (
 // as platform_overview returns them.
 const CUSTOMERS = { accounts: 128, new_7d: 9, new_30d: 31, linked: 47 };
 const TRACKING = { active: 23, test: 2, lapsed: 3 };
-const COMMUNITIES = { total: 6, open_reports: 1 };
 
 const tenants: MockTenant[] = [
   {
@@ -214,7 +214,7 @@ const customers: MockCustomer[] = [
   {
     user_id: "demo-c-2", email: "omar.runner@mail.example", created_at: ago(60), last_sign_in_at: ago(1), mfa: 0,
     purchase: null, free: { until: ahead(25), given_at: ago(5) },
-    links: [], communities: { owner: 0, admin: 1, member: 3 },
+    links: [], communities: { owner: 1, admin: 1, member: 3 },
   },
   {
     user_id: "demo-c-3", email: "app.review@mtdrb.example", created_at: ago(3), last_sign_in_at: ago(1), mfa: 0,
@@ -231,12 +231,12 @@ const customers: MockCustomer[] = [
     user_id: "demo-c-5", email: "yusuf.fit@mail.example", created_at: ago(9), last_sign_in_at: ago(2), mfa: 0,
     purchase: null, free: null,
     links: [{ tenant_id: "demo-t-4", name: "Pulse Athletics", kind: "gym", member_status: "active" }],
-    communities: { owner: 0, admin: 0, member: 1 },
+    communities: { owner: 1, admin: 0, member: 1 },
   },
   {
     user_id: "demo-c-6", email: "partner.coach@mail.example", created_at: ago(30), last_sign_in_at: ago(6), mfa: 1,
     purchase: null, free: { until: null, given_at: ago(30) },
-    links: [], communities: { owner: 2, admin: 0, member: 0 },
+    links: [], communities: { owner: 3, admin: 0, member: 0 },
   },
   {
     user_id: "demo-c-7", email: "sara.m@mail.example", created_at: ago(1), last_sign_in_at: null, mfa: 0,
@@ -263,10 +263,16 @@ interface MockUserFlags {
   banned?: boolean;
   role?: string;
   mfa?: boolean;
+  confirmed?: boolean;
 }
 const suspensions = new Map<string, { suspended_at: string; reason: string }>();
 const userFlags = new Map<string, MockUserFlags>();
 const deletedUsers = new Set<string>();
+
+/** Nobody signs in before confirming their email, so whoever never signed in hasn't, until the owner does it. */
+function emailConfirmed(userId: string, lastSignIn: string | null): boolean {
+  return lastSignIn !== null || !!userFlags.get(userId)?.confirmed;
+}
 
 function staffOf(t: MockTenant) {
   const domain = t.admin_email.split("@")[1];
@@ -282,7 +288,10 @@ function staffOf(t: MockTenant) {
     .filter((u) => !deletedUsers.has(u.user_id))
     .map((u) => {
       const flags = userFlags.get(u.user_id) ?? {};
-      return { ...u, role: flags.role ?? u.role, banned: suspended || !!flags.banned, is_platform_admin: false };
+      return {
+        ...u, role: flags.role ?? u.role, banned: suspended || !!flags.banned, is_platform_admin: false,
+        email_confirmed: emailConfirmed(u.user_id, u.last_sign_in_at),
+      };
     });
 }
 
@@ -314,6 +323,26 @@ function badReason(args: Record<string, unknown>): MockResult | null {
   const reason = String(args.p_reason ?? "").trim();
   return reason.length < 3 || reason.length > 500 ? fail("A reason of 3 to 500 characters is required") : null;
 }
+
+/** What the Moderation and Controls stand-ins read and write here. */
+const controlsDeps: ControlsDeps = {
+  get businesses() {
+    return tenants;
+  },
+  hasPlan: (id) => {
+    const t = tenants.find((x) => x.id === id);
+    return !!t && !suspensions.has(id) && ["paid", "complimentary", "trialing", "past_due"].includes(accessState(t.sub));
+  },
+  findAccount,
+  emailConfirmed: (userId) => {
+    const staff = findUser(userId);
+    if (staff) return staff.user.email_confirmed;
+    return emailConfirmed(userId, customers.find((c) => c.user_id === userId)?.last_sign_in_at ?? null);
+  },
+  confirmEmail: (userId) => void userFlags.set(userId, { ...(userFlags.get(userId) ?? {}), confirmed: true }),
+  customerEmail: (userId) => customers.find((c) => c.user_id === userId)?.email ?? null,
+  logAudit: (action, businessId, details) => logAudit(action, tenants.find((t) => t.id === businessId) ?? null, details),
+};
 
 function accessState(sub: MockSubscription | null): string {
   if (!sub) return "awaiting_activation";
@@ -1062,7 +1091,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
           customers: CUSTOMERS,
           tracking: TRACKING,
           // open 5 hours: under Needs you's 20-hour line, so no reports: item
-          communities: { ...COMMUNITIES, oldest_open_report_at: new Date(Date.now() - 5 * HOUR).toISOString() },
+          communities: mockCommunityFacts(),
           awaiting_activation: tenants
             .filter((t) => accessState(t.sub) === "awaiting_activation")
             .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
@@ -1351,6 +1380,16 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     case "platform_delete_user": {
       const bad = badReason(args);
       if (bad) return bad;
+      const customer = customers.findIndex((c) => c.user_id === args.p_user_id);
+      if (customer >= 0) {
+        const { email, user_id } = customers[customer];
+        if (String(args.p_confirm_email ?? "").trim().toLowerCase() !== email.toLowerCase()) {
+          return fail("The confirmation email does not match this user");
+        }
+        customers.splice(customer, 1);
+        logAudit("delete_user", null, { reason: String(args.p_reason).trim(), email, user_id, reassigned_to: null, reassigned: {} });
+        return { error: null, data: { user_id, deleted: true, reassigned: 0 } };
+      }
       const found = findUser(args.p_user_id);
       if (!found) return fail("User not found", "P0002");
       if (String(args.p_confirm_email ?? "").trim().toLowerCase() !== found.user.email.toLowerCase()) {
@@ -1421,6 +1460,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
           customer: {
             user_id: c.user_id, email: c.email, created_at: c.created_at, last_sign_in_at: c.last_sign_in_at,
             banned: !!userFlags.get(c.user_id)?.banned, mfa_factors: c.mfa,
+            email_confirmed: emailConfirmed(c.user_id, c.last_sign_in_at),
           },
           tracking: {
             state: customerState(c),
@@ -1523,6 +1563,6 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     default:
       // Deliberately NOT the analytics fallback the generic mock uses: an
       // unknown platform_* call must surface as an error, never as data.
-      return fail(`Mock backend has no ${name}`, "MOCK");
+      return mockPlatformControls(name, args, controlsDeps) ?? fail(`Mock backend has no ${name}`, "MOCK");
   }
 }

@@ -87,17 +87,18 @@ const handler = createMcpHandler({
   account: async (token) => {
     // Staff and platform owners are refused (handler.ts, STAFF_REFUSAL).
     const me = asUser(token);
-    const [access, platform, tracking] = await Promise.all([
+    const [access, platform, tracking, switches] = await Promise.all([
       me.rpc("my_staff_access"),
       me.rpc("platform_admin_status"),
       me.rpc("portal_tracking_status", { p_today: gulfToday() }),
+      me.rpc("app_switches"),
     ]);
-    if (access.error || platform.error || tracking.error) {
+    if (access.error || platform.error || tracking.error || switches.error) {
       reportSoon(
         errorSink,
         FUNCTION_NAME,
         "could not check the account",
-        access.error ?? platform.error ?? tracking.error,
+        access.error ?? platform.error ?? tracking.error ?? switches.error,
       );
       throw new Error("Could not check the account");
     }
@@ -107,6 +108,8 @@ const handler = createMcpHandler({
         (platform.data !== null && platform.data !== "not_admin"),
       // Customers need personal tracking (handler.ts, LOCKED_REFUSAL).
       locked: (tracking.data as { unlocked?: boolean } | null)?.unlocked !== true,
+      // The owner's switch for every AI app (handler.ts, PAUSED_REFUSAL).
+      paused: (switches.data as { ai_connector?: boolean } | null)?.ai_connector === false,
     };
   },
   rpc: async (token, fn, args) => {

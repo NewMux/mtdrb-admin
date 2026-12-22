@@ -12,6 +12,12 @@ const api = {
   resetUserMfa: vi.fn(),
   deleteUser: vi.fn(),
   changeUserRole: vi.fn(),
+  fetchBusinessSettings: vi.fn(),
+  updateBusiness: vi.fn(),
+  hideListing: vi.fn(),
+  showListing: vi.fn(),
+  sendSignInEmail: vi.fn(),
+  confirmEmail: vi.fn(),
 };
 vi.mock("../../../api/platformAdmin", () => ({
   fetchTenantDetail: (...a: unknown[]) => api.fetchTenantDetail(...a),
@@ -23,6 +29,12 @@ vi.mock("../../../api/platformAdmin", () => ({
   resetUserMfa: (...a: unknown[]) => api.resetUserMfa(...a),
   deleteUser: (...a: unknown[]) => api.deleteUser(...a),
   changeUserRole: (...a: unknown[]) => api.changeUserRole(...a),
+  fetchBusinessSettings: (...a: unknown[]) => api.fetchBusinessSettings(...a),
+  updateBusiness: (...a: unknown[]) => api.updateBusiness(...a),
+  hideListing: (...a: unknown[]) => api.hideListing(...a),
+  showListing: (...a: unknown[]) => api.showListing(...a),
+  sendSignInEmail: (...a: unknown[]) => api.sendSignInEmail(...a),
+  confirmEmail: (...a: unknown[]) => api.confirmEmail(...a),
   // not used by this page, but imported by sibling components
   grantAccess: vi.fn(),
   revokeAccess: vi.fn(),
@@ -52,6 +64,11 @@ const detail = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const settings = (over: Record<string, unknown> = {}) => ({
+  tenant_id: "t1", name: "Iron Temple", country: "BH", timezone: "Asia/Bahrain", currency: "BHD", currency_locked: false,
+  two_step_required: false, listing: { published: true, hidden: false, hidden_reason: null, hidden_at: null }, ...over,
+});
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/superadmin/tenants/t1"]}>
@@ -70,6 +87,70 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.fetchTenantDetail.mockResolvedValue(detail());
   for (const fn of Object.values(api)) if (fn !== api.fetchTenantDetail) fn.mockResolvedValue(undefined);
+  api.fetchBusinessSettings.mockResolvedValue(settings());
+});
+
+describe("TenantDetail details, listing and sign-in help", () => {
+  it("sends only what changed, and a country brings its time zone and currency", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    const save = screen.getByRole("button", { name: "Save" });
+    reason("They moved to Kuwait");
+    expect(save).toBeDisabled(); // nothing has changed yet
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "KW" } });
+    expect(screen.getByLabelText("Time zone")).toHaveValue("Asia/Kuwait");
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(api.updateBusiness).toHaveBeenCalledWith({
+        tenantId: "t1", reason: "They moved to Kuwait", country: "KW", timezone: "Asia/Kuwait", currency: "KWD",
+      }),
+    );
+    await waitFor(() => expect(api.fetchBusinessSettings).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the currency once the business has money recorded", async () => {
+    api.fetchBusinessSettings.mockResolvedValue(settings({ currency_locked: true }));
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    expect(screen.getByLabelText("Currency")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "KW" } });
+    reason("They moved to Kuwait");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(api.updateBusiness).toHaveBeenCalledWith({
+        tenantId: "t1", reason: "They moved to Kuwait", country: "KW", timezone: "Asia/Kuwait",
+      }),
+    );
+  });
+
+  it("hides the marketplace listing, saying the business reads the reason", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Hide listing" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/they will read the reason/i);
+    reason("The photo shows someone else's gym");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hide listing" }));
+    await waitFor(() => expect(api.hideListing).toHaveBeenCalledWith("t1", "The photo shows someone else's gym"));
+  });
+
+  it("offers a new password email, or the confirmation email to someone who never confirmed", async () => {
+    api.fetchTenantDetail.mockResolvedValue(
+      detail({ staff: [staff({ user_id: "u0", email: "boss@iron.dev", role: "admin", email_confirmed: true }), staff({ email_confirmed: false })] }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign-in help for boss@iron.dev" }));
+    expect(screen.queryByRole("button", { name: "Confirm the email by hand" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send password reset email" }));
+    await waitFor(() => expect(api.sendSignInEmail).toHaveBeenCalledWith("u0", "reset", undefined));
+
+    expect(rowFor("sam@iron.dev")).toHaveTextContent("Email not confirmed");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign-in help for sam@iron.dev" }));
+    expect(screen.getByRole("button", { name: "Send confirmation email again" })).toBeEnabled();
+    const byHand = screen.getByRole("button", { name: "Confirm the email by hand" });
+    expect(byHand).toBeDisabled();
+    reason("Wrote to us from this address");
+    fireEvent.click(byHand);
+    await waitFor(() => expect(api.confirmEmail).toHaveBeenCalledWith("u1", "Wrote to us from this address"));
+  });
 });
 
 describe("TenantDetail gym controls", () => {

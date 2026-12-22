@@ -127,8 +127,17 @@ export interface PlatformAuditEntry {
     name?: string;
     amount?: number;
     period?: string;
-    /** hide_item / unhide_item: the Needs you item's key */
+    /** hide_item / unhide_item: the Needs you item's key; set_switch: the switch */
     key?: string;
+    /** set_switch */
+    enabled?: boolean;
+    /** remove_post: how many reports it closed */
+    reports?: number;
+    /** save_announcement / end_announcement */
+    audience?: string;
+    message?: string;
+    /** update_business: field -> [before, after] */
+    changes?: Record<string, [string | null, string | null]>;
   };
 }
 
@@ -151,7 +160,19 @@ export type PlatformAuditAction =
   | "save_cost"
   | "delete_cost"
   | "hide_item"
-  | "unhide_item";
+  | "unhide_item"
+  | "dismiss_report"
+  | "remove_post"
+  | "delete_community"
+  | "hide_listing"
+  | "show_listing"
+  | "set_switch"
+  | "save_announcement"
+  | "end_announcement"
+  | "update_business"
+  | "confirm_email"
+  | "send_reset_email"
+  | "send_confirmation_email";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -166,6 +187,8 @@ export interface PlatformStaffMember {
   banned: boolean;
   /** Platform admins can never be changed through the console. */
   is_platform_admin: boolean;
+  /** Missing from a database before 20270113090000. */
+  email_confirmed?: boolean;
 }
 
 export interface PlatformAuditList {
@@ -346,6 +369,8 @@ export interface PlatformCustomerDetail {
     last_sign_in_at: string | null;
     banned: boolean;
     mfa_factors: number;
+    /** Missing from a database before 20270113090000. */
+    email_confirmed?: boolean;
   };
   tracking: {
     state: CustomerTrackingState;
@@ -709,4 +734,166 @@ export interface SaveCostInput {
   name: string;
   amount: number;
   period: "month" | "year";
+}
+
+// --- Owner controls (20270113090000_owner_console_controls.sql) --------------
+
+export type ReportStatus = "open" | "closed";
+
+/** One community report: what was reported, never who reported it. */
+export interface PlatformReport {
+  id: string;
+  created_at: string;
+  reason: "spam" | "harassment" | "inappropriate" | "other" | string;
+  note: string | null;
+  resolved_at: string | null;
+  resolution: "dismissed" | "post_removed" | null;
+  community: {
+    id: string;
+    name: string;
+    description: string;
+    is_public: boolean;
+    owner_id: string;
+    owner_email: string | null;
+    members: number;
+  };
+  /** Null for a report about the community itself, or when the post is already gone. */
+  post: {
+    id: string;
+    kind: "update" | "event";
+    title: string;
+    body: string;
+    location: string | null;
+    created_at: string;
+    author_id: string | null;
+    author_email: string | null;
+  } | null;
+}
+
+export interface PlatformReportList {
+  total: number;
+  /** Open reports, whatever the list shows. */
+  open: number;
+  rows: PlatformReport[];
+}
+
+export type CommunityFilter = "all" | "public" | "private" | "reported";
+
+export interface PlatformCommunity {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string | null;
+  is_public: boolean;
+  created_at: string;
+  owner_id: string;
+  owner_email: string | null;
+  open_reports: number;
+  members: number;
+  posts: number;
+  last_post_at: string | null;
+}
+
+export interface PlatformCommunityList {
+  total: number;
+  rows: PlatformCommunity[];
+}
+
+/** live: anyone can find it. hidden: taken down here. waiting: published, but no plan or suspended. off: not published. */
+export type ListingState = "live" | "hidden" | "waiting" | "off";
+
+export interface PlatformListing {
+  tenant_id: string;
+  name: string;
+  kind: BusinessKind;
+  state: ListingState;
+  headline: string | null;
+  bio: string | null;
+  offer: string | null;
+  city: string | null;
+  country: string | null;
+  price_from: number | null;
+  currency: string | null;
+  cover_path: string | null;
+  logo_path: string | null;
+  hidden_reason: string | null;
+  hidden_at: string | null;
+  updated_at: string;
+  rating_avg: number | null;
+  rating_count: number;
+  waiting_requests: number;
+}
+
+export interface PlatformListingList {
+  total: number;
+  counts: Record<"all" | ListingState, number>;
+  rows: PlatformListing[];
+}
+
+export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector";
+
+export interface PlatformSwitch {
+  key: SwitchKey;
+  enabled: boolean;
+  updated_at: string;
+  /** False until the owner has ever changed it. */
+  changed: boolean;
+}
+
+export type AnnouncementAudience = "everyone" | "gyms" | "trainers" | "customers";
+
+export interface PlatformAnnouncement {
+  id: string;
+  audience: AnnouncementAudience;
+  tone: "info" | "warning";
+  message_en: string;
+  message_ar: string;
+  starts_at: string;
+  ends_at: string | null;
+  created_at: string;
+  state: "live" | "scheduled" | "ended";
+}
+
+export interface SaveAnnouncementInput {
+  id?: string;
+  audience: AnnouncementAudience;
+  tone: "info" | "warning";
+  messageEn: string;
+  messageAr: string;
+  /** ISO; null starts it now (or keeps the start of one being changed). */
+  startsAt: string | null;
+  /** ISO; null shows it until it is ended. */
+  endsAt: string | null;
+}
+
+export interface PlatformBusinessSettings {
+  tenant_id: string;
+  name: string;
+  country: string | null;
+  timezone: string | null;
+  currency: string | null;
+  /** Money is already recorded, so the currency can no longer change. */
+  currency_locked: boolean;
+  two_step_required: boolean;
+  /** Null when the business never made a listing. */
+  listing: { published: boolean; hidden: boolean; hidden_reason: string | null; hidden_at: string | null } | null;
+}
+
+/** Only what changes is sent. */
+export interface UpdateBusinessInput {
+  tenantId: string;
+  reason: string;
+  name?: string;
+  country?: string;
+  timezone?: string;
+  currency?: string;
+}
+
+export interface PlatformOwner {
+  email: string | null;
+  note: string | null;
+  added_at: string;
+  last_sign_in_at: string | null;
+  authenticators: number;
+  is_you: boolean;
 }

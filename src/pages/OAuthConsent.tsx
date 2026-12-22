@@ -11,6 +11,7 @@ import {
   returnHost,
   safeRedirect,
 } from "../utils/oauthConsent";
+import { fetchAppSwitches } from "../api/notices";
 import { oauthConsentApi, type OAuthError } from "../api/oauthConsent";
 import { needsCode } from "../utils/secondStep";
 
@@ -29,6 +30,7 @@ type State =
   | { kind: "linkSent"; email: string }
   | { kind: "staff"; email: string; client: Client | null }
   | { kind: "locked"; email: string; client: Client | null }
+  | { kind: "paused"; email: string; client: Client | null }
   | { kind: "consent"; email: string; client: Client; redirectUri: string }
   | { kind: "invalid" }
   | { kind: "leaving" }
@@ -103,6 +105,11 @@ export default function OAuthConsent() {
     const who = data.user?.email ?? session.session.user.email ?? "";
     if (!isPersonalAccount(access.data, platform.data)) {
       setState({ kind: "staff", email: who, client: data.client });
+      return;
+    }
+    // The platform owner can pause AI apps; the connector refuses them then too.
+    if ((await fetchAppSwitches())?.ai_connector === false) {
+      setState({ kind: "paused", email: who, client: data.client });
       return;
     }
     // AI apps log into the personal tracker, which is MTDRB Go's yearly tracker subscription.
@@ -374,18 +381,22 @@ export default function OAuthConsent() {
             </div>
           )}
 
-          {(state.kind === "staff" || state.kind === "locked") && (
+          {(state.kind === "staff" || state.kind === "locked" || state.kind === "paused") && (
             <>
               <h1 className="mb-2 text-center text-2xl font-bold text-gray-900 dark:text-white">
                 {state.kind === "staff"
                   ? t("oauthConsent.staffTitle")
-                  : t("oauthConsent.lockedTitle")}
+                  : state.kind === "paused"
+                    ? t("oauthConsent.pausedTitle")
+                    : t("oauthConsent.lockedTitle")}
               </h1>
               <p className="mb-6 text-center text-gray-600 dark:text-gray-400">
                 {t(
                   state.kind === "staff"
                     ? "oauthConsent.staffBody"
-                    : "oauthConsent.lockedBody",
+                    : state.kind === "paused"
+                      ? "oauthConsent.pausedBody"
+                      : "oauthConsent.lockedBody",
                   {
                     client: clientName(state.client),
                   },

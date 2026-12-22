@@ -1,6 +1,7 @@
 import { supabase } from "../supabaseClient";
 import { parsePlatformAdminStatus } from "../utils/platformAdmin";
 import type {
+  CommunityFilter,
   GrantAccessParams,
   ListTenantsParams,
   GymRole,
@@ -9,17 +10,29 @@ import type {
   ListCustomersParams,
   PlatformCustomerDetail,
   PlatformCustomerList,
+  ListingState,
   PlatformAdminStatus,
+  PlatformAnnouncement,
   PlatformAuditList,
+  PlatformBusinessSettings,
+  PlatformCommunityList,
   PlatformGrowth,
   PlatformGymsByCountry,
+  PlatformListingList,
   PlatformMoney,
   PlatformOverview,
+  PlatformOwner,
+  PlatformReportList,
+  PlatformSwitch,
   PlatformTenantDetail,
   PlatformTenantList,
   PlatformToday,
   RangeDays,
+  ReportStatus,
+  SaveAnnouncementInput,
   SaveCostInput,
+  SwitchKey,
+  UpdateBusinessInput,
 } from "../types/platformAdmin";
 
 /**
@@ -355,6 +368,176 @@ export async function hideTodayItem(key: string): Promise<void> {
 
 export async function unhideTodayItem(key: string): Promise<void> {
   await call("platform_unhide_today_item", { p_key: key });
+}
+
+// --- Owner controls (20270113090000_owner_console_controls.sql): community
+// reports, communities, marketplace listings, switches, announcements, a
+// business's details, help with signing in, and who has owner access.
+
+function expectList<T>(value: unknown, what: string): T[] {
+  if (!Array.isArray(value)) throw new PlatformAdminError(`Unexpected response from the server (${what}).`);
+  return value as T[];
+}
+
+export async function listReports(params: { status?: ReportStatus; limit?: number; offset?: number } = {}): Promise<PlatformReportList> {
+  return expectObjectWithLists<PlatformReportList>(
+    await call("platform_list_reports", {
+      p_status: params.status ?? "open",
+      p_limit: params.limit ?? 25,
+      p_offset: params.offset ?? 0,
+    }),
+    "reports",
+    ["total", "open"],
+    ["rows"],
+  );
+}
+
+/** "remove_post" deletes the reported post and closes every report about it. */
+export async function resolveReport(id: string, action: "dismiss" | "remove_post", reason: string): Promise<void> {
+  await call("platform_resolve_report", { p_id: id, p_action: action, p_reason: reason.trim() });
+}
+
+export async function listCommunities(
+  params: { search?: string; filter?: CommunityFilter; limit?: number; offset?: number } = {},
+): Promise<PlatformCommunityList> {
+  return expectObjectWithLists<PlatformCommunityList>(
+    await call("platform_list_communities", {
+      p_search: params.search?.trim() || null,
+      p_filter: params.filter ?? "all",
+      p_limit: params.limit ?? 25,
+      p_offset: params.offset ?? 0,
+    }),
+    "communities",
+    ["total"],
+    ["rows"],
+  );
+}
+
+export async function deleteCommunity(params: { id: string; confirmName: string; reason: string }): Promise<void> {
+  await call("platform_delete_community", {
+    p_id: params.id,
+    p_confirm_name: params.confirmName.trim(),
+    p_reason: params.reason.trim(),
+  });
+}
+
+export async function listListings(
+  params: { search?: string; filter?: "all" | ListingState; limit?: number; offset?: number } = {},
+): Promise<PlatformListingList> {
+  return expectObjectWithLists<PlatformListingList>(
+    await call("platform_list_listings", {
+      p_search: params.search?.trim() || null,
+      p_filter: params.filter ?? "all",
+      p_limit: params.limit ?? 25,
+      p_offset: params.offset ?? 0,
+    }),
+    "listings",
+    ["total", "counts"],
+    ["rows"],
+  );
+}
+
+/** Takes a listing out of the marketplace. The business is shown the reason. */
+export async function hideListing(tenantId: string, reason: string): Promise<void> {
+  await call("platform_hide_listing", { p_tenant_id: tenantId, p_reason: reason.trim() });
+}
+
+export async function showListing(tenantId: string, reason: string): Promise<void> {
+  await call("platform_show_listing", { p_tenant_id: tenantId, p_reason: reason.trim() });
+}
+
+export async function listSwitches(): Promise<PlatformSwitch[]> {
+  return expectList<PlatformSwitch>(await call("platform_list_switches"), "switches");
+}
+
+export async function setSwitch(key: SwitchKey, enabled: boolean, reason: string): Promise<void> {
+  await call("platform_set_switch", { p_key: key, p_enabled: enabled, p_reason: reason.trim() });
+}
+
+export async function listAnnouncements(): Promise<PlatformAnnouncement[]> {
+  return expectList<PlatformAnnouncement>(await call("platform_list_announcements"), "announcements");
+}
+
+export async function saveAnnouncement(input: SaveAnnouncementInput): Promise<void> {
+  await call("platform_save_announcement", {
+    p_id: input.id ?? null,
+    p_audience: input.audience,
+    p_tone: input.tone,
+    p_message_en: input.messageEn.trim(),
+    p_message_ar: input.messageAr.trim(),
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+  });
+}
+
+export async function endAnnouncement(id: string): Promise<void> {
+  await call("platform_end_announcement", { p_id: id });
+}
+
+export async function fetchBusinessSettings(tenantId: string): Promise<PlatformBusinessSettings> {
+  return expectObject<PlatformBusinessSettings>(
+    await call("platform_business_settings", { p_tenant_id: tenantId }),
+    "business settings",
+    ["name", "currency_locked"],
+  );
+}
+
+export async function updateBusiness(input: UpdateBusinessInput): Promise<void> {
+  await call("platform_update_business", {
+    p_tenant_id: input.tenantId,
+    p_reason: input.reason.trim(),
+    p_name: input.name?.trim() || null,
+    p_country: input.country || null,
+    p_timezone: input.timezone || null,
+    p_currency: input.currency || null,
+  });
+}
+
+/** Marks an address as confirmed, for someone whose confirmation email never came. */
+export async function confirmEmail(userId: string, reason: string): Promise<void> {
+  await call("platform_confirm_email", { p_user_id: userId, p_reason: reason.trim() });
+}
+
+type AuthEmailClient = {
+  auth: {
+    resetPasswordForEmail: (
+      email: string,
+      options: { redirectTo: string; captchaToken?: string },
+    ) => Promise<{ error: { message: string } | null }>;
+    resend: (params: {
+      type: "signup";
+      email: string;
+      options: { emailRedirectTo: string; captchaToken?: string };
+    }) => Promise<{ error: { message: string } | null }>;
+  };
+};
+
+/**
+ * Sends someone the ordinary "reset your password" or "confirm your email" message
+ * again. The database checks the account may be helped, records it and answers with
+ * the address; the message itself is Supabase Auth's own.
+ */
+export async function sendSignInEmail(
+  userId: string,
+  kind: "reset" | "confirmation",
+  captchaToken?: string,
+): Promise<string> {
+  const email = await call("platform_record_sign_in_email", { p_user_id: userId, p_kind: kind });
+  if (typeof email !== "string" || !email) {
+    throw new PlatformAdminError("Unexpected response from the server (sign-in email).");
+  }
+  const appUrl = import.meta.env.VITE_APP_URL || window.location.origin;
+  const { auth } = supabase as unknown as AuthEmailClient;
+  const { error } =
+    kind === "reset"
+      ? await auth.resetPasswordForEmail(email, { redirectTo: `${appUrl}/reset-password`, captchaToken })
+      : await auth.resend({ type: "signup", email, options: { emailRedirectTo: `${appUrl}/welcome`, captchaToken } });
+  if (error) throw new PlatformAdminError(`The email could not be sent: ${error.message}`);
+  return email;
+}
+
+export async function listOwners(): Promise<PlatformOwner[]> {
+  return expectList<PlatformOwner>(await call("platform_list_owners"), "owner access");
 }
 
 // --- Create a business and invite its admin (supabase/functions/platform-invite-gym)

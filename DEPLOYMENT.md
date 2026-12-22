@@ -1463,8 +1463,8 @@ access as an exception. It is **authorised in Postgres, not in the UI**: every
 `platform_*` RPC (`supabase/migrations/20261019090000_create_platform_admin_console.sql`)
 requires an allowlist row in `platform_admins` **and** a live MFA (aal2)
 session with a verified TOTP factor. It shows account-level data only (business
-name, admin emails, access state, usage counts) — never member records, food or
-workout logs, or community posts.
+name, admin emails, access state, usage counts) — never member records, or food or
+workout logs. A community post is shown only when somebody has reported it.
 
 **One-time setup**
 
@@ -1609,6 +1609,44 @@ adds, on a business's page in the console:
   the gym's longest-standing *other* admin (those columns would otherwise block
   the delete). It refuses to delete a gym's only admin (promote someone first,
   or delete the gym), and to demote a gym's last admin.
+
+**Moderation, controls and activity** (`supabase/migrations/20270113090000_owner_console_controls.sql`)
+
+- **Moderation → Reports** (`/superadmin/moderation`): what people reported in
+  communities, oldest first, with the reported post. *Dismiss*, *Remove post* (closes
+  every open report about it), *Ban author* or *Delete community*. App Store guideline
+  1.2 expects an answer within a day; the menu shows how many are open, and one open 20
+  hours is urgent on Needs you and in the alert emails. The console never returns who
+  reported something.
+- **Moderation → Communities**: every community, its owner and counts. No posts and no
+  members' names.
+- **Moderation → Marketplace**: listings as customers see them. *Hide listing* writes
+  `marketplace_blocks`, which `marketplace_is_listed()` checks; the business reads the
+  reason above its listing editor (`marketplace_listing_notice()`) and cannot undo it.
+- **Controls → Switches** (`platform_switches`): new gyms, new personal trainers, the
+  marketplace, communities, and ChatGPT and Claude. The database refuses a paused part
+  with the hint `paused` (`tenants_signups_guard`, `community_me()`,
+  `marketplace_is_listed()`), whichever app asks; `mtdrb-mcp` reads the last one and
+  answers 503. Inviting a business from the console works while sign-ups are paused.
+  Screens read `app_switches()` (callable by `anon`) to say so first, and treat a failed
+  read as "on".
+- **Controls → Announcements** (`platform_announcements`): a line in English and Arabic
+  for everyone, gyms, trainers or customers, from and until a time. `my_announcements()`
+  returns at most three to the signed-in person; closing one is remembered on the device.
+- **Controls → Owner access**: read-only on purpose. Add or remove an owner in the SQL
+  editor (`platform_admins`), so a stolen session can't make another owner.
+- **Activity**: the whole audit log, 50 at a time.
+- **A business's page → Details**: its name, country, time zone and currency (the
+  currency only until money is recorded), and its listing. **Sign-in help**, there and on
+  a customer's page: send the password reset or confirmation email again (Supabase Auth's
+  own emails, so they need SMTP working), or confirm an address by hand. The owner never
+  sees or sets a password.
+- **A customer's page → Delete customer**: their account, log and the communities they
+  own. It doesn't stop Apple billing them; the dialog says so.
+
+Going live: the migration, then `supabase functions deploy mtdrb-mcp` (it calls
+`app_switches()`, so the migration must be first), then the website.
+`supabase/tests/owner_console_controls.test.sql` covers it.
 
 Rules the database enforces (not just the UI): every action needs a reason of
 3 to 500 characters and is written to the append-only audit log; nobody can act
@@ -2495,6 +2533,11 @@ JSON-RPC error (`-32000`), before the account checks and with nothing run. If th
 itself fails, the request goes through and the fault is recorded in
 `platform_function_errors`. If the account can't be checked the answer is 503, not 401,
 so the AI app doesn't ask the person to sign in again.
+
+**The owner's switch.** While *ChatGPT and Claude* is paused in the owner console, every
+request gets 503 with `Retry-After` and nothing runs (`PAUSED_REFUSAL`); it is not a 401
+or 403, so connections are kept and work again when it is turned on. `/oauth/consent`
+says the same instead of offering to connect.
 
 **Who can connect.** Sign-in goes through Supabase Auth's OAuth 2.1 server, and
 the token the AI app receives is a whole session for that person, not one limited

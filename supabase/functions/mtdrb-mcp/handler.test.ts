@@ -3,6 +3,7 @@ import {
   ESTIMATE_NOTE,
   LOCKED_REFUSAL,
   MAX_BATCH,
+  PAUSED_REFUSAL,
   RATE_LIMITS,
   STAFF_REFUSAL,
   TOOLS,
@@ -38,6 +39,7 @@ function makeDeps(over: Partial<McpDeps> = {}) {
     account: vi.fn(async (token: string) => ({
       staff: token === "staff",
       locked: token === "free",
+      paused: false,
     })),
     rpc,
     today: () => "2026-12-14",
@@ -149,6 +151,18 @@ describe("sign-in discovery", () => {
     );
     expect(res.status).toBe(403);
     expect((await res.json()).error_description).toBe(LOCKED_REFUSAL);
+    expect(deps.rpc).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while the owner has paused AI apps, and keeps the connection", async () => {
+    const deps = makeDeps({
+      account: vi.fn(async () => ({ staff: false, locked: false, paused: true })),
+    });
+    const res = await createMcpHandler(deps)(callTool("log_food", { name: "Eggs" }));
+    // 503, not 401 or 403: the AI app must not think its sign-in has ended.
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("3600");
+    expect(await res.json()).toMatchObject({ id: 7, error: { message: PAUSED_REFUSAL } });
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { PaymentFailedBanner } from "./PaymentFailedBanner";
+import AnnouncementBanner from "./AnnouncementBanner";
 import PageThemeDetector from "./PageThemeDetector";
 import ProductTour, { type TourOutletContext } from "./ProductTour";
 import { usePendingRequests } from "../hooks/usePendingRequests";
@@ -96,6 +97,7 @@ const Layout: React.FC = () => {
           {/* Unified toolbar */}
           <TopBar pendingRequests={pendingRequests} onMenuClick={() => setSidebarOpen(true)} />
           <PaymentFailedBanner />
+          <AnnouncementBanner />
           {/* Page Content. A plain fade on navigation, like switching
               panes in a Mac app; no slide. */}
           <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto bg-white dark:bg-gray-900 focus:outline-none">

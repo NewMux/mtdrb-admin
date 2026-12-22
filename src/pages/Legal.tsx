@@ -316,8 +316,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "من يراه: سجلك خاص. لا يراه نادٍ أو مدرب إلا إذا شاركته معه، ويمكنك إيقاف المشاركة متى شئت. وعند المشاركة يرى طاقمه سجلك وأهدافك وعمرك وجنسك وطولك وتفضيلات تدريبك، ولا يرى تاريخ ميلادك ولا ما ذكرته عن الحمل أو الرضاعة. ويرى مشرفو المجتمع أسماء أعضائه، ولا يظهر اسمك في لوحة تحدٍّ إلا إذا اخترت ذلك."
-                        : "Who sees it: your log is private. A gym or coach sees it only if you share it with them, and you can stop at any time. While you share, their staff see your log, goals, age, sex, height and training preferences, never your date of birth or what you said about pregnancy or nursing. The admins of a community see its members' names, and a challenge leaderboard shows your name only if you choose it."}
+                        ? "من يراه: سجلك خاص. لا يراه نادٍ أو مدرب إلا إذا شاركته معه، ويمكنك إيقاف المشاركة متى شئت. وعند المشاركة يرى طاقمه سجلك وأهدافك وعمرك وجنسك وطولك وتفضيلات تدريبك، ولا يرى تاريخ ميلادك ولا ما ذكرته عن الحمل أو الرضاعة. ويرى مشرفو المجتمع أسماء أعضائه، ولا يظهر اسمك في لوحة تحدٍّ إلا إذا اخترت ذلك. وإذا أبلغ أحد عن منشور أو مجتمع، يقرأ فريق MTDRB البلاغ والمنشور ومعه بريد كاتبه، وقد يزيله، ولا نكشف هوية من أبلغ."
+                        : "Who sees it: your log is private. A gym or coach sees it only if you share it with them, and you can stop at any time. While you share, their staff see your log, goals, age, sex, height and training preferences, never your date of birth or what you said about pregnancy or nursing. The admins of a community see its members' names, and a challenge leaderboard shows your name only if you choose it. If somebody reports a post or a community, the MTDRB team reads the report and the post, with its author's email address, and may remove it; we never say who reported it."}
                     </li>
                     <li>
                       {isArabic

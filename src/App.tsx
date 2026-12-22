@@ -48,6 +48,9 @@ const Branches = lazy(() => import("./pages/Branches"));
 const Insights = lazy(() => import("./pages/Insights"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const SuperAdminLayout = lazy(() => import("./pages/superadmin/SuperAdminLayout"));
+const SuperAdminModeration = lazy(() => import("./pages/superadmin/Moderation"));
+const SuperAdminControls = lazy(() => import("./pages/superadmin/Controls"));
+const SuperAdminActivityLog = lazy(() => import("./pages/superadmin/ActivityLog"));
 const SuperAdminDashboard = lazy(() => import("./pages/superadmin/Dashboard"));
 const SuperAdminNeedsYou = lazy(() => import("./pages/superadmin/NeedsYou"));
 const SuperAdminMoney = lazy(() => import("./pages/superadmin/Money"));
@@ -384,6 +387,9 @@ const App = () => {
                         <Route path="tenants/:tenantId" element={<SuperAdminTenantDetail />} />
                         <Route path="customers" element={<SuperAdminCustomers />} />
                         <Route path="customers/:userId" element={<SuperAdminCustomerDetail />} />
+                        <Route path="moderation" element={<SuperAdminModeration />} />
+                        <Route path="controls" element={<SuperAdminControls />} />
+                        <Route path="activity" element={<SuperAdminActivityLog />} />
                         <Route path="*" element={<Navigate to="/superadmin" replace />} />
                       </Route>
 

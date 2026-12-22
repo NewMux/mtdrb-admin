@@ -177,6 +177,11 @@ function ItemRow({ item, actions }: { item: TodayItem; actions: ItemActions }) {
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : null}
+        {item.key.startsWith("reports:") ? (
+          <Link to="/superadmin/moderation" className={linkButton} aria-describedby={titleId}>
+            Open reports
+          </Link>
+        ) : null}
         {item.tenant_id ? (
           <Link to={`/superadmin/tenants/${item.tenant_id}`} className={linkButton} aria-describedby={titleId}>
             Open business

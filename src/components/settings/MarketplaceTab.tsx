@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
+import { Link } from "react-router-dom";
+import { useAppSwitches } from "../../hooks/useAppSwitches";
 import { useRemoteData } from "../../hooks/useRemoteData";
+import { fetchListingNotice } from "../../api/notices";
 import {
   EMPTY_MARKETPLACE_PROFILE,
   fetchMarketplaceProfile,
@@ -51,6 +54,8 @@ export default function MarketplaceTab() {
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   // The photos as stored, so the ones replaced or removed can be deleted after a save.
   const stored = React.useRef<{ cover: string | null; logo: string | null }>({ cover: null, logo: null });
+  const notice = useRemoteData(fetchListingNotice, [tenantId]);
+  const marketplacePaused = useAppSwitches()?.marketplace === false;
   const ratings = useRemoteData(async () => (isAdmin ? fetchMarketplaceRatings() : null), [isAdmin, tenantId]);
 
   // Start from the stored listing, or an empty one in the gym's own country and currency.
@@ -191,6 +196,23 @@ export default function MarketplaceTab() {
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("customers.marketplace.subtitle")}</p>
         {!isAdmin && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{t("customers.marketplace.adminOnly")}</p>}
       </div>
+
+      {notice.data ? (
+        <div role="status" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900/40 dark:bg-red-950 dark:text-red-100">
+          <p className="font-semibold">{t("customers.marketplace.hiddenTitle")}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">{notice.data.reason}</p>
+          <p className="mt-2">
+            {t("customers.marketplace.hiddenHelp")}{" "}
+            <Link to="/support" className="font-medium underline">
+              {t("customers.marketplace.hiddenSupport")}
+            </Link>
+          </p>
+        </div>
+      ) : marketplacePaused ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
+          {t("customers.marketplace.paused")}
+        </p>
+      ) : null}
 
       {checkbox("published", t("customers.marketplace.published"), t("customers.marketplace.publishedHint"))}
 

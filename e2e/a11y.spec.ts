@@ -79,18 +79,20 @@ test.describe("accessibility: dialogs and menus", () => {
     expect(await scan(page)).toEqual([]);
   });
 
-  test("the owner console's dialogs are accessible", async ({ page }) => {
-    const check = async (path: string, opener: RegExp) => {
-      await openPage(page, path);
-      await page.getByRole("button", { name: opener }).click();
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toHaveAccessibleName(/.+/);
-      await page.waitForTimeout(600);
-      expect(await scan(page), String(opener)).toEqual([]);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
-    };
+  const checkConsoleDialog = async (page: Page, path: string, opener: RegExp) => {
+    await openPage(page, path);
+    await page.getByRole("button", { name: opener }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleName(/.+/);
+    await page.waitForTimeout(600);
+    expect(await scan(page), String(opener)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  };
+
+  test("the owner console's business and customer dialogs are accessible", async ({ page }) => {
+    const check = (path: string, opener: RegExp) => checkConsoleDialog(page, path, opener);
     await check("/superadmin/tenants", /^invite a gym$/i);
     await check("/superadmin/tenants", /^invite a trainer$/i);
     // A personal trainer's business with no plan: free access, suspend and delete.
@@ -101,6 +103,18 @@ test.describe("accessibility: dialogs and menus", () => {
     await check("/superadmin/customers/demo-c-7", /^give tracker free$/i);
     await check("/superadmin/customers/demo-c-7", /^ban$/i);
     await check("/superadmin/customers/demo-c-2", /^end free tracker$/i);
+  });
+
+  test("the owner console's help, moderation and control dialogs are accessible", async ({ page }) => {
+    const check = (path: string, opener: RegExp) => checkConsoleDialog(page, path, opener);
+    // Someone who never confirmed their email, and deleting a customer.
+    await check("/superadmin/customers/demo-c-7", /^help with signing in$/i);
+    await check("/superadmin/customers/demo-c-7", /^delete customer$/i);
+    await check("/superadmin/tenants/demo-t-8", /^edit details$/i);
+    await check("/superadmin/tenants/demo-t-8", /^hide listing$/i);
+    await check("/superadmin/moderation", /^remove post$/i);
+    await check("/superadmin/controls", /^pause communities$/i);
+    await check("/superadmin/controls", /^new announcement$/i);
   });
 
   test("the whole app can be reached with the keyboard from a fresh page load", async ({ page }) => {

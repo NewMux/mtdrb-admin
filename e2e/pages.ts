@@ -30,6 +30,11 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/superadmin/customers", name: "Owner console: customers" },
   { path: "/superadmin/customers/demo-c-2", name: "Owner console: customer with free tracker" },
   { path: "/superadmin/customers/demo-c-1", name: "Owner console: subscribed customer" },
+  { path: "/superadmin/moderation", name: "Owner console: community reports" },
+  { path: "/superadmin/moderation?tab=communities", name: "Owner console: communities" },
+  { path: "/superadmin/moderation?tab=marketplace", name: "Owner console: marketplace listings" },
+  { path: "/superadmin/controls", name: "Owner console: controls" },
+  { path: "/superadmin/activity", name: "Owner console: activity" },
 ];
 
 // The gym set-up wizard, as a gym that has been through it sees each step.

@@ -5,13 +5,17 @@ import {
   FiEdit3,
   FiEye,
   FiEyeOff,
+  FiFlag,
   FiKey,
   FiLock,
+  FiMail,
   FiPause,
   FiPlay,
   FiRepeat,
   FiShield,
   FiSlash,
+  FiSpeaker,
+  FiToggleLeft,
   FiTrash2,
   FiUserCheck,
   FiUserPlus,
@@ -20,6 +24,7 @@ import {
 import type { PlatformAuditEntry } from "../../types/platformAdmin";
 import { describeAuditEntry, formatDateTime } from "../../utils/platformAdmin";
 import { formatMoney } from "../../utils/platformMetrics";
+import { switchLabel } from "../../utils/platformControls";
 
 const ICON = {
   grant_access: FiKey,
@@ -41,6 +46,18 @@ const ICON = {
   delete_cost: FiTrash2,
   hide_item: FiEyeOff,
   unhide_item: FiEye,
+  dismiss_report: FiFlag,
+  remove_post: FiTrash2,
+  delete_community: FiTrash2,
+  hide_listing: FiEyeOff,
+  show_listing: FiEye,
+  set_switch: FiToggleLeft,
+  save_announcement: FiSpeaker,
+  end_announcement: FiSpeaker,
+  update_business: FiEdit3,
+  confirm_email: FiMail,
+  send_reset_email: FiMail,
+  send_confirmation_email: FiMail,
 } as const;
 
 /** "$29.00 a month", from a running cost's audit details. */
@@ -68,6 +85,44 @@ function describe(entry: PlatformAuditEntry): { title: string; detail: string | 
       return { title: `Hid ${details.key ?? "an item"} for 7 days`, detail: null };
     case "unhide_item":
       return { title: `Showed ${details.key ?? "an item"} again`, detail: null };
+    case "dismiss_report":
+      return { title: `Dismissed a report about ${details.name ?? "a community"}`, detail: details.reason ?? null };
+    case "remove_post": {
+      const n = details.reports ?? 1;
+      return {
+        title: `Removed a reported post in ${details.name ?? "a community"} (${n} report${n === 1 ? "" : "s"} closed)`,
+        detail: details.reason ?? null,
+      };
+    }
+    case "delete_community":
+      return { title: `Deleted the community ${details.name ?? ""}`.trim(), detail: details.reason ?? null };
+    case "hide_listing":
+      return { title: "Hid the marketplace listing", detail: details.reason ?? null };
+    case "show_listing":
+      return { title: "Showed the marketplace listing again", detail: details.reason ?? null };
+    case "set_switch":
+      return {
+        title: `Turned ${details.enabled ? "on" : "off"} ${switchLabel(details.key).toLowerCase()}`,
+        detail: details.reason ?? null,
+      };
+    case "save_announcement":
+      return { title: `Saved an announcement for ${details.audience ?? "everyone"}`, detail: details.message ?? null };
+    case "end_announcement":
+      return { title: "Ended an announcement", detail: details.message ?? null };
+    case "update_business":
+      return {
+        title: `Changed the business’s ${Object.keys(details.changes ?? {}).map((k) => (k === "timezone" ? "time zone" : k)).join(", ") || "details"}`,
+        detail: [
+          ...Object.values(details.changes ?? {}).map(([from, to]) => `${from ?? "not set"} → ${to ?? "not set"}`),
+          details.reason,
+        ].filter(Boolean).join("\n"),
+      };
+    case "confirm_email":
+      return { title: `Confirmed the email of ${details.email ?? "a user"} by hand`, detail: details.reason ?? null };
+    case "send_reset_email":
+      return { title: `Sent a password reset email to ${details.email ?? "a user"}`, detail: null };
+    case "send_confirmation_email":
+      return { title: `Sent the confirmation email again to ${details.email ?? "a user"}`, detail: null };
     default:
       return describeAuditEntry(entry);
   }
