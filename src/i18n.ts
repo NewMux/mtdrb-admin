@@ -3815,6 +3815,17 @@ const resources = {
         suggestionLowFillRate: "Overall fill rate is below 40% - consider reducing class capacity or schedule frequency.",
         days: { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" }
       },
+      secondStep: {
+        title: "Enter your code",
+        intro: "Open your authenticator app and type the 6 digits it shows for MTDRB.",
+        code: "6-digit code",
+        continue: "Continue",
+        signOut: "Sign out",
+        lost: "Lost your authenticator app? Contact support and we'll check it's you before turning this off.",
+        sixDigits: "Type all 6 digits.",
+        wrong: "That code isn't right or has run out. Type the one showing now.",
+        failed: "Couldn't check the code. Try again in a moment.",
+      },
       oauthConsent: {
         clientFallback: "An AI app",
         title: "Connect {{client}} to MTDRB Go",

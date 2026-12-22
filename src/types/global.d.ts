@@ -1,7 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 
-// Note: "react-big-calendar" and "papaparse" ship their own types via
-// @types/react-big-calendar and @types/papaparse (both installed), so no
+// Note: "react-big-calendar" ships its own types via
+// @types/react-big-calendar (installed), so no
 // ambient module shims are declared here for them.
 
 declare global {

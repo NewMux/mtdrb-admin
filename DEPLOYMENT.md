@@ -1894,6 +1894,13 @@ removes files queued in `storage_cleanup`; that needs its cron secret, "Needs yo
 
 Tests: `supabase/tests/programmes.test.sql`, `client_file.test.sql`, `business_tools.test.sql`.
 
+Two-step sign-in is turned on in the app (Account, Security; Supabase Auth TOTP). The app and
+this website (`src/components/auth/SecondStepGate.tsx`) then ask for the code after the
+password, and `/oauth/consent` waits for it too. The check is on these sign-in screens: the
+database itself does not refuse a password-only session, except in the owner console. If
+someone loses their authenticator, confirm who they are, then remove the factor in Supabase
+(Authentication, Users).
+
 ## Financial document migration
 
 New receipt and invoice records store an object path rather than a public URL. The UI requests a five-minute signed URL only when a user opens a document. Existing values that use the old Supabase public URL format are converted to their object path by `src/utils/storage.ts`; arbitrary external URLs are rejected. After confirming signed access works, remove any old public bucket access and invalidate old public URLs where your storage policy permits.

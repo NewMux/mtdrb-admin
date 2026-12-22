@@ -12,6 +12,7 @@ import {
   safeRedirect,
 } from "../utils/oauthConsent";
 import { oauthConsentApi, type OAuthError } from "../api/oauthConsent";
+import { needsCode } from "../utils/secondStep";
 
 // ===== AI APP APPROVAL (/oauth/consent) =====
 // Supabase Auth's OAuth 2.1 server sends people here when they add MTDRB Go as a
@@ -73,6 +74,9 @@ export default function OAuthConsent() {
       setState({ kind: "signin" });
       return;
     }
+    // Two-step sign-in: nothing goes on, not even a request already allowed, until
+    // the code is given. SecondStepGate is asking for it and opens this page again.
+    if (needsCode(session.session)) return;
     const { data, error } =
       await oauthConsentApi().getAuthorizationDetails(authorizationId);
     if (error || !data) {

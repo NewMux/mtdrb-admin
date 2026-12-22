@@ -66,6 +66,7 @@ import PermissionGuard from "./components/auth/PermissionGuard";
 import { AnalyticsGuard } from "./components/auth/AnalyticsGuard";
 import PlatformAdminGuard from "./components/auth/PlatformAdminGuard";
 import { PlatformAdminProvider } from "./contexts/PlatformAdminProvider";
+import SecondStepGate from "./components/auth/SecondStepGate";
 import { GymOnly } from "./components/auth/GymOnly";
 
 // The animation engine arrives after the first paint (see motionFeatures.ts).
@@ -149,6 +150,7 @@ const App = () => {
                         </div>
                       }
                     >
+                      <SecondStepGate>
                       <Routes>
                       {/* Public routes */}
                       <Route path="/" element={<Landing />} />
@@ -426,6 +428,7 @@ const App = () => {
                       {/* Catch all route */}
                       <Route path="*" element={<NotFound />} />
                       </Routes>
+                      </SecondStepGate>
                     </Suspense>
                   </UIProvider>
                   </GymConfigProvider>
