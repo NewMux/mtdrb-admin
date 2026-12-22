@@ -2143,11 +2143,11 @@ ask it about their week. Three pieces:
 | --- | --- | --- |
 | `get_goal` | `portal_fitness_profile` | The goal, targets in force and progress. The profile itself (birth date, sex, pregnancy) is not sent; neither is why someone is kept at maintenance |
 | `preview_goal` | `portal_fitness_profile`, `portal_goal_preview` | Saves nothing. A target weight or pace left out stays as the current goal of that type has it |
-| `set_goal` | the same two, then `portal_goal_set` (`auto`) | Needs `agreed_calories`, the calories the preview showed; if they don't match it answers with the targets and saves nothing. Keeps the steps target and a water target the person chose |
+| `set_goal` | the same two, then `portal_goal_set` (`auto`) | Needs the target weight the preview showed (`null` for none; it is never filled in unseen) and `agreed_calories`, the calories it showed; if they don't match it answers with the targets and saves nothing. Keeps the steps target and a water target the person chose |
 | `log_weight` | `portal_weight_trend`, `portal_weight_log` | Correcting a day keeps its body fat and names the weight replaced; a weight more than 10% off the previous weigh-in (last 60 days) is questioned (pounds sent as kg) |
 | `get_weight_trend` | `portal_weight_trend` | 90 days unless asked for more (at most 730) |
 | `log_water` | `portal_water_add` | A negative amount takes a mistake back |
-| `get_week_summary` | `portal_week_summary` | `weeks_ago` 0 to 104. A check-in suggestion is read out; the person answers it in the app or at `/me` |
+| `get_week_summary` | `portal_week_summary` | `weeks_ago` 0 to 104. A check-in suggestion is read out for the last two finished weeks; the person answers it in the app or at `/me`. The goal and targets are today's, so a finished week has no projected date. Body measurements are left out: the consent page doesn't name them |
 
 `delete_entry` also deletes a weigh-in, by its date. Calculated targets, projected dates,
 estimated calories used and food figures are called estimates, targets come with the

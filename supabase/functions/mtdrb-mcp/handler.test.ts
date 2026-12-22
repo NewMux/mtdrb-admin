@@ -345,7 +345,9 @@ describe("log_workout", () => {
     );
     const { result } = await res.json();
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toContain("date must be YYYY-MM-DD");
+    expect(result.content[0].text).toContain(
+      "date must be a real date, YYYY-MM-DD",
+    );
     expect(deps.rpc).not.toHaveBeenCalled();
   });
 
@@ -563,6 +565,7 @@ describe("reading tools", () => {
       "Carbs 0 g of 220 g, fat 0 g, water 750 ml of 2800 ml.",
     );
     expect(text).toContain("Weigh-in: 80.1 kg (trend 80.4).");
+    expect(text).toContain(ESTIMATE_NOTE);
     expect(text).toContain("- lunch: Chicken machboos, 574 kcal (id f-1)");
     expect(text).toContain(
       "- Pull day: Lat pulldown, Pull-ups (2 sets; id w-1)",
@@ -764,7 +767,9 @@ describe("goals", () => {
     expect(r.text).toContain("Estimated daily targets: 1550 kcal");
     expect(r.text).toContain("(the target is -550 kcal from that)");
     expect(r.text).toContain(ESTIMATE_NOTE);
-    expect(r.text).toContain("Nothing is saved yet.");
+    expect(r.text).toContain(
+      "Nothing is saved yet. If they agree, call set_goal with goal_type lose_weight, target_weight_kg 72, agreed_calories 1550.",
+    );
     expect(r.data).toMatchObject({
       saved: false,
       estimate: true,
@@ -805,6 +810,7 @@ describe("goals", () => {
     ).toContain("with a BMI under 18.5");
     const set = await resultOf(refused, "set_goal", {
       goal_type: "lose_weight",
+      target_weight_kg: null,
       agreed_calories: 1550,
     });
     expect(set).toMatchObject({ isError: true });
@@ -833,6 +839,7 @@ describe("goals", () => {
       });
       const r = await resultOf(makeDeps({ rpc }), "set_goal", {
         goal_type: "lose_weight",
+        target_weight_kg: 72,
         agreed_calories: agreed,
       });
       expect(r.isError).toBe(true);
@@ -849,6 +856,7 @@ describe("goals", () => {
     });
     const r = await resultOf(makeDeps({ rpc }), "set_goal", {
       goal_type: "lose_weight",
+      target_weight_kg: 72,
       weekly_rate_kg: 0.5,
       agreed_calories: 1550,
     });
@@ -863,6 +871,26 @@ describe("goals", () => {
     });
     expect(r.text).toMatch(/^Saved\./);
     expect(r.data).toMatchObject({ saved: true, water_ml: 3500 });
+  });
+
+  it("never fills in a target weight the caller didn't name", async () => {
+    const rpc = answering({
+      portal_fitness_profile: profile(savedGoal),
+      portal_goal_preview: plan,
+    });
+    const deps = makeDeps({ rpc });
+    const args = { goal_type: "lose_weight", agreed_calories: 1550 };
+    const r = await resultOf(deps, "set_goal", args);
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("give target_weight_kg as preview_goal showed it");
+    expect(rpc).not.toHaveBeenCalled();
+    // null means no target weight, not "the one the goal had".
+    await resultOf(deps, "set_goal", { ...args, target_weight_kg: null });
+    expect(rpc).toHaveBeenLastCalledWith(
+      "good",
+      "portal_goal_set",
+      expect.objectContaining({ p_target_weight_kg: null }),
+    );
   });
 
   it("lets a worked-out water target follow the weight, and drops the target weight for other goals", async () => {
@@ -963,6 +991,23 @@ describe("weight and water", () => {
     });
     expect(r.text).toContain("replacing 194 kg");
     expect(r.text).not.toContain("check the number");
+  });
+
+  it("rounds as the database does, and refuses a date that doesn't exist", async () => {
+    const rpc = answering({
+      portal_weight_trend: { entries: [] },
+      portal_weight_log: { trend_kg: 82.42, goal: null },
+    });
+    const deps = makeDeps({ rpc });
+    const r = await resultOf(deps, "log_weight", { weight_kg: 82.41912 });
+    expect(r.text).toContain("Logged 82.42 kg on");
+    expect(rpc.mock.lastCall![2]).toMatchObject({ p_weight_kg: 82.42 });
+    rpc.mockClear();
+    for (const date of ["2026-13-45", "2026-02-30"])
+      expect(
+        (await resultOf(deps, "log_weight", { weight_kg: 80, date })).text,
+      ).toContain("date must be a real date");
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("passes on the tracking gate's refusal", async () => {
@@ -1100,6 +1145,27 @@ describe("get_week_summary", () => {
       "suggests a target of 1770 kcal a day instead of 1660 (an estimate); they accept or decline it in MTDRB Go.",
     );
     expect(r.text).toContain(ESTIMATE_NOTE);
+  });
+
+  it("projects nothing from a past week, offers no expired check-in and keeps measurements back", async () => {
+    const rpc = answering({
+      portal_week_summary: {
+        ...week,
+        workouts: { ...week.workouts, training_days: 5 },
+        measurements: { waist_cm: -2 },
+      },
+    });
+    const deps = makeDeps({ rpc });
+    const last = await resultOf(deps, "get_week_summary", { weeks_ago: 1 });
+    expect(last.text).toContain("are as they stand today.");
+    expect(last.text).toContain("Goal: lose weight");
+    expect(last.text).toContain("suggests a target");
+    expect(JSON.stringify(last)).not.toMatch(
+      /2027-03-20|waist_cm|training_days/,
+    );
+    const old = await resultOf(deps, "get_week_summary", { weeks_ago: 3 });
+    expect(old.text).not.toMatch(/check-in/i);
+    expect(old.data.checkin).toBeNull();
   });
 
   it("invents nothing for an empty week still running", async () => {

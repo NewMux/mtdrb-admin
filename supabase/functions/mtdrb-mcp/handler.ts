@@ -330,11 +330,17 @@ export const TOOLS = [
     name: "set_goal",
     title: "Set the goal",
     description:
-      "Use this only after preview_goal, when the person has seen its targets and agreed. Give the same goal, target weight and pace, with the daily calories the preview showed. Replaces the current goal and targets (the old goal stays in their goal history).",
+      "Use this only after preview_goal, when the person has seen its targets and agreed. Give the goal, target weight (null for none), pace and daily calories the preview showed. Replaces the current goal and targets (the old goal stays in their goal history).",
     inputSchema: {
       type: "object",
       properties: {
         ...GOAL_CHOICE,
+        target_weight_kg: {
+          ...GOAL_CHOICE.target_weight_kg,
+          type: ["number", "null"],
+          description:
+            "For lose_weight and gain_muscle: the target weight preview_goal showed, or null when it showed none.",
+        },
         agreed_calories: {
           type: "integer",
           minimum: 800,
@@ -485,8 +491,14 @@ const LEVEL_NAMES = [
   "Elite",
 ];
 
-const isDate = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** A real calendar date, so 2026-02-30 is refused here and not by a crash later. */
+const isDate = (v: unknown): v is string => {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const time = Date.parse(`${v}T00:00:00Z`);
+  return (
+    Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v
+  );
+};
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const n = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -494,6 +506,7 @@ const rec = (v: unknown): Args =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Args) : {};
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const r1 = (v: number) => Math.round(v * 10) / 10;
+const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const ok = (
   text: string,
@@ -512,7 +525,8 @@ export class ToolInputError extends Error {}
 function day(args: Args, deps: McpDeps): string {
   if (args.date === undefined || args.date === null || args.date === "")
     return deps.today();
-  if (!isDate(args.date)) throw new ToolInputError("date must be YYYY-MM-DD");
+  if (!isDate(args.date))
+    throw new ToolInputError("date must be a real date, YYYY-MM-DD");
   return args.date;
 }
 
@@ -742,11 +756,13 @@ interface GoalPreview {
 /**
  * What a goal would give. The same goal type keeps the target weight and pace it
  * has when they are left out, so "make it 0.4 kg a week" does not lose the target.
+ * exactTarget (for saving) takes the target weight as given, null included.
  */
 async function previewGoal(
   args: Args,
   token: string,
   deps: McpDeps,
+  exactTarget = false,
 ): Promise<GoalPreview> {
   const goal = str(args.goal_type);
   if (!(GOAL_TYPES as readonly string[]).includes(goal))
@@ -760,7 +776,8 @@ async function previewGoal(
   const current = rec(saved.goal);
   const kept = current.goal_type === goal ? current : {};
   const target = hasTarget(goal)
-    ? (n(args.target_weight_kg) ?? n(kept.target_weight_kg))
+    ? (n(args.target_weight_kg) ??
+      (exactTarget ? null : n(kept.target_weight_kg)))
     : null;
   const rate = hasTarget(goal)
     ? (n(args.weekly_rate_kg) ?? n(kept.weekly_rate_kg))
@@ -860,6 +877,38 @@ const NO_CHECKIN: Record<string, string> = {
   implausible: "the food log and weigh-ins don't add up, usually unlogged food",
 };
 
+/**
+ * What of portal_week_summary to pass on. The body measurements and the
+ * profile's training days stay in MTDRB Go: the consent page doesn't name them.
+ * The goal is always as it stands today, so a finished week gets no projected
+ * date (the database counts it from that week's end), and only the last two
+ * finished weeks have a check-in that can still be answered.
+ */
+function weekData(w: Args, weeksAgo: number): Args {
+  const workouts = rec(w.workouts);
+  const answered = rec(w.checkin).decided === true;
+  return {
+    week_start: w.week_start,
+    week_end: w.week_end,
+    complete: w.complete === true,
+    targets: rec(w.targets),
+    food: rec(w.food),
+    workouts: {
+      logged: workouts.logged,
+      active_days: workouts.active_days,
+      weekly_goal: workouts.weekly_goal,
+    },
+    weight: rec(w.weight),
+    water: rec(w.water),
+    prs: arr(w.prs),
+    goal:
+      w.goal && w.complete === true
+        ? { ...rec(w.goal), projected_date: null }
+        : (w.goal ?? null),
+    checkin: answered || weeksAgo <= 2 ? (w.checkin ?? null) : null,
+  };
+}
+
 function weekLines(w: Args): string[] {
   const targets = rec(w.targets);
   const food = rec(w.food);
@@ -897,6 +946,9 @@ function weekLines(w: Args): string[] {
       ? [
           `Records: ${prs.map((r) => `${r.exercise} ${r.weight_kg} kg x ${r.reps}`).join("; ")}.`,
         ]
+      : []),
+    ...(w.complete === true && (w.goal || n(targets.calorie_target) !== null)
+      ? ["Targets and goal progress here are as they stand today."]
       : []),
     ...progressLines(w.goal),
   ];
@@ -1029,7 +1081,9 @@ export async function runTool(
         );
       }
       case "log_weight": {
-        const kg = n(args.weight_kg);
+        const asked = n(args.weight_kg);
+        // As the database stores it: pounds rarely convert to a round figure.
+        const kg = asked === null ? null : r2(asked);
         if (kg === null || kg < 30 || kg > 300)
           throw new ToolInputError("weight_kg must be 30 to 300 kg");
         const given = n(args.body_fat_pct);
@@ -1150,13 +1204,19 @@ export async function runTool(
         return ok(
           [
             ...previewText(p),
-            `Nothing is saved yet. If they agree, call set_goal with agreed_calories ${p.plan.calories}.`,
+            `Nothing is saved yet. If they agree, call set_goal with goal_type ${p.goal}${hasTarget(p.goal) ? `, target_weight_kg ${p.target}` : ""}${p.rate !== null ? `, weekly_rate_kg ${p.rate}` : ""}, agreed_calories ${p.plan.calories}.`,
           ].join("\n"),
           { ...previewData(p), available: true, saved: false },
         );
       }
       case "set_goal": {
-        const p = await previewGoal(args, token, deps);
+        // The calories hardly depend on the target weight, so agreeing to them
+        // says nothing about it: it has to be named, never filled in unseen.
+        if (hasTarget(args.goal_type) && args.target_weight_kg === undefined)
+          throw new ToolInputError(
+            "give target_weight_kg as preview_goal showed it, or null for none; nothing was saved",
+          );
+        const p = await previewGoal(args, token, deps, true);
         const blocked = goalBlocked(p);
         if (blocked) return fail(`Not saved. ${blocked}`);
         // The targets are shown before they are saved: the caller has to name
@@ -1230,10 +1290,13 @@ export async function runTool(
       }
       case "get_week_summary": {
         const ago = wholeNumber(args.weeks_ago, "weeks_ago", 0, 104, 0);
-        const w = rec(
-          await call(deps, token, "portal_week_summary", {
-            p_week_start: daysBefore(deps.today(), 7 * ago),
-          }),
+        const w = weekData(
+          rec(
+            await call(deps, token, "portal_week_summary", {
+              p_week_start: daysBefore(deps.today(), 7 * ago),
+            }),
+          ),
+          ago,
         );
         return ok(weekLines(w).join("\n"), w);
       }
@@ -1281,6 +1344,7 @@ export async function runTool(
                 }),
               ]
             : ["No workouts logged."]),
+          ...(n(d.calorie_target) !== null ? [ESTIMATE_NOTE] : []),
         ];
         return ok(lines.join("\n"), {
           date,

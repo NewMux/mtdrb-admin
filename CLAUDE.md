@@ -275,7 +275,7 @@ trainers, customer app and marketplace"). When touching it:
   tool returns goes to the AI app's maker: never return other members' or customers'
   names or contact details (their own gym's and coach's names, as the app shows them, are fine),
   nor the profile behind the targets (birth date, sex, pregnancy, or why someone is kept at
-  maintenance). `set_goal` saves only what `preview_goal` showed (`agreed_calories`), figures
+  maintenance). `set_goal` saves only what `preview_goal` showed (`agreed_calories` and the target weight), figures
   the calculator worked out are called estimates, and every request passes the per-person rate
   limit before the account checks. The service-role client there is for that limit and the
   error log only.
