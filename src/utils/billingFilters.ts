@@ -35,13 +35,15 @@ const num = (value: unknown): number => {
 };
 
 /** An unpaid invoice is overdue from the day after it was due, whether or not anyone marked it. */
-export function invoiceStatusOn(row: StoredInvoice, today: string): CanonicalInvoiceStatus {
+export function invoiceStatusOn(row: Pick<StoredInvoice, "status" | "due_date">, today: string): CanonicalInvoiceStatus {
   const status = normalizeInvoiceStatus(row.status);
   return status === "pending" && row.due_date && row.due_date.slice(0, 10) < today ? "overdue" : status;
 }
 
 export const invoiceDay = (row: StoredInvoice): string => (row.issue_date ?? row.created_at ?? "").slice(0, 10);
-export const expenseDay = (row: StoredExpense): string => (row.date ?? row.created_at ?? "").slice(0, 10);
+/** Money spent, or about to be: not one that was turned down or called off. */
+export const countsAsExpense = (row: Pick<StoredExpense, "status">): boolean => row.status !== "rejected" && row.status !== "cancelled";
+export const expenseDay = (row: Pick<StoredExpense, "date" | "created_at">): string => (row.date ?? row.created_at ?? "").slice(0, 10);
 
 const inRange = (day: string, amount: number, f: BillingFilters): boolean =>
   (!f.from || day >= f.from) && (!f.to || day <= f.to) && (f.min.trim() === "" || amount >= num(f.min)) && (f.max.trim() === "" || amount <= num(f.max));
@@ -106,7 +108,7 @@ export function billingFigures(invoices: StoredInvoice[], expenses: StoredExpens
     revenue: figure(withStatus.filter((i) => i.status === "paid").map((i) => ({ day: (i.row.paid_date ?? invoiceDay(i.row)).slice(0, 10), value: i.value })), today),
     invoices: figure(withStatus.map((i) => ({ day: invoiceDay(i.row), value: 1 })), today),
     expenses: figure(
-      expenses.filter((e) => e.status !== "rejected" && e.status !== "cancelled").map((e) => ({ day: expenseDay(e), value: num(e.amount) })),
+      expenses.filter(countsAsExpense).map((e) => ({ day: expenseDay(e), value: num(e.amount) })),
       today,
     ),
     unpaid: owed(["pending", "overdue"]),

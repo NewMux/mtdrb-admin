@@ -8,14 +8,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../hooks/useToast";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import type { DashboardTargets } from "../../api/businessFigures";
 import { useGymConfig } from "../../contexts/gym-config-context";
-
-interface DashboardTargets {
-  revenue?: number;
-  activeMembers?: number;
-  classAttendance?: number;
-  memberSatisfaction?: number;
-}
 
 interface SetTargetsModalProps {
   isOpen: boolean;
@@ -43,22 +37,11 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
   const { t } = useTranslation();
   const { isRTL } = useRTL();
   const [loading, setLoading] = useState(false);
-  const [targets, setTargets] = useState<DashboardTargets>({
-    revenue: currentTargets?.revenue,
-    activeMembers: currentTargets?.activeMembers,
-    classAttendance: currentTargets?.classAttendance || 85,
-    memberSatisfaction: currentTargets?.memberSatisfaction || 4.8,
-  });
+  // Only what was set: a suggestion shown as a value would be saved as a target.
+  const [targets, setTargets] = useState<DashboardTargets>(currentTargets ?? {});
 
   useEffect(() => {
-    if (isOpen && currentTargets) {
-      setTargets({
-        revenue: currentTargets.revenue,
-        activeMembers: currentTargets.activeMembers,
-        classAttendance: currentTargets.classAttendance || 85,
-        memberSatisfaction: currentTargets.memberSatisfaction || 4.8,
-      });
-    }
+    if (isOpen) setTargets(currentTargets ?? {});
   }, [isOpen, currentTargets]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -238,7 +221,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
             </div>
             <div className="space-y-3">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {t("dashboard.memberSatisfaction")}
+                {t("dashboard.trainerRating")}
               </label>
               <div className="relative">
                 <input
@@ -251,7 +234,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   max="5"
                   step="0.1"
                   className="w-full px-4 py-3 pr-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  aria-label={t("dashboard.memberSatisfaction")}
+                  aria-label={t("dashboard.trainerRating")}
                 />
                 <span className={`absolute ${isRTL ? "left-4" : "right-4"} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm`}>
                   /5

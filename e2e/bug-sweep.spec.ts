@@ -82,22 +82,23 @@ test.describe("billing", () => {
     await expect(page).toHaveURL(/settings\?tab=business/);
   });
 
-  test("the exported financial summary counts only paid invoices as revenue", async ({ page }) => {
+  test("the exported money report counts what was paid, as Billing does", async ({ page }) => {
     // Late in a quarter, so the demo's invoices of the last weeks are all in it.
     await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));
     await openPage(page, "/dashboard/analytics");
     await page.getByRole("button", { name: /export/i }).first().click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("radio", { name: /Financial Summary/ }).check();
+    await dialog.getByRole("radio", { name: /^Money/ }).check();
     const download = page.waitForEvent("download");
     await dialog.getByRole("button", { name: /export/i }).last().click();
     const csv = readFileSync(await (await download).path(), "utf8");
     const [head, row] = csv.trim().split(/\r?\n/).map((line) => line.replace(/"/g, "").split(","));
     const cell = (name: string) => Number(row[head.indexOf(name)]);
-    expect(cell("Paid Invoices")).toBeGreaterThan(0);
-    expect(cell("Paid Invoices")).toBeLessThan(cell("Total Invoices"));
-    // Billing shows SAR 3,120.60 received; here the tax in it is its own column.
-    expect(cell("Total Revenue") + cell("Total VAT")).toBeCloseTo(3120.6, 2);
+    expect(cell("Of those, paid")).toBeGreaterThan(0);
+    expect(cell("Of those, paid")).toBeLessThan(cell("Invoices sent"));
+    // Billing shows SAR 3,120.60 received. The VAT in it is part of it, not on top.
+    expect(cell("Revenue, VAT included")).toBeCloseTo(3120.6, 2);
+    expect(cell("VAT in it")).toBeLessThan(cell("Revenue, VAT included"));
   });
 
   test("an invoice opens with what it holds, and the search and status narrow the list", async ({ page }) => {

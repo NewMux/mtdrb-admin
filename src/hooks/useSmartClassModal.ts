@@ -250,7 +250,7 @@ export const useSmartClassModal = ({ classId }: { classId?: string }) => {
     if (!classId) return false;
     setDeleteLoading(true);
     try {
-      const { error } = await supabase.from("classes").delete().eq("id", classId);
+      const { error } = await supabase.from("classes").delete().eq("id", classId).select("id").single();
       if (error) throw error;
       toast.success(i18n.t("toasts.classDeleted"));
       return true;

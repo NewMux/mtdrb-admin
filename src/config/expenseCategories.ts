@@ -25,6 +25,12 @@ const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim()
 export const isBuiltInExpenseCategory = (name: string): boolean =>
   BUILT_IN_EXPENSE_CATEGORIES.some((builtIn) => same(builtIn, name));
 
+/** The word for a built-in category (they are stored in English), or null for the owner's own. */
+export const expenseCategoryKey = (name: string): string | null => {
+  const builtIn = BUILT_IN_EXPENSE_CATEGORIES.find((category) => same(category, name));
+  return builtIn ? `billing.${builtIn === "Office Supplies" ? "officeSupplies" : builtIn.toLowerCase()}` : null;
+};
+
 /** What is stored: trimmed, no blanks, no repeats (case-insensitive), capped. */
 export function cleanExpenseCategories(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

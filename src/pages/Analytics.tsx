@@ -1,1230 +1,263 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import {
-  FiBarChart2,
-  FiUsers,
-  FiCalendar,
-  FiDollarSign,
-  FiDownload,
-  FiFilter,
-  FiCheckCircle,
-} from "react-icons/fi";
-import type { IconType } from "react-icons";
-import { toast } from "react-hot-toast";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePageThemeContext } from "../contexts/PageThemeContext";
-import { useAuth } from "../contexts/AuthContext";
-import { useSubscription } from "../contexts/SubscriptionContext";
-import { supabase } from "../supabaseClient";
-import type { Member, Invoice } from "../types";
-import { useRTL } from "../hooks/useRTL";
-import { useBusinessKind } from "../hooks/useBusinessKind";
-
-// Analytics Components
-import MemberAnalytics from "../components/analytics/MemberAnalytics";
-import RevenueOverview from "../components/analytics/RevenueOverview";
-const ClassActivityReport = React.lazy(() => import("../components/analytics/ClassActivityReport"));
-
-type MemberAnalyticsData = React.ComponentProps<typeof MemberAnalytics>;
-type RevenueOverviewData = React.ComponentProps<typeof RevenueOverview>;
-
-/**
- * Convert a date string into a YYYY-MM key.
- */
-const toMonthKey = (dateValue?: string | null) => {
-  if (!dateValue) return "";
-  const date = new Date(dateValue);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-};
-
-/**
- * Calculate percentage change between two values.
- */
-const calculateChange = (current: number, previous: number) => {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return ((current - previous) / previous) * 100;
-};
-
-// Import all modal components
-import {
-  ExportReportModal,
-} from "../components/analytics/modals";
-import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
+import { FiBarChart2, FiCalendar, FiDollarSign, FiDownload, FiUsers } from "react-icons/fi";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { fetchClassActivity } from "../api/classActivity";
+import { fetchPeriodInvoices } from "../api/periodInvoices";
+import ExportReportModal from "../components/analytics/modals/ExportReportModal";
+import { CARD } from "../components/analytics/AnalyticsParts";
+import { MemberReport, RevenueMonths, RevenueReport } from "../components/analytics/BusinessReports";
+import { formatNumber } from "../components/members/goalFormat";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
-import { fetchAllRows, pagedResult } from "../utils/fetchAllRows";
-import { resolveAnalyticsRange, toLocalDateString } from "../utils/analyticsRange";
-import { contextSubscriptionToEntitlement, isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
+import { useAuth } from "../contexts/AuthContext";
+import { useGymConfig } from "../contexts/gym-config-context";
+import { useBusinessKind } from "../hooks/useBusinessKind";
+import { usePermissions } from "../hooks/usePermissions";
+import { supabase } from "../supabaseClient";
+import { resolveAnalyticsRange } from "../utils/analyticsRange";
+import { businessAnalytics, monthsShown, type AnalyticsMember } from "../utils/businessAnalytics";
+import { fetchAllRows } from "../utils/fetchAllRows";
+import { formatMoney } from "../utils/formatMoney";
+import { daysOf } from "../utils/invoiceDays";
+import { toZonedDateString } from "../utils/periodBoundaries";
 
-type AnalyticsView = "overview" | "members" | "revenue" | "classes";
+const ClassActivityReport = lazy(() => import("../components/analytics/ClassActivityReport"));
 
-const ANALYTICS_URL_TABS: readonly AnalyticsView[] = ["overview", "members", "revenue", "classes"];
+const VIEWS = ["overview", "members", "revenue", "classes"] as const;
+type View = (typeof VIEWS)[number];
+const ICONS = { overview: FiBarChart2, members: FiUsers, revenue: FiDollarSign, classes: FiCalendar };
+const RANGES = { "last-7-days": "last7Days", "last-30-days": "last30Days", "last-90-days": "last90Days", "this-year": "thisYear" } as const;
+const FIELD = "rounded-lg border border-gray-300 bg-white py-2 ps-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+const SELECT = `${FIELD} pe-9`;
 
+type Loaded = Omit<Parameters<typeof businessAnalytics>[0], "branch" | "timeZone">;
+
+const Spinner = ({ label }: { label: string }) => (
+  <div className="flex h-64 items-center justify-center" role="status" aria-label={label}>
+    <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+  </div>
+);
+
+/** Money, members and classes over a period. The sums are in utils/businessAnalytics.ts. */
 export default function Analytics() {
-  usePageThemeContext();
-  const { user, isLoading: authLoading, tenantId } = useAuth();
-  const { isRTL } = useRTL();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { tenantId } = useAuth();
+  const { config } = useGymConfig();
+  const timeZone = config.timezone;
   const { isTrainer } = useBusinessKind();
-  const {
-    isPro,
-    isLoading: subscriptionLoading,
-    subscription,
-  } = useSubscription();
-  const hasActiveSubscription = isSubscriptionEntitled(contextSubscriptionToEntitlement(subscription));
+  const { canSeeMoney } = usePermissions();
 
-  // Track loading state
-  const [loading, setLoading] = useState(false);
-  const [activeView, setActiveView] = useState<AnalyticsView>("overview");
-  const [filters, setFilters] = useState({
-    dateRange: "last-30-days",
-    customStartDate: toLocalDateString(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
-    customEndDate: toLocalDateString(new Date()),
-    branch: "all",
-    metricType: "all",
-    minRevenue: "",
-    maxRevenue: "",
+  const [rangeKey, setRangeKey] = useState("last-30-days");
+  const [custom, setCustom] = useState(() => {
+    const now = new Date();
+    return { from: toZonedDateString(new Date(now.getTime() - 29 * 86_400_000), timeZone), to: toZonedDateString(now, timeZone) };
   });
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [branch, setBranch] = useState("");
+  const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
+  const [data, setData] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
   const [showExport, setShowExport] = useState(false);
 
-  // The figures are kept as numbers and worded when drawn, so a language change (or a
-  // trainer's words, businessWording.ts) shows at once without loading the data again.
-  const [analyticsStats, setAnalyticsStats] = useState<
-    Array<{
-      id: "revenue" | "members" | "attendance" | "collection";
-      value: string;
-      /** Percent change on the previous period; for members, how many are new this period. */
-      change: number;
-      icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-      color: string;
-    }>
-  >([]);
-  const [memberAnalyticsData, setMemberAnalyticsData] =
-    useState<MemberAnalyticsData | null>(null);
-  const [revenueOverviewData, setRevenueOverviewData] =
-    useState<RevenueOverviewData | null>(null);
-  const [branchOptions, setBranchOptions] = useState<
-    Array<{ id: string; name: string }>
-  >([]);
-  const [, setCurrencyCode] = useState<string>("");
-  const navigate = useNavigate();
+  const views = VIEWS.filter((v) => v !== "revenue" || canSeeMoney);
+  const asked = params.get("tab");
+  const view: View = views.find((v) => v === asked) ?? "overview";
+  // Insights used to be a tab here; they are worked out on their own page.
+  useEffect(() => {
+    if (asked === "insights") navigate("/dashboard/insights", { replace: true });
+  }, [asked, navigate]);
 
-  const tabs: { id: AnalyticsView; name: string; icon: IconType }[] = React.useMemo(() => [
-    { id: "overview", name: t("analytics.overview"), icon: FiBarChart2 },
-    { id: "members", name: t("analytics.members"), icon: FiUsers },
-    { id: "revenue", name: t("analytics.revenue"), icon: FiDollarSign },
-    { id: "classes", name: t("analytics.classes"), icon: FiCalendar },
-  ], [t]);
+  useEffect(() => {
+    if (!tenantId || isTrainer) return;
+    let current = true;
+    void supabase
+      .from("branches")
+      .select("id, name")
+      .eq("tenant_id", tenantId)
+      .eq("is_active", true)
+      .order("name")
+      .then(({ data: rows }) => {
+        if (current) setBranches(rows ?? []);
+      });
+    return () => {
+      current = false;
+    };
+  }, [tenantId, isTrainer]);
 
-  const dateFilters = React.useMemo(() => [
-    { id: "last-7-days", name: t("members.last7Days"), count: 0 },
-    { id: "last-30-days", name: t("members.last30Days"), count: 0 },
-    { id: "last-90-days", name: t("members.last90Days"), count: 0 },
-    { id: "this-year", name: t("members.thisYear"), count: 0 },
-    { id: "custom", name: t("analytics.customRange") || "Custom Range", count: 0 },
-  ], [t]);
-
-  /**
-   * Fetch analytics data and prepare dashboard datasets.
-   */
-  const fetchDashboardData = useCallback(async () => {
-    if (!tenantId) {
-      setLoading(false);
-      return;
-    }
-    try {
-      setLoading(true);
-
-      const { start, end, previousStart, previousEnd } = resolveAnalyticsRange(
-        filters.dateRange,
-        filters.customStartDate,
-        filters.customEndDate,
-      );
-      // Full instants, not bare dates (see utils/analyticsRange.ts): a date string
-      // would exclude today's rows and the last day of a custom range.
-      const queryStart = previousStart.toISOString();
-      const queryEnd = end.toISOString();
-
-      const [
-        settingsResult,
-        branchesResult,
-        membersResult,
-        invoicesResult,
-        bookingsResult,
-      ] = await Promise.all([
-        supabase
-          .from("gym_settings")
-          .select("currency")
-          .eq("tenant_id", tenantId)
-          .maybeSingle(),
-        supabase
-          .from("branches")
-          .select("id, name")
-          .eq("tenant_id", tenantId)
-          .eq("is_active", true)
-          .order("name"),
-        // The three big reads are paged (PostgREST caps one response at 1000 rows).
-        // Each is wrapped so the page keeps its { data, error } handling below.
-        pagedResult(() =>
-          fetchAllRows((from, to) =>
+  const load = useCallback(
+    async (isCurrent: () => boolean) => {
+      if (!tenantId) return;
+      setFailed(false);
+      setData(null);
+      try {
+        const now = new Date();
+        const range = resolveAnalyticsRange(rangeKey, custom.from, custom.to, timeZone, now);
+        const { from, to } = daysOf(range.previousStart, range.end, timeZone);
+        const firstMonth = `${monthsShown(range.end, timeZone)[0]}-01`;
+        const [members, invoices, activity] = await Promise.all([
+          fetchAllRows<AnalyticsMember>((a, b) =>
             supabase
               .from("members")
               .select(
-                "id, first_name, last_name, email, status, membership_status, membership_type, join_date, created_at, assigned_branch_id",
+                "id, first_name, last_name, email, status, membership_status, membership_type, join_date, expiry_date, freeze_from, freeze_until, assigned_branch_id",
               )
               .eq("tenant_id", tenantId)
               .order("id", { ascending: true })
-              .range(from, to),
+              .range(a, b),
           ),
-        ),
-        pagedResult(() =>
-          fetchAllRows((from, to) =>
-            supabase
-              .from("invoices")
-              .select(
-                "id, member_id, type, status, issue_date, created_at, payment_method, total, amount, paid_amount, vat_total, currency, line_items",
-              )
-              .eq("tenant_id", tenantId)
-              .gte("created_at", queryStart)
-              .lte("created_at", queryEnd)
-              .order("id", { ascending: true })
-              .range(from, to),
-          ),
-        ),
-        pagedResult(() =>
-          fetchAllRows((from, to) =>
-            supabase
-              .from("class_bookings")
-              .select("id, member_id, status, created_at")
-              .eq("tenant_id", tenantId)
-              .gte("created_at", queryStart)
-              .lte("created_at", queryEnd)
-              .order("id", { ascending: true })
-              .range(from, to),
-          ),
-        ),
-      ]);
-
-      // Handle errors with better messaging
-      if (settingsResult.error && settingsResult.error.code !== "PGRST116") {
-        console.error("Error fetching gym_settings:", settingsResult.error);
-        // Non-critical, continue without settings
+          // The months chart reaches further back than a short period does.
+          canSeeMoney ? fetchPeriodInvoices(tenantId, { from: from < firstMonth ? from : firstMonth, to }) : [],
+          fetchClassActivity(tenantId, range.previousStart, range.end),
+        ]);
+        if (isCurrent()) setData({ members, invoices, ...activity, range, now });
+      } catch (error) {
+        console.error("Error loading analytics:", error);
+        if (isCurrent()) setFailed(true);
       }
-      
-      if (branchesResult.error) {
-        console.error("Error fetching branches:", branchesResult.error);
-        if (branchesResult.error.code === "PGRST116") {
-          console.warn("branches table does not exist, continuing without branches");
-        } else {
-          throw new Error(`Failed to fetch branches: ${branchesResult.error.message}`);
-        }
-      }
-      
-      if (membersResult.error) {
-        console.error("Error fetching members:", membersResult.error);
-        throw new Error(`Failed to fetch members: ${membersResult.error.message}`);
-      }
-      
-      if (invoicesResult.error) {
-        console.error("Error fetching invoices:", invoicesResult.error);
-        if (invoicesResult.error.code === "PGRST116") {
-          console.warn("invoices table does not exist, continuing without invoices");
-        } else {
-          throw new Error(`Failed to fetch invoices: ${invoicesResult.error.message}`);
-        }
-      }
-      
-      if (bookingsResult.error) {
-        console.error("Error fetching class_bookings:", bookingsResult.error);
-        if (bookingsResult.error.code === "PGRST116") {
-          console.warn("class_bookings table does not exist, continuing without bookings");
-        } else {
-          throw new Error(`Failed to fetch class bookings: ${bookingsResult.error.message}`);
-        }
-      }
-
-      const branches = branchesResult.data || [];
-      const members = (membersResult.data || []).map((member) => ({
-        ...member,
-        name: `${member.first_name || ""} ${member.last_name || ""}`.trim(),
-        full_name: `${member.first_name || ""} ${member.last_name || ""}`.trim(),
-      })) as Member[];
-      const invoices = (invoicesResult.data || []) as unknown as Invoice[];
-      const bookings = bookingsResult.data || [];
-
-      const invoiceCurrency =
-        invoices.find((invoice) => invoice.currency)?.currency || "";
-      const resolvedCurrency =
-        settingsResult.data?.currency || invoiceCurrency || "";
-      setCurrencyCode(resolvedCurrency);
-      setBranchOptions(
-        branches.map((branch) => ({ id: branch.id, name: branch.name })),
-      );
-
-      const branchFilterId =
-        filters.branch && filters.branch !== "all" ? filters.branch : null;
-      const filteredMembers = branchFilterId
-        ? members.filter(
-            (member) => member.assigned_branch_id === branchFilterId,
-          )
-        : members;
-      const filteredMemberIds = new Set(
-        filteredMembers.map((member) => member.id).filter(Boolean),
-      );
-
-      const invoiceDate = (invoice: Invoice) =>
-        invoice.issue_date || invoice.created_at || "";
-      const invoiceAmount = (invoice: Invoice) =>
-        Number(invoice.total) ||
-        Number(invoice.amount) ||
-        Number(invoice.paid_amount) ||
-        0;
-
-      // Filter invoices by minimum and maximum revenue
-      const minRev = filters.minRevenue ? parseFloat(filters.minRevenue) : null;
-      const maxRev = filters.maxRevenue ? parseFloat(filters.maxRevenue) : null;
-
-      const matchesRevenueFilter = (invoice: Invoice) => {
-        const amount = invoiceAmount(invoice);
-        if (minRev !== null && amount < minRev) return false;
-        if (maxRev !== null && amount > maxRev) return false;
-        return true;
-      };
-
-      const invoicesInRange = invoices.filter((invoice) => {
-        const date = invoiceDate(invoice);
-        if (!date) return false;
-        const created = new Date(date);
-        return created >= start && created <= end && matchesRevenueFilter(invoice);
-      });
-      const invoicesPrevious = invoices.filter((invoice) => {
-        const date = invoiceDate(invoice);
-        if (!date) return false;
-        const created = new Date(date);
-        return created >= previousStart && created <= previousEnd && matchesRevenueFilter(invoice);
-      });
-
-      const paidInvoices = invoicesInRange.filter(
-        (invoice) => (invoice.status || "").toLowerCase() === "paid",
-      );
-      const paidInvoicesPrevious = invoicesPrevious.filter(
-        (invoice) => (invoice.status || "").toLowerCase() === "paid",
-      );
-
-      const currentRevenue = paidInvoices.reduce(
-        (sum, invoice) => sum + invoiceAmount(invoice),
-        0,
-      );
-      const previousRevenue = paidInvoicesPrevious.reduce(
-        (sum, invoice) => sum + invoiceAmount(invoice),
-        0,
-      );
-
-      const currentBookings = bookings.filter((booking) => {
-        const created = booking.created_at ? new Date(booking.created_at) : null;
-        return created ? created >= start && created <= end : false;
-      });
-      const previousBookings = bookings.filter((booking) => {
-        const created = booking.created_at ? new Date(booking.created_at) : null;
-        return created
-          ? created >= previousStart && created <= previousEnd
-          : false;
-      });
-
-      const attendanceRate = (bookingList: typeof bookings) => {
-        if (bookingList.length === 0) return 0;
-        const attended = bookingList.filter((booking) =>
-          ["checked_in", "completed"].includes(
-            (booking.status || "").toLowerCase(),
-          ),
-        ).length;
-        return (attended / bookingList.length) * 100;
-      };
-
-      const collectionRate = (invoiceList: Invoice[]) => {
-        if (invoiceList.length === 0) return 0;
-        const paid = invoiceList.filter(
-          (invoice) => (invoice.status || "").toLowerCase() === "paid",
-        ).length;
-        return (paid / invoiceList.length) * 100;
-      };
-
-      const activeMembers = filteredMembers.filter((member) => {
-        const status = (member.membership_status || member.status || "").toLowerCase();
-        return status === "active" || status === "trial";
-      }).length;
-
-      const newMembersThisPeriod = filteredMembers.filter((member) => {
-        const created = member.join_date || member.created_at;
-        if (!created) return false;
-        const createdDate = new Date(created);
-        return createdDate >= start && createdDate <= end;
-      }).length;
-
-      const revenueChange = calculateChange(currentRevenue, previousRevenue);
-      const attendanceChange = calculateChange(
-        attendanceRate(currentBookings),
-        attendanceRate(previousBookings),
-      );
-      const collectionChange = calculateChange(
-        collectionRate(invoicesInRange),
-        collectionRate(invoicesPrevious),
-      );
-
-      const formatCurrency = (value: number) =>
-        resolvedCurrency
-          ? `${resolvedCurrency} ${value.toLocaleString()}`
-          : value.toLocaleString();
-
-      setAnalyticsStats([
-        {
-          id: "revenue",
-          value: formatCurrency(currentRevenue),
-          change: revenueChange,
-          icon: FiDollarSign,
-          color: "bg-green-500",
-        },
-        {
-          id: "members",
-          value: activeMembers.toLocaleString(),
-          change: newMembersThisPeriod,
-          icon: FiUsers,
-          color: "bg-blue-500",
-        },
-        {
-          id: "attendance",
-          value: `${attendanceRate(currentBookings).toFixed(1)}%`,
-          change: attendanceChange,
-          icon: FiCalendar,
-          color: "bg-purple-500",
-        },
-        {
-          id: "collection",
-          value: `${collectionRate(invoicesInRange).toFixed(1)}%`,
-          change: collectionChange,
-          icon: FiCheckCircle,
-          color: "bg-yellow-500",
-        },
-      ]);
-
-      const statusTotals = filteredMembers.reduce((acc, member) => {
-        const label = member.membership_status || member.status || "Unknown";
-        acc[label] = (acc[label] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
-
-      const totalMembers = filteredMembers.length || 1;
-      const memberStatus = Object.entries(statusTotals).map(([status, count]) => ({
-        status,
-        count,
-        percentage: Math.round((count / totalMembers) * 100),
-        color: "#3B82F6",
-      }));
-
-      const leadsCount = filteredMembers.length;
-      const trialsCount = filteredMembers.filter((member) =>
-        (member.membership_status || member.status || "").toLowerCase() === "trial",
-      ).length;
-      const paidCount = activeMembers;
-      const retainedCount = filteredMembers.filter((member) => {
-        const status = (member.membership_status || member.status || "").toLowerCase();
-        if (status !== "active") return false;
-        const joined = member.join_date || member.created_at;
-        if (!joined) return false;
-        const joinedDate = new Date(joined);
-        const ninetyDaysAgo = new Date();
-        ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-        return joinedDate <= ninetyDaysAgo;
-      }).length;
-
-      const funnel = [
-        { stage: "Leads", count: leadsCount, percentage: 100, color: "bg-blue-500" },
-        {
-          stage: "Trials",
-          count: trialsCount,
-          percentage: leadsCount ? Math.round((trialsCount / leadsCount) * 100) : 0,
-          color: "bg-green-500",
-        },
-        {
-          stage: "Paid",
-          count: paidCount,
-          percentage: leadsCount ? Math.round((paidCount / leadsCount) * 100) : 0,
-          color: "bg-yellow-500",
-        },
-        {
-          stage: "Retained",
-          count: retainedCount,
-          percentage: leadsCount ? Math.round((retainedCount / leadsCount) * 100) : 0,
-          color: "bg-purple-500",
-        },
-      ];
-
-      const spendByMember = paidInvoices.reduce((acc, invoice) => {
-        const memberId = invoice.member_id || "";
-        if (!filteredMemberIds.has(memberId)) return acc;
-        acc[memberId] = (acc[memberId] || 0) + invoiceAmount(invoice);
-        return acc;
-      }, {} as Record<string, number>);
-
-      const memberById = new Map(
-        filteredMembers.map((member) => [member.id, member]),
-      );
-
-      const topSpenders = Object.entries(spendByMember)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([memberId, spend]) => {
-          const member = memberById.get(memberId);
-          const name = member?.name || member?.full_name || "Member";
-          return {
-            name,
-            email: member?.email || "",
-            spend,
-            joinDate: member?.join_date || member?.created_at || "",
-            status: member?.status || member?.membership_status || "Active",
-          };
-        });
-
-      const longestMembers = [...filteredMembers]
-        .filter((member) => member.join_date || member.created_at)
-        .sort((a, b) => {
-          const aDate = new Date(a.join_date || a.created_at || 0).getTime();
-          const bDate = new Date(b.join_date || b.created_at || 0).getTime();
-          return aDate - bDate;
-        })
-        .slice(0, 5)
-        .map((member) => ({
-          name: member.name || member.full_name || "Member",
-          email: member.email || "",
-          spend: spendByMember[member.id || ""] || 0,
-          joinDate: member.join_date || member.created_at || "",
-          status: member.status || member.membership_status || "Active",
-        }));
-
-      const lastSixMonths = Array.from({ length: 6 }).map((_, index) => {
-        const date = new Date();
-        date.setMonth(date.getMonth() - (5 - index));
-        return toMonthKey(date.toISOString());
-      });
-
-      const revenueByMonth = paidInvoices.reduce((acc, invoice) => {
-        const key = toMonthKey(invoiceDate(invoice));
-        if (!key) return acc;
-        acc[key] = (acc[key] || 0) + invoiceAmount(invoice);
-        return acc;
-      }, {} as Record<string, number>);
-
-      const ltvTrend = lastSixMonths.map((monthKey) => ({
-        month: monthKey,
-        ltv:
-          activeMembers > 0
-            ? Math.round((revenueByMonth[monthKey] || 0) / activeMembers)
-            : 0,
-      }));
-
-      const noShowMap = bookings.reduce((acc, booking) => {
-        if ((booking.status || "").toLowerCase() !== "no_show") return acc;
-        const memberId = booking.member_id || "";
-        if (!filteredMemberIds.has(memberId)) return acc;
-        const lastSeen = booking.created_at || "";
-        if (!acc[memberId]) {
-          acc[memberId] = { count: 1, lastSeen };
-        } else {
-          acc[memberId].count += 1;
-          if (lastSeen && lastSeen > acc[memberId].lastSeen) {
-            acc[memberId].lastSeen = lastSeen;
-          }
-        }
-        return acc;
-      }, {} as Record<string, { count: number; lastSeen: string }>);
-
-      const noShows = Object.entries(noShowMap)
-        .map(([memberId, data]) => {
-          const member = memberById.get(memberId);
-          return {
-            name: member?.name || member?.full_name || "Member",
-            count: data.count,
-            lastSeen: data.lastSeen
-              ? new Date(data.lastSeen).toLocaleDateString()
-              : "",
-          };
-        })
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 5);
-
-      setMemberAnalyticsData({
-        funnel,
-        memberStatus,
-        topSpenders,
-        longestMembers,
-        ltvTrend,
-        noShows,
-      });
-
-      const paidAllInvoices = invoicesInRange.filter(
-        (invoice) => (invoice.status || "").toLowerCase() === "paid",
-      );
-      const membershipRevenueMap = new Map<string, number>();
-      paidAllInvoices.forEach((invoice) => {
-        if (!filteredMemberIds.has(invoice.member_id || "")) return;
-        const member = memberById.get(invoice.member_id || "");
-        const type = member?.membership_type || "Unknown";
-        membershipRevenueMap.set(
-          type,
-          (membershipRevenueMap.get(type) || 0) + invoiceAmount(invoice),
-        );
-      });
-      const membershipRevenue = Array.from(membershipRevenueMap.entries()).map(
-        ([category, amount]) => ({
-          category,
-          amount,
-          percentage: currentRevenue > 0 ? Math.round((amount / currentRevenue) * 100) : 0,
-          color: "#3B82F6",
-        }),
-      );
-
-      const paymentRevenueMap = new Map<string, number>();
-      paidAllInvoices.forEach((invoice) => {
-        if (!filteredMemberIds.has(invoice.member_id || "")) return;
-        const method = invoice.payment_method || "Unknown";
-        paymentRevenueMap.set(
-          method,
-          (paymentRevenueMap.get(method) || 0) + invoiceAmount(invoice),
-        );
-      });
-      const paymentMethodRevenue = Array.from(paymentRevenueMap.entries()).map(
-        ([category, amount]) => ({
-          category,
-          amount,
-          percentage: currentRevenue > 0 ? Math.round((amount / currentRevenue) * 100) : 0,
-          color: "#10B981",
-        }),
-      );
-
-      const sourceRevenueMap = new Map<string, number>();
-      paidAllInvoices.forEach((invoice) => {
-        if (!filteredMemberIds.has(invoice.member_id || "")) return;
-        const source = invoice.type || "Unknown";
-        sourceRevenueMap.set(
-          source,
-          (sourceRevenueMap.get(source) || 0) + invoiceAmount(invoice),
-        );
-      });
-      const sourceRevenue = Array.from(sourceRevenueMap.entries()).map(
-        ([category, amount]) => ({
-          category,
-          amount,
-          percentage: currentRevenue > 0 ? Math.round((amount / currentRevenue) * 100) : 0,
-          color: "#F59E0B",
-        }),
-      );
-
-      const timeSeriesData = lastSixMonths.map((monthKey) => {
-        const revenue = revenueByMonth[monthKey] || 0;
-        const previousMonthRevenue =
-          revenueByMonth[
-            lastSixMonths[lastSixMonths.indexOf(monthKey) - 1] || ""
-          ] || 0;
-        return {
-          period: monthKey,
-          revenue,
-          change: calculateChange(revenue, previousMonthRevenue),
-        };
-      });
-
-      const productMap = new Map<string, { revenue: number; units: number }>();
-      paidAllInvoices.forEach((invoice) => {
-        if (!Array.isArray(invoice.line_items)) return;
-        (invoice.line_items as Array<{
-          description?: string;
-          quantity?: number;
-          unit_price?: number;
-          total?: number;
-        }>).forEach((item) => {
-          const name = item.description || "Item";
-          const units = Number(item.quantity) || 1;
-          const revenue = Number(item.total) || Number(item.unit_price) * units || 0;
-          const existing = productMap.get(name) || { revenue: 0, units: 0 };
-          productMap.set(name, {
-            revenue: existing.revenue + revenue,
-            units: existing.units + units,
-          });
-        });
-      });
-      const topProducts = Array.from(productMap.entries())
-        .map(([name, data]) => ({ name, revenue: data.revenue, units: data.units }))
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5);
-
-      const vatCollected = paidInvoices.reduce(
-        (sum, invoice) => sum + Number(invoice.vat_total || 0),
-        0,
-      );
-      const vatRefunded = invoicesInRange
-        .filter((invoice) => (invoice.status || "").toLowerCase() === "cancelled")
-        .reduce((sum, invoice) => sum + Number(invoice.vat_total || 0), 0);
-
-      setRevenueOverviewData({
-        timeSeriesData,
-        membershipRevenue,
-        paymentMethodRevenue,
-        sourceRevenue,
-        topProducts,
-        vatSummary: {
-          total: currentRevenue,
-          collected: vatCollected,
-          refunded: vatRefunded,
-          net: vatCollected - vatRefunded,
-        },
-      });
-    } catch (error: unknown) {
-      console.error("Error fetching analytics data:", error);
-
-      // Narrow the unknown error to the Postgrest-style shape we expect
-      const errObj =
-        error && typeof error === "object"
-          ? (error as Record<string, unknown>)
-          : {};
-      const errCode = typeof errObj.code === "string" ? errObj.code : undefined;
-      const errMessageProp =
-        typeof errObj.message === "string" ? errObj.message : undefined;
-      const errDetails =
-        typeof errObj.details === "string" ? errObj.details : undefined;
-      const errHint = typeof errObj.hint === "string" ? errObj.hint : undefined;
-
-      // Provide more specific error messages
-      let errorMessage = "Failed to load analytics data";
-
-      if (errMessageProp) {
-        errorMessage = errMessageProp;
-      } else if (errCode === "PGRST116" || errMessageProp?.includes("relation") || errMessageProp?.includes("does not exist")) {
-        errorMessage = "One or more required database tables are missing. Please check your database schema.";
-      } else if (errCode === "42501" || errMessageProp?.includes("permission denied") || errMessageProp?.includes("row-level security")) {
-        errorMessage = "Permission denied. Please check your Row Level Security policies.";
-      } else if (errCode === "42883" || (errMessageProp?.includes("function") && errMessageProp?.includes("does not exist"))) {
-        errorMessage = "Database function missing. Please ensure get_user_tenant_id() function exists.";
-      } else if (error instanceof Error) {
-        errorMessage = error.message;
-      }
-
-      console.error("Analytics error details:", {
-        message: errorMessage,
-        code: errCode,
-        details: errDetails,
-        hint: errHint,
-        fullError: error,
-      });
-
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    filters.branch,
-    filters.dateRange,
-    filters.customStartDate,
-    filters.customEndDate,
-    filters.minRevenue,
-    filters.maxRevenue,
-    tenantId,
-  ]);
-
+    },
+    [tenantId, rangeKey, custom.from, custom.to, timeZone, canSeeMoney],
+  );
   useEffect(() => {
-    // Wait for auth and entitlement resolution to finish.
-    if (authLoading || subscriptionLoading) {
-      return;
-    }
+    let current = true;
+    void load(() => current);
+    return () => {
+      current = false;
+    };
+  }, [load]);
 
-    // Check authentication
-    if (!user) {
-      navigate("/login");
-      return;
-    }
+  const report = useMemo(() => (data ? businessAnalytics({ ...data, timeZone, branch: branch || undefined }) : null), [data, timeZone, branch]);
 
-    // Analytics requires an active subscription, regardless of stale auth metadata.
-    if (!hasActiveSubscription) {
-      navigate("/subscribe");
-    }
+  const percent = (value: number | null) => (value === null ? "–" : `${formatNumber(value, lang, 0)}%`);
+  const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value, lang, 0)}`;
+  const points = (now: number | null, before: number | null) => (now === null || before === null ? undefined : t("classActivity.changePoints", { value: signed(now - before) }));
 
-  }, [
-    authLoading,
-    hasActiveSubscription,
-    navigate,
-    subscriptionLoading,
-    tenantId,
-    user,
-  ]);
-
-  // Handle URL parameters for tab selection
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const tabParam = urlParams.get("tab");
-    // Insights used to be a tab here; they are worked out on their own page.
-    if (tabParam === "insights") navigate("/dashboard/insights", { replace: true });
-    if (tabParam && ANALYTICS_URL_TABS.includes(tabParam as AnalyticsView)) {
-      setActiveView(tabParam as AnalyticsView);
-    }
-  }, [navigate]);
-
-  // Fetch dashboard data when tenantId is available or filters change
-  useEffect(() => {
-    if (authLoading || subscriptionLoading || !hasActiveSubscription) {
-      // Still waiting for auth/entitlements or access is not active.
-      return;
-    }
-
-    if (!tenantId) {
-      // No tenantId available, ensure we're not stuck in loading
-      setLoading(false);
-      return;
-    }
-
-    // We have tenantId and auth is ready, fetch data
-    fetchDashboardData();
-  }, [
-    authLoading,
-    fetchDashboardData,
-    hasActiveSubscription,
-    filters.branch,
-    filters.dateRange,
-    filters.customStartDate,
-    filters.customEndDate,
-    filters.minRevenue,
-    filters.maxRevenue,
-    subscriptionLoading,
-    tenantId,
-  ]);
-
-  // Safety timeout to prevent infinite loading
-  useEffect(() => {
-    if (loading) {
-      const timeout = setTimeout(() => {
-        console.warn("Analytics loading timeout - forcing loading to false");
-        setLoading(false);
-      }, 30000); // 30 second timeout
-
-      return () => clearTimeout(timeout);
-    }
-    return undefined;
-  }, [loading]);
-
-  const renderActiveView = () => {
-    switch (activeView) {
-      case "overview":
-        return (
-          <div className="space-y-6">
-            {/* Stats Grid */}
-            {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 animate-pulse"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-3 flex-1">
-                        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
-                        <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-                        <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-40"></div>
-                      </div>
-                      <div className="w-12 h-12 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : analyticsStats.length === 0 ? (
-              <div className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-12 ${isRTL ? 'text-right' : 'text-center'}`}>
-                <FiBarChart2 className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
-                <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataAvailable")}
-                </h3>
-                <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataDescription")}
-                </p>
-                <button
-                  onClick={() => fetchDashboardData()}
-                  className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                >
-                  {t("analytics.refreshData")}
-                </button>
-              </div>
-            ) : (
-              <StatStrip
-                items={analyticsStats.map((stat) => ({
-                  label: t(`analytics.kpi.${stat.id}`),
-                  value: stat.value,
-                  detail:
-                    stat.id === "members"
-                      ? t("analytics.kpi.newThisPeriod", { count: stat.change })
-                      : t("analytics.kpi.vsPreviousPeriod", {
-                          change: `${stat.change >= 0 ? "+" : ""}${stat.change.toFixed(1)}`,
-                        }),
-                }))}
-              />
-            )}
-
-
-          </div>
-        );
-
-      case "members":
-        return (
-          <div className="space-y-6">
-            {loading ? (
-              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-                <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-400 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingMemberAnalytics")}</p>
-                </div>
-              </div>
-            ) : memberAnalyticsData ? (
-              <MemberAnalytics {...memberAnalyticsData} />
-            ) : (
-              <div className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-12 ${isRTL ? 'text-right' : 'text-center'}`}>
-                <FiUsers className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
-                <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataAvailable")}
-                </h3>
-                <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataDescription")}
-                </p>
-                <button
-                  onClick={() => fetchDashboardData()}
-                  className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                >
-                  {t("analytics.refreshData")}
-                </button>
-              </div>
-            )}
-          </div>
-        );
-
-      case "revenue":
-        return (
-          <div className="space-y-6">
-            {loading ? (
-              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-                <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-400 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingRevenueAnalytics")}</p>
-                </div>
-              </div>
-            ) : revenueOverviewData ? (
-              <RevenueOverview {...revenueOverviewData} />
-            ) : (
-              <div className={`bg-gray-50 dark:bg-gray-800 rounded-xl p-12 ${isRTL ? 'text-right' : 'text-center'}`}>
-                <FiDollarSign className="w-16 h-16 text-gray-500 dark:text-gray-400 mx-auto mb-4" />
-                <h3 className={`text-lg font-semibold text-gray-900 dark:text-white mb-2 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataAvailable")}
-                </h3>
-                <p className={`text-gray-600 dark:text-gray-400 mb-6 ${isRTL ? 'text-right' : 'text-center'}`}>
-                  {t("analytics.noDataDescription")}
-                </p>
-                <button
-                  onClick={() => fetchDashboardData()}
-                  className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition-colors"
-                >
-                  {t("analytics.refreshData")}
-                </button>
-              </div>
-            )}
-          </div>
-        );
-
-      case "classes":
-        // It reads its own data, and has its own period.
-        return (
-          <React.Suspense
-            fallback={
-              <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-                <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-                  <p className={`ml-3 text-gray-600 dark:text-gray-400 ${isRTL ? 'mr-3 ml-0' : ''}`}>{t("analytics.loadingClassAnalytics")}</p>
-                </div>
-              </div>
-            }
-          >
-            <ClassActivityReport view="classes" />
-          </React.Suspense>
-        );
-
-      default:
-        return null;
-    }
-  };
-
-  // Show loading spinner if actively loading or waiting for auth
-  // The timeout safeguard ensures we don't get stuck forever
-  if (loading || authLoading) {
+  const body = () => {
+    // Classes have their own period, trainer and type.
+    if (view === "classes")
+      return (
+        <Suspense fallback={<Spinner label={t("common.loading")} />}>
+          <ClassActivityReport view="classes" />
+        </Suspense>
+      );
+    if (failed)
+      return (
+        <div role="alert" className={`${CARD} flex flex-wrap items-center gap-4 text-sm text-red-700 dark:text-red-400`}>
+          <span>{t("classActivity.failed")}</span>
+          <button type="button" onClick={() => void load(() => true)} className="btn btn-secondary">
+            {t("analytics.refreshData")}
+          </button>
+        </div>
+      );
+    if (!report) return <Spinner label={t("common.loading")} />;
+    if (view === "members") return <MemberReport report={report} money={canSeeMoney} />;
+    if (view === "revenue") return <RevenueReport report={report} />;
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+      <div className="space-y-6">
+        <StatStrip
+          items={[
+            ...(canSeeMoney
+              ? [
+                  {
+                    label: t("analytics.kpi.revenue"),
+                    value: formatMoney(report.revenue, config.currency, lang),
+                    detail: report.revenueBefore > 0 ? t("classActivity.change", { value: signed(((report.revenue - report.revenueBefore) / report.revenueBefore) * 100) }) : undefined,
+                  },
+                ]
+              : []),
+            { label: t("analytics.kpi.members"), value: formatNumber(report.active, lang, 0), detail: t("analytics.kpi.newThisPeriod", { count: report.joined }) },
+            { label: t("analytics.kpi.attendance"), value: percent(report.showUp), detail: points(report.showUp, report.showUpBefore) ?? t("analytics.kpi.attendanceHint") },
+            ...(canSeeMoney
+              ? [{ label: t("analytics.kpi.collection"), value: percent(report.collected), detail: points(report.collected, report.collectedBefore) ?? t("analytics.kpi.collectionHint") }]
+              : []),
+          ]}
+        />
+        {canSeeMoney && <RevenueMonths months={report.months} />}
       </div>
     );
-  }
+  };
 
   return (
-    <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
-      {/* Header */}
+    <div className="space-y-6">
       <PageHeader
         title={t("analytics.title")}
         subtitle={t("analytics.pageSubtitle")}
         actions={
-          <>
-            <button
-              onClick={() => setShowExport(true)}
-              className="btn btn-secondary"
-            >
-              <FiDownload className="w-4 h-4" />
-              <span>{t("analytics.export")}</span>
-            </button>
-          </>
+          <button type="button" onClick={() => setShowExport(true)} className="btn btn-secondary">
+            <FiDownload className="h-4 w-4" aria-hidden="true" />
+            <span>{t("analytics.export")}</span>
+          </button>
         }
       />
 
-      {/* Search and Filters */}
-      <div>
-        <div className="flex flex-col sm:flex-row gap-4">
-          {/* Date Range Filter */}
-          <div className="flex-1">
-            <select
-              aria-label={t("common.filter")}
-              value={filters.dateRange}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, dateRange: e.target.value }))
-              }
-              className="w-full ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              dir={isRTL ? "rtl" : "ltr"}
-            >
-              {dateFilters.map((filter) => (
-                <option key={filter.id} value={filter.id}>
-                  {filter.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Branch Filter (a trainer's business has no branches) */}
-          <div className="flex items-center gap-2">
-            {!isTrainer && (
-            <select
-              aria-label={t("common.filter")}
-              value={filters.branch}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, branch: e.target.value }))
-              }
-              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              dir={isRTL ? "rtl" : "ltr"}
-            >
-              <option value="all">{t("analytics.allBranches")}</option>
-              {branchOptions.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-            )}
-
+      <div role="tablist" aria-label={t("analytics.title")} className="mac-segmented max-w-full overflow-x-auto">
+        {views.map((id) => {
+          const Icon = ICONS[id];
+          return (
             <button
-              onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-              className={`p-2 rounded-lg transition-colors ${
-                showAdvancedFilters
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
-                  : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
-              }`}
-              aria-label={t("trainers.advancedFilters")}
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setParams(id === "overview" ? {} : { tab: id }, { replace: true })}
+              className={`mac-segment whitespace-nowrap ${view === id ? "mac-segment-active" : "hover:text-gray-900 dark:hover:text-white"}`}
             >
-              <FiFilter className="w-4 h-4" />
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t(`analytics.${id}`)}</span>
             </button>
-          </div>
-        </div>
-
-        {/* Custom Date Range Row */}
-        {filters.dateRange === "custom" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 border-t border-gray-100 dark:border-gray-700/50 pt-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-                {t("analytics.startDate") || "Start Date"}
-              </label>
-              <input
-                type="date"
-                value={filters.customStartDate}
-                onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, customStartDate: e.target.value }))
-                }
-                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-                {t("analytics.endDate") || "End Date"}
-              </label>
-              <input
-                type="date"
-                value={filters.customEndDate}
-                onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, customEndDate: e.target.value }))
-                }
-                className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-              />
-            </div>
-          </div>
-        )}
+          );
+        })}
       </div>
 
-      {/* Tabs */}
-      <div role="tablist" className="mac-segmented max-w-full overflow-x-auto">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeView === tab.id}
-            onClick={() => setActiveView(tab.id)}
-            className={`mac-segment whitespace-nowrap ${
-              activeView === tab.id ? "mac-segment-active" : "hover:text-gray-900 dark:hover:text-white"
-            }`}
-          >
-            <tab.icon className="w-3.5 h-3.5" />
-            <span>{tab.name}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeView}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveView()}
-        </motion.div>
-      </AnimatePresence>
-
-      {/* Modals */}
-      <AnimatePresence>
-        {showExport && <ExportReportModal open onClose={() => setShowExport(false)} isPro={isPro} />}
-      </AnimatePresence>
-
-      {/* Filter Modal */}
-      <AdvancedFilterModal
-        isOpen={showAdvancedFilters}
-        onClose={() => setShowAdvancedFilters(false)}
-        title={t("analytics.advancedFilters")}
-        clearLabel={t("analytics.clearAllFilters")}
-        onClear={() => {
-          setFilters({
-            dateRange: "last-30-days",
-            customStartDate: toLocalDateString(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
-            customEndDate: toLocalDateString(new Date()),
-            branch: "all",
-            metricType: "all",
-            minRevenue: "",
-            maxRevenue: "",
-          });
-        }}
-      >
-        {/* Metric Type Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("analytics.metricType")}
-          </label>
-          <select
-            value={filters.metricType}
-            onChange={(e) =>
-              setFilters((prev) => ({
-                ...prev,
-                metricType: e.target.value,
-              }))
-            }
-            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all"
-            dir={isRTL ? "rtl" : "ltr"}
-          >
-            <option value="all">{t("analytics.allMetrics")}</option>
-            <option value="revenue">{t("analytics.revenue")}</option>
-            <option value="members">{t("analytics.members")}</option>
-            <option value="classes">{t("analytics.classes")}</option>
-            <option value="attendance">{t("dashboard.attendance")}</option>
-            <option value="retention">{t("members.retention")}</option>
+      {view !== "classes" && (
+        <div className="flex flex-wrap items-center gap-3">
+          <select aria-label={t("classActivity.period")} value={rangeKey} onChange={(e) => setRangeKey(e.target.value)} className={SELECT}>
+            {Object.entries(RANGES).map(([key, label]) => (
+              <option key={key} value={key}>
+                {t(`members.${label}`)}
+              </option>
+            ))}
+            <option value="custom">{t("analytics.customRange")}</option>
           </select>
+          {rangeKey === "custom" && (
+            <>
+              <input
+                type="date"
+                aria-label={t("analytics.startDate")}
+                value={custom.from}
+                max={custom.to}
+                onChange={(e) => e.target.value && setCustom((was) => ({ from: e.target.value, to: was.to < e.target.value ? e.target.value : was.to }))}
+                className={`${FIELD} pe-3`}
+              />
+              <input
+                type="date"
+                aria-label={t("analytics.endDate")}
+                value={custom.to}
+                min={custom.from}
+                onChange={(e) => e.target.value && setCustom((was) => ({ from: was.from > e.target.value ? e.target.value : was.from, to: e.target.value }))}
+                className={`${FIELD} pe-3`}
+              />
+            </>
+          )}
+          {/* A trainer's business has no branches. */}
+          {!isTrainer && branches.length > 1 && (
+            <select aria-label={t("analytics.branch")} value={branch} onChange={(e) => setBranch(e.target.value)} className={SELECT}>
+              <option value="">{t("analytics.allBranches")}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
+      )}
 
-        {/* Member Type Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("analytics.memberType")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("analytics.allMemberTypes")}</option>
-            <option value="active">{t("members.active")}</option>
-            <option value="inactive">{t("members.inactive")}</option>
-            <option value="premium">{t("members.premium")}</option>
-            <option value="standard">{t("members.standard")}</option>
-            <option value="trial">{t("members.trial")}</option>
-          </select>
-        </div>
+      {body()}
 
-        {/* Class Type Filter */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t("analytics.classType")}
-          </label>
-          <select className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
-            <option value="">{t("analytics.allClassTypes")}</option>
-            <option value="group">{t("classes.groupClasses")}</option>
-            <option value="personal">{t("classes.personalTraining")}</option>
-            <option value="virtual">{t("classes.virtualClasses")}</option>
-            <option value="workshop">{t("classes.workshops")}</option>
-          </select>
-        </div>
-
-        {/* Revenue Range Filter */}
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              {t("analytics.minimumRevenue") || "Min Revenue"}
-            </label>
-            <input
-              type="number"
-              value={filters.minRevenue}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  minRevenue: e.target.value,
-                }))
-              }
-              placeholder="0.00"
-              step="0.01"
-              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all"
-              dir={isRTL ? "rtl" : "ltr"}
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              {t("analytics.maximumRevenue") || "Max Revenue"}
-            </label>
-            <input
-              type="number"
-              value={filters.maxRevenue}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  maxRevenue: e.target.value,
-                }))
-              }
-              placeholder="0.00"
-              step="0.01"
-              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all"
-              dir={isRTL ? "rtl" : "ltr"}
-            />
-          </div>
-        </div>
-      </AdvancedFilterModal>
+      {showExport && <ExportReportModal open onClose={() => setShowExport(false)} />}
     </div>
   );
 }

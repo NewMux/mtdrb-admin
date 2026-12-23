@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiDownload } from "react-icons/fi";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchClassActivity, type ActivityBookingRow } from "../../api/classActivity";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
@@ -13,17 +12,18 @@ import {
   classPeriodStats,
   classStatsBy,
   partOfDay,
-  startOfZonedDay,
   wasHeld,
   zonedDayHour,
   type ActivityClass,
   type ClassPeriodStats,
 } from "../../utils/classStats";
 import { exportCSV } from "../../utils/exportData";
-import { dayToDate, formatDay, formatNumber } from "../members/goalFormat";
+import { dayBoundary } from "../../utils/periodBoundaries";
+import { formatNumber } from "../members/goalFormat";
 import { TrainerRating } from "../trainers/TrainerRating";
 import { StatStrip } from "../ui/StatStrip";
 import { AnalyticsCard, CARD, CountBars, HEADING } from "./AnalyticsParts";
+import { AttendanceTrend } from "./AttendanceTrend";
 
 const PERIODS = { "7d": { days: 7, by: "day" }, "30d": { days: 30, by: "day" }, "90d": { days: 90, by: "week" }, "1y": { days: 365, by: "month" } } as const;
 type Period = keyof typeof PERIODS;
@@ -72,10 +72,10 @@ export default function ClassActivityReport({ view, refreshKey = 0 }: { view: "c
       setFailed(false);
       try {
         const now = new Date();
-        const from = startOfZonedDay(now, timeZone, 1 - days);
+        const from = new Date(dayBoundary(now, days - 1, timeZone).startISO);
         const [activity, trainers] = await Promise.all([
           // Twice the period: the one before is what this one is compared with.
-          fetchClassActivity(tenantId, startOfZonedDay(now, timeZone, 1 - 2 * days), now),
+          fetchClassActivity(tenantId, new Date(dayBoundary(now, 2 * days - 1, timeZone).startISO), now),
           supabase.from("trainers").select("id, first_name, last_name, email, rating").eq("tenant_id", tenantId),
         ]);
         if (trainers.error) throw trainers.error;
@@ -201,9 +201,6 @@ export default function ClassActivityReport({ view, refreshKey = 0 }: { view: "c
     return t(points ? "classActivity.changePoints" : "classActivity.change", { value: `${moved > 0 ? "+" : ""}${number(moved)}` });
   };
   const nothing = now.held === 0 && now.cancelled === 0;
-  const total = (key: "attendance" | "noShows") => report.trend.reduce((sum, p) => sum + p[key], 0);
-  const summary = t("classActivity.trendSummary", { came: number(total("attendance")), missed: number(total("noShows")) });
-  const axis = new Intl.DateTimeFormat(lang, by === "month" ? { month: "short" } : { day: "numeric", month: "short" });
   const trainerRows = report.trainers.map((g) => {
     const row = data.trainers.find((x) => x.id === g.key);
     return { ...g, name: row?.name ?? t("classActivity.noTrainer"), rating: row?.rating ?? null };
@@ -249,24 +246,7 @@ export default function ClassActivityReport({ view, refreshKey = 0 }: { view: "c
             ]}
           />
 
-          <figure className={CARD}>
-            <h3 className={HEADING}>{t("classActivity.trend")}</h3>
-            {/* Charts read left to right in Arabic too. */}
-            <div role="img" dir="ltr" className="h-64 text-gray-600 dark:text-gray-300" aria-label={summary}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={report.trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                  <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.15} />
-                  <XAxis dataKey="day" axisLine={false} tickLine={false} minTickGap={24} tick={{ fill: "currentColor", fontSize: 12 }} tickFormatter={(d: string) => axis.format(dayToDate(d))} />
-                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} width={32} tick={{ fill: "currentColor", fontSize: 12 }} />
-                  <Tooltip labelFormatter={(d) => (by === "month" ? axis.format(dayToDate(String(d))) : formatDay(String(d), lang))} contentStyle={{ borderRadius: 8, fontSize: 12, color: "#111827" }} itemStyle={{ color: "#111827" }} cursor={{ fill: "currentColor", fillOpacity: 0.08 }} />
-                  <Legend formatter={(label: string) => <span className="text-xs text-gray-700 dark:text-gray-300">{label}</span>} />
-                  <Bar dataKey="attendance" name={t("classActivity.came")} fill="#257de0" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                  <Bar dataKey="noShows" name={t("classActivity.missed")} fill="#c2570c" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <figcaption className="mt-2 text-xs text-gray-600 dark:text-gray-400">{summary}</figcaption>
-          </figure>
+          <AttendanceTrend points={report.trend} by={by} />
 
           {view === "trainers" && (
             <section className={CARD}>

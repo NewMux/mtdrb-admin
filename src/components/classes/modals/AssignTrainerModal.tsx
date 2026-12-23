@@ -1,472 +1,147 @@
-import i18n from "../../../i18n";
-import React, { useState, useEffect, useCallback } from "react";
-import { useTranslation } from "react-i18next";
-import { useGymConfig } from "../../../contexts/gym-config-context";
-import { formatMoney } from "../../../utils/formatMoney";
-import { m as motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
-import {
-  FiUser,
-  FiAlertTriangle,
-} from "react-icons/fi";
-import { SmartModal } from "../../ui/SmartModal";
-import { FormSection } from "./SmartFormComponents";
+import { useTranslation } from "react-i18next";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useGymConfig } from "../../../contexts/gym-config-context";
+import { usePermissions } from "../../../hooks/usePermissions";
 import { useSmartClassModal } from "../../../hooks/useSmartClassModal";
 import { supabase } from "../../../supabaseClient";
-
-interface Trainer {
-  id: string;
-  name: string;
-  email: string;
-  specialties: string[];
-  rating: number;
-  current_load: number;
-  max_load: number;
-  hourly_rate: number;
-}
+import { formatMoney } from "../../../utils/formatMoney";
+import { SmartButton } from "../../ui/DesignSystem";
+import { UnifiedModal } from "../../ui/UnifiedModal";
+import TrainerChoice from "../../trainers/TrainerChoice";
+import ClassSummary from "./ClassSummary";
 
 interface AssignTrainerModalProps {
   isOpen: boolean;
   onClose: () => void;
   classId: string;
-  onSuccess?: () => void;
-  isPro?: boolean;
+  onSuccess: () => void;
+}
+interface Candidate {
+  id: string;
+  name: string;
+  specialties: string[];
+  rating: number;
+  hourlyRate: number;
+  /** Classes they give in the seven days from now. */
+  week: number;
+  /** Their class at the same time as this one. */
+  clash: string | null;
 }
 
-const AssignTrainerModal: React.FC<AssignTrainerModalProps> = ({
-  isOpen,
-  onClose,
-  classId,
-  onSuccess,
-  isPro = false,
-}) => {
-  const { t, i18n: lang } = useTranslation();
-  const { config: gymConfig } = useGymConfig();
-  const [loading, setLoading] = useState(false);
-  const [selectedTrainer, setSelectedTrainer] = useState<string>("");
-  const [trainers, setTrainers] = useState<Trainer[]>([]);
-  const [filterSpecialty, setFilterSpecialty] = useState<string>("");
-  const [sortBy, setSortBy] = useState<
-    "rating" | "availability" | "load" | "rate"
-  >("rating");
+async function loadCandidates(tenantId: string, classId: string): Promise<Candidate[]> {
+  const classes = () => supabase.from("classes").select("name, trainer_id").eq("tenant_id", tenantId).neq("id", classId).neq("status", "cancelled");
+  const now = Date.now();
+  const cls = await supabase.from("classes").select("start_time, end_time").eq("id", classId).single();
+  if (cls.error) throw cls.error;
+  const [trainers, week, sameTime] = await Promise.all([
+    supabase.from("trainers").select("id, first_name, last_name, email, specialties, rating, hourly_rate").eq("tenant_id", tenantId).eq("status", "active").order("first_name"),
+    classes().gte("start_time", new Date(now).toISOString()).lt("start_time", new Date(now + 7 * 86_400_000).toISOString()),
+    classes().lt("start_time", cls.data.end_time).gt("end_time", cls.data.start_time),
+  ]);
+  const error = trainers.error ?? week.error ?? sameTime.error;
+  if (error) throw error;
+  return (trainers.data ?? []).map((trainer) => ({
+    id: trainer.id,
+    name: `${trainer.first_name} ${trainer.last_name}`.trim() || trainer.email,
+    specialties: trainer.specialties ?? [],
+    rating: Number(trainer.rating) || 0,
+    hourlyRate: Number(trainer.hourly_rate) || 0,
+    week: (week.data ?? []).filter((c) => c.trainer_id === trainer.id).length,
+    clash: (sameTime.data ?? []).find((c) => c.trainer_id === trainer.id)?.name ?? null,
+  }));
+}
 
-  const { classData, fetchClass } = useSmartClassModal({ classId });
+/** Who gives this class. A clash is pointed out, never refused: the timetable is theirs to run. */
+export default function AssignTrainerModal({ isOpen, onClose, classId, onSuccess }: AssignTrainerModalProps) {
+  const { t, i18n } = useTranslation();
+  const { tenantId } = useAuth();
+  const { currency } = useGymConfig().config;
+  const { canSeeMoney } = usePermissions();
+  const { classData } = useSmartClassModal({ classId });
+  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const selected = chosen ?? classData?.trainer_id ?? "";
 
-  const loadTrainers = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("trainers")
-      .select("id, first_name, last_name, email, specialties, rating, hourly_rate")
-      .eq("status", "active");
+  useEffect(() => {
+    if (!tenantId) return;
+    let live = true;
+    loadCandidates(tenantId, classId)
+      .then((rows) => live && setCandidates(rows))
+      .catch((error) => {
+        console.error("Error loading trainers:", error);
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [tenantId, classId]);
 
-    if (error || !data) {
-      setTrainers([]);
+  const assign = async () => {
+    setSaving(true);
+    const { error } = await supabase.from("classes").update({ trainer_id: selected }).eq("id", classId).select("id").single();
+    setSaving(false);
+    if (error) {
+      console.error("Error assigning trainer:", error);
+      toast.error(t("toasts.trainerAssignFailed"));
       return;
     }
-
-    const trainersWithLoad = await Promise.all(
-      data.map(async (trainer) => {
-        const { count } = await supabase
-          .from("classes")
-          .select("*", { count: "exact", head: true })
-          .eq("trainer_id", trainer.id)
-          .gte("start_time", new Date().toISOString());
-
-        return {
-          id: trainer.id,
-          name: `${trainer.first_name || ""} ${trainer.last_name || ""}`.trim() || trainer.email,
-          email: trainer.email,
-          specialties: trainer.specialties || [],
-          rating: trainer.rating || 0,
-          current_load: count || 0,
-          max_load: 20, // no per-trainer capacity column yet; reasonable default
-          hourly_rate: trainer.hourly_rate || 0,
-        };
-      }),
-    );
-
-    setTrainers(trainersWithLoad);
-  }, []);
-
-  // Load class data when modal opens
-  useEffect(() => {
-    if (isOpen && classId) {
-      fetchClass();
-      loadTrainers();
-    }
-  }, [isOpen, classId, fetchClass, loadTrainers]);
-
-  const handleAssign = async () => {
-    if (!selectedTrainer) return;
-    setLoading(true);
-    try {
-      const { error } = await supabase
-        .from("classes")
-        .update({ trainer_id: selectedTrainer })
-        .eq("id", classId);
-
-      if (error) throw error;
-
-      onSuccess?.();
-      onClose();
-    } catch (error) {
-      console.error("Error assigning trainer:", error);
-      toast.error(i18n.t("toasts.trainerAssignFailed"));
-    } finally {
-      setLoading(false);
-    }
+    toast.success(t("toasts.classTrainerAssigned"));
+    onSuccess();
+    onClose();
   };
-
-  const getAvailableTrainers = () => {
-    if (!classData) return [];
-
-    // Only trainers under their class-load capacity; there's no per-trainer
-    // weekly schedule data to check exact time-slot availability against yet.
-    return trainers.filter((trainer) => trainer.current_load < trainer.max_load);
-  };
-
-  const getFilteredTrainers = () => {
-    let filtered = getAvailableTrainers();
-
-    if (filterSpecialty) {
-      filtered = filtered.filter((trainer) =>
-        trainer.specialties.some((specialty) =>
-          specialty.toLowerCase().includes(filterSpecialty.toLowerCase()),
-        ),
-      );
-    }
-
-    // Sort by selected criteria
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case "rating":
-          return b.rating - a.rating;
-        case "availability":
-          return a.current_load - b.current_load;
-        case "load":
-          return a.current_load / a.max_load - b.current_load / b.max_load;
-        case "rate":
-          return a.hourly_rate - b.hourly_rate;
-        default:
-          return 0;
-      }
-    });
-
-    return filtered;
-  };
-
-  const getTrainerById = (id: string) => trainers.find((t) => t.id === id);
-
-  const getConflicts = () => {
-    if (!classData || !selectedTrainer) return [];
-
-    const trainer = getTrainerById(selectedTrainer);
-    if (!trainer) return [];
-
-    const conflicts = [];
-
-    if (trainer.current_load >= trainer.max_load) {
-      conflicts.push(t("classes.assignTrainerForm.atCapacity"));
-    }
-
-    return conflicts;
-  };
-
-  if (!classData) {
-    return (
-      <SmartModal
-        isOpen={isOpen}
-        onClose={onClose}
-        title={t("classes.assignTrainerForm.title")}
-        subtitle={t("classes.settingsForm.loading")}
-      >
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
-      </SmartModal>
-    );
-  }
-
-  const availableTrainers = getFilteredTrainers();
-  const selectedTrainerData = getTrainerById(selectedTrainer);
-  const conflicts = getConflicts();
 
   return (
-    <SmartModal
+    <UnifiedModal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => !saving && onClose()}
       title={t("classes.assignTrainerForm.title")}
-      subtitle={`Assign trainer to ${classData.name}`}
-      maxWidth="4xl"
+      maxWidth="lg"
       footer={
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            {selectedTrainer && (
-              <div className="flex items-center space-x-1 text-sm text-blue-600 dark:text-blue-400">
-                <FiUser className="h-4 w-4" />
-                <span>{selectedTrainerData?.name}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              onClick={handleAssign}
-              disabled={loading || !selectedTrainer || conflicts.length > 0}
-              className="px-4 py-2 bg-brand-500 text-white rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {loading ? t("classes.assignTrainerForm.assigning") : t("classes.assignTrainerForm.title")}
-            </button>
-          </div>
-        </div>
+        <>
+          <SmartButton variant="secondary" onClick={onClose} disabled={saving}>
+            {t("common.cancel")}
+          </SmartButton>
+          <SmartButton variant="primary" onClick={() => void assign()} loading={saving} disabled={!classData || !selected || selected === classData.trainer_id}>
+            {t("classes.assignTrainerForm.title")}
+          </SmartButton>
+        </>
       }
     >
-      <div className="space-y-6">
-        {/* Class Info */}
-        <div className="p-4 bg-light-50 dark:bg-dark-700 rounded-xl border border-light-200 dark:border-dark-600">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-                {classData.name}
-              </h3>
-              <p className="text-sm text-light-600 dark:text-dark-400">
-                {new Date(classData.date).toLocaleDateString()} •{" "}
-                {classData.start_time} - {classData.end_time}
-              </p>
-            </div>
-            <div className="text-right">
-              <div className="text-sm text-light-600 dark:text-dark-400">
-                {t("classes.assignTrainerForm.current")}
-              </div>
-              <div className="text-sm font-medium text-dark-900 dark:text-white">
-                {classData.trainer_name || t("classes.assignTrainerForm.notAssigned")}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <FormSection
-          title={t("classes.assignTrainerForm.filterSort")}
-          subtitle={t("classes.assignTrainerForm.filterSubtitle")}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="assign-trainer-specialty" className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                {t("classes.assignTrainerForm.bySpecialty")}
-              </label>
-              <input
-                id="assign-trainer-specialty"
-                type="text"
-                value={filterSpecialty}
-                onChange={(e) => setFilterSpecialty(e.target.value)}
-                placeholder={t("classes.settingsForm.typePlaceholder")}
-                className="w-full px-4 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="assign-trainer-sort" className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                {t("classes.assignTrainerForm.sortBy")}
-              </label>
-              <select
-                id="assign-trainer-sort"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "rating" | "availability" | "load" | "rate")}
-                className="w-full ps-4 pe-9 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-              >
-                <option value="rating">{t("classes.assignTrainerForm.sortRating")}</option>
-                <option value="availability">{t("classes.assignTrainerForm.sortAvailable")}</option>
-                <option value="load">{t("classes.assignTrainerForm.sortLoad")}</option>
-                <option value="rate">{t("classes.assignTrainerForm.sortRate")}</option>
-              </select>
-            </div>
-          </div>
-        </FormSection>
-
-        {/* Available Trainers */}
-        <FormSection
-          title={t("classes.assignTrainerForm.available")}
-          subtitle={`${availableTrainers.length} trainers available for this time slot`}
-        >
-          <div className="space-y-3">
-            {availableTrainers.map((trainer, index) => {
-              const isSelected = selectedTrainer === trainer.id;
-              const loadPercentage =
-                (trainer.current_load / trainer.max_load) * 100;
-
-              return (
-                <motion.div
-                  key={trainer.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                  className={`p-4 border rounded-xl transition-all duration-200 cursor-pointer ${
-                    isSelected
-                      ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20"
-                      : "border-light-200 dark:border-dark-600 bg-light-50 dark:bg-dark-700 hover:border-brand-300"
-                  }`}
-                  onClick={() => setSelectedTrainer(trainer.id)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <input
-                        type="radio"
-                        name="trainer"
-                        aria-label={trainer.name}
-                        checked={isSelected}
-                        onChange={() => setSelectedTrainer(trainer.id)}
-                        className="text-brand-600 focus:ring-brand-500"
-                      />
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <h4 className="text-sm font-semibold text-dark-900 dark:text-white">
-                            {trainer.name}
-                          </h4>
-                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                            {trainer.rating}★
-                          </span>
-                        </div>
-                        <p className="text-xs text-light-600 dark:text-dark-400">
-                          {trainer.email}
-                        </p>
-                        <div className="flex items-center space-x-2 mt-1">
-                          {trainer.specialties.map((specialty, idx) => (
-                            <span
-                              key={idx}
-                              className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full"
-                            >
-                              {specialty}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-4 text-xs">
-                      <div className="text-center">
-                        <div className="text-light-600 dark:text-dark-400">
-                          {t("classes.assignTrainerForm.load")}
-                        </div>
-                        <div className="font-medium text-dark-900 dark:text-white">
-                          {trainer.current_load}/{trainer.max_load}
-                        </div>
-                        <div className="w-16 bg-gray-200 rounded-full h-1 mt-1">
-                          <div
-                            className={`h-1 rounded-full ${
-                              loadPercentage > 80
-                                ? "bg-red-500"
-                                : loadPercentage > 60
-                                  ? "bg-yellow-500"
-                                  : "bg-green-500"
-                            }`}
-                            style={{ width: `${loadPercentage}%` }}
-                          ></div>
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-light-600 dark:text-dark-400">
-                          {t("classes.assignTrainerForm.rate")}
-                        </div>
-                        <div className="font-medium text-dark-900 dark:text-white">
-                          {t("classes.assignTrainerForm.perHour", { amount: formatMoney(trainer.hourly_rate, gymConfig.currency, lang.language) })}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </FormSection>
-
-        {/* Selected Trainer Details */}
-        {selectedTrainerData && (
-          <div className="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-xl">
-            <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-3">
-              Selected Trainer: {selectedTrainerData.name}
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div>
-                <span className="text-blue-700 dark:text-blue-300">
-                  Specialties:
-                </span>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {selectedTrainerData.specialties.map((specialty, idx) => (
-                    <span
-                      key={idx}
-                      className="text-xs bg-blue-200 text-blue-800 px-2 py-1 rounded-full"
-                    >
-                      {specialty}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <span className="text-blue-700 dark:text-blue-300">
-                  Current Load:
-                </span>
-                <span className="ml-2 text-blue-900 dark:text-blue-100">
-                  {selectedTrainerData.current_load}/
-                  {selectedTrainerData.max_load} classes
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Conflicts */}
-        {conflicts.length > 0 && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-xl">
-            <div className="flex items-start space-x-3">
-              <FiAlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5" />
-              <div>
-                <h4 className="text-sm font-semibold text-red-900 dark:text-red-100">
-                  {t("classes.assignTrainerForm.conflicts")}
-                </h4>
-                <ul className="text-sm text-red-700 dark:text-red-200 mt-1 space-y-1">
-                  {conflicts.map((conflict, idx) => (
-                    <li key={idx}>• {conflict}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Smart Suggestions - computed from the real available trainers above */}
-        {isPro && availableTrainers.length > 0 && (
-          <div className="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800 rounded-xl">
-            <h3 className="text-sm font-semibold text-green-900 dark:text-green-100 mb-2">
-              {t("classes.assignTrainerForm.suggestions")}
-            </h3>
-            <div className="space-y-2 text-sm text-green-700 dark:text-green-300">
-              {(() => {
-                const topRated = [...availableTrainers].sort((a, b) => b.rating - a.rating)[0];
-                const leastLoaded = [...availableTrainers].sort(
-                  (a, b) => a.current_load / a.max_load - b.current_load / b.max_load,
-                )[0];
-                return (
-                  <>
-                    <p>• {t("classes.assignTrainerForm.topRated", { name: topRated.name, rating: topRated.rating.toFixed(1) })}</p>
-                    {leastLoaded.id !== topRated.id && (
-                      <p>• {t("classes.assignTrainerForm.mostAvailable", { name: leastLoaded.name, load: leastLoaded.current_load, max: leastLoaded.max_load })}</p>
-                    )}
-                    <p>• {t("classes.assignTrainerForm.loadTip")}</p>
-                  </>
-                );
-              })()}
-            </div>
-          </div>
+      <div className="space-y-5 text-start">
+        {classData && <ClassSummary classData={classData} />}
+        {failed ? (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+            {t("classes.assignTrainerForm.loadFailed")}
+          </p>
+        ) : !candidates || !classData ? (
+          <p role="status" className="py-6 text-center text-sm text-gray-600 dark:text-gray-300">
+            {t("common.loading")}
+          </p>
+        ) : candidates.length === 0 ? (
+          <p className="text-sm text-gray-600 dark:text-gray-300">{t("classes.assignTrainerForm.none")}</p>
+        ) : (
+          <TrainerChoice
+            label={t("classes.assignTrainerForm.available")}
+            value={selected}
+            onChange={setChosen}
+            options={candidates.map((trainer) => ({
+              id: trainer.id,
+              name: trainer.name,
+              facts: [
+                trainer.specialties.join(", "),
+                t("classes.assignTrainerForm.week", { count: trainer.week }),
+                trainer.rating > 0 ? `${trainer.rating}/5` : "",
+                canSeeMoney && trainer.hourlyRate > 0 ? t("classes.assignTrainerForm.perHour", { amount: formatMoney(trainer.hourlyRate, currency, i18n.language) }) : "",
+              ],
+              warning: trainer.clash === null ? undefined : t("classes.assignTrainerForm.clash", { name: trainer.clash || t("classes.unnamedClass") }),
+            }))}
+          />
         )}
       </div>
-    </SmartModal>
+    </UnifiedModal>
   );
-};
-
-export default AssignTrainerModal;
+}

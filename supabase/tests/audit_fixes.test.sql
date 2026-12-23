@@ -153,7 +153,44 @@ UPDATE public.gym_settings SET vat_rate = 10 WHERE tenant_id = 'aaaaaaaa-aaaa-4a
 UPDATE public.gym_settings SET currency = 'KWD' WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 SELECT test.ok((SELECT currency FROM public.marketplace_profiles) = 'KWD', 'the listing follows the business');
 
+-- ==========================================================================
+-- 6. A cancelled class and the people coming to it
+-- ==========================================================================
 RESET ROLE;
+INSERT INTO auth.users (id, email) VALUES ('00000000-0000-0000-0000-0000000000c1', 'c1@x.dev');
+INSERT INTO public.trainers (id, tenant_id, first_name, last_name, email) VALUES
+  ('77777777-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Spin', 'Coach', 'spin@x.dev');
+INSERT INTO public.classes (id, tenant_id, name, trainer_id, start_time, end_time, capacity, status) VALUES
+  ('55555555-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Spin', '77777777-0000-0000-0000-000000000001', now() + interval '1 day', now() + interval '25 hours', 5, 'scheduled');
+INSERT INTO public.members (id, tenant_id, first_name, last_name, email, membership_type, join_date) VALUES
+  ('66666666-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Left', 'Early', 'left@x.dev', 'Basic', test.today()),
+  ('66666666-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Coming', 'Along', 'c1@x.dev', 'Basic', test.today());
+SET LOCAL session_replication_role = replica;
+UPDATE public.members SET user_id = '00000000-0000-0000-0000-0000000000c1' WHERE id = '66666666-0000-0000-0000-000000000002';
+SET LOCAL session_replication_role = origin;
+INSERT INTO public.class_bookings (tenant_id, class_id, member_id, status, metadata) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '55555555-0000-0000-0000-000000000001', '66666666-0000-0000-0000-000000000001', 'cancelled', '{"cancelled_by":"member"}'),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '55555555-0000-0000-0000-000000000001', '66666666-0000-0000-0000-000000000002', 'booked', '{}');
+
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+UPDATE public.classes SET status = 'cancelled' WHERE id = '55555555-0000-0000-0000-000000000001';
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT test.ok(jsonb_array_length(public.portal_overview() -> 'upcoming') = 0 AND public.portal_overview() #>> '{cancelled,0,name}' = 'Spin', 'the member sees that the class was cancelled');
+RESET ROLE;
+SELECT test.ok((SELECT count(*) FROM public.class_bookings WHERE class_id = '55555555-0000-0000-0000-000000000001' AND status = 'booked') = 0
+               AND (SELECT current_bookings FROM public.classes WHERE id = '55555555-0000-0000-0000-000000000001') = 0, 'nobody has a place in a cancelled class');
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+UPDATE public.classes SET status = 'scheduled' WHERE id = '55555555-0000-0000-0000-000000000001';
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT test.ok(jsonb_array_length(public.portal_overview() -> 'upcoming') = 1 AND jsonb_array_length(public.portal_overview() -> 'cancelled') = 0, 'back on: they have their place again');
+RESET ROLE;
+SELECT test.ok((SELECT status FROM public.class_bookings WHERE member_id = '66666666-0000-0000-0000-000000000001') = 'cancelled', 'somebody who had left does not');
+UPDATE public.classes SET status = 'cancelled' WHERE id = '55555555-0000-0000-0000-000000000001';
+SELECT test.become('00000000-0000-0000-0000-0000000000b1');
+SELECT test.ok(jsonb_array_length(public.portal_overview() -> 'cancelled') = 0, 'nobody else sees it');
+
+RESET ROLE;
+SELECT test.ok(NOT has_function_privilege('authenticated', 'public.classes_bookings_follow()', 'EXECUTE'), 'the bookings trigger is nobody''s to call');
 SELECT test.ok(NOT has_function_privilege('anon', 'public.invoices_paid_day()', 'EXECUTE') AND NOT has_function_privilege('authenticated', 'public.invoices_paid_day()', 'EXECUTE')
                AND NOT has_function_privilege('authenticated', 'public.marketplace_currency_follows()', 'EXECUTE'), 'the trigger functions are nobody''s to call');
 

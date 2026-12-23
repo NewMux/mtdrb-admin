@@ -7,8 +7,6 @@
 //   made today for next month is not today's attendance.
 // * Someone came when they were checked in ("checked_in" or "completed").
 
-import { zonedTimeToUtc } from "date-fns-tz";
-
 export interface ActivityClass {
   id: string;
   name: string | null;
@@ -40,7 +38,9 @@ export interface ClassPeriodStats {
   avgAttendance: number;
   /** Places taken in the classes held, as a share of their capacity (0-100). */
   fillRate: number;
-  /** Of the places that were not cancelled, the share where the person came (0-100). */
+  /** Bookings on the classes held that were not cancelled. */
+  places: number;
+  /** Of those, the share where the person came (0-100). */
   showUpRate: number;
   /** Different people who came. */
   members: number;
@@ -89,6 +89,7 @@ export function classPeriodStats<C extends ActivityClass>(classes: readonly C[],
     noShows,
     avgAttendance: held.size > 0 ? attendance / held.size : 0,
     fillRate: share(taken, [...held.values()].reduce((sum, c) => sum + (c.capacity ?? 0), 0)),
+    places,
     showUpRate: share(attendance, places),
     members: visits.size,
     repeat,
@@ -157,12 +158,6 @@ export function zonedDayHour(instant: Date | string, timeZone: string): { day: s
       .map((p) => [p.type, p.value]),
   );
   return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
-}
-
-/** The instant a day starts where the business is; `shift` days from today's (-6: six days ago). */
-export function startOfZonedDay(instant: Date, timeZone: string, shift = 0): Date {
-  const day = new Date(Date.parse(`${zonedDayHour(instant, timeZone).day}T00:00:00Z`) + shift * DAY).toISOString().slice(0, 10);
-  return zonedTimeToUtc(`${day}T00:00:00`, timeZone);
 }
 
 export type PartOfDay = "morning" | "afternoon" | "evening";

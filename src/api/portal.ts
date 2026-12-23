@@ -753,6 +753,8 @@ export interface PortalOverview {
   memberships: PortalMembership[];
   upcoming: PortalBooking[];
   waitlists: PortalWaiting[];
+  /** Classes they had a place in that the business cancelled. */
+  cancelled: Array<{ id: string; name: string; start: string; business: string }>;
   invoices: PortalInvoice[];
   requests: PortalRequest[];
 }
@@ -820,6 +822,12 @@ export function parseOverview(v: unknown): PortalOverview {
       room: str(w.room),
       business: str(w.tenant_name) ?? "",
       position: count(w.position),
+    })),
+    cancelled: list(r.cancelled).filter((c) => str(c.booking_id) && str(c.start_time)).map((c) => ({
+      id: String(c.booking_id),
+      name: str(c.name) ?? "",
+      start: String(c.start_time),
+      business: str(c.tenant_name) ?? "",
     })),
     invoices: list(r.invoices).map((i) => ({
       id: String(i.id ?? ""),

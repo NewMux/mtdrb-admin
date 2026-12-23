@@ -187,6 +187,9 @@ function matchesCondition(row: Record<string, unknown>, condition: string): bool
       ? inner.every((c) => matchesCondition(row, c))
       : inner.some((c) => matchesCondition(row, c));
   }
+  const negated = /^(\w+)\.not\.(.*)$/.exec(condition);
+  // As in SQL, "not" of a missing value is not a match either.
+  if (negated) return row[negated[1]] != null && !matchesCondition(row, `${negated[1]}.${negated[2]}`);
   const match = /^(\w+)\.(\w+)\.(.*)$/.exec(condition);
   if (!match) return false;
   const [, field, op, raw] = match;
@@ -198,6 +201,8 @@ function matchesCondition(row: Record<string, unknown>, condition: string): bool
     }
     case "is":
       return raw === "null" ? v == null : v != null;
+    case "in":
+      return raw.slice(1, -1).split(",").includes(String(v));
     case "eq":
       return v != null && String(v) === raw;
     case "neq":
@@ -447,6 +452,16 @@ class MockQueryBuilder implements PromiseLike<{ data: unknown; error: unknown; c
         if (!applyFilters([tableRows[index]], this.filters).length) continue;
         tableRows[index] = { ...tableRows[index], ...(this.payload as object) };
         updatedRows.push(clone(tableRows[index]));
+      }
+      // The database's classes_bookings_follow trigger: a cancelled class takes its bookings with it.
+      if (this.table === "classes" && (this.payload as MockRow | null)?.status === "cancelled") {
+        const cancelled = new Set(updatedRows.map((row) => row.id));
+        for (const booking of getMutableTableRows("class_bookings")) {
+          if (cancelled.has(booking.class_id) && booking.status === "booked") {
+            booking.status = "cancelled";
+            booking.metadata = { ...(booking.metadata as object | null), cancelled_by: "class" };
+          }
+        }
       }
       persistMockTableStore();
       return {
@@ -775,6 +790,10 @@ export function createMockSupabaseClient() {
           for (const path of paths) demoFiles().delete(`${bucket}/${path}`);
           return { data: [], error: null };
         },
+        createSignedUrl: async (path: string) => ({
+          data: { signedUrl: demoFiles().get(`${bucket}/${path}`) ?? DEMO_MISSING_FILE },
+          error: null,
+        }),
         getPublicUrl: (path: string) => ({
           data: { publicUrl: demoFiles().get(`${bucket}/${path}`) ?? DEMO_MISSING_FILE },
         }),

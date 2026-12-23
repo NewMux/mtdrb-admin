@@ -343,6 +343,11 @@ SELECT test.ok((SELECT (x ->> 'members')::integer FROM jsonb_array_elements(test
            AND (SELECT (x ->> 'behind')::integer FROM jsonb_array_elements(test.v('s') -> 'by_goal') AS x WHERE x ->> 'goal_type' = 'endurance') = 1
            AND (SELECT (x ->> 'not_enough_data')::integer FROM jsonb_array_elements(test.v('s') -> 'by_goal') AS x WHERE x ->> 'goal_type' = 'gain_muscle') = 1,
                'by goal, with how each reads');
+RESET ROLE;
+UPDATE public.members SET expiry_date = current_date - 5 WHERE id = '11111111-0000-0000-0000-000000000001';
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+SELECT test.put('s', public.member_main_goal_summary());
+SELECT test.ok((test.v('s') ->> 'active_members')::integer = 2 AND (test.v('s') ->> 'with_goal')::integer = 1, 'someone whose plan has ended is not active, whatever the status says');
 SELECT test.ok(test.v('s')::text NOT LIKE '%One%' AND test.v('s')::text NOT LIKE '%@%', 'counts only, no names');
 
 -- ==========================================================================

@@ -460,7 +460,7 @@ const hoursBefore = (iso: string, hours: number): string => new Date(Date.parse(
 const WAITING_AHEAD = 2;
 
 function overview(state: DemoState): Row {
-  if (!state.connected) return { memberships: [], upcoming: [], waitlists: [], invoices: [], requests: state.requests, join_requests: [] };
+  if (!state.connected) return { memberships: [], upcoming: [], waitlists: [], cancelled: [], invoices: [], requests: state.requests, join_requests: [] };
   const now = today();
   const pending = state.requests.filter((r) => r.status === "pending").map((r) => r.kind);
   return {
@@ -478,6 +478,7 @@ function overview(state: DemoState): Row {
     waitlists: classes().filter((c) => state.waiting.includes(c.class_id)).map((c) => ({
       member_id: MEMBER_ID, ...c, tenant_name: GYM, tenant_kind: "gym", position: WAITING_AHEAD + 1,
     })),
+    cancelled: [],
     invoices: [
       { id: "demo-inv-2", tenant_name: GYM, type: "membership", status: "pending", issued: addDays(now, -3), due_date: addDays(now, 11), total: 25, paid_amount: 0, currency: "BHD", invoice_number: "INV-1042" },
       { id: "demo-inv-1", tenant_name: GYM, type: "membership", status: "paid", issued: addDays(now, -33), due_date: addDays(now, -19), total: 25, paid_amount: 25, currency: "BHD", invoice_number: "INV-0987" },

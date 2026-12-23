@@ -69,6 +69,11 @@ export default function Memberships() {
 
             {o.memberships.length > 0 && (
               <Card title={t("portal.bookings.title")}>
+                {o.cancelled.map((c) => (
+                  <p key={c.id} className={`mb-3 ${noteClass}`}>
+                    {t("portal.bookings.classCancelled", { name: c.name, business: c.business, time: format.time(c.start) })}
+                  </p>
+                ))}
                 {o.upcoming.length === 0 ? (
                   <p className={mutedClass}>{t("portal.bookings.empty")}</p>
                 ) : (

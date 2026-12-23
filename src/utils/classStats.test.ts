@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attendanceTrend, classPeriodStats, classStatsBy, partOfDay, startOfZonedDay, zonedDayHour, type ActivityClass } from "./classStats";
+import { attendanceTrend, classPeriodStats, classStatsBy, partOfDay, zonedDayHour, type ActivityClass } from "./classStats";
 
 const now = new Date("2026-12-23T12:00:00Z");
 const cls = (id: string, day: string, more: Partial<ActivityClass> = {}): ActivityClass => ({
@@ -22,6 +22,7 @@ describe("classPeriodStats", () => {
     expect(classPeriodStats(classes, bookings, now)).toEqual({
       held: 2, cancelled: 1, attendance: 3, noShows: 1, avgAttendance: 1.5,
       fillRate: 50, // 4 places taken of 8
+      places: 5,
       showUpRate: 60, // 3 of the 5 not cancelled: next week's booking is not a missed one
       members: 2, repeat: 1, once: 1, daysBetweenVisits: 2, minutes: 60,
     });
@@ -49,8 +50,6 @@ describe("days where the business is", () => {
   it("uses the business's day and hour, not the browser's", () => {
     expect(zonedDayHour("2026-12-22T22:30:00Z", "Asia/Riyadh")).toEqual({ day: "2026-12-23", hour: 1 });
     expect(zonedDayHour("2026-12-22T21:00:00Z", "Asia/Riyadh").hour).toBe(0);
-    expect(startOfZonedDay(new Date("2026-12-22T22:30:00Z"), "Asia/Riyadh").toISOString()).toBe("2026-12-22T21:00:00.000Z");
-    expect(startOfZonedDay(new Date("2026-12-22T22:30:00Z"), "Asia/Riyadh", -6).toISOString()).toBe("2026-12-16T21:00:00.000Z");
     expect([4, 5, 12, 16, 17, 23].map(partOfDay)).toEqual(["evening", "morning", "afternoon", "afternoon", "evening", "evening"]);
   });
 

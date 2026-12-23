@@ -1,526 +1,198 @@
-import i18n from "../../../i18n";
-import React, { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useGymConfig } from "../../../contexts/gym-config-context";
-
-// Stored in English (they are saved with the class); shown in the reader's language.
-const REQUIREMENT_KEYS: Record<string, string> = {
-  "Yoga certification": "yogaCertification",
-  "First aid certified": "firstAid",
-  "Experience with beginners": "beginners",
-};
-const EQUIPMENT_KEYS: Record<string, string> = {
-  "Yoga mats": "yogaMats",
-  "Resistance bands": "resistanceBands",
-  "Water bottles": "waterBottles",
-};
-import { m as motion } from "framer-motion";
-import {
-  FiSettings,
-  FiUsers,
-  FiAlertTriangle,
-} from "react-icons/fi";
-import { SmartModal } from "../../ui/SmartModal";
-import { FormField, SelectField, FormSection } from "./SmartFormComponents";
 import { useSmartClassModal } from "../../../hooks/useSmartClassModal";
-import { SmartButton } from "../../ui/DesignSystem";
-import { toast } from "react-hot-toast";
-import ClassBookingRulesFields from "../ClassBookingRulesFields";
-import { invalidClassRules, readClassRules, writeClassRules, type ClassBookingRules } from "../../../utils/bookingRules";
 import { supabase } from "../../../supabaseClient";
-
-interface ClassSettings {
-  capacity: number;
-  price: number;
-  difficulty: "beginner" | "intermediate" | "advanced";
-  location: string;
-  description: string;
-  auto_cancel: boolean;
-  min_attendance: number;
-  trainer_requirements: string[];
-  equipment_needed: string[];
-  special_instructions: string;
-}
+import { invalidClassRules, readClassRules, writeClassRules, type ClassBookingRules } from "../../../utils/bookingRules";
+import { CLASS_LEVELS, classNotes, EQUIPMENT_KEYS, REQUIREMENT_KEYS, storedClassNotes, type ClassLevel, type ClassNotes } from "../../../utils/classNotes";
+import { AppleInput, AppleSelect, AppleTextarea } from "../../AppleStyleModal";
+import { SmartButton } from "../../ui/DesignSystem";
+import { SegmentedControl } from "../../ui/SegmentedControl";
+import { UnifiedModal } from "../../ui/UnifiedModal";
+import ClassBookingRulesFields from "../ClassBookingRulesFields";
+import ClassSummary from "./ClassSummary";
 
 interface UpdateClassSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   classId: string;
-  onSuccess?: () => void;
+  onSuccess: () => void;
+}
+/** Numbers are kept as typed until they are saved, so "2." is not swallowed on the way to "2.5". */
+interface Draft extends Omit<ClassNotes, "minimum"> {
+  capacity: string;
+  price: string;
+  room: string;
+  description: string;
+  minimum: string;
+  rules: ClassBookingRules;
 }
 
-const UpdateClassSettingsModal: React.FC<UpdateClassSettingsModalProps> = ({
-  isOpen,
-  onClose,
-  classId,
-  onSuccess,
-}) => {
+const Ticks = ({ title, keys, words, value, onChange }: { title: string; keys: Record<string, string>; words: string; value: string[]; onChange: (value: string[]) => void }) => {
   const { t } = useTranslation();
-  const { config: gymConfig } = useGymConfig();
-  const [loading, setLoading] = useState(false);
-  const [settings, setSettings] = useState<ClassSettings>({
-    capacity: 20,
-    price: 25,
-    difficulty: "intermediate",
-    location: "Studio A",
-    description: "",
-    auto_cancel: false,
-    min_attendance: 3,
-    trainer_requirements: [],
-    equipment_needed: [],
-    special_instructions: "",
-  });
-  const [activeTab, setActiveTab] = useState<"basic" | "advanced">("basic");
-  const [hasChanges, setHasChanges] = useState(false);
-
-  const [rules, setRules] = useState<ClassBookingRules>(() => readClassRules(null));
-
-  const { classData } = useSmartClassModal({ classId });
-
-  // Filled in once the class has arrived: saving the form's own starting values over it
-  // would change its room, its price and how many people fit.
-  useEffect(() => {
-    if (classData) {
-      const advanced = (classData.metadata?.advanced as Partial<ClassSettings>) || {};
-
-      setSettings({
-        capacity: classData.capacity || 20,
-        price: classData.price || 0,
-        difficulty: advanced.difficulty || "intermediate",
-        location: classData.room_id || classData.location || "",
-        description: classData.description || "",
-        auto_cancel: advanced.auto_cancel ?? false,
-        // A one-to-one can never have three people, and could then not be saved.
-        min_attendance: advanced.min_attendance ?? Math.min(3, classData.capacity || 3),
-        trainer_requirements: advanced.trainer_requirements || [],
-        equipment_needed: advanced.equipment_needed || [],
-        special_instructions: advanced.special_instructions || "",
-      });
-      setRules(readClassRules(classData.metadata?.booking));
-    }
-  }, [classData]);
-
-  const handleSettingChange = (key: keyof ClassSettings, value: string | number | boolean | string[]) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    setHasChanges(true);
-  };
-
-  const handleSave = async () => {
-    if (validationErrors.length > 0) {
-      toast.error(i18n.t("toasts.fixValidation"));
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // `advanced` used to hold waitlist settings nothing read: the class's rules replace them.
-      const existingMetadata: Record<string, unknown> = { ...classData?.metadata };
-      delete existingMetadata.booking;
-      const ownRules = writeClassRules(rules);
-      const { error } = await supabase
-        .from("classes")
-        .update({
-          price: settings.price,
-          capacity: settings.capacity,
-          room: settings.location,
-          description: settings.description,
-          metadata: {
-            ...existingMetadata,
-            ...(ownRules ? { booking: ownRules } : {}),
-            advanced: {
-              difficulty: settings.difficulty,
-              auto_cancel: settings.auto_cancel,
-              min_attendance: settings.min_attendance,
-              trainer_requirements: settings.trainer_requirements,
-              equipment_needed: settings.equipment_needed,
-              special_instructions: settings.special_instructions,
-            },
-          },
-        })
-        .eq("id", classId);
-
-      if (error) throw error;
-
-      toast.success(i18n.t("toasts.classSettingsUpdated"));
-      setHasChanges(false);
-      onSuccess?.();
-      onClose();
-    } catch (error) {
-      console.error("Error updating settings:", error);
-      toast.error(i18n.t("toasts.settingsUpdateFailed"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const getValidationErrors = () => {
-    const errors: string[] = [];
-
-    if (settings.capacity < 1) {
-      errors.push(t("classes.settingsForm.errors.capacity"));
-    }
-
-    if (settings.price < 0) {
-      errors.push(t("classes.settingsForm.errors.price"));
-    }
-
-    if (settings.min_attendance > settings.capacity) {
-      errors.push(t("classes.settingsForm.errors.minimum"));
-    }
-
-    if (invalidClassRules(rules).length > 0) {
-      errors.push(t("classes.settingsForm.errors.rules"));
-    }
-
-    return errors;
-  };
-
-  const validationErrors = getValidationErrors();
-
-  if (!classData) {
-    return (
-      <SmartModal
-        isOpen={isOpen}
-        onClose={onClose}
-        title={t("classes.settingsForm.title")}
-        subtitle={t("classes.settingsForm.loading")}
-      >
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        </div>
-      </SmartModal>
-    );
-  }
-
   return (
-    <SmartModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={t("classes.settingsForm.title")}
-      subtitle={classData.name}
-      maxWidth="4xl"
-      footer={
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            {hasChanges && (
-              <div className="flex items-center space-x-1 text-sm text-orange-600">
-                <FiAlertTriangle className="h-4 w-4" />
-                <span>{t("classes.settingsForm.unsaved")}</span>
-              </div>
-            )}
-            {validationErrors.length > 0 && (
-              <div className="flex items-center space-x-1 text-sm text-red-600">
-                <FiAlertTriangle className="h-4 w-4" />
-                <span>{t("classes.settingsForm.errorsTitle")}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center space-x-3">
-            <SmartButton
-              variant="secondary"
-              onClick={onClose}
-              disabled={loading}
-            >
-              {t("common.cancel")}
-            </SmartButton>
-            <SmartButton
-              variant="primary"
-              onClick={handleSave}
-              loading={loading}
-              disabled={loading || validationErrors.length > 0}
-            >
-              {loading ? t("classes.settingsForm.saving") : t("classes.settingsForm.save")}
-            </SmartButton>
-          </div>
-        </div>
-      }
-    >
-      <div className="space-y-6">
-        {/* Class Info */}
-        <div className="p-4 bg-light-50 dark:bg-dark-700 rounded-xl border border-light-200 dark:border-dark-600">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-dark-900 dark:text-white">
-                {classData.name}
-              </h3>
-              <p className="text-sm text-light-600 dark:text-dark-400">
-                {new Date(classData.date).toLocaleDateString()} •{" "}
-                {classData.start_time} - {classData.end_time}
-              </p>
-            </div>
-            <div className="text-right">
-              <div className="text-sm text-light-600 dark:text-dark-400">
-                {t("classes.settingsForm.currentCapacity")}
-              </div>
-              <div className="text-lg font-semibold text-dark-900 dark:text-white">
-                {classData.capacity}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="border-b border-light-200 dark:border-dark-600">
-          <nav className="flex space-x-8">
-            {[
-              {
-                id: "basic",
-                label: t("classes.settingsForm.tabBasic"),
-                icon: <FiSettings className="h-4 w-4" />,
-              },
-              {
-                id: "advanced",
-                label: t("classes.settingsForm.tabAdvanced"),
-                icon: <FiUsers className="h-4 w-4" />,
-              },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as "basic" | "advanced")}
-                className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === tab.id
-                    ? "border-brand-500 text-brand-600"
-                    : "border-transparent text-light-600 dark:text-dark-400 hover:text-light-900 dark:hover:text-dark-200"
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {/* Tab Content */}
-        <div className="min-h-[400px]">
-          {activeTab === "basic" && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-6"
-            >
-              <FormSection
-                title={t("members.basicInformation")}
-                subtitle={t("classes.settingsForm.basicSubtitle")}
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    label={t("classes.settingsForm.location")}
-                    value={settings.location}
-                    onChange={(value) => handleSettingChange("location", value)}
-                    placeholder={t("classes.settingsForm.locationPlaceholder")}
-                  />
-
-                  <FormField
-                    label={t("classes.form.capacityTitle")}
-                    type="number"
-                    value={settings.capacity.toString()}
-                    onChange={(value) =>
-                      handleSettingChange("capacity", parseInt(value) || 0)
-                    }
-                    placeholder={t("classes.form.capacitySubtitle")}
-                  />
-
-                  <FormField
-                    label={t("classes.settingsForm.price", { currency: gymConfig.currency })}
-                    type="number"
-                    value={settings.price.toString()}
-                    onChange={(value) =>
-                      handleSettingChange("price", parseFloat(value) || 0)
-                    }
-                    placeholder={t("classes.settingsForm.pricePlaceholder")}
-                  />
-
-                  <SelectField
-                    label={t("classes.settingsForm.difficulty")}
-                    value={settings.difficulty}
-                    onChange={(value) =>
-                      handleSettingChange("difficulty", value)
-                    }
-                    options={[
-                      { value: "beginner", label: t("classes.settingsForm.levels.beginner") },
-                      { value: "intermediate", label: t("classes.settingsForm.levels.intermediate") },
-                      { value: "advanced", label: t("classes.settingsForm.levels.advanced") },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                    {t("classes.form.description")}
-                  </label>
-                  <textarea
-                    value={settings.description}
-                    onChange={(e) =>
-                      handleSettingChange("description", e.target.value)
-                    }
-                    placeholder={t("classes.form.descriptionPlaceholder")}
-                    rows={4}
-                    className="w-full px-4 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-                  />
-                </div>
-              </FormSection>
-            </motion.div>
-          )}
-
-          {activeTab === "advanced" && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-6"
-            >
-              <FormSection
-                title={t("classes.settingsForm.advancedTitle")}
-                subtitle={t("classes.settingsForm.advancedSubtitle")}
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    label={t("classes.settingsForm.minimum")}
-                    type="number"
-                    value={settings.min_attendance.toString()}
-                    onChange={(value) =>
-                      handleSettingChange(
-                        "min_attendance",
-                        parseInt(value) || 0,
-                      )
-                    }
-                    placeholder={t("classes.settingsForm.minimumPlaceholder")}
-                  />
-                </div>
-
-                <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t("classes.settingsForm.rules")}</h4>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">{t("classes.settingsForm.rulesHint")}</p>
-                  <ClassBookingRulesFields
-                    value={rules}
-                    onChange={(next) => {
-                      setRules(next);
-                      setHasChanges(true);
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                    {t("classes.settingsForm.requirements")}
-                  </label>
-                  <div className="space-y-2">
-                    {[
-                      "Yoga certification",
-                      "First aid certified",
-                      "Experience with beginners",
-                    ].map((req, idx) => (
-                      <div key={idx} className="flex items-center space-x-2">
-                        <input
-                          type="checkbox"
-                          id={`req-${idx}`}
-                          checked={settings.trainer_requirements.includes(req)}
-                          onChange={(e) => {
-                            const newReqs = e.target.checked
-                              ? [...settings.trainer_requirements, req]
-                              : settings.trainer_requirements.filter(
-                                  (r) => r !== req,
-                                );
-                            handleSettingChange(
-                              "trainer_requirements",
-                              newReqs,
-                            );
-                          }}
-                          className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                        />
-                        <label
-                          htmlFor={`req-${idx}`}
-                          className="text-sm text-dark-900 dark:text-white"
-                        >
-                          {REQUIREMENT_KEYS[req] ? t(`classes.settingsForm.requirementOptions.${REQUIREMENT_KEYS[req]}`) : req}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                    {t("classes.settingsForm.equipment")}
-                  </label>
-                  <div className="space-y-2">
-                    {["Yoga mats", "Resistance bands", "Water bottles"].map(
-                      (equipment, idx) => (
-                        <div key={idx} className="flex items-center space-x-2">
-                          <input
-                            type="checkbox"
-                            id={`equipment-${idx}`}
-                            checked={settings.equipment_needed.includes(
-                              equipment,
-                            )}
-                            onChange={(e) => {
-                              const newEquipment = e.target.checked
-                                ? [...settings.equipment_needed, equipment]
-                                : settings.equipment_needed.filter(
-                                    (eq) => eq !== equipment,
-                                  );
-                              handleSettingChange(
-                                "equipment_needed",
-                                newEquipment,
-                              );
-                            }}
-                            className="rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                          />
-                          <label
-                            htmlFor={`equipment-${idx}`}
-                            className="text-sm text-dark-900 dark:text-white"
-                          >
-                            {EQUIPMENT_KEYS[equipment] ? t(`classes.settingsForm.equipmentOptions.${EQUIPMENT_KEYS[equipment]}`) : equipment}
-                          </label>
-                        </div>
-                      ),
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-dark-900 dark:text-white mb-2">
-                    {t("classes.settingsForm.instructions")}
-                  </label>
-                  <textarea
-                    value={settings.special_instructions}
-                    onChange={(e) =>
-                      handleSettingChange(
-                        "special_instructions",
-                        e.target.value,
-                      )
-                    }
-                    placeholder={t("classes.settingsForm.instructionsPlaceholder")}
-                    rows={3}
-                    className="w-full px-4 py-3 border border-light-200 dark:border-dark-600 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all duration-200 bg-light-50 dark:bg-dark-700 text-dark-900 dark:text-white"
-                  />
-                </div>
-              </FormSection>
-            </motion.div>
-          )}
-        </div>
-
-        {/* Validation Errors */}
-        {validationErrors.length > 0 && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-xl">
-            <div className="flex items-start space-x-3">
-              <FiAlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 mt-0.5" />
-              <div>
-                <h4 className="text-sm font-semibold text-red-900 dark:text-red-100">
-                  {t("classes.settingsForm.errorsTitle")}
-                </h4>
-                <ul className="text-sm text-red-700 dark:text-red-200 mt-1 space-y-1">
-                  {validationErrors.map((error, idx) => (
-                    <li key={idx}>• {error}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-
-      </div>
-    </SmartModal>
+    <fieldset className="space-y-2">
+      <legend className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">{title}</legend>
+      {Object.entries(keys).map(([stored, key]) => (
+        <label key={stored} className="flex items-center gap-2 text-sm text-gray-900 dark:text-white">
+          <input
+            type="checkbox"
+            checked={value.includes(stored)}
+            onChange={(e) => onChange(e.target.checked ? [...value, stored] : value.filter((v) => v !== stored))}
+            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          />
+          {t(`${words}.${key}`)}
+        </label>
+      ))}
+    </fieldset>
   );
 };
 
-export default UpdateClassSettingsModal;
+export default function UpdateClassSettingsModal({ isOpen, onClose, classId, onSuccess }: UpdateClassSettingsModalProps) {
+  const { t } = useTranslation();
+  const { currency } = useGymConfig().config;
+  const { classData } = useSmartClassModal({ classId });
+  const [tab, setTab] = useState<"basic" | "advanced">("basic");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Only once the class has arrived: a form's own starting values must never be saved over it.
+  useEffect(() => {
+    if (!classData) return;
+    const notes = classNotes(classData.metadata);
+    setDraft({
+      ...notes,
+      capacity: String(classData.capacity),
+      price: String(classData.price ?? 0),
+      room: classData.location ?? "",
+      description: classData.description ?? "",
+      minimum: notes.minimum > 0 ? String(notes.minimum) : "",
+      rules: readClassRules(classData.metadata?.booking),
+    });
+  }, [classData]);
+
+  const set = (change: Partial<Draft>) => setDraft((prev) => prev && { ...prev, ...change });
+  const capacity = Number(draft?.capacity);
+  const price = Number(draft?.price);
+  const minimum = Number(draft?.minimum || 0);
+  const errors = !draft
+    ? []
+    : [
+        !Number.isInteger(capacity) || capacity < 1 ? t("classes.settingsForm.errors.capacity") : "",
+        !(price >= 0) ? t("classes.settingsForm.errors.price") : "",
+        !Number.isInteger(minimum) || minimum < 0 || minimum > capacity ? t("classes.settingsForm.errors.minimum") : "",
+        invalidClassRules(draft.rules).length > 0 ? t("classes.settingsForm.errors.rules") : "",
+      ].filter(Boolean);
+
+  const save = async () => {
+    if (!draft || !classData || errors.length > 0) return;
+    setSaving(true);
+    const metadata: Record<string, unknown> = { ...classData.metadata };
+    delete metadata.booking;
+    const rules = writeClassRules(draft.rules);
+    const { error } = await supabase
+      .from("classes")
+      .update({
+        price,
+        capacity,
+        room: draft.room.trim() || null,
+        description: draft.description.trim(),
+        metadata: { ...metadata, ...(rules ? { booking: rules } : {}), advanced: storedClassNotes({ ...draft, minimum }) },
+      })
+      .eq("id", classId)
+      .select("id")
+      .single();
+    setSaving(false);
+    if (error) {
+      console.error("Error updating settings:", error);
+      toast.error(t("toasts.settingsUpdateFailed"));
+      return;
+    }
+    toast.success(t("toasts.classSettingsUpdated"));
+    onSuccess();
+    onClose();
+  };
+
+  return (
+    <UnifiedModal
+      isOpen={isOpen}
+      onClose={() => !saving && onClose()}
+      title={t("classes.settingsForm.title")}
+      maxWidth="2xl"
+      footer={
+        <>
+          <SmartButton variant="secondary" onClick={onClose} disabled={saving}>
+            {t("common.cancel")}
+          </SmartButton>
+          <SmartButton variant="primary" onClick={() => void save()} loading={saving} disabled={!draft || saving || errors.length > 0}>
+            {t("classes.settingsForm.save")}
+          </SmartButton>
+        </>
+      }
+    >
+      {!draft || !classData ? (
+        <p role="status" className="py-12 text-center text-sm text-gray-600 dark:text-gray-300">
+          {t("classes.settingsForm.loading")}
+        </p>
+      ) : (
+        <div className="space-y-5 text-start">
+          <ClassSummary classData={classData} />
+          <SegmentedControl
+            label={t("classes.settingsForm.title")}
+            segments={[
+              { id: "basic", label: t("classes.settingsForm.tabBasic") },
+              { id: "advanced", label: t("classes.settingsForm.tabAdvanced") },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === "basic" ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <AppleInput label={t("classes.settingsForm.location")} value={draft.room} placeholder={t("classes.settingsForm.locationPlaceholder")} onChange={(e) => set({ room: e.target.value })} />
+                <AppleInput label={t("classes.form.capacityTitle")} type="number" min={1} step={1} value={draft.capacity} onChange={(e) => set({ capacity: e.target.value })} />
+                <AppleInput label={t("classes.settingsForm.price", { currency })} type="number" min={0} step="any" value={draft.price} onChange={(e) => set({ price: e.target.value })} />
+                <AppleSelect label={t("classes.settingsForm.difficulty")} value={draft.difficulty ?? ""} onChange={(e) => set({ difficulty: (e.target.value || null) as ClassLevel | null })}>
+                  <option value="">{t("classes.detailsView.notSet")}</option>
+                  {CLASS_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {t(`classes.settingsForm.levels.${level}`)}
+                    </option>
+                  ))}
+                </AppleSelect>
+              </div>
+              <AppleTextarea label={t("classes.form.description")} rows={3} value={draft.description} placeholder={t("classes.form.descriptionPlaceholder")} onChange={(e) => set({ description: e.target.value })} />
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("classes.settingsForm.rules")}</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("classes.settingsForm.rulesHint")}</p>
+                <ClassBookingRulesFields value={draft.rules} onChange={(rules) => set({ rules })} />
+              </section>
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t("classes.settingsForm.advancedTitle")}</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t("classes.settingsForm.advancedSubtitle")}</p>
+                <AppleInput
+                  label={t("classes.settingsForm.minimum")} type="number" min={0} step={1} value={draft.minimum} placeholder={t("classes.settingsForm.minimumPlaceholder")}
+                  onChange={(e) => set({ minimum: e.target.value })}
+                />
+                <Ticks title={t("classes.settingsForm.requirements")} keys={REQUIREMENT_KEYS} words="classes.settingsForm.requirementOptions" value={draft.requirements} onChange={(requirements) => set({ requirements })} />
+                <Ticks title={t("classes.settingsForm.equipment")} keys={EQUIPMENT_KEYS} words="classes.settingsForm.equipmentOptions" value={draft.equipment} onChange={(equipment) => set({ equipment })} />
+                <AppleTextarea label={t("classes.settingsForm.instructions")} rows={3} value={draft.instructions} placeholder={t("classes.settingsForm.instructionsPlaceholder")} onChange={(e) => set({ instructions: e.target.value })} />
+              </section>
+            </div>
+          )}
+          {errors.length > 0 && (
+            <ul role="alert" className="list-disc space-y-1 ps-5 text-sm text-red-700 dark:text-red-300">
+              {errors.map((error) => (
+                <li key={error}>{error}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </UnifiedModal>
+  );
+}

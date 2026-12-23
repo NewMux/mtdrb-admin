@@ -479,7 +479,7 @@ BEGIN
   RETURN (
     WITH mem AS (
       SELECT m.id, btrim(m.first_name || ' ' || m.last_name) AS name, m.expiry_date, m.plan_id, m.metadata
-      FROM public.members AS m WHERE m.tenant_id = v_tenant AND m.status = 'active'
+      FROM public.members AS m WHERE m.tenant_id = v_tenant AND public.member_can_book_on(m, v_today)
     ),
     bookings AS (
       SELECT b.member_id, b.status, (c.start_time AT TIME ZONE v_tz) AS at
@@ -914,7 +914,7 @@ BEGIN
   RETURN v_lists || jsonb_build_object(
     'business', (SELECT t.name FROM public.tenants AS t WHERE t.id = v_tenant),
     'today', public.coach_ai_schedule(NULL, NULL),
-    'active_clients', (SELECT count(*) FROM public.members AS m WHERE m.tenant_id = v_tenant AND m.status = 'active'),
+    'active_clients', (SELECT count(*) FROM public.members AS m WHERE m.tenant_id = v_tenant AND public.member_can_book_on(m, public.attendance_local_date(v_tenant, now()))),
     'last_30_days', v_insights -> 'last_30_days',
     'requests_waiting', (SELECT count(*) FROM public.join_requests AS j WHERE j.tenant_id = v_tenant AND j.status = 'pending')
                       + (SELECT count(*) FROM public.membership_requests AS r WHERE r.tenant_id = v_tenant AND r.status = 'pending'),

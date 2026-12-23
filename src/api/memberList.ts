@@ -4,6 +4,7 @@
 
 import { supabase } from "../supabaseClient";
 import { fetchAllRows } from "../utils/fetchAllRows";
+import { activeFilters, notActiveFilter } from "../utils/memberActivity";
 import { toTableMember, type MemberRow, type TableMember } from "../utils/memberTableRow";
 import type { MemberGoalType } from "../utils/memberGoalTypes";
 import { segmentDays, type MemberSegment } from "./memberActivity";
@@ -46,10 +47,6 @@ export function memberSearchClauses(term: string): string[] {
   });
 }
 
-/** "Joined in the last month": join_date, or created_at for members without one. */
-const joinedSince = (date: string, iso: string) => `join_date.gte.${date},and(join_date.is.null,created_at.gte.${iso})`;
-const joinedUntil = (date: string, iso: string) => `join_date.lte.${date},and(join_date.is.null,created_at.lte.${iso})`;
-
 export interface MemberPageParams {
   tenantId: string;
   /** 1-based */
@@ -57,8 +54,9 @@ export interface MemberPageParams {
   pageSize: number;
   search: string;
   filter: MemberFilter;
-  /** The start of "new this month": a calendar date and the same instant. */
-  newSince: { date: string; iso: string };
+  /** Today and the first day of this month, on the business's calendar. */
+  today: string;
+  monthStart: string;
   /** Only members whose active goal is this one (member_main_goals). */
   goal?: MemberGoalType | null;
   /** Only the members of an activity list (members_in_segment), with its number of days. */
@@ -73,6 +71,7 @@ export interface MemberPageParams {
 interface MemberQuery extends PromiseLike<{ data: unknown[] | null; error: unknown; count: number | null }> {
   eq: (column: string, value: unknown) => MemberQuery;
   or: (filters: string) => MemberQuery;
+  gte: (column: string, value: string) => MemberQuery;
   order: (column: string, options: { ascending: boolean }) => MemberQuery;
   range: (from: number, to: number) => MemberQuery;
 }
@@ -110,9 +109,12 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
   if (params.planId) query = query.eq("plan_id", params.planId);
   if (params.trainerId) query = query.eq("trainer_id", params.trainerId);
   for (const clause of memberSearchClauses(params.search)) query = query.or(clause);
-  if (params.filter === "active") query = query.eq("status", "active");
-  if (params.filter === "inactive") query = query.eq("status", "inactive");
-  if (params.filter === "new") query = query.or(joinedSince(params.newSince.date, params.newSince.iso));
+  if (params.filter === "active") {
+    query = query.eq("status", "active");
+    for (const rule of activeFilters(params.today)) query = query.or(rule);
+  }
+  if (params.filter === "inactive") query = query.or(notActiveFilter(params.today));
+  if (params.filter === "new") query = query.gte("join_date", params.monthStart);
 
   const { data, error, count } = await query
     .order("first_name", { ascending: true })
@@ -149,35 +151,28 @@ export interface MemberCounts {
 
 export interface MemberCountParams {
   tenantId: string;
-  newSince: { date: string; iso: string };
-  /** The last instant of last month in the gym's timezone. */
-  previousMonthEnd: Date;
+  /** Today, the first day of this month and the last of the one before, on the business's calendar. */
+  today: string;
+  monthStart: string;
+  lastMonthEnd: string;
 }
 
-/**
- * Head-only counts, so nothing is downloaded however many members there are. The
- * "last month" figures follow wasMemberActiveAsOf(): joined on or before that
- * instant, and no expiry before it. A date at UTC midnight is on or before an
- * instant exactly when the date is on or before the instant's UTC date, which is
- * why the comparisons below use that date.
- */
+/** Head-only counts, so nothing is downloaded however many members there are. */
 export async function fetchMemberCounts(params: MemberCountParams): Promise<MemberCounts> {
-  const asOfIso = params.previousMonthEnd.toISOString();
-  const asOfDate = asOfIso.slice(0, 10);
-
+  const { today, monthStart, lastMonthEnd } = params;
   const base = () => supabase.from("members").select("id", { count: "exact", head: true }).eq("tenant_id", params.tenantId);
+  const [status, expiry] = activeFilters(today);
   const results = await Promise.all([
     base(),
-    base().eq("status", "active"),
-    base().eq("status", "inactive"),
-    base().or(joinedSince(params.newSince.date, params.newSince.iso)),
-    base().or(joinedUntil(asOfDate, asOfIso)),
-    base().or(joinedUntil(asOfDate, asOfIso)).or(`expiry_date.is.null,expiry_date.gt.${asOfDate}`),
+    base().eq("status", "active").or(status).or(expiry),
+    base().gte("join_date", monthStart),
+    base().lte("join_date", lastMonthEnd),
+    base().lte("join_date", lastMonthEnd).or(`expiry_date.is.null,expiry_date.gte.${lastMonthEnd}`),
   ]);
   const failed = results.find((r) => r.error);
   if (failed?.error) throw new MemberListError(errorMessage(failed.error));
-  const [total, active, inactive, fresh, previousTotal, previousActive] = results.map((r) => r.count ?? 0);
-  return { total, active, inactive, newThisMonth: fresh, previousTotal, previousActive };
+  const [total, active, fresh, previousTotal, previousActive] = results.map((r) => r.count ?? 0);
+  return { total, active, inactive: total - active, newThisMonth: fresh, previousTotal, previousActive };
 }
 
 /** Every member, for the CSV export: paged so a big gym is not cut off at 1,000 rows. */

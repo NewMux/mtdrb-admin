@@ -1,14 +1,16 @@
 // Date ranges for the Analytics page: the selected range and the equally long
 // range right before it, for "vs previous" comparisons.
 //
-// Browser-local calendar days (staff and gym share a timezone), as full instants
-// for `.gte(start).lte(end)` filters on timestamptz columns:
+// The business's own calendar days, as full instants for `.gte(start).lte(end)`
+// filters on timestamptz columns:
 //   * a range STARTS at 00:00:00.000 of its first day and ENDS at 23:59:59.999 of
 //     its last day (or "now" for a range that includes today), so no day is cut
 //     short. The old code passed bare date strings, which mean "midnight UTC at the
 //     start of that day": today's rows were excluded and a custom end date lost
 //     its whole last day.
 //   * the previous range has exactly as many days as the current one.
+
+import { utcToZonedTime, zonedTimeToUtc } from "date-fns-tz";
 
 export interface AnalyticsRange {
   start: Date;
@@ -58,10 +60,22 @@ const previousRange = (start: Date, days: number): Pick<AnalyticsRange, "previou
 
 export function resolveAnalyticsRange(
   rangeKey: string,
-  customStart?: string,
-  customEnd?: string,
+  customStart: string | undefined,
+  customEnd: string | undefined,
+  timeZone: string,
   now: Date = new Date(),
 ): AnalyticsRange {
+  const wall = wallClockRange(rangeKey, customStart, customEnd, utcToZonedTime(now, timeZone));
+  return {
+    start: zonedTimeToUtc(wall.start, timeZone),
+    end: zonedTimeToUtc(wall.end, timeZone),
+    previousStart: zonedTimeToUtc(wall.previousStart, timeZone),
+    previousEnd: zonedTimeToUtc(wall.previousEnd, timeZone),
+  };
+}
+
+/** The same in dates whose clock reads as the business's does. */
+function wallClockRange(rangeKey: string, customStart: string | undefined, customEnd: string | undefined, now: Date): AnalyticsRange {
   switch (rangeKey) {
     case "custom": {
       const start = startOfDay(customStart ? parseLocalDate(customStart) : now);

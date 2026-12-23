@@ -9,14 +9,11 @@ export { UnifiedModal } from './UnifiedModal';
 export { SmartButton, SmartCard, KPICard, SmartLoading, EmptyState, SmartTable, FilterBar, StatsGrid, Section, PageLayout, DESIGN_SYSTEM, animationVariants } from './DesignSystem';
 export { SmartModal } from './SmartModal';
 export { default as SmartFormComponents, SelectField, TextAreaField, CheckboxField, ValidationSummary, SuccessMessage } from './SmartFormComponents';
-export { default as SmartKpiCard } from './SmartKpiCard';
-export { default as SmartAnalyticsHeader } from './SmartAnalyticsHeader';
 
 // UI Components
 export { default as AddButton } from './AddButton';
 export { default as ColorfulModalUI } from './ColorfulModalUI';
 export { default as FilterButton } from './FilterButton';
-export { default as PerformanceMetricsCard } from './PerformanceMetricsCard';
 export { default as SkeletonScreens, DashboardSkeleton, MembersListSkeleton, ClassesScheduleSkeleton, ReportsSkeleton, TrainersSkeleton, CardSkeleton, TableSkeleton, FormSkeleton, ListSkeleton } from './SkeletonScreens';
 export { default as TabsNav } from './TabsNav';
 export { default as Toast } from './Toast';

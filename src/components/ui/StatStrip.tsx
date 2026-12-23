@@ -26,7 +26,11 @@ interface StatStripProps {
  */
 export const StatStrip: React.FC<StatStripProps> = ({ items, className = "" }) => {
   const cols =
-    items.length >= 4
+    items.length === 5
+      ? "grid-cols-2 lg:grid-cols-5"
+      : items.length === 6
+        ? "grid-cols-2 lg:grid-cols-3"
+        : items.length >= 4
       ? "grid-cols-2 lg:grid-cols-4"
       : items.length === 3
         ? "grid-cols-1 sm:grid-cols-3"
@@ -36,7 +40,11 @@ export const StatStrip: React.FC<StatStripProps> = ({ items, className = "" }) =
       className={`grid ${cols} gap-px rounded-xl overflow-hidden bg-black/[0.06] dark:bg-white/[0.08] ${className}`}
     >
       {items.map((item, index) => (
-        <div key={index} className="bg-gray-50 dark:bg-gray-800 px-4 py-3 text-start min-w-0">
+        <div
+          key={index}
+          // An odd last one fills its row on a phone instead of leaving a gap in the strip.
+          className={`bg-gray-50 dark:bg-gray-800 px-4 py-3 text-start min-w-0 ${items.length === 5 ? "max-lg:last:col-span-2" : ""}`}
+        >
           {/* The label says what the number is, so it wraps rather than being cut to "Tot…". */}
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="text-sm text-gray-500 dark:text-gray-400">{item.label}</span>

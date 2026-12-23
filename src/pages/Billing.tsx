@@ -18,10 +18,10 @@ import { toast } from "react-hot-toast";
 import { useRTL } from "../hooks/useRTL";
 import { useTranslation } from "react-i18next";
 import { useSubscription } from "../contexts/SubscriptionContext";
-import SmartVatDashboard from "../components/billing/SmartVatDashboard";
 import TabFallback from "../components/ui/TabFallback";
-// Charts load when the analytics tab is first opened.
-const FinancialInsightsDashboard = React.lazy(() => import("../components/billing/FinancialInsightsDashboard"));
+// Each loads when its tab is first opened.
+const VatDashboard = React.lazy(() => import("../components/billing/VatDashboard"));
+const FinancialInsights = React.lazy(() => import("../components/billing/FinancialInsights"));
 import { NewInvoiceModal } from "../components/billing/NewInvoiceModal";
 import ExportBillingDataModal from "../components/billing/modals/ExportBillingDataModal";
 import AddExpenseModal from "../components/billing/AddExpenseModal";
@@ -31,7 +31,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../supabaseClient";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { taxRateToApply } from "../config/gymConfig";
-import { isBuiltInExpenseCategory } from "../config/expenseCategories";
+import { expenseCategoryKey } from "../config/expenseCategories";
 import {
   billingFigures,
   expenseDay,
@@ -69,12 +69,6 @@ const STATUS_KEY: Record<CanonicalInvoiceStatus, string> = {
   overdue: "billing.overdue",
   draft: "billing.draft",
   cancelled: "billing.cancelled",
-};
-/** The built-in expense categories are stored in English; these are their names. */
-const CATEGORY_KEY: Record<string, string> = {
-  salaries: "salaries", rent: "rent", utilities: "utilities", equipment: "equipment", cleaning: "cleaning",
-  subscriptions: "subscriptions", marketing: "marketing", insurance: "insurance", maintenance: "maintenance",
-  software: "software", "office supplies": "officeSupplies", other: "other",
 };
 const VIEW_BUTTON =
   "px-3 py-1 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md text-sm font-medium transition-colors border border-blue-200 dark:border-blue-700";
@@ -142,7 +136,10 @@ const Billing: React.FC = () => {
   const today = toZonedDateString(new Date(), gymConfig.timezone);
   const formatMoney = (value: number) => formatCurrency(value, gymConfig.currency, i18n.language);
   const categoryLabel = React.useCallback(
-    (category: string) => (isBuiltInExpenseCategory(category) ? t(`billing.${CATEGORY_KEY[category.trim().toLowerCase()]}`) : category),
+    (category: string) => {
+      const key = expenseCategoryKey(category);
+      return key ? t(key) : category;
+    },
     [t],
   );
   const shownInvoices = React.useMemo(() => filterInvoices(invoices, filters, today), [invoices, filters, today]);
@@ -343,12 +340,16 @@ const Billing: React.FC = () => {
         if (!canUseAnalytics) return null;
         return (
           <React.Suspense fallback={<TabFallback />}>
-            <FinancialInsightsDashboard refreshKey={refreshKey} />
+            <FinancialInsights refreshKey={refreshKey} />
           </React.Suspense>
         );
 
       case "vat":
-        return <SmartVatDashboard tenantId={tenantId ?? ""} refreshKey={refreshKey} />;
+        return (
+          <React.Suspense fallback={<TabFallback />}>
+            <VatDashboard refreshKey={refreshKey} />
+          </React.Suspense>
+        );
 
       // Read-only on purpose: the one place these are changed is Settings > Business & tax,
       // which invoices and the point of sale read too.

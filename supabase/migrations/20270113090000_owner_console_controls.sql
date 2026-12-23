@@ -1101,7 +1101,8 @@ BEGIN
     ), '[]'::jsonb),
     'usage', jsonb_build_object(
       'members', (SELECT count(*) FROM public.members AS m WHERE m.tenant_id = p_tenant_id),
-      'active_members', (SELECT count(*) FROM public.members AS m WHERE m.tenant_id = p_tenant_id AND m.status = 'active'),
+      'active_members', (SELECT count(*) FROM public.members AS m WHERE m.tenant_id = p_tenant_id
+        AND public.member_can_book_on(m, public.attendance_local_date(p_tenant_id, now()))),
       'trainers', (SELECT count(*) FROM public.trainers AS tr WHERE tr.tenant_id = p_tenant_id),
       'branches', (SELECT count(*) FROM public.branches AS br WHERE br.tenant_id = p_tenant_id),
       'classes', (SELECT count(*) FROM public.classes AS c WHERE c.tenant_id = p_tenant_id),

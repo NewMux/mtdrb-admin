@@ -1,548 +1,135 @@
-import i18n from "../../../i18n";
-import * as React from "react";
 import { useTranslation } from "react-i18next";
-
-// Report sections are listed in English above; shown in the reader's language.
-const SECTION_KEYS: Record<string, string> = {
-  Attendance: "attendance",
-  Payments: "payments",
-  Payment: "payments",
-  Progress: "progress",
-  Revenue: "revenue",
-  Expenses: "expenses",
-  Profit: "profit",
-  VAT: "vat",
-  "Trainer Feedback": "trainerFeedback",
-};
-import {
-  FiDownload,
-  FiFileText,
-} from "react-icons/fi";
-import { supabase } from "../../../supabaseClient";
+import { fetchClassActivity } from "../../../api/classActivity";
+import { fetchPeriodInvoices } from "../../../api/periodInvoices";
 import { useAuth } from "../../../contexts/AuthContext";
-import { exportCSV, exportPDF, exportExcel, exportJSON } from "../../../utils/exportData";
-import { toast } from "react-hot-toast";
-import { SmartAnalyticsModal } from "./SmartAnalyticsModal";
-import type { Database } from "../../../types/supabase";
-import { toLocalDateString } from "../../../utils/analyticsRange";
-import { fetchAllRows, pagedResult } from "../../../utils/fetchAllRows";
-import { isPaidStatus } from "../../../utils/invoiceStatus";
-import { getCurrencyDecimals, roundMoney } from "../../../utils/invoiceMath";
 import { useGymConfig } from "../../../contexts/gym-config-context";
+import { usePermissions } from "../../../hooks/usePermissions";
+import { supabase } from "../../../supabaseClient";
+import type { StoredExpense } from "../../../utils/billingFilters";
+import { classPeriodStats, classStatsBy, type ActivityBooking } from "../../../utils/classStats";
+import { fetchAllRows } from "../../../utils/fetchAllRows";
+import { financialFigures, type PayingMember } from "../../../utils/financialFigures";
+import { paidIn, revenueOf, type DayRange } from "../../../utils/invoiceDays";
+import { getCurrencyDecimals, roundMoney } from "../../../utils/invoiceMath";
+import { MEMBER_ACTIVITY_COLUMNS, standingOf } from "../../../utils/memberActivity";
+import { dayBoundary } from "../../../utils/periodBoundaries";
+import ExportModal, { type ExportReport } from "../../ui/ExportModal";
 
-interface ExportReportModalProps {
-  open: boolean;
-  onClose: () => void;
-  onSuccess?: () => void;
-  isPro?: boolean;
-}
+type ReportMember = PayingMember & { first_name: string | null; last_name: string | null; email: string };
 
-// Row shapes for the specific columns each report query selects.
-type MemberOverviewRow = Pick<
-  Database["public"]["Tables"]["members"]["Row"],
-  "id" | "first_name" | "last_name" | "email" | "status" | "created_at"
->;
-type InvoiceOverviewRow = Pick<
-  Database["public"]["Tables"]["invoices"]["Row"],
-  "id" | "member_id" | "amount" | "status" | "created_at"
->;
-type BookingOverviewRow = Pick<
-  Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "status" | "created_at"
->;
-
-const cameToClass = (status: string | null | undefined) => status === "checked_in" || status === "completed";
-
-type FinancialInvoiceRow = Pick<
-  Database["public"]["Tables"]["invoices"]["Row"],
-  "id" | "amount" | "status" | "created_at" | "vat_total"
->;
-type FinancialExpenseRow = Pick<
-  Database["public"]["Tables"]["expenses"]["Row"],
-  "id" | "amount" | "category" | "date"
->;
-
-type CustomMemberRow = Pick<
-  Database["public"]["Tables"]["members"]["Row"],
-  "id" | "first_name" | "last_name" | "email"
->;
-type CustomBookingRow = Pick<
-  Database["public"]["Tables"]["class_bookings"]["Row"],
-  "id" | "member_id" | "class_id" | "status" | "created_at"
-> & { classes?: { price?: number | null } | null };
-
-// The exported rows differ per report but are always a flat map of
-// column-label -> primitive value, matching what exportCSV/exportExcel/
-// exportPDF/exportJSON expect.
-type ExportRow = Record<string, string | number>;
-
-// Current-quarter bounds, computed at module load so "Financial Summary"
-// always covers the quarter that's actually in progress, not a fixed past one.
-const now = new Date();
-const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
-const quarterStartMonth = (currentQuarter - 1) * 3;
-const quarterStart = new Date(now.getFullYear(), quarterStartMonth, 1);
-const quarterEnd = new Date(now.getFullYear(), quarterStartMonth + 3, 0);
-/** Invoices are compared by instant: everything before this, so the last day counts. */
-const nextQuarterStart = new Date(now.getFullYear(), quarterStartMonth + 3, 1);
-
-const REPORTS = [
-  {
-    id: "1",
-    name: "Member Overview Report",
-    description: "Comprehensive member activity and engagement metrics",
-    sections: ["Attendance", "Payments", "Progress"],
-  },
-  {
-    id: "2",
-    name: `Financial Summary Q${currentQuarter}`,
-    description: `Revenue, expenses, and profit analysis for Q${currentQuarter} ${now.getFullYear()}`,
-    sections: ["Revenue", "Expenses", "Profit", "VAT"],
-  },
-  {
-    id: "3",
-    name: "Custom Report Template",
-    description: "Your custom report with attendance and payment data",
-    sections: ["Attendance", "Payment", "Trainer Feedback"],
-  },
-];
-
-const exportFormats = [
-  {
-    id: "csv",
-    label: "CSV",
-    description: "Spreadsheet format, good for data analysis",
-    icon: FiFileText,
-  },
-  {
-    id: "excel",
-    label: "Excel",
-    description: "Rich formatting and charts",
-    icon: FiFileText,
-  },
-  {
-    id: "pdf",
-    label: "PDF",
-    description: "Professional presentation format",
-    icon: FiFileText,
-  },
-  {
-    id: "json",
-    label: "JSON",
-    description: "API-friendly data format",
-    icon: FiFileText,
-  },
-];
-
-export default function ExportReportModal({
-  open,
-  onClose,
-  onSuccess,
-  isPro,
-}: ExportReportModalProps) {
-  const { tenantId } = useAuth();
-  const { config } = useGymConfig();
-  /** Added-up amounts, without the stray digits of binary fractions, in the currency's decimals. */
-  const money = (value: number) => roundMoney(value, getCurrencyDecimals(config.currency));
+/** The reports behind the Analytics page's Export button, by the same rules as its figures. */
+export default function ExportReportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const reportName = (id: string) =>
-    t(`analytics.exportReport.reports.r${id}.name`, { quarter: currentQuarter, year: now.getFullYear() });
-  const reportDescription = (id: string) =>
-    t(`analytics.exportReport.reports.r${id}.description`, { quarter: currentQuarter, year: now.getFullYear() });
+  const tenantId = useAuth().tenantId ?? "";
+  const { timezone, currency } = useGymConfig().config;
+  const { canSeeMoney } = usePermissions();
+  const money = (value: number) => roundMoney(value, getCurrencyDecimals(currency));
 
-  // Default to the safe (non-Pro) state when the caller doesn't pass a
-  // value, rather than unlocking Pro-only features by default.
-  const isProUser = isPro ?? false;
-
-  const [selectedReport, setSelectedReport] = React.useState<string>("");
-  const [exportFormat, setExportFormat] = React.useState("csv");
-  const [exporting, setExporting] = React.useState(false);
-
-  const handleExport = async () => {
-    if (!selectedReport) {
-      toast.error(i18n.t("toasts.pickReport"));
-      return;
-    }
-
-    if (!tenantId) {
-      toast.error(i18n.t("toasts.noTenant"));
-      return;
-    }
-
-    setExporting(true);
-    try {
-      const report = REPORTS.find((r) => r.id === selectedReport);
-      if (!report) {
-        toast.error(i18n.t("toasts.reportNotFound"));
-        return;
-      }
-
-      let exportData: ExportRow[] = [];
-
-      // Generate report data based on selected report
-      if (report.id === "1") {
-        // Member Overview Report
-        const [membersResult, invoicesResult, bookingsResult] = await Promise.all([
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("members")
-                .select("id, first_name, last_name, email, status, created_at")
-                .eq("tenant_id", tenantId)
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("invoices")
-                .select("id, member_id, amount, status, created_at")
-                .eq("tenant_id", tenantId)
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("class_bookings")
-                .select("id, member_id, class_id, status, created_at")
-                .eq("tenant_id", tenantId)
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-        ]);
-
-        if (membersResult.error) throw membersResult.error;
-        if (invoicesResult.error) throw invoicesResult.error;
-        if (bookingsResult.error) throw bookingsResult.error;
-
-        const members = (membersResult.data as MemberOverviewRow[]) || [];
-        const invoices = (invoicesResult.data as InvoiceOverviewRow[]) || [];
-        const bookings = (bookingsResult.data as BookingOverviewRow[]) || [];
-
-        exportData = members.map((member) => {
-          const memberInvoices = invoices.filter(
-            (inv) => inv.member_id === member.id,
-          );
-          const memberBookings = bookings.filter(
-            (book) => book.member_id === member.id,
-          );
-          const totalSpent = memberInvoices.filter((inv) => isPaidStatus(inv.status)).reduce(
-            (sum, inv) => sum + (inv.amount || 0),
-            0,
-          );
-          const attendanceRate =
-            memberBookings.length > 0
-              ? ((memberBookings.filter((b) => cameToClass(b.status)).length /
-                  memberBookings.length) *
-                  100).toFixed(2)
-              : "0";
-
-          return {
-            "Member Name": `${member.first_name || ""} ${member.last_name || ""}`.trim() || member.email,
-            Email: member.email || "",
-            Status: member.status || "active",
-            "Join Date": member.created_at
-              ? new Date(member.created_at).toLocaleDateString()
-              : "N/A",
-            "Total Spent": money(totalSpent),
-            "Total Bookings": memberBookings.length,
-            "Attendance Rate": `${attendanceRate}%`,
-          };
-        });
-      } else if (report.id === "2") {
-        // Financial Summary Q4
-        const [invoicesResult, expensesResult] = await Promise.all([
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("invoices")
-                .select("id, amount, status, created_at, vat_total")
-                .eq("tenant_id", tenantId)
-                .gte("created_at", quarterStart.toISOString())
-                .lt("created_at", nextQuarterStart.toISOString())
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("expenses")
-                .select("id, amount, category, date")
-                .eq("tenant_id", tenantId)
-                .gte("date", toLocalDateString(quarterStart))
-                .lte("date", toLocalDateString(quarterEnd))
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-        ]);
-
-        if (invoicesResult.error) throw invoicesResult.error;
-        if (expensesResult.error) throw expensesResult.error;
-
-        const invoices = (invoicesResult.data as FinancialInvoiceRow[]) || [];
-        const expenses = (expensesResult.data as FinancialExpenseRow[]) || [];
-
-        // Revenue is what was paid; drafts, unpaid and cancelled invoices are not income.
-        const paid = invoices.filter((inv) => isPaidStatus(inv.status));
-        const totalRevenue = paid.reduce(
-          (sum, inv) => sum + (inv.amount || 0),
-          0,
-        );
-        const totalExpenses = expenses.reduce(
-          (sum, exp) => sum + (exp.amount || 0),
-          0,
-        );
-        const totalVAT = paid.reduce(
-          (sum, inv) => sum + (inv.vat_total || 0),
-          0,
-        );
-
-        exportData = [
-          {
-            Period: `Q${currentQuarter} ${now.getFullYear()}`,
-            "Total Revenue": money(totalRevenue),
-            "Total Expenses": money(totalExpenses),
-            "Total VAT": money(totalVAT),
-            "Net Profit": money(totalRevenue - totalExpenses),
-            "Profit Margin": totalRevenue > 0
-              ? `${(((totalRevenue - totalExpenses) / totalRevenue) * 100).toFixed(2)}%`
-              : "0%",
-            "Total Invoices": invoices.length,
-            "Paid Invoices": paid.length,
-            "Total Expenses Count": expenses.length,
-          },
-        ];
-      } else if (report.id === "3") {
-        // Custom Report Template
-        const [membersResult, bookingsResult] = await Promise.all([
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("members")
-                .select("id, first_name, last_name, email")
-                .eq("tenant_id", tenantId)
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-          pagedResult(() =>
-            fetchAllRows((from, to) =>
-              supabase
-                .from("class_bookings")
-                .select("id, member_id, class_id, status, created_at, classes(price)")
-                .eq("tenant_id", tenantId)
-                .order("id")
-                .range(from, to),
-            ),
-          ),
-        ]);
-
-        if (membersResult.error) throw membersResult.error;
-        if (bookingsResult.error) throw bookingsResult.error;
-
-        const members = (membersResult.data as CustomMemberRow[]) || [];
-        const bookings = (bookingsResult.data as CustomBookingRow[]) || [];
-
-        exportData = members.map((member) => {
-          const memberBookings = bookings.filter(
-            (book) => book.member_id === member.id,
-          );
-          const totalSpent = memberBookings.reduce(
-            (sum, book) => sum + (["booked", "checked_in", "completed"].includes(book.status ?? "") ? book.classes?.price || 0 : 0),
-            0,
-          );
-
-          return {
-            "Member Name": `${member.first_name || ""} ${member.last_name || ""}`.trim() || member.email,
-            Email: member.email || "",
-            "Total Bookings": memberBookings.length,
-            "Total Spent": totalSpent,
-            "Attended Classes": memberBookings.filter((b) => cameToClass(b.status)).length,
-          };
-        });
-      }
-
-      const filename = `${report.name.toLowerCase().replace(/\s+/g, "-")}-${new Date().toISOString().split("T")[0]}`;
-
-      // Export based on format
-      if (exportFormat === "csv") {
-        exportCSV(exportData, filename);
-      } else if (exportFormat === "excel") {
-        await exportExcel(exportData, filename, reportName(report.id));
-      } else if (exportFormat === "pdf") {
-        await exportPDF(exportData, filename, reportName(report.id));
-      } else if (exportFormat === "json") {
-        exportJSON(exportData, filename);
-      }
-
-      toast.success(i18n.t("toasts.reportExported"));
-      onSuccess?.();
-      onClose();
-    } catch (error) {
-      console.error("Export failed:", error);
-      toast.error(
-        i18n.t("toasts.exportFailed", {
-          message: error instanceof Error ? error.message : i18n.t("toasts.unknownError"),
-        }),
-      );
-    } finally {
-      setExporting(false);
-    }
+  const members = () =>
+    fetchAllRows<ReportMember>((a, b) =>
+      supabase
+        .from("members")
+        .select(`${MEMBER_ACTIVITY_COLUMNS}, id, first_name, last_name, email, membership_type, assigned_branch_id` as const)
+        .eq("tenant_id", tenantId)
+        .order("first_name")
+        .order("id")
+        .range(a, b),
+    );
+  const activity = ({ from, to }: DayRange) => {
+    const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+    return fetchClassActivity(tenantId, new Date(dayBoundary(noon(from), 0, timezone).startISO), new Date(dayBoundary(noon(to), 0, timezone).endExclusiveISO));
   };
 
-  const getSelectedReport = () =>
-    REPORTS.find((r) => r.id === selectedReport);
+  const reports: ExportReport[] = [
+    {
+      id: "members",
+      name: t("exports.reports.members.name"),
+      description: t(canSeeMoney ? "exports.reports.members.description" : "exports.reports.members.noMoney"),
+      dated: true,
+      load: async (days, today) => {
+        const [people, { classes, bookings }, invoices] = await Promise.all([members(), activity(days), canSeeMoney ? fetchPeriodInvoices(tenantId, days) : []]);
+        const now = new Date();
+        const booked = new Map<string, ActivityBooking[]>();
+        for (const b of bookings) booked.set(b.member_id, [...(booked.get(b.member_id) ?? []), b]);
+        const paid = new Map<string, typeof invoices>();
+        for (const i of paidIn(invoices, days)) paid.set(i.member_id, [...(paid.get(i.member_id) ?? []), i]);
+        return people.map((m) => {
+          const stats = classPeriodStats(classes, booked.get(m.id) ?? [], now);
+          return {
+            [t("exports.columns.name")]: `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim() || m.email,
+            [t("exports.columns.email")]: m.email,
+            [t("exports.columns.status")]: t(`members.${standingOf(m, today)}`),
+            [t("exports.columns.plan")]: m.membership_type,
+            [t("exports.columns.joined")]: m.join_date,
+            [t("exports.columns.ends")]: m.expiry_date,
+            [t("exports.columns.booked")]: stats.places,
+            [t("exports.columns.came")]: stats.attendance,
+            [t("exports.columns.showUp")]: stats.places > 0 ? Math.round(stats.showUpRate) : "",
+            ...(canSeeMoney ? { [t("exports.columns.paid")]: money(revenueOf(paid.get(m.id) ?? [])), [t("billing.currency")]: currency } : {}),
+          };
+        });
+      },
+    },
+    {
+      id: "classes",
+      name: t("exports.reports.classes.name"),
+      description: t("exports.reports.classes.description"),
+      dated: true,
+      load: async (days) => {
+        const { classes, bookings } = await activity(days);
+        const now = new Date();
+        return classStatsBy(classes, bookings, now, (c) => c.name ?? "").map(({ key }) => {
+          const stats = classPeriodStats(classes.filter((c) => (c.name ?? "") === key), bookings, now);
+          return {
+            [t("exports.columns.class")]: key || t("classes.unnamedClass"),
+            [t("exports.columns.classesHeld")]: stats.held,
+            [t("exports.columns.classesCancelled")]: stats.cancelled,
+            [t("exports.columns.booked")]: stats.places,
+            [t("exports.columns.came")]: stats.attendance,
+            [t("exports.columns.missed")]: stats.noShows,
+            [t("exports.columns.showUp")]: stats.places > 0 ? Math.round(stats.showUpRate) : "",
+            [t("exports.columns.placesTaken")]: stats.held > 0 ? Math.round(stats.fillRate) : "",
+          };
+        });
+      },
+    },
+    ...(canSeeMoney
+      ? [
+          {
+            id: "money",
+            name: t("exports.reports.money.name"),
+            description: t("exports.reports.money.description"),
+            dated: true,
+            load: async (days: DayRange, today: string) => {
+              const [people, invoices, expenses] = await Promise.all([
+                members(),
+                fetchPeriodInvoices(tenantId, days),
+                fetchAllRows<StoredExpense>((a, b) =>
+                  supabase.from("expenses").select("id, amount, category, status, date, created_at").eq("tenant_id", tenantId).gte("date", days.from).lte("date", days.to).order("id").range(a, b),
+                ),
+              ]);
+              const f = financialFigures({ invoices, expenses, members: people, days, today });
+              return [
+                {
+                  [t("exports.columns.from")]: days.from,
+                  [t("exports.columns.to")]: days.to,
+                  [t("exports.columns.revenue")]: money(f.revenue),
+                  [t("exports.columns.vatIn")]: money(paidIn(invoices, days).reduce((sum, i) => sum + Number(i.vat_total ?? 0), 0)),
+                  [t("exports.columns.expenses")]: money(f.expenses ?? 0),
+                  [t("exports.columns.profit")]: money(f.profit ?? 0),
+                  [t("exports.columns.margin")]: f.margin === null ? "" : Math.round(f.margin),
+                  [t("exports.columns.invoicesSent")]: f.issued,
+                  [t("exports.columns.invoicesPaid")]: f.paid,
+                  [t("exports.columns.invoicesOverdue")]: f.overdue,
+                  [t("exports.columns.owed")]: money(f.overdueAmount),
+                  [t("billing.currency")]: currency,
+                },
+              ];
+            },
+          },
+        ]
+      : []),
+  ];
 
-  function Section({
-    title,
-    children,
-  }: {
-    title: string;
-    children: React.ReactNode;
-  }) {
-    return (
-      <section className="mb-8">
-        <h3 className="text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          {title}
-        </h3>
-        <div className="space-y-4">{children}</div>
-      </section>
-    );
-  }
-
-  return (
-    <SmartAnalyticsModal
-      open={open}
-      onClose={onClose}
-      title={t("analytics.exportReport.title")}
-      subtitle={t("analytics.exportReport.subtitle")}
-    >
-      {!isProUser && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800 text-sm mb-4">
-          {t("analytics.exportReport.proOnly")}
-        </div>
-      )}
-
-      {/* Saved Reports */}
-      <Section title={t("analytics.exportReport.select")}>
-        <div className="space-y-3">
-          {REPORTS.map((report) => (
-            <label
-              key={report.id}
-              className="flex items-start gap-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
-            >
-              <input
-                type="radio"
-                name="selectedReport"
-                value={report.id}
-                checked={selectedReport === report.id}
-                onChange={(e) => setSelectedReport(e.target.value)}
-                className="mt-1"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <h4 className="font-semibold text-gray-900">{reportName(report.id)}</h4>
-                </div>
-                <p className="text-sm text-gray-600 dark:text-gray-300 mb-2">
-                  {reportDescription(report.id)}
-                </p>
-              </div>
-            </label>
-          ))}
-        </div>
-      </Section>
-
-      {/* Export Options */}
-      {selectedReport && (
-        <>
-          <Section title={t("classes.exportForm.options")}>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1 flex items-center gap-2">
-                  <FiDownload /> {t("analytics.exportReport.format")}
-                </label>
-                <select
-                  aria-label={t("analytics.exportReport.format")}
-                  className="w-full ps-4 pe-9 py-2 border rounded-lg focus:ring-2 focus:ring-blue-200"
-                  value={exportFormat}
-                  onChange={(e) => setExportFormat(e.target.value)}
-                >
-                  {exportFormats.map((format) => (
-                    <option key={format.id} value={format.id}>
-                      {format.label} - {t(`analytics.exportReport.formats.${format.id}`)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </Section>
-
-          {/* Report Preview */}
-          <Section title={t("analytics.exportReport.preview")}>
-            <div className="bg-gray-50 rounded-lg p-4">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="font-semibold text-gray-900">
-                  {getSelectedReport() ? reportName(getSelectedReport()!.id) : ""}
-                </h4>
-                <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                  
-                  
-                  <span>
-                    {t("analytics.exportReport.formatLabel")}{" "}
-                    {exportFormats.find((f) => f.id === exportFormat)?.label}
-                  </span>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {getSelectedReport()?.sections.map((section, i) => (
-                  <div key={i} className="bg-white rounded-lg p-3 border">
-                    <div className="text-sm font-medium text-gray-900 mb-1">
-                      {SECTION_KEYS[section] ? t(`analytics.exportReport.sections.${SECTION_KEYS[section]}`) : section}
-                    </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{t("analytics.exportReport.sectionNumber", { n: i + 1 })}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Section>
-        </>
-      )}
-
-      {/* Footer Actions */}
-      <div className="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 mt-8">
-        <div className="flex gap-3 justify-end">
-          <button
-            className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold px-6 py-2 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition"
-            onClick={onClose}
-            disabled={exporting}
-          >
-            {t("common.cancel")}
-          </button>
-          <button
-            className="bg-blue-600 text-white font-semibold px-6 py-2 rounded-lg shadow hover:bg-blue-700 transition disabled:opacity-60 flex items-center gap-2"
-            onClick={handleExport}
-            disabled={exporting || !selectedReport || !isProUser}
-          >
-            {exporting ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                {t("classes.exportForm.exporting")}
-              </>
-            ) : (
-              <>
-                <FiDownload />
-                {t("analytics.exportReport.title")}
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-    </SmartAnalyticsModal>
-  );
+  return <ExportModal isOpen={open} onClose={onClose} title={t("analytics.exportReport.title")} subtitle={t("analytics.exportReport.subtitle")} reports={reports} />;
 }

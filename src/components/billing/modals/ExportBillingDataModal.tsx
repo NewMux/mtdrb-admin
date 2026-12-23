@@ -5,7 +5,8 @@ import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { exportCSV, exportExcel, exportJSON } from "../../../utils/exportData";
 import { fetchAllRows } from "../../../utils/fetchAllRows";
-import { endOfDay, parseLocalDate, toLocalDateString } from "../../../utils/analyticsRange";
+import { toLocalDateString } from "../../../utils/analyticsRange";
+import { issuedDay, paidDay } from "../../../utils/invoiceDays";
 import { invoiceNumber } from "../../../utils/invoiceFields";
 import { resolveInvoiceGrossAmount } from "../../../utils/invoiceMath";
 import { toast } from "react-hot-toast";
@@ -33,21 +34,21 @@ interface ExportFilter {
 // A flat map of column label to value, as exportCSV/exportExcel/exportJSON expect.
 type ExportRow = Record<string, string | number>;
 
-const dayOf = (instant: string | null): string => (instant ? toLocalDateString(new Date(instant)) : "");
 const personOf = (member: { first_name: string | null; last_name: string | null } | null): string =>
   `${member?.first_name ?? ""} ${member?.last_name ?? ""}`.trim();
 
-async function readInvoices(tenantId: string, { from, to, memberId }: ExportFilter) {
+/** By the day they were issued, or only the paid ones by the day they were paid. */
+async function readInvoices(tenantId: string, { from, to, memberId }: ExportFilter, day: "issue_date" | "paid_date" = "issue_date") {
   return fetchAllRows((first, last) => {
     let query = supabase
       .from("invoices")
       .select("*, member:members(first_name, last_name, email)")
       .eq("tenant_id", tenantId)
-      .order("created_at", { ascending: false })
+      .order(day, { ascending: false })
       .order("id");
-    if (from) query = query.gte("created_at", parseLocalDate(from).toISOString());
-    // The whole last day, not its first moment.
-    if (to) query = query.lte("created_at", endOfDay(parseLocalDate(to)).toISOString());
+    if (day === "paid_date") query = query.eq("status", "paid");
+    if (from) query = query.gte(day, from);
+    if (to) query = query.lte(day, to);
     if (memberId) query = query.eq("member_id", memberId);
     return query.range(first, last);
   });
@@ -63,13 +64,13 @@ async function invoiceRows(tenantId: string, filter: ExportFilter): Promise<Expo
     Currency: inv.currency,
     Status: inv.status,
     "Due Date": inv.due_date,
-    Date: dayOf(inv.created_at),
+    Date: issuedDay(inv),
   }));
 }
 
 async function vatRows(tenantId: string, filter: ExportFilter): Promise<ExportRow[]> {
-  // What the VAT screen counts (SmartVatDashboard.tsx): invoices that were paid.
-  const invoices = (await readInvoices(tenantId, filter)).filter((inv) => inv.status === "paid");
+  // What the VAT screen counts (utils/vatFigures.ts): invoices by the day they were paid.
+  const invoices = await readInvoices(tenantId, filter, "paid_date");
   return invoices.map((inv) => {
     const gross = resolveInvoiceGrossAmount(inv);
     const vat = Number(inv.vat_total ?? 0);
@@ -82,25 +83,13 @@ async function vatRows(tenantId: string, filter: ExportFilter): Promise<ExportRo
       "VAT Amount": vat,
       "Total Amount": gross,
       Currency: inv.currency,
-      Date: dayOf(inv.created_at),
+      Date: paidDay(inv),
     };
   });
 }
 
-async function paymentRows(tenantId: string, { from, to, memberId }: ExportFilter): Promise<ExportRow[]> {
-  const payments = await fetchAllRows((first, last) => {
-    let query = supabase
-      .from("invoices")
-      .select("*, member:members(first_name, last_name, email)")
-      .eq("tenant_id", tenantId)
-      .eq("status", "paid")
-      .order("paid_date", { ascending: false })
-      .order("id");
-    if (from) query = query.gte("paid_date", from);
-    if (to) query = query.lte("paid_date", to);
-    if (memberId) query = query.eq("member_id", memberId);
-    return query.range(first, last);
-  });
+async function paymentRows(tenantId: string, filter: ExportFilter): Promise<ExportRow[]> {
+  const payments = await readInvoices(tenantId, filter, "paid_date");
   return payments.map((inv) => ({
     Type: "Payment",
     "Invoice Number": invoiceNumber(inv),
@@ -228,7 +217,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
 
       const filename = `billing-export-${toLocalDateString(new Date())}`;
       if (exportFormat === "csv") exportCSV(exportData, filename);
-      else if (exportFormat === "excel") exportExcel(exportData, filename, "Billing Data");
+      else if (exportFormat === "excel") await exportExcel(exportData, filename, "Billing Data");
       else exportJSON(exportData, filename);
 
       toast.success(i18n.t("toasts.billingExported"));

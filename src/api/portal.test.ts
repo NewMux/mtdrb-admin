@@ -119,6 +119,7 @@ describe("booking, the waitlist and a freeze", () => {
       }, { member_id: "m2" }],
       upcoming: [{ booking_id: "b1", start_time: "2026-06-20T08:00:00Z", from_waitlist: true, cancel_free_until: "2026-06-19T20:00:00Z" }],
       waitlists: [{ member_id: "m1", class_id: "c1", name: "Yoga", start_time: "2026-06-21T08:00:00Z", position: 2 }],
+      cancelled: [{ booking_id: "b9", name: "Pilates", start_time: "2026-06-22T08:00:00Z", tenant_name: "Gulf Fit" }, { booking_id: null }],
       requests: [{ id: "r1", kind: "freeze", status: "pending", freeze_from: "2026-06-01", freeze_until: "2026-06-14" }],
     });
     expect(o.memberships[0]).toMatchObject({
@@ -127,6 +128,7 @@ describe("booking, the waitlist and a freeze", () => {
     });
     expect(o.memberships[1]).toMatchObject({ freeze: null, cancelAt: null, strikes: 0, blockedUntil: null });
     expect(o.upcoming[0]).toMatchObject({ fromWaitlist: true, cancelFreeUntil: "2026-06-19T20:00:00Z" });
+    expect(o.cancelled).toEqual([{ id: "b9", name: "Pilates", start: "2026-06-22T08:00:00Z", business: "Gulf Fit" }]);
     expect(o.waitlists).toEqual([{ memberId: "m1", classId: "c1", name: "Yoga", start: "2026-06-21T08:00:00Z", room: null, business: "", position: 2 }]);
     expect(o.requests[0]).toMatchObject({ freezeFrom: "2026-06-01", freezeUntil: "2026-06-14" });
   });

@@ -1,0 +1,5 @@
+/** A calendar day ("2026-12-23") in words. It has no time zone of its own, so none may move it. */
+export const showDay = (day: string, language: string, dateStyle: "full" | "medium" = "medium"): string => {
+  const date = new Date(`${day.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(language, { dateStyle, timeZone: "UTC" }).format(date);
+};

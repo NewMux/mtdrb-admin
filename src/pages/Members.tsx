@@ -59,7 +59,8 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
 import { fetchAllMembersForExport, fetchMemberCounts, fetchMemberPage, fetchRecentMembers, type MemberFilter } from "../api/memberList";
 import type { MemberRow, TableMember } from "../utils/memberTableRow";
-import { monthBoundary } from "../utils/periodBoundaries";
+import { shiftDay } from "../utils/memberActivity";
+import { monthBoundary, toZonedDateString } from "../utils/periodBoundaries";
 import { toLocalDateString } from "../utils/analyticsRange";
 import { useGymConfig } from "../contexts/gym-config-context";
 import Can from "../components/auth/Can";
@@ -99,10 +100,11 @@ interface StatCard {
 // Removed mock member conversion - using real data from Supabase
 
 // "New this month" = joined within the last month.
-const getNewSince = () => {
-  const now = new Date();
-  const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-  return { date: toLocalDateString(monthAgo), iso: monthAgo.toISOString() };
+/** The days the counts and filters go by, on the business's calendar. */
+const calendarDays = (timezone: string) => {
+  const today = toZonedDateString(new Date(), timezone);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  return { today, monthStart, lastMonthEnd: shiftDay(monthStart, -1) };
 };
 
 const Members: React.FC = () => {
@@ -273,7 +275,6 @@ const Members: React.FC = () => {
         const now = new Date();
         const currentMonth = monthBoundary(now, 0, timezone);
         const previousMonth = monthBoundary(now, 1, timezone);
-        const previousMonthEnd = new Date(Date.parse(previousMonth.endExclusiveISO) - 1);
 
         const checkInsIn = (period: { startISO: string; endExclusiveISO: string }) =>
           supabase
@@ -288,7 +289,7 @@ const Members: React.FC = () => {
         const [counts, trainersResult, currentCheckIns, previousCheckIns] = await Promise.all([
           // Compare with where the gym stood at the END of last month (join/expiry
           // dates), not with the members who JOINED last month, a much smaller group.
-          fetchMemberCounts({ tenantId, newSince: getNewSince(), previousMonthEnd }),
+          fetchMemberCounts({ tenantId, ...calendarDays(timezone) }),
           supabase.from("trainers").select("rating").eq("tenant_id", tenantId).not("rating", "is", null),
           checkInsIn(currentMonth),
           checkInsIn(previousMonth),
@@ -372,7 +373,7 @@ const Members: React.FC = () => {
       pageSize: itemsPerPage,
       search,
       filter: selectedFilter,
-      newSince: getNewSince(),
+      ...calendarDays(timezone),
       goal: goalFilter || null,
       segment,
       days,
@@ -405,7 +406,7 @@ const Members: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, segment, days, planId, trainerId, refreshKey]);
+  }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, segment, days, planId, trainerId, refreshKey, timezone]);
 
   // The newest few, for the dashboard tab.
   React.useEffect(() => {

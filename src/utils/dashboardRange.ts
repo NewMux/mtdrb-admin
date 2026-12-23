@@ -1,24 +1,33 @@
 // The current and previous periods behind the dashboard's week / month /
-// quarter / year switch. Browser-local calendar arithmetic (staff and gym share
-// a timezone). Both ranges are meant for inclusive `.gte(start).lte(end)`
+// quarter / year switch, on the business's own calendar. Both ranges are meant for inclusive `.gte(start).lte(end)`
 // filters on timestamptz columns using full instants, so each END is the last
 // millisecond of its final day - a range that ended at midnight at the START of
 // its last day would leave that whole day out.
 
-/**
- * Calculate date ranges based on time range selection
- */
+import { utcToZonedTime, zonedTimeToUtc } from "date-fns-tz";
+
 export type DashboardTimeRange = "week" | "month" | "quarter" | "year";
 
-export const getDateRange = (
-  timeRange: DashboardTimeRange,
-  now: Date = new Date(),
-): {
+interface DashboardRange {
   currentStart: Date;
   currentEnd: Date;
   previousStart: Date;
   previousEnd: Date;
-} => {
+}
+
+/** The two ranges as instants, whatever time zone the browser is in. */
+export const getDateRange = (timeRange: DashboardTimeRange, timeZone: string, now: Date = new Date()): DashboardRange => {
+  const wall = wallClockRange(timeRange, utcToZonedTime(now, timeZone));
+  return {
+    currentStart: zonedTimeToUtc(wall.currentStart, timeZone),
+    currentEnd: zonedTimeToUtc(wall.currentEnd, timeZone),
+    previousStart: zonedTimeToUtc(wall.previousStart, timeZone),
+    previousEnd: zonedTimeToUtc(wall.previousEnd, timeZone),
+  };
+};
+
+/** The same in dates whose clock reads as the business's does. */
+const wallClockRange = (timeRange: DashboardTimeRange, now: Date): DashboardRange => {
   let currentStart: Date;
   let currentEnd: Date = new Date(now);
   let previousStart: Date;

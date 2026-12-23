@@ -510,7 +510,6 @@ const Trainers: React.FC = () => {
           <ExportTrainerDataModal
             isOpen={activeModal === "export"}
             onClose={handleCloseModal}
-            onSuccess={handleModalSuccess}
             isPro={canUseAnalytics}
           />
         )}

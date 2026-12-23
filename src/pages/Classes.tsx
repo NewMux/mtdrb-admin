@@ -5,7 +5,6 @@ import { toast } from "react-hot-toast";
 import { exportCSV } from "../utils/exportData";
 import { toZonedDateString } from "../utils/periodBoundaries";
 import { useGymConfig } from "../contexts/gym-config-context";
-import { useSubscription } from "../contexts/SubscriptionContext";
 import { supabase } from "../supabaseClient";
 import { Class } from "../types";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
@@ -29,8 +28,7 @@ const ClassCalendar = lazy(() => import("../components/classes/ClassCalendar"));
 // Import smart class modals
 import {
   ClassFormModal,
-  DeleteClassModal,
-  CancelClassModal,
+  EndClassModal,
   AssignTrainerModal,
   ViewClassDetailsModal,
   ExportClassDataModal,
@@ -75,7 +73,6 @@ export default function SmartClassManagement() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [, setError] = useState<string | null>(null);
-  const { isPro } = useSubscription();
 
   // View State
   const [activeView, setActiveView] = useState<ClassesView>("dashboard");
@@ -544,13 +541,8 @@ export default function SmartClassManagement() {
           />
         )}
 
-        {activeModal === "delete" && selectedClass && (
-          <DeleteClassModal
-            isOpen={activeModal === "delete"}
-            onClose={closeModal}
-            classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
-          />
+        {(activeModal === "delete" || activeModal === "cancel") && selectedClass && (
+          <EndClassModal mode={activeModal} isOpen onClose={closeModal} classId={selectedClass.id} onSuccess={handleClassModalSuccess} />
         )}
 
         {(activeModal === "view" || activeModal === "roster") && selectedClass && (
@@ -570,16 +562,6 @@ export default function SmartClassManagement() {
             onClose={closeModal}
             classId={selectedClass.id}
             onSuccess={handleClassModalSuccess}
-            isPro={isPro}
-          />
-        )}
-
-        {activeModal === "cancel" && selectedClass && (
-          <CancelClassModal
-            isOpen={activeModal === "cancel"}
-            onClose={closeModal}
-            classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
           />
         )}
 
@@ -588,8 +570,6 @@ export default function SmartClassManagement() {
             isOpen={activeModal === "export"}
             onClose={closeModal}
             classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
-            isPro={isPro}
           />
         )}
 
