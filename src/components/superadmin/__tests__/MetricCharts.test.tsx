@@ -34,6 +34,8 @@ describe("MrrLine", () => {
     );
     const img = screen.getByRole("img", { name: "MRR by week, from $1,500.00 to $1,813.95." });
     expect(within(img).getByText("$1,813.95")).toBeInTheDocument();
+    // Drawn left to right whatever the page's language, or its figures land on the wrong side.
+    expect(img).toHaveAttribute("dir", "ltr");
     // Only the last point carries a label and a marker.
     expect(within(img).queryByText("$1,620.50")).toBeNull();
     expect(img.querySelectorAll("circle")).toHaveLength(1);

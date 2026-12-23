@@ -97,7 +97,9 @@ function ChartFrame({
 }) {
   return (
     <div className="text-start">
-      <div role="img" aria-label={ariaLabel} className={FRAME_CLASS} style={{ height }}>
+      {/* Left to right in Arabic too: otherwise SVG flips "end"-anchored text, and the axis
+          figures and the last point's value are drawn on the wrong side, past the edge. */}
+      <div role="img" dir="ltr" aria-label={ariaLabel} className={FRAME_CLASS} style={{ height }}>
         <ResponsiveContainer width="100%" height={height}>
           {children}
         </ResponsiveContainer>
