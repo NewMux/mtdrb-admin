@@ -5,11 +5,12 @@ Project-specific conventions for Claude Code sessions working on this repo.
 ## Billing: the App Store (Paddle is retired)
 
 Everything is sold through Apple in-app purchase in MTDRB Go (`DEPLOYMENT.md`, "Pricing
-and billing"): a trainer's MTDRB Go Pro (monthly or yearly), a gym's one plan, MTDRB Gym
-(bought by the gym's admin in the app; every location and analytics; it also opens this
-dashboard) and a customer's yearly personal tracker subscription. The web has
-no checkout: never add one, and never link from the app to a purchase outside the App
-Store. `apple-subscription-sync` is the only writer of what Apple sold.
+and billing"), each plan by the month or the year with a 7-day free trial: a trainer's MTDRB
+Go Pro, a gym's one plan, MTDRB Gym (bought by the gym's admin in the app; every location and
+analytics; it also opens this dashboard) and a customer's personal tracker. A free trial is
+never counted as paying or as revenue (`platform_never_paid()`, `trials`). The web has no
+checkout: never add one, and never link from the app to a purchase outside the App Store.
+`apple-subscription-sync` is the only writer of what Apple sold.
 
 ## Database migrations
 
@@ -408,11 +409,11 @@ trainers, customer app and marketplace"). When touching it:
 - App Store billing is written by `apple-subscription-sync` only: `platform_subscriptions`
   rows with `payment_provider = 'apple'` for trainers and gyms (always `plan_tier` `pro` and
   `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row
-  no location limit), and `app_entitlements` rows for the customer's yearly tracking, with
-  `expires_at`, the end of the paid year or of Apple's grace period. Treat a live `apple` row like
-  a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
+  no location limit), and `app_entitlements` rows for the customer's tracking (`billing_period`,
+  `is_trial`, `cancel_at`), with `expires_at`, the end of the period, the trial or Apple's
+  grace period. Treat a live `apple` row like a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
   web can change or cancel it. The browser never writes `app_entitlements`.
-- Personal tracking is the customer's yearly subscription, until `app_entitlements.expires_at`
+- Personal tracking is the customer's subscription (monthly or yearly), until `app_entitlements.expires_at`
   (staff of a business with an active plan have it with the plan, and a customer the
   platform owner gave it free, `platform_tracking_grants`, has it until that ends). The lock is the
   `fitness_tracking_gate` trigger on new
