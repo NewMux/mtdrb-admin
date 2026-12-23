@@ -11,6 +11,7 @@ import ProductTour, { type TourOutletContext } from "./ProductTour";
 import { usePendingRequests } from "../hooks/usePendingRequests";
 import { useStaffPoll } from "../hooks/useStaffPoll";
 import { fetchFollowUpsWaiting, FOLLOW_UPS_CHANGED_EVENT } from "../api/automations";
+import { fetchLeadsWaiting, LEADS_CHANGED_EVENT } from "../api/leads";
 import type { RequestCounts } from "../api/customers";
 import { useRTL } from "../hooks/useRTL";
 
@@ -28,6 +29,7 @@ const Layout: React.FC = () => {
   // Read once here for the bell, both sidebars and the Members page.
   const pendingRequests = usePendingRequests();
   const followUps = useStaffPoll(fetchFollowUpsWaiting, 0, FOLLOW_UPS_CHANGED_EVENT);
+  const leads = useStaffPoll(fetchLeadsWaiting, 0, LEADS_CHANGED_EVENT);
   const waiting = pendingRequests.join + pendingRequests.change;
   const outletContext = React.useMemo<LayoutContext>(
     () => ({ startTour: () => setTouring(true), pendingRequests }),
@@ -64,7 +66,7 @@ const Layout: React.FC = () => {
       <div className="flex h-screen">
         {/* Sidebar (desktop: static, always visible) */}
         <div className="hidden lg:block">
-          <Sidebar requestsWaiting={waiting} followUpsWaiting={followUps} />
+          <Sidebar requestsWaiting={waiting} followUpsWaiting={followUps} leadsWaiting={leads} />
         </div>
 
         {/* Sidebar (mobile/tablet: slide-in drawer over a backdrop) */}
@@ -89,7 +91,7 @@ const Layout: React.FC = () => {
                 exit={{ x: isRTL ? "100%" : "-100%" }}
                 transition={{ type: "tween", ease: [0.32, 0.72, 0, 1], duration: 0.3 }}
               >
-                <Sidebar requestsWaiting={waiting} followUpsWaiting={followUps} onClose={() => setSidebarOpen(false)} />
+                <Sidebar requestsWaiting={waiting} followUpsWaiting={followUps} leadsWaiting={leads} onClose={() => setSidebarOpen(false)} />
               </motion.div>
             </>
           )}

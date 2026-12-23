@@ -675,6 +675,7 @@ const kindOf = (v: unknown): BusinessKind => (v === "trainer" ? "trainer" : "gym
 
 export interface PortalMembership {
   memberId: string;
+  tenantId: string;
   business: string;
   kind: BusinessKind;
   currency: string;
@@ -777,6 +778,7 @@ export function parseOverview(v: unknown): PortalOverview {
   return {
     memberships: list(r.memberships).filter((m) => str(m.member_id)).map((m) => ({
       memberId: String(m.member_id),
+      tenantId: str(m.tenant_id) ?? "",
       business: str(m.tenant_name) ?? "",
       kind: kindOf(m.tenant_kind),
       currency: str(m.currency) ?? "BHD",
@@ -904,11 +906,26 @@ export const leaveWaitlist = async (memberId: string, classId: string): Promise<
 };
 
 export type MembershipRequestKind = "renew" | "freeze" | "cancel";
-export const requestChange = async (memberId: string, kind: MembershipRequestKind, note: string, planId: string | null): Promise<void> => {
+/** `promoCode` goes with a renewal: the business sees it when it answers. */
+export const requestChange = async (memberId: string, kind: MembershipRequestKind, note: string, planId: string | null, promoCode = ""): Promise<void> => {
   await call("portal_request_change", {
     p_member_id: memberId, p_kind: kind, p_note: note.trim() || null, p_plan_id: kind === "renew" ? planId : null,
+    p_promo_code: kind === "renew" ? promoCode.trim() || null : null,
   });
 };
+
+/** Why a promo code does nothing here, as a key under portal.promo.problems. */
+export const PROMO_PROBLEMS = [
+  "promo_unknown", "promo_early", "promo_ended", "promo_plan", "promo_used_up", "promo_used", "promo_new_only", "promo_plan_first", "promo_slow_down",
+] as const;
+export type PromoProblem = (typeof PROMO_PROBLEMS)[number];
+
+/** What the business's own promo code takes off one of its plans. */
+export async function quotePromo(tenantId: string, planId: string, code: string): Promise<{ problem: PromoProblem } | { price: number; off: number; final: number }> {
+  const q = rec(await call("portal_promo_quote", { p_tenant_id: tenantId, p_plan_id: planId, p_code: code.trim() }));
+  if (q.problem !== undefined) return { problem: PROMO_PROBLEMS.find((p) => p === q.problem) ?? "promo_unknown" };
+  return { price: count(q.price), off: count(q.off), final: count(q.final) };
+}
 /** Asks for a freeze on these days (`until` included). The business answers it. */
 export const requestFreeze = async (memberId: string, from: string, until: string, note: string): Promise<void> => {
   await call("portal_request_freeze", { p_member_id: memberId, p_from: from, p_to: until, p_note: note.trim() || null });

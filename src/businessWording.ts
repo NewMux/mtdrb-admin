@@ -429,6 +429,39 @@ export const TRAINER_WORDING: Record<string, Words> = {
   "classes.form.conflictTitle": { en: "Scheduling conflict", ar: "تعارض في الجدول" },
   "members.analyticsLoading": { en: "Loading client analytics...", ar: "جارٍ تحميل تحليلات العملاء..." },
 
+  // Leads and promo codes.
+  "leads.subtitle": {
+    en: "People who asked about training with you and are not clients yet. Write down who asked, get back to them, and see where they hear about you.",
+    ar: "من سألوا عن التدريب معك ولم يصبحوا عملاء بعد. سجّل من سأل، وتواصل معه، واعرف من أين يسمعون عنك.",
+  },
+  "leads.fields.plan": { en: "Package they want", ar: "الباقة التي يريدها" },
+  "leads.whatsapp": {
+    en: "Hi {{name}}, this is {{business}}. Thank you for asking about training. When would you like to start?",
+    ar: "مرحبًا {{name}}، معك {{business}}. شكرًا على سؤالك عن التدريب. متى يناسبك أن نبدأ؟",
+  },
+  "leads.whatsappShort": {
+    en: "Hi {{name}}, thank you for asking about training. When would you like to start?",
+    ar: "مرحبًا {{name}}، شكرًا على سؤالك عن التدريب. متى يناسبك أن نبدأ؟",
+  },
+  "leads.openMember": { en: "Open the client", ar: "فتح ملف العميل" },
+  "toasts.leadJoined": { en: "{{name}} is a client now. You can add a package at any time.", ar: "أصبح {{name}} عميلًا. يمكنك إضافة باقة في أي وقت." },
+  "promoCodes.subtitle": {
+    en: "Discounts on your own packages. Type the code when you sell a package; clients can send it from MTDRB Go when they ask to join or renew.",
+    ar: "خصومات على باقاتك أنت. اكتب الرمز عند بيع باقة، ويمكن للعملاء إرساله من MTDRB Go عند طلب الانضمام أو التجديد.",
+  },
+  "promoCodes.allPlans": { en: "Every package", ar: "كل الباقات" },
+  "promoCodes.somePlans": { en: "Only some packages", ar: "باقات محددة فقط" },
+  "promoCodes.choosePlans": { en: "Choose the packages it is for.", ar: "اختر الباقات التي يشملها الرمز." },
+  "promoCodes.newOnly": { en: "new clients only", ar: "للعملاء الجدد فقط" },
+  "promoCodes.deskOnly": { en: "not in the app", ar: "ليس في التطبيق" },
+  "promoCodes.deletedMember": { en: "Deleted client", ar: "عميل محذوف" },
+  "promoCodes.fields.plans": { en: "Which packages", ar: "الباقات المشمولة" },
+  "promoCodes.fields.newOnly": { en: "New clients only", ar: "للعملاء الجدد فقط" },
+  "promoCodes.fields.inApp": { en: "Clients can use it in MTDRB Go", ar: "يمكن للعملاء استخدامه في MTDRB Go" },
+  "promoCodes.errors.promo_plan": { en: "This code is not for this package.", ar: "هذا الرمز لا يشمل هذه الباقة." },
+  "promoCodes.errors.promo_plan_first": { en: "Choose a package first.", ar: "اختر باقة أولًا." },
+  "promoCodes.errors.promo_new_only": { en: "This code is only for new clients.", ar: "هذا الرمز للعملاء الجدد فقط." },
+
   // The class roster and member activity.
   "classes.roster.warnings.frozen": { en: "Package frozen", ar: "الباقة مجمّدة" },
   "bookingRules.sections.cancelling": { en: "Late cancellations and missed sessions", ar: "الإلغاء المتأخر والغياب" },

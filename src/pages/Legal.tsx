@@ -208,7 +208,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الخصوصية وحماية البيانات" : "Privacy Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 22 ديسمبر 2026" : "Last updated: December 22, 2026"}
+                  {isArabic ? "آخر تحديث: 23 ديسمبر 2026" : "Last updated: December 23, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -301,8 +301,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   <ul className="list-disc space-y-3 ps-5">
                     <li>
                       {isArabic
-                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك. وكذلك الرسائل التي أرسلها إليك عبر MTDRB، وما إذا كنت تقبل تذكيراته."
-                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, and the messages it sent you through MTDRB and whether you accept its reminders. Your copy of your data includes them."}
+                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك. وكذلك الرسائل التي أرسلها إليك عبر MTDRB، وما إذا كنت تقبل تذكيراته، وما سجّله عنك عندما سألت عن الانضمام (اسمك وبيانات تواصلك وكيف سمعت عنه)، ورموز الخصم التي أرسلتها أو استخدمتها."
+                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, the messages it sent you through MTDRB and whether you accept its reminders, what it wrote down when you asked about joining (your name, contact details and how you heard about it), and the promo codes you sent or used. Your copy of your data includes them."}
                     </li>
                     <li>
                       {isArabic

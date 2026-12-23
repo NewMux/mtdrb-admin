@@ -46,6 +46,7 @@ const POS = lazy(() => import("./pages/POS"));
 const Plans = lazy(() => import("./pages/Plans"));
 const Tasks = lazy(() => import("./pages/Tasks"));
 const FollowUps = lazy(() => import("./pages/FollowUps"));
+const Leads = lazy(() => import("./pages/Leads"));
 const Branches = lazy(() => import("./pages/Branches"));
 const Insights = lazy(() => import("./pages/Insights"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -346,6 +347,15 @@ const App = () => {
                               <Plans />
                             </PermissionGuard>
                           } 
+                        />
+                        {/* Leads - employee or higher who manage members */}
+                        <Route
+                          path="leads"
+                          element={
+                            <PermissionGuard requiredRole="employee" requiredPermission="members.manage" fallbackPath="/dashboard">
+                              <Leads />
+                            </PermissionGuard>
+                          }
                         />
                         {/* Follow-ups - employee or higher who manage members */}
                         <Route

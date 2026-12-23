@@ -747,6 +747,12 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         plan_name: a.p_plan_id === "demo-plan-quarter" ? "Quarterly" : a.p_plan_id === "demo-plan-month" ? "Monthly" : null,
       });
       return null;
+    // The demo gym's customer code: 20% off, on every plan.
+    case "portal_promo_quote": {
+      const price = a.p_plan_id === "demo-plan-quarter" ? 66 : 25;
+      if (String(a.p_code).trim().toUpperCase() !== "WELCOME20") return { problem: "promo_unknown" };
+      return { code: "WELCOME20", price, off: price * 0.2, final: price * 0.8, currency: "BHD" };
+    }
     case "portal_withdraw_request":
       for (const r of state.requests) if (r.id === a.p_request_id) r.status = "withdrawn";
       return null;

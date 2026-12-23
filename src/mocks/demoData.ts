@@ -1356,6 +1356,7 @@ export const DEMO_JOIN_REQUESTS = [
     email: "layla@email.demo",
     phone: "+966 55 300 3001",
     plan_id: "90000000-0000-0000-0000-000000000001",
+    promo_code: "WELCOME20",
     message: "I work near the gym and would like to start next week, mostly evening classes.",
     status: "pending",
     member_id: null,

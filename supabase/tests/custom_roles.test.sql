@@ -342,6 +342,17 @@ SELECT test.expect_err($q$SELECT public.followups_list()$q$, '42501', 'manage me
 SELECT test.expect_err($q$SELECT public.followup_done('00000000-0000-0000-0000-00000000dead')$q$, '42501', 'manage members', 'accountant: cannot answer one');
 SELECT test.become('00000000-0000-0000-0000-0000000000a5');
 SELECT test.expect_err($q$SELECT public.followups_waiting()$q$, '42501', 'manage members', 'coach: cannot count the follow-ups');
+
+-- Leads and promo codes (20270116090000) follow members.manage; making a code is the admin's.
+SELECT test.expect_err($q$SELECT public.leads_waiting()$q$, '42501', 'manage members', 'coach: cannot count the leads');
+SELECT test.become('00000000-0000-0000-0000-0000000000a4');
+SELECT test.expect_err($q$SELECT public.lead_list()$q$, '42501', 'manage members', 'accountant: cannot read the leads');
+SELECT test.expect_err($q$SELECT public.lead_save(NULL, 'Noor', '', '+97333112200', NULL, 'phone', NULL, NULL, NULL)$q$, '42501', 'manage members', 'accountant: cannot add one');
+SELECT test.expect_err($q$SELECT public.promo_code_list()$q$, '42501', 'manage members', 'accountant: cannot read the promo codes');
+SELECT test.become('00000000-0000-0000-0000-0000000000a3');
+SELECT test.ok(public.lead_save(NULL, 'Noor', '', '+97333112200', NULL, 'phone', NULL, NULL, NULL) IS NOT NULL, 'front desk: can add a lead');
+SELECT test.ok(public.leads_waiting() = 1 AND public.promo_code_list() = '[]'::jsonb, 'front desk: can count the leads and read the promo codes');
+SELECT test.expect_err($q$SELECT public.promo_code_save(NULL, 'STAFF50', 'percent', 50)$q$, '42501', 'Only an admin', 'front desk: cannot make a promo code');
 RESET ROLE;
 
 -- --------------------------------------------------------------------------

@@ -4,6 +4,8 @@
  */
 
 import { mockAutomationsRpc } from "./automationsMock";
+import { mockLeadsRpc } from "./leadsMock";
+import { applyPromo, mockPromoCodesRpc } from "./promoCodesMock";
 import { mockShareRpc } from "./shareMock";
 import { mockMfa, mockMfaRpc } from "./mfaMock";
 import { clearDemoStaleLogin, isDemoCustomer, mockOAuth } from "./oauthMock";
@@ -13,7 +15,7 @@ import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockDeleteBusiness, mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockAppNoticesRpc } from "./platformControlsMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
-import { mockPosRpc } from "./posMock";
+import { mockPosRpc, type MockTables } from "./posMock";
 import { mockAttendanceRpc } from "./attendanceMock";
 import { mockCustomersRpc } from "./customersMock";
 import { mockClassRosterRpc } from "./classRosterMock";
@@ -583,7 +585,8 @@ const isoDay = (date: Date): string =>
 function mockMembershipRpc(
   name: string,
   args: Record<string, unknown> = {},
-): { data: unknown; error: { message: string; code?: string } | null } | undefined {
+  tables: MockTables,
+): { data: unknown; error: { message: string; code?: string; hint?: string } | null } | undefined {
   if (name === "plan_member_counts") {
     return { data: DEMO_PLANS.map((p) => ({ plan_id: p.id, members: p.members_count })), error: null };
   }
@@ -594,7 +597,12 @@ function mockMembershipRpc(
   const start = typeof args.p_start === "string" ? new Date(`${args.p_start}T00:00:00`) : new Date();
   const end = new Date(start);
   end.setDate(end.getDate() + plan.duration - 1);
-  const price = typeof args.p_price === "number" ? args.p_price : plan.price;
+  let price = typeof args.p_price === "number" ? args.p_price : plan.price;
+  if (args.p_promo_code) {
+    const promo = applyPromo(args.p_promo_code, plan, args.p_member_id, price, tables, true);
+    if ("problem" in promo) return { data: null, error: { message: "This code cannot be used here", code: "22023", hint: promo.problem } };
+    price = promo.final;
+  }
   return {
     data: {
       invoice_id: args.p_invoice !== false && price > 0 ? "demo-invoice" : null,
@@ -625,7 +633,7 @@ export function createMockSupabaseClient() {
         const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
-      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms") ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms") ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),

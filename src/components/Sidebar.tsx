@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   FiHome,
   FiUsers,
+  FiUserPlus,
   FiCalendar,
   FiDollarSign,
   FiShoppingCart,
@@ -33,6 +34,7 @@ interface SidebarProps {
   requestsWaiting?: number;
   /** Messages waiting for staff to send: a badge on Follow-ups. */
   followUpsWaiting?: number;
+  leadsWaiting?: number;
 }
 
 interface NavItem {
@@ -67,6 +69,7 @@ const getTrainerNavigation = (t: TFunction): NavSection[] => [
     title: t("sidebar.sectionPeople"),
     items: [
       { name: t("sidebar.members"), href: "/dashboard/members", icon: FiUsers },
+      { name: t("sidebar.leads"), href: "/dashboard/leads", icon: FiUserPlus, permission: ["members.manage"], employeeOnly: true },
       { name: t("sidebar.classes"), href: "/dashboard/classes", icon: FiCalendar },
       { name: t("sidebar.packages"), href: "/dashboard/plans", icon: FiPackage, adminOnly: true },
     ],
@@ -96,6 +99,7 @@ const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] =
     title: t("sidebar.sectionPeople"),
     items: [
       { name: t("sidebar.members"), href: "/dashboard/members", icon: FiUsers },
+      { name: t("sidebar.leads"), href: "/dashboard/leads", icon: FiUserPlus, permission: ["members.manage"], employeeOnly: true },
       { name: t("sidebar.classes"), href: "/dashboard/classes", icon: FiCalendar },
       { name: t("sidebar.trainers"), href: "/dashboard/trainers", icon: FiUser },
       // The page is admin-only; it had no link, so a gym could only reach it by its address.
@@ -126,6 +130,7 @@ const getNavigation = (t: TFunction, kind: BusinessKind = "gym"): NavSection[] =
 
 function getActiveSidebarItem(pathname: string): string {
   if (pathname.startsWith("/dashboard/members")) return "/dashboard/members";
+  if (pathname.startsWith("/dashboard/leads")) return "/dashboard/leads";
   if (pathname.startsWith("/dashboard/classes")) return "/dashboard/classes";
   if (pathname.startsWith("/dashboard/trainers")) return "/dashboard/trainers";
   if (pathname.startsWith("/dashboard/billing")) return "/dashboard/billing";
@@ -147,7 +152,7 @@ function getActiveSidebarItem(pathname: string): string {
     : pathname;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, followUpsWaiting = 0 }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, followUpsWaiting = 0, leadsWaiting = 0 }) => {
   const location = useLocation();
   const { signOut, user, isLoading, can, userMetadata } = useAuth();
   const { canUseAnalytics } = useSubscription();
@@ -234,8 +239,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, 
             <ul className="space-y-px">
               {section.items.map((item) => {
                 const isActive = item.href === activeItem;
-                const followUps = item.href === "/dashboard/follow-ups";
-                const badge = followUps ? followUpsWaiting : item.href === "/dashboard/members" ? requestsWaiting : 0;
+                // What is waiting there, and the words a screen reader hears for it.
+                const [badge, waitingText] =
+                  item.href === "/dashboard/follow-ups" ? [followUpsWaiting, t("sidebar.followUpsWaiting", { count: followUpsWaiting })]
+                  : item.href === "/dashboard/leads" ? [leadsWaiting, t("sidebar.leadsWaiting", { count: leadsWaiting })]
+                  : item.href === "/dashboard/members" ? [requestsWaiting, t("sidebar.requestsWaiting", { count: requestsWaiting })]
+                  : [0, ""];
                 return (
                   <li key={item.href}>
                     <NavLink
@@ -259,7 +268,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, 
                           <span aria-hidden="true" className="min-w-[18px] rounded-full bg-red-600 px-1.5 text-center text-[11px] font-semibold leading-[18px] text-white">
                             {badge > 99 ? "99+" : badge}
                           </span>
-                          <span className="sr-only">{followUps ? t("sidebar.followUpsWaiting", { count: badge }) : t("sidebar.requestsWaiting", { count: badge })}</span>
+                          <span className="sr-only">{waitingText}</span>
                         </>
                       )}
                     </NavLink>

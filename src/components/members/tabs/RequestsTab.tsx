@@ -117,6 +117,13 @@ export default function RequestsTab({ onMembersChanged }: Props) {
       {t(`customers.requests.status.${status}`)}
     </span>
   );
+  // The plan they asked for and the promo code they typed: filled in for you when you put
+  // them on a plan.
+  const wanted = (r: { planId: string | null; promoCode: string | null }) => {
+    const plan = r.planId ? data.plans.get(r.planId) : undefined;
+    const parts = [plan && t("customers.requests.plan", { name: plan }), r.promoCode && t("customers.requests.promoCode", { code: r.promoCode })].filter(Boolean);
+    return parts.length > 0 && <p className="text-xs text-gray-600 dark:text-gray-400">{parts.join(" · ")}</p>;
+  };
   const noteField = (id: string, name: string) => (
     <input
       type="text"
@@ -139,9 +146,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
           <p className="text-xs text-gray-600 dark:text-gray-400">
             {[r.email, r.phone, when(r.createdAt)].filter(Boolean).join(" · ")}
           </p>
-          {r.planId && data.plans.get(r.planId) && (
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t("customers.requests.plan", { name: data.plans.get(r.planId) })}</p>
-          )}
+          {wanted(r)}
         </div>
         {badge(r.status)}
       </div>
@@ -180,9 +185,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
             {t(`customers.requests.kind.${r.kind}`)} · {r.memberName}
           </p>
           <p className="text-xs text-gray-600 dark:text-gray-400">{when(r.createdAt)}</p>
-          {r.planId && data.plans.get(r.planId) && (
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t("customers.requests.plan", { name: data.plans.get(r.planId) })}</p>
-          )}
+          {wanted(r)}
         </div>
         {badge(r.status)}
       </div>

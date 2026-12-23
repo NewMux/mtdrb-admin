@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
-  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, requestChange,
+  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, quotePromo, requestChange,
   requestFreeze, shareLog, unlinkMembership, withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalClass, type PortalMembership,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
@@ -409,10 +409,11 @@ function RequestForm({ membership: m, kind, busy, run, onDone }: {
   const datesWrong = kind === "freeze" && (!from || !until || from < today || until < from);
   const [planId, setPlanId] = useState(m.plans.some((p) => p.id === m.planId) ? (m.planId ?? "") : (m.plans[0]?.id ?? ""));
   const [note, setNote] = useState("");
+  const [promo, setPromo] = useState("");
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (datesWrong) return;
-    const ask = () => (kind === "freeze" ? requestFreeze(m.memberId, from, until, note) : requestChange(m.memberId, kind, note, planId || null));
+    const ask = () => (kind === "freeze" ? requestFreeze(m.memberId, from, until, note) : requestChange(m.memberId, kind, note, planId || null, promo));
     if (await run(ask, t("toasts.portalRequestSent"))) onDone();
   };
   return (
@@ -425,6 +426,9 @@ function RequestForm({ membership: m, kind, busy, run, onDone }: {
             {m.plans.map((p) => <option key={p.id} value={p.id}>{`${p.name} · ${formatMoney(p.price, m.currency, language)}`}</option>)}
           </select>
         </label>
+      )}
+      {kind === "renew" && planId && (
+        <PromoInput tenantId={m.tenantId} planId={planId} money={(n) => formatMoney(n, m.currency, language)} code={promo} onCode={setPromo} />
       )}
       {kind === "freeze" && (
         <div>
@@ -450,6 +454,42 @@ function RequestForm({ membership: m, kind, busy, run, onDone }: {
         <button type="button" className={linkButton} onClick={onDone}>{t("portal.cancel")}</button>
       </div>
     </form>
+  );
+}
+
+/** The business's own promo code, with what it takes off once it is typed. */
+function PromoInput({ tenantId, planId, money, code, onCode }: {
+  tenantId: string; planId: string; money: (amount: number) => string; code: string; onCode: (code: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [answer, setAnswer] = useState<Awaited<ReturnType<typeof quotePromo>> | null>(null);
+  const typed = code.trim();
+  useEffect(() => {
+    setAnswer(null);
+    if (typed.length < 3) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      quotePromo(tenantId, planId, typed).then((a) => { if (live) setAnswer(a); }).catch(() => undefined);
+    }, 700);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [tenantId, planId, typed]);
+  return (
+    <div>
+      <label className="block">
+        <span className={labelClass}>{t("portal.promo.label")}</span>
+        <input className={inputClass} type="text" dir="ltr" autoComplete="off" autoCapitalize="characters" maxLength={40} value={code} onChange={(e) => onCode(e.target.value)} />
+      </label>
+      {answer && ("problem" in answer ? (
+        <p className="mt-1 text-sm text-red-700 dark:text-red-300" role="alert">{t(`portal.promo.problems.${answer.problem}`)}</p>
+      ) : (
+        <p className="mt-1 text-sm font-medium text-emerald-800 dark:text-emerald-300" role="status">
+          {t("portal.promo.quote", { price: money(answer.final), before: money(answer.price) })}
+        </p>
+      ))}
+    </div>
   );
 }
 

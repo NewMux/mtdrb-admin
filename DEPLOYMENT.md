@@ -1268,6 +1268,56 @@ is no push notification: the app shows the inbox when it is opened. Staff in the
 Tests: `supabase/tests/automations.test.sql`, `supabase/functions/member-automations/handler.test.ts`,
 `e2e/automations.spec.ts`. The demo's stand-in is `src/mocks/automationsMock.ts` (no email there).
 
+## Leads
+
+`20270116090000_leads_and_promo_codes.sql`, `/dashboard/leads` (`src/pages/Leads.tsx`,
+`src/components/leads/`, `src/api/leads.ts`). A lead is someone who asked about joining and is
+not a member yet: a name, a phone number or an email address, where they heard of the business,
+the plan they want, a note and the day to get back to them.
+
+- **Stages.** New, Contacted, Trial, then Joined (`won`) or Didn't join (`lost`, with a reason).
+  A closed one can be opened again, except one that joined.
+- **Nobody twice.** An open lead with the same phone number or email is refused
+  (`lead_duplicate`). Numbers are compared by their last eight digits (`phone_key()`), so
+  "+973 3300 0000" and "33000000" are one person.
+- **Joining** (`lead_convert()`) uses the member who is already there with the same email, or
+  the same phone number and first name; otherwise it makes one, as *pending*. The dashboard then
+  opens the plan window. The lead stays as the record of where the member came from.
+- **The sidebar's number** (`leads_waiting()`) is whoever has a day that has come, plus new ones
+  with no day set.
+- **Where they come from** (`lead_summary()`) also counts MTDRB Go join requests, as "MTDRB Go".
+  Those are answered in Members → Requests; the Leads page says how many wait.
+- **Who.** Employee or higher with `members.manage`. The table is closed; everything goes through
+  `lead_*`. The note is the business's own: a customer's copy of their data (`portal_export()`)
+  has the enquiry without it.
+- **WhatsApp links.** A number written the local way gets the business's country code
+  (`src/utils/whatsappLink.ts`, by country, or by currency when no country is set).
+
+## Promo codes
+
+The same migration, Plans → **Promo codes** (`src/components/plans/`, `src/api/promoCodes.ts`). A
+code takes a percentage or an amount off the business's **own** plans, sold at the front desk or
+arranged with the coach. It has nothing to do with what MTDRB sells through the App Store.
+
+- **Making one** is the admin's (`promo_code_save`, `promo_code_delete`): some plans or all,
+  first and last day, how many times it can be used, new customers only (nobody who has paid for
+  a membership here before), and whether customers may use it in MTDRB Go.
+- **Using one** is part of selling the plan: `assign_member_plan(…, p_promo_code)` checks the
+  code, takes the discount off the price given and records the use in the same step as the
+  invoice. The window asks `promo_code_quote()` as the code is typed.
+- **Once per person**, always. Cancelling or deleting the invoice gives the use back
+  (`invoices_promo_give_back`). A code that has been used cannot be deleted, only turned off.
+- **From the app.** A customer can type a code when asking to join or renew
+  (`join_requests.promo_code`, `membership_requests.promo_code`). `portal_promo_quote()` tells
+  them the price first, at most 20 times an hour. No money is taken: staff see the code on the
+  request, and it is filled in when they put that person on a plan (`promo_code_waiting()`).
+- **`assign_member_plan`, `marketplace_request_join` and `portal_request_change` have one more
+  argument at the end**, with a default, so app versions already in people's hands keep working.
+
+Tests for both: `supabase/tests/leads_and_promo_codes.test.sql`, `src/api/leads.test.ts`,
+`src/api/promoCodes.test.ts`, `e2e/leads.spec.ts`. Stand-ins: `src/mocks/leadsMock.ts`,
+`src/mocks/promoCodesMock.ts`. Apply the migration before deploying the site.
+
 ## Tasks and the team's names
 
 Tasks are given to staff logins. `team_directory()`

@@ -15,7 +15,10 @@ import {
   type PaymentMethod,
   PLAN_PAYMENT_METHODS,
 } from "../../../api/membershipPlans";
+import { fetchPromoCodeWaiting, PROMO_ERRORS, type PromoQuote } from "../../../api/promoCodes";
+import { formatMoney } from "../../../utils/formatMoney";
 import { getCurrencyDecimals } from "../../../utils/invoiceMath";
+import PromoCodeField from "../../plans/PromoCodeField";
 
 interface MemberPlanModalProps {
   isOpen: boolean;
@@ -31,7 +34,7 @@ const todayKey = () => {
 
 /** Put a member on a plan, or renew them on it. The dates are worked out by the database. */
 export default function MemberPlanModal({ isOpen, onClose, member, onDone }: MemberPlanModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { tenantId } = useAuth();
   const { config } = useGymConfig();
   const decimals = getCurrencyDecimals(config.currency);
@@ -45,6 +48,10 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>("cash");
   const [error, setError] = React.useState<string | null>(null);
   const [loadFailed, setLoadFailed] = React.useState(false);
+  const [promo, setPromo] = React.useState("");
+  const [quote, setQuote] = React.useState<PromoQuote | null>(null);
+  // What the customer sent with their request from the app: the plan and the code.
+  const [sent, setSent] = React.useState<{ code: string; planId: string | null } | null>(null);
 
   const stillPaid = Boolean(member.planEnd) && (member.planEnd as string).slice(0, 10) >= todayKey();
   const [continueFromEnd, setContinueFromEnd] = React.useState(stillPaid);
@@ -62,6 +69,31 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
       cancelled = true;
     };
   }, [isOpen, tenantId]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    let live = true;
+    fetchPromoCodeWaiting(member.id)
+      .then((found) => {
+        if (!live || !found) return;
+        setSent(found);
+        setPromo((typed) => typed || found.code);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [isOpen, member.id]);
+
+  // The plan they asked for, unless one was chosen meanwhile.
+  React.useEffect(() => {
+    const plan = sent?.planId ? plans.find((p) => p.id === sent.planId) : undefined;
+    if (!plan) return;
+    setPlanId((chosen) => {
+      if (!chosen) setPrice(plan.price.toFixed(decimals));
+      return chosen || plan.id;
+    });
+  }, [sent, plans, decimals]);
 
   const selected = plans.find((p) => p.id === planId);
 
@@ -88,13 +120,20 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
         price: amount,
         invoice: recordSale && amount > 0,
         paymentMethod,
+        promoCode: amount > 0 ? promo : null,
       });
       toast.success(
         t("membershipPlans.applied", { name: member.name, plan: result.planName, date: result.expiryDate }),
       );
       onDone(result);
     } catch (e) {
-      setError(e instanceof MembershipPlanError && e.frozen ? t("members.lifecycle.errors.member_frozen") : e instanceof Error ? e.message : t("membershipPlans.failed"));
+      const hint = e instanceof MembershipPlanError ? e.hint : null;
+      const refused = PROMO_ERRORS.find((k) => k === hint);
+      setError(
+        hint === "member_frozen" ? t("members.lifecycle.errors.member_frozen")
+          : refused ? t(`promoCodes.errors.${refused}`)
+          : e instanceof Error ? e.message : t("membershipPlans.failed"),
+      );
     } finally {
       setSaving(false);
     }
@@ -161,7 +200,20 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
                   onChange={(e) => setPrice(e.target.value)}
                   disabled={saving}
                 />
-                {Number(price) > 0 ? (
+                {Number(price) > 0 && (
+                  <PromoCodeField
+                    code={promo}
+                    onCode={setPromo}
+                    planId={planId}
+                    memberId={member.id}
+                    price={Number(price)}
+                    money={(amount) => formatMoney(amount, config.currency, i18n.language)}
+                    onQuote={setQuote}
+                    fromCustomer={sent !== null && sent.code === promo.trim().toUpperCase()}
+                    disabled={saving}
+                  />
+                )}
+                {Number(price) > 0 && quote?.final !== 0 ? (
                   <div className="space-y-3">
                     <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300 text-start">
                       <input

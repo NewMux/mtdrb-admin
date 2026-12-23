@@ -7,11 +7,19 @@ vi.mock("../../../../api/membershipPlans", () => ({
   listActivePlans: (...a: unknown[]) => listActivePlans(...a),
   assignMemberPlan: (...a: unknown[]) => assignMemberPlan(...a),
   MembershipPlanError: class extends Error {
-    constructor(message: string, readonly frozen = false) {
+    constructor(message: string, readonly hint: string | null = null) {
       super(message);
     }
   },
   PLAN_PAYMENT_METHODS: ["cash", "card", "bank_transfer", "online", "other"],
+}));
+const fetchPromoCodeWaiting = vi.fn();
+const quotePromoCode = vi.fn();
+vi.mock("../../../../api/promoCodes", () => ({
+  fetchPromoCodeWaiting: (...a: unknown[]) => fetchPromoCodeWaiting(...a),
+  quotePromoCode: (...a: unknown[]) => quotePromoCode(...a),
+  promoErrorKey: (err: { key: string }) => err.key,
+  PROMO_ERRORS: ["promo_ended", "promo_used"],
 }));
 vi.mock("../../../../contexts/AuthContext", () => ({ useAuth: () => ({ tenantId: "t1" }) }));
 vi.mock("../../../../contexts/gym-config-context", () => ({ useGymConfig: () => ({ config: { currency: "BHD" } }) }));
@@ -40,6 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listActivePlans.mockResolvedValue(plans);
   assignMemberPlan.mockResolvedValue(result);
+  fetchPromoCodeWaiting.mockResolvedValue(null);
 });
 
 const open = (planEnd: string | null) => {
@@ -56,7 +65,7 @@ describe("MemberPlanModal", () => {
     fireEvent.change(select, { target: { value: "p1" } });
     expect(screen.getByDisplayValue("20.500")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
-    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p1", { renew: true, price: 20.5, invoice: true, paymentMethod: "cash" }));
+    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p1", { renew: true, price: 20.5, invoice: true, paymentMethod: "cash", promoCode: "" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(result));
   });
 
@@ -67,7 +76,7 @@ describe("MemberPlanModal", () => {
     fireEvent.click(screen.getByLabelText("membershipPlans.continueFromEnd"));
     fireEvent.change(screen.getByDisplayValue("200.000"), { target: { value: "150" } });
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
-    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p2", { renew: false, price: 150, invoice: true, paymentMethod: "cash" }));
+    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p2", { renew: false, price: 150, invoice: true, paymentMethod: "cash", promoCode: "" }));
   });
 
   it("never offers to continue from an end date that has already passed", async () => {
@@ -76,7 +85,7 @@ describe("MemberPlanModal", () => {
     fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
     expect(screen.queryByLabelText("membershipPlans.continueFromEnd")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
-    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p1", { renew: false, price: 20.5, invoice: true, paymentMethod: "cash" }));
+    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p1", { renew: false, price: 20.5, invoice: true, paymentMethod: "cash", promoCode: "" }));
   });
 
   it("shows the database's error and does not close", async () => {
@@ -90,7 +99,7 @@ describe("MemberPlanModal", () => {
   });
 
   it("explains in the reader's language that a frozen membership cannot get a plan yet", async () => {
-    assignMemberPlan.mockRejectedValue(new MembershipPlanError("This membership is frozen", true));
+    assignMemberPlan.mockRejectedValue(new MembershipPlanError("This membership is frozen", "member_frozen"));
     open(null);
     await screen.findByRole("option", { name: "Monthly" });
     fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
@@ -110,7 +119,7 @@ describe("MemberPlanModal", () => {
     fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
     fireEvent.change(screen.getByLabelText("membershipPlans.paymentMethod"), { target: { value: "card" } });
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
-    await waitFor(() => expect(assignMemberPlan).toHaveBeenLastCalledWith("m1", "p1", { renew: false, price: 20.5, invoice: true, paymentMethod: "card" }));
+    await waitFor(() => expect(assignMemberPlan).toHaveBeenLastCalledWith("m1", "p1", { renew: false, price: 20.5, invoice: true, paymentMethod: "card", promoCode: "" }));
 
     fireEvent.click(screen.getByLabelText("membershipPlans.recordSale"));
     expect(screen.queryByLabelText("membershipPlans.paymentMethod")).not.toBeInTheDocument();
@@ -126,5 +135,33 @@ describe("MemberPlanModal", () => {
     expect(screen.getByText("membershipPlans.freeNoInvoice")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
     await waitFor(() => expect(assignMemberPlan).toHaveBeenLastCalledWith("m1", "p1", expect.objectContaining({ price: 0, invoice: false })));
+  });
+
+  it("fills in what the customer sent, and says what the code takes off", async () => {
+    fetchPromoCodeWaiting.mockResolvedValue({ code: "WELCOME20", planId: "p2" });
+    quotePromoCode.mockResolvedValue({ code: "WELCOME20", price: 200, off: 40, final: 160 });
+    open(null);
+    expect(await screen.findByDisplayValue("WELCOME20")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("200.000")).toBeInTheDocument();
+    expect(screen.getByText("promoCodes.fromCustomer")).toBeInTheDocument();
+    expect(await screen.findByText("promoCodes.quote")).toBeInTheDocument();
+    expect(quotePromoCode).toHaveBeenCalledWith("WELCOME20", "p2", "m1", 200);
+    fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
+    await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p2", expect.objectContaining({ price: 200, promoCode: "WELCOME20" })));
+  });
+
+  it("says why a code does nothing, and does not record a free sale", async () => {
+    quotePromoCode.mockRejectedValueOnce({ key: "promo_ended" }).mockResolvedValue({ code: "FREE", price: 20.5, off: 20.5, final: 0 });
+    open(null);
+    await screen.findByRole("option", { name: "Monthly" });
+    fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
+    const code = screen.getByLabelText("promoCodes.field");
+    fireEvent.change(code, { target: { value: "OLD" } });
+    expect(await screen.findByText("promoCodes.errors.promo_ended")).toBeInTheDocument();
+    fireEvent.change(code, { target: { value: "FREE" } });
+    expect(await screen.findByText("membershipPlans.freeNoInvoice")).toBeInTheDocument();
+    assignMemberPlan.mockRejectedValue(new MembershipPlanError("This code cannot be used here", "promo_used"));
+    fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
+    expect(await screen.findByText("promoCodes.errors.promo_used")).toBeInTheDocument();
   });
 });

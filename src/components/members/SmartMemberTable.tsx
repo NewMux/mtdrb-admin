@@ -94,7 +94,7 @@ export const WhatsAppButton: React.FC<{
   today: string;
 }> = ({ member, template, today }) => {
   const { t } = useTranslation();
-  const gym = useGymConfig().config.name;
+  const { name: gym, country, currency } = useGymConfig().config;
   const handleSendWhatsApp = () => {
     const daysLeft = daysUntil(member.planEnd, today);
     // The renewal reminder quotes days left: with no expiry date on record there
@@ -118,7 +118,7 @@ export const WhatsAppButton: React.FC<{
           ? t("members.whatsapp.expiry", { name: member.name, gym, count: daysLeft })
           : t("members.whatsapp.expiryToday", { name: member.name, gym })
         : t(`members.whatsapp.${template}`, { name: member.name, gym });
-    window.open(whatsAppLink(member.phone, message) ?? undefined, "_blank", "noopener,noreferrer");
+    window.open(whatsAppLink(member.phone, message, country || currency) ?? undefined, "_blank", "noopener,noreferrer");
   };
 
   const label = t(`members.whatsapp.buttons.${template}`);

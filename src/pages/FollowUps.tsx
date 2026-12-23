@@ -55,7 +55,7 @@ export default function FollowUps() {
     new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: config.timezone }).format(new Date(iso));
 
   const row = (item: FollowUp) => {
-    const link = whatsAppLink(item.phone, item.body);
+    const link = whatsAppLink(item.phone, item.body, config.country || config.currency);
     return (
       <li key={item.id} className="p-4" data-testid="follow-up">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

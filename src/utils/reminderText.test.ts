@@ -20,6 +20,19 @@ describe("whatsAppLink", () => {
     expect(whatsAppLink("0097336000000", "")).toBe("https://wa.me/97336000000?text=");
   });
 
+  it("adds the business's country code to a number written the local way", () => {
+    const to = (phone: string, place?: string) => whatsAppLink(phone, "", place)?.replace(/^.*me\/|\?.*$/g, "");
+    expect(to("3300 0000", "BH")).toBe("97333000000");
+    expect(to("050 123 4567", "ae")).toBe("971501234567");
+    expect(to("0501234567", "SAR")).toBe("966501234567");
+    expect(to("٣٣٠٠٠٠٠٠", "BH")).toBe("97333000000");
+    // Already whole, or a country it does not know: as it is written.
+    expect(to("+966 50 123 4567", "BH")).toBe("966501234567");
+    expect(to("00971501234567", "BH")).toBe("971501234567");
+    expect(to("97333000000", "BH")).toBe("97333000000");
+    expect(to("33000000")).toBe("33000000");
+  });
+
   it("is nothing without a number", () => {
     expect(whatsAppLink("n/a", "Hi")).toBeNull();
     expect(whatsAppLink(null, "Hi")).toBeNull();

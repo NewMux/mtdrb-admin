@@ -4,7 +4,7 @@ const rpc = vi.fn();
 vi.mock("../supabaseClient", () => ({ supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
 
 import {
-  EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, previewGoal, requestChange,
+  EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, previewGoal, quotePromo, requestChange,
   saveProfile, setGoal, cancelBooking, joinWaitlist, parseOverview, requestFreeze, fetchClasses,
 } from "./portal";
 
@@ -90,10 +90,23 @@ describe("writing through the portal functions", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("sends a plan only with a renewal", async () => {
+  it("sends a plan and a promo code only with a renewal", async () => {
     answer(null);
-    await requestChange("m1", "freeze", "  ", "plan-1");
-    expect(rpc).toHaveBeenCalledWith("portal_request_change", { p_member_id: "m1", p_kind: "freeze", p_note: null, p_plan_id: null });
+    await requestChange("m1", "freeze", "  ", "plan-1", "NEW10");
+    expect(rpc).toHaveBeenCalledWith("portal_request_change", { p_member_id: "m1", p_kind: "freeze", p_note: null, p_plan_id: null, p_promo_code: null });
+    answer(null);
+    await requestChange("m1", "renew", "", "plan-1", " new10 ");
+    expect(rpc).toHaveBeenLastCalledWith("portal_request_change", { p_member_id: "m1", p_kind: "renew", p_note: null, p_plan_id: "plan-1", p_promo_code: "new10" });
+  });
+
+  it("asks what a promo code does", async () => {
+    answer({ code: "NEW10", price: 25, off: 2.5, final: 22.5, currency: "BHD" });
+    expect(await quotePromo("t1", "plan-1", " new10 ")).toEqual({ price: 25, off: 2.5, final: 22.5 });
+    expect(rpc).toHaveBeenLastCalledWith("portal_promo_quote", { p_tenant_id: "t1", p_plan_id: "plan-1", p_code: "new10" });
+    answer({ problem: "promo_ended" });
+    expect(await quotePromo("t1", "plan-1", "old")).toEqual({ problem: "promo_ended" });
+    answer({ problem: "something_new" });
+    expect(await quotePromo("t1", "plan-1", "old")).toEqual({ problem: "promo_unknown" });
   });
 });
 

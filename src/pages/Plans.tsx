@@ -32,6 +32,7 @@ import {
 import FilterButton from "../components/ui/FilterButton";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { formatMoney } from "../utils/formatMoney";
+import PromoCodes from "../components/plans/PromoCodes";
 
 interface Plan {
   id: string;
@@ -337,7 +338,7 @@ export default function Plans() {
         </div>
       }
     >
-
+      <div className="space-y-6">
       {/* KPI Overview */}
       <Section
         title={t("plans.overview")}
@@ -488,7 +489,7 @@ export default function Plans() {
                           : "bg-gray-100 text-gray-800"
                       }`}
                     >
-                      {plan.status}
+                      {t(plan.status === "active" ? "plans.active" : "plans.inactive")}
                     </div>
                   </div>
 
@@ -554,6 +555,8 @@ export default function Plans() {
           </div>
         )}
       </Section>
+
+      <PromoCodes plans={plans} />
 
       {/* Plan Analytics */}
       <Section
@@ -706,6 +709,7 @@ export default function Plans() {
           </AppleSelect>
         </form>
       </UnifiedModal>
+      </div>
     </PageLayout>
     </div>
   );

@@ -190,6 +190,21 @@ function/table near them:
 - The `member-automations` function only sends what `member_automations_claim()` gives it, with
   the row's id as Resend's idempotency key, and answers with counts only.
 
+## Leads and promo codes
+
+`DEPLOYMENT.md`, "Leads" and "Promo codes". When touching them:
+
+- `leads`, `promo_codes` and `promo_code_uses` are closed: only the `lead_*`, `promo_code_*` and
+  `assign_member_plan()` functions write them. A lead becomes a member only through
+  `lead_convert()`.
+- A promo code is a discount on a business's own plans, used by selling the plan with it. Never
+  apply one to anything MTDRB sells, take a payment with one in the app or on the web, or count a
+  use anywhere but in the sale.
+- A request from a customer keeps the code as typed and never says whether it works; only
+  `portal_promo_quote()` does, with its hourly limit.
+- Staff notes on a lead are the business's own: keep them out of `portal_export()` and the app's
+  customer side.
+
 ## Time zones
 
 A business or customer with no time zone, or one that does not exist, is on `Asia/Riyadh`

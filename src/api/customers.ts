@@ -266,6 +266,7 @@ export interface JoinRequest {
   email: string;
   phone: string | null;
   planId: string | null;
+  promoCode: string | null;
   message: string | null;
   status: JoinRequestStatus;
   memberId: string | null;
@@ -279,6 +280,7 @@ export interface MembershipRequest {
   memberName: string;
   kind: MembershipRequestKind;
   planId: string | null;
+  promoCode: string | null;
   note: string | null;
   /** The days a freeze was asked for; older apps send only a note. */
   freezeFrom: string | null;
@@ -302,6 +304,7 @@ export function parseJoinRequest(row: unknown): JoinRequest | null {
     email: str(row.email) ?? "",
     phone: str(row.phone),
     planId: str(row.plan_id),
+    promoCode: str(row.promo_code),
     message: str(row.message),
     status,
     memberId: str(row.member_id),
@@ -321,6 +324,7 @@ export function parseMembershipRequest(row: unknown, names: Map<string, string>)
     memberName: names.get(row.member_id) ?? "",
     kind,
     planId: str(row.plan_id),
+    promoCode: str(row.promo_code),
     note: str(row.note),
     freezeFrom: str(row.freeze_from),
     freezeUntil: str(row.freeze_until),

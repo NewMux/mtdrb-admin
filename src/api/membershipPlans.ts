@@ -5,8 +5,8 @@
 import { supabase } from "../supabaseClient";
 
 export class MembershipPlanError extends Error {
-  /** Refused because the plan would run while the membership is frozen. */
-  constructor(message: string, readonly frozen = false) {
+  /** `hint` is the database's own name for the refusal: member_frozen, or a promo_* one. */
+  constructor(message: string, readonly hint: string | null = null) {
     super(message);
   }
 }
@@ -97,6 +97,8 @@ export interface AssignOptions {
   /** Record the sale as a paid invoice (default true; a free plan never makes one). */
   invoice?: boolean;
   paymentMethod?: PaymentMethod;
+  /** Takes its discount off the price; the database checks it again. */
+  promoCode?: string | null;
 }
 
 export async function assignMemberPlan(
@@ -112,8 +114,9 @@ export async function assignMemberPlan(
     p_price: options.price ?? null,
     p_invoice: options.invoice ?? true,
     p_payment_method: options.paymentMethod ?? "cash",
+    p_promo_code: options.promoCode?.trim() || null,
   } as never);
-  if (error) throw new MembershipPlanError(errorMessage(error), (error as { hint?: string | null }).hint === "member_frozen");
+  if (error) throw new MembershipPlanError(errorMessage(error), (error as { hint?: string | null }).hint ?? null);
   return parsePlanAssignment(data);
 }
 

@@ -4,7 +4,7 @@ import ConfirmActionModal from "./ConfirmActionModal";
 import Pager from "./Pager";
 import PanelState from "./PanelState";
 import { chip, panelInput, personLink, pill } from "./panelStyles";
-import { useDebouncedSearch } from "./useDebouncedSearch";
+import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { deleteCommunity, listCommunities } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import type { CommunityFilter, PlatformCommunity } from "../../types/platformAdmin";

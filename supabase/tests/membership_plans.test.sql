@@ -204,8 +204,8 @@ SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.invoices WHERE tenant_id <> 'aaa
 -- --------------------------------------------------------------------------
 -- 7. Privileges
 -- --------------------------------------------------------------------------
-SELECT test.ok(has_function_privilege('authenticated', 'public.assign_member_plan(uuid, uuid, boolean, date, numeric, boolean, text)', 'EXECUTE')
-           AND NOT has_function_privilege('anon', 'public.assign_member_plan(uuid, uuid, boolean, date, numeric, boolean, text)', 'EXECUTE'), 'assign_member_plan: authenticated only');
+SELECT test.ok(has_function_privilege('authenticated', 'public.assign_member_plan(uuid, uuid, boolean, date, numeric, boolean, text, text)', 'EXECUTE')
+           AND NOT has_function_privilege('anon', 'public.assign_member_plan(uuid, uuid, boolean, date, numeric, boolean, text, text)', 'EXECUTE'), 'assign_member_plan: authenticated only');
 SELECT test.ok(has_function_privilege('authenticated', 'public.plan_member_counts()', 'EXECUTE')
            AND NOT has_function_privilege('anon', 'public.plan_member_counts()', 'EXECUTE'), 'plan_member_counts: authenticated only');
 SELECT test.ok(NOT has_function_privilege('authenticated', 'public.members_plan_same_tenant()', 'EXECUTE')

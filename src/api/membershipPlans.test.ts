@@ -37,7 +37,7 @@ describe("assignMemberPlan", () => {
     await assignMemberPlan("m1", "p1", { renew: true, price: 0 });
     expect(rpc).toHaveBeenCalledWith("assign_member_plan", {
       p_member_id: "m1", p_plan_id: "p1", p_renew: true, p_start: null, p_price: 0,
-      p_invoice: true, p_payment_method: "cash",
+      p_invoice: true, p_payment_method: "cash", p_promo_code: null,
     });
   });
 
@@ -47,6 +47,8 @@ describe("assignMemberPlan", () => {
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_renew: false, p_start: null, p_price: null, p_invoice: true, p_payment_method: "cash" });
     await assignMemberPlan("m1", "p1", { invoice: false, paymentMethod: "card" });
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_invoice: false, p_payment_method: "card" });
+    await assignMemberPlan("m1", "p1", { promoCode: " new10 " });
+    expect(rpc.mock.calls[2][1]).toMatchObject({ p_promo_code: "new10" });
   });
 
   it("surfaces the database's message", async () => {

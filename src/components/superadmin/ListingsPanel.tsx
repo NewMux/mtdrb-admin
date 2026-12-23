@@ -6,7 +6,7 @@ import ListingVisibilityModal from "./ListingVisibilityModal";
 import Pager from "./Pager";
 import PanelState from "./PanelState";
 import { chip, panelInput, pill } from "./panelStyles";
-import { useDebouncedSearch } from "./useDebouncedSearch";
+import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { marketplacePhotoUrl } from "../../api/customers";
 import { listListings } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
