@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
-  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, membershipRequests, membershipStanding,
+  bookClass, cancelBooking, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, membershipRequests, membershipStanding,
   quotePromo, requestChange, requestFreeze, shareLog, unlinkMembership, withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalClass, type PortalMembership,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { addDays } from "../../api/memberLifecycle";
 import { bookingRuleLines } from "../../utils/bookingRuleLines";
 import { formatMoney } from "../../utils/formatMoney";
+import { invitePath, tidyCode } from "../../utils/inviteLink";
 import { MEMBER_GOAL_TYPES } from "../../utils/memberGoalTypes";
 import Loadable from "../../components/portal/Loadable";
 import MessagesCard from "../../components/portal/MessagesCard";
@@ -183,7 +185,7 @@ export default function Memberships() {
           </>
         )}
       </Loadable>
-      <ConnectCard busy={busy} run={run} />
+      <CodeCard />
     </div>
   );
 }
@@ -496,22 +498,24 @@ function PromoInput({ tenantId, planId, money, code, onCode }: {
   );
 }
 
-function ConnectCard({ busy, run }: { busy: boolean; run: Run }) {
+/** A code from anybody: the invite's own page says what it is and goes on from there. */
+function CodeCard() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [code, setCode] = useState("");
-  const connect = async (e: React.FormEvent) => {
+  const open = (e: React.FormEvent) => {
     e.preventDefault();
-    if (await run(() => claimInvite(code.trim()), t("toasts.portalConnected"))) setCode("");
+    navigate(invitePath(code));
   };
   return (
     <Card title={t("portal.connect.title")}>
       <p className={`mb-3 ${mutedClass}`}>{t("portal.connect.body")}</p>
-      <form onSubmit={(e) => void connect(e)} className="flex flex-wrap items-end gap-3">
+      <form onSubmit={open} className="flex flex-wrap items-end gap-3">
         <label className="min-w-[10rem] flex-1">
           <span className={labelClass}>{t("portal.connect.code")}</span>
-          <input className={inputClass} type="text" autoComplete="off" autoCapitalize="characters" maxLength={40} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
+          <input className={inputClass} type="text" autoComplete="off" autoCapitalize="characters" maxLength={120} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} />
         </label>
-        <button type="submit" className={primaryButton} disabled={busy || code.trim() === ""}>{t("portal.connect.button")}</button>
+        <button type="submit" className={primaryButton} disabled={tidyCode(code) === ""}>{t("portal.connect.button")}</button>
       </form>
     </Card>
   );

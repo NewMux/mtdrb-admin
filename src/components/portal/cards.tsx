@@ -1,10 +1,11 @@
 import React, { useId } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiLock } from "react-icons/fi";
 import type { GoalProgress } from "../../api/portal";
 import type { Units } from "../../utils/bodyUnits";
 import { STATUS_STYLES } from "../members/goalFormat";
-import { useBodyFormat } from "./portalContext";
+import { useBodyFormat, usePortal } from "./portalContext";
 import { cardClass, headingClass, mutedClass, noteClass } from "./styles";
 
 export function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -20,13 +21,25 @@ export function Card({ title, action, children }: { title: string; action?: Reac
   );
 }
 
-/** Why new entries can't be added. No price and no link: tracking is only sold inside the iPhone app. */
+/**
+ * Why new entries can't be added. No price and no link to buy: tracking is only sold inside
+ * the iPhone app. Free days somebody has earned are theirs to start, though.
+ */
 export function LockedNote() {
   const { t } = useTranslation();
+  const { savedDays } = usePortal().tracking;
   return (
     <div className={`${noteClass} flex items-start gap-2 text-start`}>
       <FiLock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <p>{t("portal.errors.trackingLocked")}</p>
+      <div>
+        <p>{t("portal.errors.trackingLocked")}</p>
+        {savedDays > 0 && (
+          <p className="mt-1">
+            {t("portal.friends.saved", { count: savedDays })}{" "}
+            <Link to="/me/account" className="font-medium underline underline-offset-2">{t("portal.friends.useThem")}</Link>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

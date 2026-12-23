@@ -177,12 +177,16 @@ export function memberWarning(
 
 export const PICKER_LIMIT = 8;
 
-/** Members matching what was typed (name, email or phone), for the "add a member" box. */
-export async function searchMembers(tenantId: string, term: string, today: string): Promise<MemberOption[]> {
+/**
+ * Members matching what was typed (name, email or phone), for the "add a member" box.
+ * `notInApp` leaves out those whose app account is connected already.
+ */
+export async function searchMembers(tenantId: string, term: string, today: string, { notInApp = false } = {}): Promise<MemberOption[]> {
   let query = supabase
     .from("members")
     .select("id, first_name, last_name, phone, status, membership_status, plan_id, membership_type, expiry_date, freeze_from, freeze_until")
     .eq("tenant_id", tenantId);
+  if (notInApp) query = query.is("user_id", null);
   for (const clause of memberSearchClauses(term)) query = query.or(clause);
   const { data, error } = await query
     .order("first_name", { ascending: true })

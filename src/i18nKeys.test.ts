@@ -50,7 +50,7 @@ describe("text keys", () => {
   });
 });
 
-describe("the customer area's texts", () => {
+describe("the customer area's and the public pages' texts", () => {
   // Many of its keys are built from stored values (a goal, a meal, an error), which
   // the scan above cannot see, so the two languages are compared key by key.
   const keys = (node: unknown, path = ""): string[] =>
@@ -64,12 +64,15 @@ describe("the customer area's texts", () => {
     const en = i18n.getResourceBundle("en", "translation");
     same(en.portal, ar.translation.portal);
     same(en.memberGoals.customerTypes, ar.translation.memberGoals.customerTypes);
+    same(en.invite, ar.translation.invite);
+    same(en.businessPage, ar.translation.businessPage);
   });
 
   it("have every Arabic plural form", () => {
     const flat = (node: unknown, path = ""): string[] =>
       node && typeof node === "object" ? Object.entries(node).flatMap(([k, v]) => flat(v, `${path}.${k}`)) : [path];
-    const all = new Set(flat(ar.translation.portal));
+    const { portal, invite, businessPage } = ar.translation;
+    const all = new Set(flat({ portal, invite, businessPage }));
     const missing = [...all]
       .filter((k) => k.endsWith("_other"))
       .flatMap((k) => ["zero", "one", "two", "few", "many"].map((f) => k.replace(/other$/, f)).filter((f) => !all.has(f)));

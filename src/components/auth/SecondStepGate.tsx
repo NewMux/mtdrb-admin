@@ -4,11 +4,12 @@ import { useLocation } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { isPlatformAdminPath } from "../../utils/platformAdmin";
-import { isOpenPath } from "../../utils/publicPaths";
+import { isInvitePath, isOpenPath } from "../../utils/publicPaths";
 import { needsCode } from "../../utils/secondStep";
 
 // Pages anyone can read, and the owner console, which has its own check (MfaGate).
-const isOpen = (pathname: string) => pathname === "/" || isOpenPath(pathname) || isPlatformAdminPath(pathname);
+// An invite connects whoever is signed in, so it is not one of them.
+const isOpen = (pathname: string) => pathname === "/" || (isOpenPath(pathname) && !isInvitePath(pathname)) || isPlatformAdminPath(pathname);
 
 /**
  * Two-step sign-in, which people turn on in MTDRB Go (Account, Security): after the

@@ -2,9 +2,10 @@ import { isoDay } from "../../../mocks/memberGoalsMock";
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import toast from "react-hot-toast";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n, { i18nReady } from "../../../i18n";
+import { mockInvitesRpc } from "../../../mocks/invitesMock";
 import { DEMO_ACCOUNT_KEY } from "../../../mocks/oauthMock";
 import { mockPortalRpc, resetDemoPortal } from "../../../mocks/portalMock";
 
@@ -28,7 +29,7 @@ vi.mock("../../../supabaseClient", () => ({
       if (answers.fail) return { data: null, error: { message: "offline" } };
       if (name === "my_staff_access") return { data: answers.access, error: null };
       if (name === "platform_admin_status") return { data: answers.platform, error: null };
-      const answer = await mockPortalRpc(name, args);
+      const answer = await (mockInvitesRpc(name, args, { rows: () => [], persist: () => undefined }) ?? mockPortalRpc(name, args));
       if (answers.freed && name === "portal_classes") {
         // A place came free too close to the start for anyone to be moved up to it.
         for (const c of answer?.data as Array<Record<string, unknown>>) if (c.spots_left === 0) c.spots_left = 1;
@@ -47,6 +48,7 @@ import Goal from "../Goal";
 import Log from "../Log";
 import Memberships from "../Memberships";
 
+const Elsewhere = () => <p>went to {useLocation().pathname}</p>;
 const open = (path: string, account: "customer" | "free" | "new_customer") => {
   sessionStorage.setItem(DEMO_ACCOUNT_KEY, account);
   return render(
@@ -55,6 +57,7 @@ const open = (path: string, account: "customer" | "free" | "new_customer") => {
         <Route path="/login" element={<p>sign-in page</p>} />
         <Route path="/dashboard" element={<p>staff dashboard</p>} />
         <Route path="/superadmin" element={<p>owner console</p>} />
+        <Route path="/j/:code" element={<Elsewhere />} />
         <Route path="/me" element={<CustomerGuard><PortalLayout /></CustomerGuard>}>
           <Route index element={<Home />} />
           <Route path="setup" element={<Setup />} />
@@ -326,15 +329,32 @@ describe("goal and memberships", () => {
     expect(calls.find((c) => c.name === "portal_request_freeze")?.args).toMatchObject({ p_from: isoDay(new Date()) });
   });
 
-  it("refuses a wrong code in plain words", async () => {
+  it("opens a code's own page, from a whole link too", async () => {
     open("/me/memberships", "new_customer");
-    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "WRONG1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This code isn't valid. Check it with your gym or coach."));
+    fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "https://mtdrb.net/j/memb-er22?x=1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("went to /j/MEMB-ER22")).toBeInTheDocument();
   });
 });
 
 describe("/me/account", () => {
+  it("starts the free days somebody earned, and opens the tracker with them", async () => {
+    open("/me/account", "free");
+    const saved = await screen.findByTestId("saved-days");
+    expect(saved).toHaveTextContent("30 free days are saved for you.");
+    fireEvent.click(within(saved).getByRole("button", { name: "Start 30 free days" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your free days have started."));
+    expect(await screen.findByText(/On, with your free days, until/)).toBeInTheDocument();
+    expect(screen.queryByTestId("saved-days")).not.toBeInTheDocument();
+  });
+
+  it("gives a link for friends, with the owner's figures", async () => {
+    open("/me/account", "customer");
+    expect(await screen.findByTestId("friend-link")).toHaveTextContent("localhost:3000/j/SARA-GO22");
+    expect(screen.getByText(/Your friend gets 14 free days.*logged something on 3 days, you get 30 free days\./)).toBeInTheDocument();
+    expect(screen.getByText("2 friends joined · 1 on their first days · 1 thank-you earned")).toBeInTheDocument();
+  });
+
   it("downloads everything kept about the customer, as one file", async () => {
     open("/me/account", "customer");
     fireEvent.click(await screen.findByRole("button", { name: "Download my data" }));

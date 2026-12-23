@@ -9,7 +9,8 @@ import { mockLeadsRpc } from "./leadsMock";
 import { applyPromo, mockPromoCodesRpc } from "./promoCodesMock";
 import { mockShareRpc } from "./shareMock";
 import { mockMfa, mockMfaRpc } from "./mfaMock";
-import { clearDemoStaleLogin, isDemoCustomer, mockOAuth } from "./oauthMock";
+import { clearDemoStaleLogin, demoAccountIsNewCustomer, isDemoCustomer, mockOAuth } from "./oauthMock";
+import { mockInvitesRpc } from "./invitesMock";
 import { mockPortalRpc } from "./portalMock";
 import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
@@ -651,7 +652,7 @@ export function createMockSupabaseClient() {
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
       const audience = isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms";
-      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, audience) ?? mockNoticesRpc(name, args, audience) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockBusinessPagesRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, audience) ?? mockNoticesRpc(name, args, audience) ?? mockInvitesRpc(name, args, tables) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockBusinessPagesRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),
@@ -739,15 +740,18 @@ export function createMockSupabaseClient() {
           error: null,
         };
       },
-      signUp: async (credentials?: { options?: unknown }) => {
+      signUp: async (credentials?: { options?: { data?: Record<string, unknown> } }) => {
+        const meta = credentials?.options?.data ?? {};
         if (typeof window !== "undefined") {
           sessionStorage.setItem("mock_logged_in", "true");
-          demoKindFromSignup(credentials?.options);
+          if (meta.intent === "client") demoAccountIsNewCustomer();
+          else demoKindFromSignup(credentials?.options);
         }
         currentMockUser = {
           ...MOCK_USER,
           user_metadata: {
             ...MOCK_USER.user_metadata,
+            ...(meta.invite_code ? { invite_code: meta.invite_code } : {}),
             paid: false,
             onboarding_completed: false,
           },

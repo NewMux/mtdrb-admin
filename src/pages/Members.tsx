@@ -44,6 +44,7 @@ import TabFallback from "../components/ui/TabFallback";
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
 const CancellationReasons = React.lazy(() => import("../components/members/CancellationReasons"));
 const RequestsTab = React.lazy(() => import("../components/members/tabs/RequestsTab"));
+const InviteEveryone = React.lazy(() => import("../components/members/InviteEveryone"));
 import { usePermissions } from "../hooks/usePermissions";
 import { PageHeader } from "../components/ui/PageHeader";
 import { formatNumber } from "../components/members/goalFormat";
@@ -433,6 +434,12 @@ const Members: React.FC = () => {
           <div className="space-y-6">
             {/* Summary */}
             <StatStrip items={summary} />
+
+            <Can permission="members.manage">
+              <React.Suspense fallback={null}>
+                <InviteEveryone onShowRequests={() => setActiveTab("requests")} />
+              </React.Suspense>
+            </Can>
 
             {/* Member List Section */}
             <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">

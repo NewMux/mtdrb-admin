@@ -21,6 +21,7 @@ import {
   type TrainerSetupClient,
 } from "../utils/ensureGym";
 import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
+import { invitePath, waitingInvite } from "../utils/inviteLink";
 import { problemText } from "../utils/problem";
 
 // Where a signed-in account without a business lands: after confirming its email,
@@ -120,6 +121,13 @@ export default function Welcome() {
           setCountry(signupCountry ?? guessTrainerCountry());
           setFromChoice(false);
           setView({ step: "trainer_form" });
+          return;
+        }
+
+        // In the middle of an invite (made an account for it, or left it to sign in).
+        const invited = waitingInvite(user);
+        if (invited) {
+          navigate(invitePath(invited), { replace: true });
           return;
         }
 

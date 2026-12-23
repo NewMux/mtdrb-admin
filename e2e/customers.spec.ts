@@ -129,7 +129,7 @@ test.describe("customer app: connecting a member", () => {
     await page.getByRole("button", { name: /view profile/i }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: /mtdrb go app/i })).toBeVisible();
-    await dialog.getByRole("button", { name: /create app code/i }).click();
+    await dialog.getByRole("button", { name: /create an invite/i }).click();
     await expect(dialog.getByTestId("app-invite-code")).toHaveText(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     await expect(dialog).toContainText(/it works once/i);
     await page.waitForTimeout(400);

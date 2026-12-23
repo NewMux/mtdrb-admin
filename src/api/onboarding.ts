@@ -241,6 +241,7 @@ export interface OnboardingMember {
   id: string;
   name: string;
   email: string;
+  phone: string;
   connected: boolean;
 }
 
@@ -257,6 +258,7 @@ export async function fetchOnboardingMembers(tenantId: string): Promise<{ member
     id: row.id,
     name: `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim() || row.email || "",
     email: row.email ?? "",
+    phone: row.phone ?? "",
     connected: Boolean((row as { user_id?: string | null }).user_id),
   }));
   return { members, total: count ?? members.length };

@@ -272,6 +272,8 @@ export interface JoinRequest {
   memberId: string | null;
   responseNote: string | null;
   createdAt: string;
+  /** Sent from the business's own link, by somebody who says they are a member already. */
+  fromLink: boolean;
 }
 
 export interface MembershipRequest {
@@ -310,6 +312,7 @@ export function parseJoinRequest(row: unknown): JoinRequest | null {
     memberId: str(row.member_id),
     responseNote: str(row.response_note),
     createdAt: str(row.created_at) ?? "",
+    fromLink: row.via === "link",
   };
 }
 

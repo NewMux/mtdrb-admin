@@ -102,7 +102,7 @@ export default function Profile() {
         />
         <div className="text-start">
           <p className="block text-sm text-gray-700 dark:text-gray-300">{t("profilePage.email")}</p>
-          <p className="mt-1 text-sm text-gray-900 dark:text-gray-100" dir="ltr">{user.email}</p>
+          <p className="mt-1 text-sm text-gray-900 dark:text-gray-100"><bdi dir="ltr">{user.email}</bdi></p>
           <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
             {isAdmin ? t("profilePage.emailHintAdmin") : t("profilePage.emailHint")}
           </p>

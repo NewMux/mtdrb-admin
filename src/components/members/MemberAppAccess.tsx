@@ -1,21 +1,32 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
-import { FiSmartphone } from "react-icons/fi";
+import { FiCopy, FiSmartphone } from "react-icons/fi";
+import { FaWhatsapp } from "react-icons/fa";
 import { createAppInvite, disconnectApp, fetchAppConnected, type AppInvite } from "../../api/customers";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import { usePermissions } from "../../hooks/usePermissions";
+import { inviteLink, shortInviteLink } from "../../utils/inviteLink";
 import { problemText } from "../../utils/problem";
+import { whatsAppLink } from "../../utils/whatsappLink";
 
-// The member's link to the MTDRB Go customer app: a one-time code to connect it,
-// or a way to disconnect. The code is shown once (only its hash is stored).
+// The member's link to the MTDRB Go customer app: a one-time invite to connect it, as a
+// link to send and a code to type, or a way to disconnect. The code is shown once (only its
+// hash is stored).
 
 interface Props {
   memberId: string;
   memberName: string;
+  /** Opens the chat with them; without one, WhatsApp asks who to send it to. */
+  phone?: string | null;
 }
 
-export default function MemberAppAccess({ memberId, memberName }: Props) {
+const small =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600";
+
+export default function MemberAppAccess({ memberId, memberName, phone }: Props) {
   const { t, i18n } = useTranslation();
+  const { name: business, country, currency } = useGymConfig().config;
   const { canManageMembers: canEdit } = usePermissions();
   const [connected, setConnected] = React.useState<boolean | null>(null);
   const [invite, setInvite] = React.useState<AppInvite | null>(null);
@@ -59,6 +70,15 @@ export default function MemberAppAccess({ memberId, memberName }: Props) {
   const expiry = invite
     ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(invite.expiresAt))
     : "";
+  const message = invite ? t("customers.app.message", { name: memberName.split(" ")[0], business, link: inviteLink(invite.code) }) : "";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      toast.success(t("toasts.inviteCopied"));
+    } catch {
+      toast.error(t("toasts.pageLinkNotCopied"));
+    }
+  };
 
   return (
     <section className="space-y-3" aria-labelledby={`app-access-${memberId}`}>
@@ -80,11 +100,20 @@ export default function MemberAppAccess({ memberId, memberName }: Props) {
             )}
           </div>
         ) : invite ? (
-          <div className="space-y-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-gray-600 dark:text-gray-400">{t("customers.app.codeLabel")}</p>
-            <p className="font-mono text-2xl font-semibold tracking-widest text-gray-900 dark:text-white" data-testid="app-invite-code">
-              {invite.code}
-            </p>
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <a className={small} href={whatsAppLink(phone, message, country || currency) ?? `https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
+                <FaWhatsapp className="h-4 w-4" aria-hidden="true" />{t("customers.app.whatsapp")}
+              </a>
+              <button type="button" className={small} onClick={() => void copy()}><FiCopy className="h-4 w-4" aria-hidden="true" />{t("customers.app.copy")}</button>
+            </div>
+            <p className="break-all text-sm font-medium text-gray-900 dark:text-white" data-testid="app-invite-link"><bdi dir="ltr">{shortInviteLink(invite.code)}</bdi></p>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-600 dark:text-gray-400">{t("customers.app.codeLabel")}</p>
+              <p className="font-mono text-2xl font-semibold tracking-widest text-gray-900 dark:text-white">
+                <bdi dir="ltr" data-testid="app-invite-code">{invite.code}</bdi>
+              </p>
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">{t("customers.app.expires", { date: expiry })}</p>
           </div>
         ) : (

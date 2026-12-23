@@ -17,6 +17,7 @@ import {
 } from "../../../api/memberLifecycle";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { useRTL } from "../../../hooks/useRTL";
+import { ltr } from "../../../utils/showDay";
 import { formatDay } from "../goalFormat";
 
 interface CancelMembershipModalProps {
@@ -161,7 +162,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
             <div className="rounded-lg bg-gray-50 p-4 dark:bg-white/[0.04]">
               <h3 className="font-semibold text-gray-900 dark:text-white">{memberName}</h3>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                {[member.email, membershipType, expiry ? t("members.cancelForm.expires", { date: formatDay(expiry.slice(0, 10), i18n.language) }) : ""].filter(Boolean).join(" · ")}
+                {[member.email && ltr(member.email), membershipType, expiry ? t("members.cancelForm.expires", { date: formatDay(expiry.slice(0, 10), i18n.language) }) : ""].filter(Boolean).join(" · ")}
               </p>
             </div>
 

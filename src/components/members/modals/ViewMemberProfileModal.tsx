@@ -154,7 +154,7 @@ export default function ViewMemberProfileModal({ member, onClose, onEdit, onAssi
           </section>
         )}
 
-        <MemberAppAccess memberId={member.id} memberName={member.name} />
+        <MemberAppAccess memberId={member.id} memberName={member.name} phone={member.phone} />
 
         {/* The membership's history, goals, progress and the training log: members.manage, as in the database */}
         <Can permission="members.manage">

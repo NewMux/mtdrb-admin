@@ -18,11 +18,10 @@ import { useAppSwitches } from "../hooks/useAppSwitches";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
+import { useResendConfirmation } from "../hooks/useResendConfirmation";
 import { problemText } from "../utils/problem";
 import { validatePassword, DEFAULT_PASSWORD_POLICY } from "../utils/passwordPolicy";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
-
-const RESEND_COOLDOWN_SECONDS = 60;
 
 // ===== SIGNUP PAGE =====
 export default function Signup() {
@@ -88,33 +87,15 @@ export default function Signup() {
   const [signedUpUser, setSignedUpUser] = React.useState<User | null>(null);
   const captcha = useCaptcha();
   const [awaitingConfirmation, setAwaitingConfirmation] = React.useState(false);
-  const [resendIn, setResendIn] = React.useState(0);
-  const [resendState, setResendState] = React.useState<"idle" | "sent" | "error">("idle");
+  // /welcome creates the gym, so it also works when the user confirms their
+  // email later, on another device, after this page is gone.
+  // VITE_APP_URL for email redirects, or else the current origin.
+  const redirectUrl = `${import.meta.env.VITE_APP_URL || window.location.origin}/welcome`;
+  const confirmation = useResendConfirmation(email, redirectUrl, captcha);
   const { isLocked, remainingSeconds, registerFailure } = useAuthAttemptLimiter(
     "signup",
     email,
   );
-
-  React.useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [resendIn]);
-
-  const handleResend = async () => {
-    if (resendIn > 0) return;
-    setResendState("idle");
-    const appUrl = import.meta.env.VITE_APP_URL || window.location.origin;
-    const { error: resendError } = await supabase.auth.resend({
-      type: "signup",
-      email,
-      options: { emailRedirectTo: `${appUrl}/welcome`, captchaToken: captcha.token },
-    });
-    captcha.reset();
-    setResendState(resendError ? "error" : "sent");
-    // Supabase rate-limits resends, so back off even after a failure.
-    setResendIn(RESEND_COOLDOWN_SECONDS);
-  };
 
   // ===== HANDLE SIGNUP SUBMIT =====
   const handleSignup = async (e: React.FormEvent) => {
@@ -149,13 +130,6 @@ export default function Signup() {
       return;
     }
 
-    // Sign up with Supabase
-    // Use VITE_APP_URL for email redirects, fallback to current origin
-    const appUrl = import.meta.env.VITE_APP_URL || window.location.origin;
-    // /welcome creates the gym, so it also works when the user confirms their
-    // email later, on another device, after this page is gone.
-    const redirectUrl = `${appUrl}/welcome`;
-    
     // MTDRB Go records a trainer's sign-up the same way (intent, first and last name).
     const [firstName, ...rest] = name.trim().split(/\s+/);
     const signupData = isTrainer
@@ -187,7 +161,7 @@ export default function Signup() {
         // Email confirmation is on: there is no session until the user opens the
         // link, which lands on /welcome and creates the gym there.
         setAwaitingConfirmation(true);
-        setResendIn(RESEND_COOLDOWN_SECONDS);
+        confirmation.wait();
       }
     } else {
       setError(t("auth.signupSuccessButNoUser"));
@@ -317,21 +291,21 @@ export default function Signup() {
                 <p className="text-sm text-gray-700 dark:text-gray-300">
                   {t("auth.confirmEmailMessage", { email })}
                 </p>
-                {resendState === "sent" && (
+                {confirmation.state === "sent" && (
                   <p className="text-sm text-green-700">{t("auth.confirmEmailResent")}</p>
                 )}
-                {resendState === "error" && (
+                {confirmation.state === "error" && (
                   <p role="alert" className="text-sm text-red-700">{t("auth.confirmEmailResendFailed")}</p>
                 )}
                 <Captcha captcha={captcha} />
                 <button
                   type="button"
-                  onClick={handleResend}
-                  disabled={resendIn > 0 || captcha.pending}
+                  onClick={() => void confirmation.resend()}
+                  disabled={confirmation.seconds > 0 || captcha.pending}
                   className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 disabled:text-gray-400 disabled:cursor-not-allowed"
                 >
-                  {resendIn > 0
-                    ? t("auth.confirmEmailResendIn", { seconds: resendIn })
+                  {confirmation.seconds > 0
+                    ? t("auth.confirmEmailResendIn", { seconds: confirmation.seconds })
                     : t("auth.confirmEmailResend")}
                 </button>
               </div>

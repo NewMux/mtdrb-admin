@@ -10,6 +10,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { fetchPlan, fetchTracking, type CustomerPlan } from "../../api/portal";
 import { hasSignupBusiness, setupKindFor } from "../../utils/ensureGym";
+import { invitePath, waitingInvite } from "../../utils/inviteLink";
 import { customerNoticeLink } from "../../utils/noticeLinks";
 import { todayIso } from "../../components/members/goalFormat";
 import { primaryButton } from "../../components/portal/styles";
@@ -68,6 +69,11 @@ export default function PortalLayout() {
         : null,
     [current, tracking.data, refreshPlan, tracking.refresh, today],
   );
+
+  // Signed in to answer an invite, or made the account for one: back to it. The invite's
+  // page lets go of it once it is dealt with, or not wanted.
+  const invited = waitingInvite(user);
+  if (invited) return <Navigate to={invitePath(invited)} replace />;
 
   const setup = pathname.startsWith("/me/setup");
   let body: React.ReactNode;

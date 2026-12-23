@@ -60,6 +60,15 @@ export function demoAccountGotBusiness(): void {
   }
 }
 
+/** Signed up as a customer (an invite's page): the demo is that new account from now on. */
+export function demoAccountIsNewCustomer(): void {
+  try {
+    window.sessionStorage.setItem(DEMO_ACCOUNT_KEY, "new_customer");
+  } catch {
+    // storage unavailable: the demo stays the gym's admin
+  }
+}
+
 export function isDemoCustomer(): boolean {
   try {
     const account = window.sessionStorage.getItem(DEMO_ACCOUNT_KEY);

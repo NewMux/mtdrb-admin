@@ -18,14 +18,16 @@ import { fetchLifecycleMember, type LifecycleMember } from "../../../api/memberL
 import { useAuth } from "../../../contexts/AuthContext";
 import CancelMembershipModal from "../modals/CancelMembershipModal";
 import FreezeMemberModal from "../modals/FreezeMemberModal";
+import WhoAsked from "../WhoAsked";
 import { formatDay } from "../goalFormat";
 import { ltr } from "../../../utils/showDay";
 import { problemText } from "../../../utils/problem";
 
 // Members > Requests: what customers sent from the MTDRB Go app.
-//   * Join requests - people who found the gym in the marketplace. Accepting
-//     creates a member linked to their app account (then put them on a plan as
-//     usual, which records the sale).
+//   * Join requests - people who found the gym in the marketplace, and members who used
+//     the business's own link with an address it doesn't have. One who is on the list
+//     already is connected (WhoAsked); anybody else becomes a member linked to their app
+//     account (then put them on a plan as usual, which records the sale).
 //   * Membership requests - members asking to renew, freeze or cancel. Approving
 //     a freeze or a cancellation opens it filled in, and makes the change and the answer
 //     in one step. For a renewal the answer is recorded, and the plan is put on the
@@ -146,8 +148,9 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         <div className="min-w-0">
           <p className="font-medium text-gray-900 dark:text-white">{r.name}</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            {[r.email, r.phone && ltr(r.phone), when(r.createdAt)].filter(Boolean).join(" · ")}
+            {[r.email && ltr(r.email), r.phone && ltr(r.phone), when(r.createdAt)].filter(Boolean).join(" · ")}
           </p>
+          {r.fromLink && <p className="text-xs text-gray-600 dark:text-gray-400">{t("customers.requests.fromLink")}</p>}
           {wanted(r)}
         </div>
         {badge(r.status)}
@@ -157,15 +160,23 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         <p className="text-xs text-gray-600 dark:text-gray-400">“{r.responseNote}”</p>
       )}
       {r.status === "pending" && canEdit && (
+        <WhoAsked requestId={r.id} name={r.name} fromLink={r.fromLink} busy={busy === r.id}
+          onConnect={(memberId, memberName) => void run(r.id, async () => {
+            await acceptJoinRequest(r.id, memberId, notes[r.id]);
+            toast.success(t("toasts.customerConnected", { name: memberName }));
+            onMembersChanged?.();
+          })} />
+      )}
+      {r.status === "pending" && canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           {noteField(r.id, r.name)}
-          <button type="button" className={primary} disabled={busy === r.id}
+          <button type="button" className={r.fromLink ? secondary : primary} disabled={busy === r.id}
             onClick={() => void run(r.id, async () => {
               await acceptJoinRequest(r.id, null, notes[r.id]);
               toast.success(t("toasts.customerRequestAccepted", { name: r.name }));
               onMembersChanged?.();
             })}>
-            {t("customers.requests.accept")}
+            {t(r.fromLink ? "customers.requests.addNew" : "customers.requests.accept")}
           </button>
           <button type="button" className={secondary} disabled={busy === r.id}
             onClick={() => void run(r.id, async () => {

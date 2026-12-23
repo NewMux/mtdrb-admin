@@ -62,10 +62,16 @@ interface DemoState {
   reminders?: boolean;
   inboxRead?: boolean;
   requests: Row[];
+  /** Asked the gym through its link and waits for it. */
+  askedGym?: boolean;
+  /** Free days from inviting friends: saved up, running until, and whether a friend's invite was used. */
+  friends: { saved: number[]; until: string | null; used: boolean };
 }
 
 const MEMBER_ID = "demo-portal-member";
 const GYM = "Pulse Fitness Club";
+/** The demo customer's gym and their membership there, for invitesMock.ts. */
+export { GYM as DEMO_BUSINESS, MEMBER_ID as DEMO_MEMBER_ID };
 
 function account(): string {
   try {
@@ -171,6 +177,8 @@ function seed(who: string): DemoState {
   const empty: DemoState = {
     profile: null, goal: null, weeklyWorkouts: null, history: [], weights: {}, food: [], water: {}, measurements: {}, checkins: [],
     workouts: [], decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
+    // One friend has done their days: 30 are waiting for whoever has no subscription.
+    friends: { saved: who === "free" ? [30] : [], until: null, used: false },
   };
   if (isNew(who)) return empty;
 
@@ -245,6 +253,14 @@ function save(state: DemoState): void {
   } catch {
     // Storage blocked: the change lasts until the page is reloaded.
   }
+}
+
+/** Reads or changes the signed-in demo customer from another stand-in. */
+export function demoCustomer<T>(work: (state: DemoState) => T): T {
+  const state = load();
+  const result = work(state);
+  save(state);
+  return result;
 }
 
 /** Test hook: forget everything, saved or not. */
@@ -550,11 +566,15 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       state.weeklyWorkouts = numberOr(a.p_workouts);
       return null;
 
-    case "portal_tracking_status":
+    case "portal_tracking_status": {
+      const bought = account() !== "free";
+      const friends = !bought && state.friends.until !== null;
       return {
-        unlocked: account() !== "free", via: account() === "free" ? null : "purchase", free_access: false, free_access_until: null,
+        unlocked: bought || friends, via: bought || friends ? "purchase" : null, free_access: friends, free_access_until: friends ? state.friends.until : null,
+        free_from: friends ? "friends" : null, saved_days: state.friends.saved.reduce((sum, days) => sum + days, 0),
         checked_in_today: state.checkins.includes(today()), checked_in_yesterday: state.checkins.includes(addDays(today(), -1)),
       };
+    }
     case "portal_checkin":
       if (!state.checkins.includes(day)) state.checkins.push(day);
       return null;

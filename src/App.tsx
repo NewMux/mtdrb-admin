@@ -31,6 +31,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const SharedPage = lazy(() => import("./pages/SharedPage"));
 const BusinessPage = lazy(() => import("./pages/BusinessPage"));
+const Invite = lazy(() => import("./pages/Invite"));
 const Discover = lazy(() => import("./pages/Discover"));
 const Legal = lazy(() => import("./pages/Legal"));
 const Reminders = lazy(() => import("./pages/Reminders"));
@@ -190,6 +191,9 @@ const App = () => {
                       {/* A gym's or trainer's own page, and the directory of them: no sign-in. */}
                       <Route path="/go/:handle" element={<BusinessPage />} />
                       <Route path="/discover" element={<Discover />} />
+                      {/* What every invite opens: a gym's, a trainer's, a community's or a friend's. */}
+                      <Route path="/j" element={<Invite />} />
+                      <Route path="/j/:code" element={<Invite />} />
                       {/* The "stop these reminders" link in a business's emails: works signed out. */}
                       <Route path="/reminders" element={<Reminders />} />
                       <Route path="/oauth/consent" element={<OAuthConsent />} />

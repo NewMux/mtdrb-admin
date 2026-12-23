@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { deleteAccount } from "../../api/accountDeletion";
 import { exportMyData } from "../../api/portal";
 import { downloadJson, exportFileName } from "../../utils/gymExport";
+import FriendsCard from "../../components/portal/FriendsCard";
 import { Card, LockedNote } from "../../components/portal/cards";
 import { useBodyFormat, usePortal } from "../../components/portal/portalContext";
 import { errorClass, inputClass, labelClass, linkButton, mutedClass, secondaryButton } from "../../components/portal/styles";
@@ -56,7 +57,7 @@ export default function Account() {
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">{t("portal.nav.account")}</h1>
       <Card title={t("portal.account.signedIn")}>
-        <p className="break-all text-sm text-gray-900 dark:text-white" dir="ltr">{email}</p>
+        <p className="break-all text-sm text-gray-900 dark:text-white"><bdi dir="ltr">{email}</bdi></p>
         <button type="button" className={`mt-3 ${secondaryButton}`} onClick={() => void signOut().catch(() => {})}>{t("portal.nav.signOut")}</button>
       </Card>
 
@@ -65,7 +66,7 @@ export default function Account() {
           <p className={mutedClass}>
             {tracking.freeAccess
               ? tracking.freeAccessUntil
-                ? t("portal.account.trackingFreeUntil", { date: format.dayOf(tracking.freeAccessUntil) })
+                ? t(tracking.freeFrom === "friends" ? "portal.account.trackingFriends" : "portal.account.trackingFreeUntil", { date: format.dayOf(tracking.freeAccessUntil) })
                 : t("portal.account.trackingFree")
               : t("portal.account.trackingOn")}
           </p>
@@ -73,6 +74,8 @@ export default function Account() {
           <LockedNote />
         )}
       </Card>
+
+      <FriendsCard />
 
       <Card title={t("portal.account.privacy")}>
         <p className={mutedClass}>{t("portal.account.privacyBody")}</p>

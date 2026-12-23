@@ -368,6 +368,10 @@ export interface TrackingStatus {
   via: "purchase" | "business" | null;
   freeAccess: boolean;
   freeAccessUntil: string | null;
+  /** Who gave the free access: MTDRB, or days from inviting friends. */
+  freeFrom: "mtdrb" | "friends" | null;
+  /** Free days waiting to be started. */
+  savedDays: number;
   checkedInToday: boolean;
   checkedInYesterday: boolean;
 }
@@ -379,6 +383,8 @@ export async function fetchTracking(today: string): Promise<TrackingStatus> {
     via: oneOf(v.via, ["purchase", "business"] as const),
     freeAccess: v.free_access === true,
     freeAccessUntil: str(v.free_access_until),
+    freeFrom: oneOf(v.free_from, ["mtdrb", "friends"] as const),
+    savedDays: count(v.saved_days),
     checkedInToday: v.checked_in_today === true,
     checkedInYesterday: v.checked_in_yesterday === true,
   };
@@ -966,9 +972,6 @@ export const requestFreeze = async (memberId: string, from: string, until: strin
 };
 export const withdrawRequest = async (id: string): Promise<void> => { await call("portal_withdraw_request", { p_request_id: id }); };
 
-/** Connects a membership with the code its gym or trainer gave; returns the business's name. */
-export const claimInvite = async (code: string): Promise<string> =>
-  str(rec(await call("portal_claim_invite", { p_code: code })).tenant_name) ?? "";
 export const unlinkMembership = async (memberId: string): Promise<void> => { await call("portal_unlink", { p_member_id: memberId }); };
 /** Everything kept about the signed-in customer, as portal_export() returns it. */
 export async function exportMyData(): Promise<Rec> {
@@ -1018,9 +1021,6 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(This booking can no longer be cancelled|Booking not found)/, "bookingGone"],
   [/^You already have this request waiting/, "requestWaiting"],
   [/^Request not found/, "requestGone"],
-  [/^This code is not valid/, "badCode"],
-  [/^This membership is already connected/, "codeUsed"],
-  [/^Your account is already connected/, "alreadyConnected"],
   [/^Too many/, "tooMany"],
   [/^Pick a date that is not in the future/, "future"],
   [/^A day holds up to 100 entries/, "dayFull"],
