@@ -222,9 +222,7 @@ BEGIN
            g.currency,
            m.first_name, m.last_name, m.status, m.membership_status,
            m.plan_id,
-           -- The column can't be empty: these three only say that they are on no plan.
-           CASE WHEN m.plan_id IS NULL AND lower(m.membership_type) IN ('standard', 'personal_training', 'new')
-                THEN NULL ELSE m.membership_type END AS plan_name,
+           public.member_plan_name(m) AS plan_name,
            m.join_date, m.expiry_date,
            CASE WHEN m.expiry_date IS NULL THEN NULL
                 ELSE m.expiry_date - public.attendance_local_date(m.tenant_id, now()) END AS days_left,
@@ -389,5 +387,54 @@ WHERE gs.tenant_id = t.id AND btrim(gs.metadata #>> '{general,gym_name}') <> '' 
 -- statement, so a business that goes still takes its members and plans together.
 ALTER TABLE public.members DROP CONSTRAINT members_plan_id_fkey;
 ALTER TABLE public.members ADD CONSTRAINT members_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.plans (id);
+
+-- As in 20270111090000, with no plan named for somebody on none.
+CREATE OR REPLACE FUNCTION public.class_roster_json(p_class_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT jsonb_build_object(
+    'class', jsonb_build_object(
+      'id', c.id, 'name', c.name, 'status', c.status, 'room', c.room,
+      'start_time', c.start_time, 'end_time', c.end_time, 'capacity', c.capacity,
+      'rules', r.rules - 'strikes_from',
+      'taken', t.n, 'spots_left', GREATEST(c.capacity - t.n, 0),
+      'trainer', (SELECT NULLIF(btrim(concat_ws(' ', tr.first_name, tr.last_name)), '')
+                  FROM public.trainers AS tr WHERE tr.id = c.trainer_id AND tr.tenant_id = c.tenant_id)),
+    'bookings', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+               'id', b.id, 'member_id', m.id, 'first_name', m.first_name, 'last_name', m.last_name, 'phone', m.phone,
+               'status', b.status, 'check_in_time', b.check_in_time, 'booked_at', b.created_at,
+               'from_waitlist', b.metadata ->> 'source' = 'waitlist',
+               'late_cancel', COALESCE(b.status = 'cancelled' AND b.metadata ->> 'late_cancel' = 'true', false),
+               'excused', COALESCE(b.metadata ->> 'excused' = 'true', false),
+               'strikes', s.strikes, 'blocked_until', s.blocked_until,
+               'plan', public.member_plan_name(m), 'expiry_date', m.expiry_date,
+               'can_book', public.member_can_book_on(m, day.today) AND NOT public.member_away_on(m, day.that_day))
+             ORDER BY m.first_name, m.last_name, b.id)
+      FROM public.class_bookings AS b
+      JOIN public.members AS m ON m.id = b.member_id AND m.tenant_id = b.tenant_id
+      -- Strikes are looked up only where a limit gives them a meaning.
+      LEFT JOIN LATERAL public.member_booking_strikes(m.id, r.rules) AS s ON (r.rules ->> 'strike_limit')::integer > 0
+      WHERE b.class_id = c.id AND b.tenant_id = c.tenant_id), '[]'::jsonb),
+    'waitlist', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+               'id', w.id, 'member_id', m.id, 'first_name', m.first_name, 'last_name', m.last_name, 'phone', m.phone,
+               'joined_at', w.created_at, 'plan', public.member_plan_name(m), 'expiry_date', m.expiry_date,
+               'can_book', public.member_can_book_on(m, day.today) AND NOT public.member_away_on(m, day.that_day))
+             ORDER BY w.position, w.created_at, w.id)
+      FROM public.class_waitlist AS w
+      JOIN public.members AS m ON m.id = w.member_id AND m.tenant_id = w.tenant_id
+      WHERE w.class_id = c.id AND w.tenant_id = c.tenant_id AND w.status IN ('waiting', 'notified')), '[]'::jsonb))
+  FROM public.classes AS c
+  CROSS JOIN LATERAL (SELECT public.class_places_taken(c.id) AS n) AS t
+  CROSS JOIN LATERAL (SELECT public.class_booking_rules(c) AS rules OFFSET 0) AS r
+  -- OFFSET 0 keeps this a step of its own: worked out once, not for every person.
+  CROSS JOIN LATERAL (SELECT public.attendance_local_date(c.tenant_id, now()) AS today,
+                             public.attendance_local_date(c.tenant_id, c.start_time) AS that_day OFFSET 0) AS day
+  WHERE c.id = p_class_id;
+$function$;
 
 COMMIT;

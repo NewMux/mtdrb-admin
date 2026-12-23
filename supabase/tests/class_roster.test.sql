@@ -231,6 +231,12 @@ SELECT test.ok(jsonb_array_length(public.class_roster_json('c0000000-0000-0000-0
 SELECT test.ok(test.day_calls() - (test.v('calls') #>> '{}')::bigint = 2, 'works out the gym''s day, and the class''s, once each');
 SET LOCAL track_functions = 'none';
 
+-- membership_type can't be empty: for somebody on no plan it is one of three words that aren't one.
+CREATE FUNCTION test.plan_shown(p_plan uuid, p_type text) RETURNS text LANGUAGE sql AS
+$$ SELECT public.member_plan_name(jsonb_populate_record(NULL::public.members, to_jsonb(m) || jsonb_build_object('plan_id', p_plan, 'membership_type', p_type))) FROM public.members AS m LIMIT 1 $$;
+SELECT test.ok((SELECT bool_and(test.plan_shown(NULL, w) IS NULL) FROM unnest(ARRAY['Standard', 'personal_training', 'New']) AS w), 'nobody on no plan is shown a placeholder as one');
+SELECT test.ok(test.plan_shown(NULL, 'Old Gold') = 'Old Gold' AND test.plan_shown(gen_random_uuid(), 'Standard') = 'Standard', 'a plan typed in, or one that is called Standard, keeps its name');
+
 -- ==========================================================================
 -- 4. Who may, and only in their own gym
 -- ==========================================================================

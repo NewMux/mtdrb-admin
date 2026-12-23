@@ -989,6 +989,19 @@ BEGIN
 END;
 $function$;
 
+-- The plan somebody is on, or null: membership_type can't be empty, and these three words
+-- only say that they are on none.
+CREATE OR REPLACE FUNCTION public.member_plan_name(p_member public.members)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT CASE WHEN p_member.plan_id IS NULL AND lower(btrim(p_member.membership_type)) IN ('standard', 'personal_training', 'new')
+              THEN NULL ELSE p_member.membership_type END;
+$$;
+REVOKE ALL ON FUNCTION public.member_plan_name(public.members) FROM PUBLIC, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 5. A customer's own copy of their data
 -- ---------------------------------------------------------------------------
@@ -1070,7 +1083,7 @@ BEGIN
       SELECT jsonb_agg(jsonb_build_object(
         'business', t.name, 'kind', t.kind,
         'first_name', m.first_name, 'last_name', m.last_name, 'email', m.email, 'phone', m.phone,
-        'plan', m.membership_type, 'membership_status', m.membership_status,
+        'plan', public.member_plan_name(m), 'membership_status', m.membership_status,
         'join_date', m.join_date, 'expiry_date', m.expiry_date,
         'cancelled_from', m.cancel_at, 'frozen_from', m.freeze_from, 'frozen_until', m.freeze_until,
         -- What happened to the membership; staff notes stay with the business, as elsewhere.
