@@ -255,8 +255,8 @@ function/table near them:
   numbers, never who joined.
 - The offer is `friend_offer`, changed only by `platform_friend_offer_save()`: never write its
   numbers into a text or a test of the screens; they come from `invite_open()` and `my_friends()`.
-- `public/.well-known/apple-app-site-association` and the app's `associatedDomains` list the same
-  paths; a new one needs both.
+- `public/.well-known/apple-app-site-association` decides which addresses open the app, and the app
+  needs a screen for each (`mtdrb-go/app/j`, `app/go`): a new one needs both.
 
 ## Time zones
 

@@ -1491,8 +1491,9 @@ invite that was used or closed only says that it is one, and nothing is kept at 
 friend's invite has its own picture (`public/screens/og-go.jpg`), in both languages.
 
 **Opening the app straight from a link.** `public/.well-known/apple-app-site-association` tells
-iPhones that `/j/…` and `/go/…` belong to MTDRB Go. It takes effect with a build that has the
-associated-domains entitlement (`release-checklist.md` in mtdrb-go, "The full build"). Until then
+iPhones that `/j/…` and `/go/…` belong to MTDRB Go, and that a password saved on mtdrb.net can be
+offered in the app. It takes effect with a build that has the associated-domains entitlement
+(`release-checklist.md` in mtdrb-go, "The full build"). Until then
 the page opens in Safari with an *Open in MTDRB Go* button, and once `VITE_APP_STORE_URL` is set
 Safari shows Apple's own bar for the app.
 

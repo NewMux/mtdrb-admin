@@ -121,8 +121,9 @@ it("knows the app's number from the App Store address", () => {
 });
 
 it("lets iPhones open invites and business pages in the app", () => {
-  const { applinks } = JSON.parse(readFileSync("public/.well-known/apple-app-site-association", "utf8"));
+  const { applinks, webcredentials } = JSON.parse(readFileSync("public/.well-known/apple-app-site-association", "utf8"));
   expect(applinks.details[0].appIDs).toEqual(["J898WS8X6R.com.app.trainercoachios"]);
+  expect(webcredentials.apps).toEqual(applinks.details[0].appIDs);
   expect(applinks.details[0].components.map((c) => c["/"])).toEqual(["/j/?*", "/go/?*"]);
   // Apple reads it as JSON, and it has no ending that says so.
   const { headers } = JSON.parse(readFileSync("vercel.json", "utf8"));
