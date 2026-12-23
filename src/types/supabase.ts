@@ -820,6 +820,7 @@ export type Database = {
           resolved_at: string | null;
           resolved_by: string | null;
           promo_code: string | null;
+          via: "marketplace" | "link";
         };
         Insert: {
           id?: string;
@@ -838,6 +839,7 @@ export type Database = {
           resolved_at?: string | null;
           resolved_by?: string | null;
           promo_code?: string | null;
+          via?: "marketplace" | "link";
         };
         Update: {
           id?: string;
@@ -856,6 +858,7 @@ export type Database = {
           resolved_at?: string | null;
           resolved_by?: string | null;
           promo_code?: string | null;
+          via?: "marketplace" | "link";
         };
         Relationships: [
           {

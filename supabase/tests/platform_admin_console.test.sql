@@ -284,7 +284,9 @@ DECLARE
     -- 20270115090000_automations_and_follow_ups.sql
     'platform_reminders_summary',
     -- 20270117090000_platform_feature_use.sql
-    'platform_feature_use'
+    'platform_feature_use',
+    -- 20270122090000_invites_and_friends.sql
+    'platform_friend_offer', 'platform_friend_offer_save'
   ];
   seen integer := 0;
 BEGIN

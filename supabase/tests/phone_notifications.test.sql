@@ -429,7 +429,8 @@ SELECT test.clear();
 
 SELECT test.become(test.u('c1'));
 SELECT test.ok(public.push_settings() = '{"phones": 0, "reached": false, "categories": [{"key": "messages", "side": "customer", "on": true}, {"key": "bookings", "side": "customer", "on": true},
-  {"key": "coaching", "side": "customer", "on": true}, {"key": "requests", "side": "customer", "on": true}, {"key": "community", "side": "customer", "on": true}]}',
+  {"key": "coaching", "side": "customer", "on": true}, {"key": "requests", "side": "customer", "on": true}, {"key": "community", "side": "customer", "on": true},
+  {"key": "friends", "side": "customer", "on": true}]}',
   'a customer''s groups');
 SELECT test.become(test.u('a4'));
 SELECT test.ok(jsonb_path_query_array(public.push_settings(), '$.categories[*] ? (@.side == "business").key') = '["tasks"]', 'at work, the till can only be sent tasks');
