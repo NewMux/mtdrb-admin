@@ -29,7 +29,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="text-red-500 ms-1">*</span>}
       </label>
       <div className="relative">
         <input id={fieldId}
@@ -51,7 +51,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           `}
         />
         {error && (
-          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+          <div className="absolute end-3 top-1/2 transform -translate-y-1/2">
             <FiAlertCircle className="h-4 w-4 text-red-500 dark:text-red-400" />
           </div>
         )}
@@ -96,7 +96,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="text-red-500 ms-1">*</span>}
       </label>
       <div className="relative">
         <select id={fieldId}
@@ -122,7 +122,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
             </option>
           ))}
         </select>
-        <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
+        <div className="absolute end-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
           <FiChevronDown className="h-4 w-4 text-gray-500 dark:text-gray-400" />
         </div>
       </div>
@@ -164,7 +164,7 @@ export const TextAreaField: React.FC<TextAreaFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="text-red-500 ms-1">*</span>}
       </label>
       <textarea id={fieldId}
         name={name}
@@ -213,7 +213,7 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
 }) => {
   const fieldId = React.useId();
   return (
-    <div className="flex items-start space-x-3">
+    <div className="flex items-start gap-x-3">
       <input
         id={fieldId}
         type="checkbox"

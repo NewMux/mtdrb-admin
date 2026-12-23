@@ -15,7 +15,6 @@ import { supabase } from "../../supabaseClient";
 import { cancelSubscription } from "../../api/billing";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
-import { useRTL } from "../../hooks/useRTL";
 
 interface CancelSubscriptionModalProps {
   isOpen: boolean;
@@ -63,7 +62,6 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { timezone } = useGymConfig().config;
-  const { isRTL } = useRTL();
   const { tenantId } = useAuth();
   
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -139,7 +137,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
     <div className="space-y-6">
       {/* Current Plan Info */}
       <div className="bg-blue-50 dark:bg-blue-900/20 rounded-2xl p-6 border border-blue-100 dark:border-blue-800">
-        <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-4`}>
+        <div className="flex items-center gap-x-4">
           <div>
             <h3 className="font-semibold text-gray-900 dark:text-white">
               {currentPlan} {t("settings.plan", "Plan")}
@@ -168,7 +166,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
               t("settings.loseTrainerTools", "Trainer management"),
               t("settings.loseAutomation", "Automation features"),
             ].map((item, index) => (
-              <li key={index} className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2 text-sm text-red-700 dark:text-red-300`}>
+              <li key={index} className="flex items-center gap-x-2 text-sm text-red-700 dark:text-red-300">
                 <FiX className="w-4 h-4 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -183,15 +181,15 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
           {t("settings.beforeYouGo", "Before you go, have you considered?")}
         </h4>
         <ul className="space-y-2 text-sm text-blue-700 dark:text-blue-300">
-          <li className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
+          <li className="flex items-center gap-x-2">
             <FiCheck className="w-4 h-4 flex-shrink-0" />
             <span>{t("settings.considerDowngrade", "Downgrade to a lower plan")}</span>
           </li>
-          <li className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
+          <li className="flex items-center gap-x-2">
             <FiCheck className="w-4 h-4 flex-shrink-0" />
             <span>{t("settings.considerPause", "Pause your subscription temporarily")}</span>
           </li>
-          <li className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
+          <li className="flex items-center gap-x-2">
             <FiCheck className="w-4 h-4 flex-shrink-0" />
             <span>{t("settings.considerSupport", "Contact support for help with issues")}</span>
           </li>
@@ -217,13 +215,13 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
           <button
             key={reason.id}
             onClick={() => setSelectedReason(reason.id)}
-            className={`w-full p-4 rounded-xl border-2 transition-all duration-200 text-left ${
+            className={`w-full p-4 rounded-xl border-2 transition-all duration-200 text-start ${
               selectedReason === reason.id
                 ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                 : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
             }`}
           >
-            <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+            <div className="flex items-center gap-x-3">
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
                 selectedReason === reason.id
                   ? "border-blue-500 bg-blue-500"
@@ -302,7 +300,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
 
       {/* Final Warning */}
       <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
-        <div className={`flex items-start ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+        <div className="flex items-start gap-x-3">
           <FiCalendar className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
           <div className="text-sm text-amber-800 dark:text-amber-200">
             <p className="font-medium">
@@ -389,14 +387,14 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
           subtitle={t("settings.cancelSubscriptionSubtitle", "We're sorry to see you go")}
           size="lg"
           footer={
-            <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-3 justify-end w-full`}>
+            <div className="flex items-center gap-x-3 justify-end w-full">
               {getStepFooter()}
             </div>
           }
         >
           {/* Step Indicator */}
           <div className="mb-6">
-            <div className="flex items-center justify-center space-x-2">
+            <div className="flex items-center justify-center gap-x-2">
               {[1, 2, 3].map((s) => (
                 <div
                   key={s}

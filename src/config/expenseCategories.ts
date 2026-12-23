@@ -25,10 +25,26 @@ const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim()
 export const isBuiltInExpenseCategory = (name: string): boolean =>
   BUILT_IN_EXPENSE_CATEGORIES.some((builtIn) => same(builtIn, name));
 
+// Spelled out, so a search for the words finds them in use.
+const CATEGORY_WORDS: Record<(typeof BUILT_IN_EXPENSE_CATEGORIES)[number], string> = {
+  Salaries: "billing.salaries",
+  Rent: "billing.rent",
+  Utilities: "billing.utilities",
+  Equipment: "billing.equipment",
+  Cleaning: "billing.cleaning",
+  Subscriptions: "billing.subscriptions",
+  Marketing: "billing.marketing",
+  Insurance: "billing.insurance",
+  Maintenance: "billing.maintenance",
+  Software: "billing.software",
+  "Office Supplies": "billing.officeSupplies",
+  Other: "billing.other",
+};
+
 /** The word for a built-in category (they are stored in English), or null for the owner's own. */
 export const expenseCategoryKey = (name: string): string | null => {
   const builtIn = BUILT_IN_EXPENSE_CATEGORIES.find((category) => same(category, name));
-  return builtIn ? `billing.${builtIn === "Office Supplies" ? "officeSupplies" : builtIn.toLowerCase()}` : null;
+  return builtIn ? CATEGORY_WORDS[builtIn] : null;
 };
 
 /** What is stored: trimmed, no blanks, no repeats (case-insensitive), capped. */

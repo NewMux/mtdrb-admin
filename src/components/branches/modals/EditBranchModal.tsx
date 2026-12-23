@@ -5,7 +5,6 @@ import {
 } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { useRTL } from "../../../hooks/useRTL";
 import { UnifiedModal } from "../../ui/UnifiedModal";
 import { SmartButton } from "../../ui/DesignSystem";
 import { AppleInput } from "../../AppleStyleModal";
@@ -60,7 +59,6 @@ export default function EditBranchModal({
   onSuccess,
 }: EditBranchModalProps) {
   const { t } = useTranslation();
-  const { isRTL } = useRTL();
   const [activeSection, setActiveSection] = React.useState<'info' | 'hours'>('info');
   const [formData, setFormData] = React.useState<BranchFormData>({
     name: branch.name || "",
@@ -69,7 +67,7 @@ export default function EditBranchModal({
     email: branch.email || "",
     manager_name: branch.manager_name || "",
     is_active: branch.is_active ?? true,
-    business_hours: branch.business_hours || { ...defaultBusinessHours },
+    business_hours: { ...defaultBusinessHours, ...branch.business_hours },
   });
   const [loading, setLoading] = React.useState(false);
   const [errors, setErrors] = React.useState<Partial<Record<keyof BranchFormData, string>>>({}); 
@@ -83,7 +81,7 @@ export default function EditBranchModal({
         email: branch.email || "",
         manager_name: branch.manager_name || "",
         is_active: branch.is_active ?? true,
-        business_hours: branch.business_hours || { ...defaultBusinessHours },
+        business_hours: { ...defaultBusinessHours, ...branch.business_hours },
       });
       setActiveSection('info');
     }
@@ -121,7 +119,7 @@ export default function EditBranchModal({
     const newErrors: Partial<Record<keyof BranchFormData, string>> = {};
 
     if (!formData.name.trim()) {
-      newErrors.name = t("branches.errors.nameRequired") || "Branch name is required";
+      newErrors.name = t("branches.errors.nameRequired");
     }
 
     setErrors(newErrors);
@@ -130,7 +128,7 @@ export default function EditBranchModal({
 
   const handleSubmit = async () => {
     if (!validateForm()) {
-      toast.error(t("branches.errors.fillRequiredFields") || "Please fill in all required fields");
+      toast.error(t("branches.errors.fillRequiredFields"));
       return;
     }
 
@@ -151,16 +149,14 @@ export default function EditBranchModal({
 
       if (error) throw error;
 
-      toast.success(t("branches.branchUpdatedSuccessfully") || "Branch updated successfully!");
+      toast.success(t("branches.branchUpdatedSuccessfully"));
       setLoading(false);
       onSuccess?.();
       onClose();
     } catch (error) {
       console.error("Error updating branch:", error);
       toast.error(
-        (error instanceof Error ? error.message : undefined) ||
-          t("branches.errors.failedToUpdateBranch") ||
-          "Failed to update branch"
+        t("branches.errors.failedToUpdateBranch")
       );
       setLoading(false);
     }
@@ -185,7 +181,7 @@ export default function EditBranchModal({
   const footer = (
     <>
       <SmartButton variant="secondary" onClick={handleClose} disabled={loading}>
-        {t("common.cancel") || "Cancel"}
+        {t("common.cancel")}
       </SmartButton>
       <SmartButton
         variant="primary"
@@ -193,7 +189,7 @@ export default function EditBranchModal({
         loading={loading}
         className="bg-blue-600 hover:bg-blue-700"
       >
-        {loading ? (t("branches.updating") || "Updating...") : (t("branches.updateBranch") || "Update Branch")}
+        {loading ? (t("branches.updating")) : (t("branches.updateBranch"))}
       </SmartButton>
     </>
   );
@@ -202,15 +198,15 @@ export default function EditBranchModal({
     <UnifiedModal
       isOpen={isOpen}
       onClose={handleClose}
-      title={t("branches.editBranch") || "Edit Branch"}
-      subtitle={t("branches.editBranchDesc") || "Update branch information"}
+      title={t("branches.editBranch")}
+      subtitle={t("branches.editBranchDesc")}
       footer={footer}
       maxWidth="4xl"
       slideFrom="right"
     >
       <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="space-y-6">
         {/* Section Tabs */}
-        <div className="flex space-x-1 bg-gray-100 dark:bg-gray-700 rounded-xl p-1">
+        <div className="flex gap-x-1 bg-gray-100 dark:bg-gray-700 rounded-xl p-1">
           <button
             type="button"
             onClick={() => setActiveSection('info')}
@@ -221,7 +217,7 @@ export default function EditBranchModal({
             }`}
           >
             <FiMapPin className="w-4 h-4" />
-            {t("branches.branchInfo") || "Branch Info"}
+            {t("branches.branchInfo")}
           </button>
           <button
             type="button"
@@ -233,7 +229,7 @@ export default function EditBranchModal({
             }`}
           >
             <FiClock className="w-4 h-4" />
-            {t("branches.businessHours") || "Business Hours"}
+            {t("branches.businessHours")}
           </button>
         </div>
 
@@ -242,65 +238,65 @@ export default function EditBranchModal({
           <section className="space-y-6">
             <div className="flex items-center gap-3">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                {t("branches.branchInformation") || "Branch Information"}
+                {t("branches.branchInformation")}
               </h3>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
                 <AppleInput
-                  label={t("branches.branchName") || "Branch Name"}
+                  label={t("branches.branchName")}
                   name="name"
                   value={formData.name}
                   onChange={handleInputChangeEvent}
                   required
-                  aria-label={t("branches.branchName") || "Branch Name"}
+                  aria-label={t("branches.branchName")}
                   error={errors.name}
-                  placeholder={t("branches.branchNamePlaceholder") || "Main Branch"}
+                  placeholder={t("branches.branchNamePlaceholder")}
                 />
               </div>
 
               <div className="md:col-span-2">
                 <AppleInput
-                  label={t("branches.address") || "Address"}
+                  label={t("branches.address")}
                   name="address"
                   value={formData.address || ""}
                   onChange={handleInputChangeEvent}
-                  aria-label={t("branches.address") || "Address"}
-                  placeholder={t("branches.addressPlaceholder") || "123 Main Street, City, Country"}
+                  aria-label={t("branches.address")}
+                  placeholder={t("branches.addressPlaceholder")}
                 />
               </div>
 
               <AppleInput
-                label={t("branches.phone") || "Phone"}
+                label={t("branches.phone")}
                 name="phone"
                 type="tel"
                 value={formData.phone || ""}
                 onChange={handleInputChangeEvent}
-                aria-label={t("branches.phone") || "Phone"}
-                placeholder={t("branches.phonePlaceholder") || "+966 50 123 4567"}
+                aria-label={t("branches.phone")}
+                placeholder={t("branches.phonePlaceholder")}
               />
 
               <AppleInput
-                label={t("branches.email") || "Email"}
+                label={t("branches.email")}
                 name="email"
                 type="email"
                 value={formData.email || ""}
                 onChange={handleInputChangeEvent}
-                aria-label={t("branches.email") || "Email"}
-                placeholder={t("branches.emailPlaceholder") || "branch@example.com"}
+                aria-label={t("branches.email")}
+                placeholder={t("branches.emailPlaceholder")}
               />
 
               <AppleInput
-                label={t("branches.managerName") || "Manager Name"}
+                label={t("branches.managerName")}
                 name="manager_name"
                 value={formData.manager_name || ""}
                 onChange={handleInputChangeEvent}
-                aria-label={t("branches.managerName") || "Manager Name"}
-                placeholder={t("branches.managerNamePlaceholder") || "John Doe"}
+                aria-label={t("branches.managerName")}
+                placeholder={t("branches.managerNamePlaceholder")}
               />
 
-              <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-3 pt-8`}>
+              <div className="flex items-center gap-x-3 pt-8">
                 <input
                   type="checkbox"
                   id="is_active_edit"
@@ -312,7 +308,7 @@ export default function EditBranchModal({
                   htmlFor="is_active_edit"
                   className="text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  {t("branches.isActive") || "Active"}
+                  {t("branches.isActive")}
                 </label>
               </div>
             </div>
@@ -325,10 +321,10 @@ export default function EditBranchModal({
             <div className="flex items-center gap-3">
               <div>
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                  {t("branches.businessHours") || "Business Hours"}
+                  {t("branches.businessHours")}
                 </h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  {t("branches.businessHoursDesc") || "Set operating hours for each day of the week"}
+                  {t("branches.businessHoursDesc")}
                 </p>
               </div>
             </div>
@@ -337,15 +333,15 @@ export default function EditBranchModal({
               {DAYS_OF_WEEK.map((day) => (
                 <div
                   key={day}
-                  className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} gap-4 p-4 rounded-xl bg-white dark:bg-white/[0.04] `}
+                  className="flex items-center gap-4 p-4 rounded-xl bg-white dark:bg-white/[0.04]"
                 >
                   <div className="w-28 flex-shrink-0">
                     <span className="text-sm font-medium text-gray-900 dark:text-white capitalize">
-                      {t(`branches.days.${day}`) || day}
+                      {t(`branches.days.${day}`)}
                     </span>
                   </div>
 
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-3`}>
+                  <div className="flex items-center gap-x-3">
                     <input
                       type="checkbox"
                       id={`edit-${day}-open`}
@@ -355,16 +351,17 @@ export default function EditBranchModal({
                     />
                     <label htmlFor={`edit-${day}-open`} className="text-sm text-gray-600 dark:text-gray-400 min-w-[50px]">
                       {formData.business_hours[day].is_open 
-                        ? (t("branches.open") || "Open") 
-                        : (t("branches.closed") || "Closed")}
+                        ? (t("branches.open")) 
+                        : (t("branches.closed"))}
                     </label>
                   </div>
 
                   {formData.business_hours[day].is_open && (
-                    <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-2 flex-1`}>
+                    <div className="flex items-center gap-x-2 flex-1">
                       <input
                         type="time"
                         value={formData.business_hours[day].open_time || "06:00"}
+                        aria-label={t("onboarding.location.opensOn", { day: t(`branches.days.${day}`) })}
                         onChange={(e) => handleBusinessHoursChange(day, 'open_time', e.target.value)}
                         className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
@@ -372,6 +369,7 @@ export default function EditBranchModal({
                       <input
                         type="time"
                         value={formData.business_hours[day].close_time || "22:00"}
+                        aria-label={t("onboarding.location.closesOn", { day: t(`branches.days.${day}`) })}
                         onChange={(e) => handleBusinessHoursChange(day, 'close_time', e.target.value)}
                         className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />

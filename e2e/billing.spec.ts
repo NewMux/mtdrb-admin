@@ -12,12 +12,11 @@ test.describe("billing", () => {
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].target.join(" ")}`)).toEqual([]);
 
-    await dialog.getByPlaceholder(/enter invoice title/i).fill("E2E monthly fee");
-    await dialog.getByPlaceholder("0.00").first().fill("100");
-    await dialog.getByLabel(/category/i).selectOption({ label: "Membership Subscription" });
+    await dialog.getByLabel(/description \/ service/i).fill("E2E monthly fee");
+    await dialog.getByLabel(/unit price/i).fill("100");
     await dialog.getByLabel(/client \/ member/i).selectOption({ label: "David Miller" });
+    await dialog.getByLabel(/^status/i).selectOption({ label: "Paid" });
     await dialog.getByLabel(/payment method/i).selectOption({ label: "Cash" });
-    await dialog.getByLabel(/status/i).selectOption({ label: "Paid" });
     await dialog.getByRole("button", { name: /^add invoice$/i }).click();
     await expect(dialog).toBeHidden();
 
@@ -32,10 +31,11 @@ test.describe("billing", () => {
     await openPage(page, "/dashboard/billing");
     await page.getByRole("button", { name: /add invoice/i }).click();
     const dialog = page.getByRole("dialog");
-    // Nothing can be saved until the required fields are filled in.
-    await expect(dialog.getByRole("button", { name: /^add invoice$/i })).toBeDisabled();
-    await dialog.getByPlaceholder(/enter invoice title/i).fill("Half done");
-    await expect(dialog.getByRole("button", { name: /^add invoice$/i })).toBeDisabled();
+    // Saving says what is missing instead, and nothing is saved until it is there.
+    await dialog.getByRole("button", { name: /^add invoice$/i }).click();
+    await expect(dialog.getByText("This is required")).toHaveCount(2);
+    await expect(dialog.getByText("Enter a price")).toBeVisible();
+    await expect(dialog).toBeVisible();
   });
 
   test("records an expense", async ({ page }) => {
@@ -48,11 +48,9 @@ test.describe("billing", () => {
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].target.join(" ")}`)).toEqual([]);
 
-    await dialog.getByPlaceholder(/title|expense/i).first().fill("E2E towels");
-    await dialog.getByPlaceholder("0.00").first().fill("40");
+    await dialog.getByLabel(/what it was for/i).fill("E2E towels");
+    await dialog.getByLabel(/amount paid/i).fill("40");
     await dialog.getByLabel(/category/i).selectOption({ index: 1 });
-    await dialog.getByLabel(/payment method/i).selectOption({ index: 1 });
-    await dialog.getByLabel(/status/i).selectOption({ index: 1 });
     await dialog.getByRole("button", { name: /^add expense$/i }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/expense (added|created|saved)/i).first()).toBeVisible();

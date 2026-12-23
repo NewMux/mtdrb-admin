@@ -13,6 +13,7 @@
 --      went missing from the bookings of the people coming to it.
 --   7. A business has its name in two places. Changed on the website it changed only there,
 --      and changed in MTDRB Go only for customers: now each change reaches both.
+--   8. Deleting a plan took it off everybody who was on it.
 
 BEGIN;
 
@@ -379,5 +380,10 @@ UPDATE public.tenants AS t
 SET name = btrim(gs.metadata #>> '{general,gym_name}')
 FROM public.gym_settings AS gs
 WHERE gs.tenant_id = t.id AND btrim(gs.metadata #>> '{general,gym_name}') <> '' AND btrim(gs.metadata #>> '{general,gym_name}') IS DISTINCT FROM t.name;
+
+-- 8. A plan somebody is on is not deleted, it is taken off sale. Checked at the end of the
+-- statement, so a business that goes still takes its members and plans together.
+ALTER TABLE public.members DROP CONSTRAINT members_plan_id_fkey;
+ALTER TABLE public.members ADD CONSTRAINT members_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.plans (id);
 
 COMMIT;

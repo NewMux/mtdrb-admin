@@ -212,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, 
 
   return (
     <div
-      className={`mac-sidebar h-full ${isRTL ? "border-l" : "border-r"} border-black/10 dark:border-black/60 flex flex-col w-60 lg:w-56 select-none`}
+      className="mac-sidebar h-full border-e border-black/10 dark:border-black/60 flex flex-col w-60 lg:w-56 select-none"
     >
       {/* Header: sits in the title-bar row, same height as the toolbar. */}
       <div className="flex items-center justify-between gap-2 h-[52px] px-4 shrink-0">

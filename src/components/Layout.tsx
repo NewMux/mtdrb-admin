@@ -85,7 +85,7 @@ const Layout: React.FC = () => {
               />
               <motion.div
                 key="sidebar-drawer"
-                className={`fixed inset-y-0 ${isRTL ? "right-0" : "left-0"} z-50 lg:hidden bg-gray-100 dark:bg-gray-800 shadow-2xl`}
+                className="fixed inset-y-0 start-0 z-50 lg:hidden bg-gray-100 dark:bg-gray-800 shadow-2xl"
                 initial={{ x: isRTL ? "100%" : "-100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: isRTL ? "100%" : "-100%" }}

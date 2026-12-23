@@ -56,10 +56,10 @@ const BranchTable: React.FC<BranchTableProps> = ({
         <div className="text-gray-500 dark:text-gray-400 mb-4">
           <FiMapPin className="h-12 w-12 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
           <h3 className="text-lg font-medium text-gray-900 dark:text-white">
-            {t("branches.noBranches") || "No branches found"}
+            {t("branches.noBranches")}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {t("branches.getStarted") || "Get started by adding your first branch"}
+            {t("branches.getStarted")}
           </p>
         </div>
       </div>
@@ -71,23 +71,23 @@ const BranchTable: React.FC<BranchTableProps> = ({
       <table className="w-full" dir={isRTL ? "rtl" : "ltr"}>
         <thead className="bg-gray-50 dark:bg-gray-800/50">
           <tr>
-            <th className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("branches.branchName") || "Branch Name"}
+            <th className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("branches.branchName")}
             </th>
-            <th className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("branches.address") || "Address"}
+            <th className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("branches.address")}
             </th>
-            <th className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("branches.contact") || "Contact"}
+            <th className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("branches.contact")}
             </th>
-            <th className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("branches.manager") || "Manager"}
+            <th className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("branches.manager")}
             </th>
-            <th className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("branches.status") || "Status"}
+            <th className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("branches.status")}
             </th>
-            <th className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
-              {t("common.actions") || "Actions"}
+            <th className="px-6 py-4 text-end text-sm font-medium text-gray-700 dark:text-gray-300">
+              {t("common.actions")}
             </th>
           </tr>
         </thead>
@@ -105,8 +105,8 @@ const BranchTable: React.FC<BranchTableProps> = ({
               onMouseEnter={() => setHoveredRow(branch.id)}
               onMouseLeave={() => setHoveredRow(null)}
             >
-              <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-3`}>
+              <td className="px-6 py-4 text-start">
+                <div className="flex items-center gap-x-3">
                   <div className="flex items-center justify-center [&_svg]:w-4 [&_svg]:h-4">
                     <FiMapPin className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                   </div>
@@ -115,60 +115,60 @@ const BranchTable: React.FC<BranchTableProps> = ({
                   </div>
                 </div>
               </td>
-              <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
+              <td className="px-6 py-4 text-start">
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   {branch.address || (
                     <span className="text-gray-500 dark:text-gray-400 italic">
-                      {t("branches.noAddress") || "No address"}
+                      {t("branches.noAddress")}
                     </span>
                   )}
                 </p>
               </td>
-              <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
+              <td className="px-6 py-4 text-start">
                 <div className="space-y-1">
                   {branch.phone && (
-                    <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-1 text-sm text-gray-600 dark:text-gray-400`}>
+                    <div className="flex items-center gap-x-1 text-sm text-gray-600 dark:text-gray-400">
                       <FiPhone className="w-3 h-3" />
-                      <span>{branch.phone}</span>
+                      <bdi dir="ltr">{branch.phone}</bdi>
                     </div>
                   )}
                   {branch.email && (
-                    <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-1 text-sm text-gray-600 dark:text-gray-400`}>
+                    <div className="flex items-center gap-x-1 text-sm text-gray-600 dark:text-gray-400">
                       <FiMail className="w-3 h-3" />
                       <span>{branch.email}</span>
                     </div>
                   )}
                   {!branch.phone && !branch.email && (
                     <span className="text-gray-500 dark:text-gray-400 italic text-sm">
-                      {t("branches.noContact") || "No contact info"}
+                      {t("branches.noContact")}
                     </span>
                   )}
                 </div>
               </td>
-              <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
+              <td className="px-6 py-4 text-start">
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   {branch.manager_name || (
                     <span className="text-gray-500 dark:text-gray-400 italic">
-                      {t("branches.noManager") || "No manager"}
+                      {t("branches.noManager")}
                     </span>
                   )}
                 </p>
               </td>
-              <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
+              <td className="px-6 py-4 text-start">
                 {branch.is_active ? (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400">
-                    <FiCheckCircle className={`w-3 h-3 ${isRTL ? 'ml-1' : 'mr-1'}`} />
-                    {t("branches.active") || "Active"}
+                    <FiCheckCircle className="w-3 h-3 me-1" />
+                    {t("branches.active")}
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300">
-                    <FiXCircle className={`w-3 h-3 ${isRTL ? 'ml-1' : 'mr-1'}`} />
-                    {t("branches.inactive") || "Inactive"}
+                    <FiXCircle className="w-3 h-3 me-1" />
+                    {t("branches.inactive")}
                   </span>
                 )}
               </td>
-              <td className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'}`}>
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} justify-end space-x-2`}>
+              <td className="px-6 py-4 text-end">
+                <div className="flex items-center justify-end gap-x-2">
                   {onView && (
                     <SmartButton
                       variant="ghost"

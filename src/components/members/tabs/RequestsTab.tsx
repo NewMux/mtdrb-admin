@@ -19,6 +19,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import CancelMembershipModal from "../modals/CancelMembershipModal";
 import FreezeMemberModal from "../modals/FreezeMemberModal";
 import { formatDay } from "../goalFormat";
+import { ltr } from "../../../utils/showDay";
 
 // Members > Requests: what customers sent from the MTDRB Go app.
 //   * Join requests - people who found the gym in the marketplace. Accepting
@@ -144,7 +145,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         <div className="min-w-0">
           <p className="font-medium text-gray-900 dark:text-white">{r.name}</p>
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            {[r.email, r.phone, when(r.createdAt)].filter(Boolean).join(" · ")}
+            {[r.email, r.phone && ltr(r.phone), when(r.createdAt)].filter(Boolean).join(" · ")}
           </p>
           {wanted(r)}
         </div>

@@ -40,6 +40,12 @@ export function invoiceStatusOn(row: Pick<StoredInvoice, "status" | "due_date">,
   return status === "pending" && row.due_date && row.due_date.slice(0, 10) < today ? "overdue" : status;
 }
 
+/** What is still to be paid on it: nothing on one that is paid, a draft or cancelled. */
+export function amountOwed(row: Pick<StoredInvoice, "status" | "due_date" | "total" | "amount" | "paid_amount">): number {
+  const status = normalizeInvoiceStatus(row.status);
+  return status === "pending" || status === "overdue" ? Math.max(0, resolveInvoiceGrossAmount(row) - num(row.paid_amount)) : 0;
+}
+
 export const invoiceDay = (row: StoredInvoice): string => (row.issue_date ?? row.created_at ?? "").slice(0, 10);
 /** Money spent, or about to be: not one that was turned down or called off. */
 export const countsAsExpense = (row: Pick<StoredExpense, "status">): boolean => row.status !== "rejected" && row.status !== "cancelled";
@@ -103,7 +109,7 @@ const figure = (entries: Array<{ day: string; value: number }>, today: string): 
 
 export function billingFigures(invoices: StoredInvoice[], expenses: StoredExpense[], today: string): BillingFigures {
   const withStatus = invoices.map((row) => ({ row, status: invoiceStatusOn(row, today), value: resolveInvoiceGrossAmount(row) }));
-  const owed = (statuses: CanonicalInvoiceStatus[]) => withStatus.reduce((sum, i) => (statuses.includes(i.status) ? sum + i.value : sum), 0);
+  const owed = (statuses: CanonicalInvoiceStatus[]) => withStatus.reduce((sum, i) => (statuses.includes(i.status) ? sum + amountOwed(i.row) : sum), 0);
   return {
     revenue: figure(withStatus.filter((i) => i.status === "paid").map((i) => ({ day: (i.row.paid_date ?? invoiceDay(i.row)).slice(0, 10), value: i.value })), today),
     invoices: figure(withStatus.map((i) => ({ day: invoiceDay(i.row), value: 1 })), today),

@@ -34,7 +34,7 @@ export default function ProductTour({ onClose, onSidebar }: Props) {
   const callbacks = React.useRef({ onClose, onSidebar });
   callbacks.current = { onClose, onSidebar };
   const step = steps[index] as TourStep | undefined;
-  useDialogFocus(cardRef, Boolean(step));
+  useDialogFocus(cardRef, Boolean(step), onClose, false);
 
   React.useEffect(() => {
     if (!step) {
@@ -63,16 +63,7 @@ export default function ProductTour({ onClose, onSidebar }: Props) {
     };
   }, [step]);
 
-  React.useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") callbacks.current.onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      callbacks.current.onSidebar(false);
-    };
-  }, []);
+  React.useEffect(() => () => callbacks.current.onSidebar(false), []);
 
   if (!step) return null;
 

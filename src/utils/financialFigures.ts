@@ -1,5 +1,5 @@
 import { planNameOf } from "./memberDetails";
-import { countsAsExpense, invoiceStatusOn, type StoredExpense } from "./billingFilters";
+import { amountOwed, countsAsExpense, invoiceStatusOn, type StoredExpense } from "./billingFilters";
 import { isPaid, issuedIn, paidIn, revenueOf, type DayRange } from "./invoiceDays";
 import { resolveInvoiceGrossAmount } from "./invoiceMath";
 import { monthsBegun } from "./calendarPeriods";
@@ -83,7 +83,7 @@ export function financialFigures(input: {
     paid: sent.filter(isPaid).length,
     average: sent.length > 0 ? revenueOf(sent) / sent.length : null,
     overdue: overdue.length,
-    overdueAmount: revenueOf(overdue),
+    overdueAmount: overdue.reduce((sum, i) => sum + amountOwed(i), 0),
     lateRate: sent.length > 0 ? (overdue.length / sent.length) * 100 : null,
     cancelled: issued.filter((i) => i.status === "cancelled").length,
     expenses,

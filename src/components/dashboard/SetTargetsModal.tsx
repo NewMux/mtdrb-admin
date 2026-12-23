@@ -7,7 +7,6 @@ import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../hooks/useToast";
 import { useTranslation } from "react-i18next";
-import { useRTL } from "../../hooks/useRTL";
 import type { DashboardTargets } from "../../api/businessFigures";
 import { useGymConfig } from "../../contexts/gym-config-context";
 
@@ -35,7 +34,6 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
   const { tenantId } = useAuth();
   const { showSuccess, showError } = useToast();
   const { t } = useTranslation();
-  const { isRTL } = useRTL();
   const [loading, setLoading] = useState(false);
   // Only what was set: a suggestion shown as a value would be saved as a target.
   const [targets, setTargets] = useState<DashboardTargets>(currentTargets ?? {});
@@ -132,7 +130,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
         loading={loading}
         className="bg-blue-600 hover:bg-blue-700"
       >
-        <FiSave className="w-4 h-4 mr-2" />
+        <FiSave className="w-4 h-4 me-2" />
         {t("common.save")}
       </SmartButton>
     </>
@@ -175,10 +173,10 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   placeholder="0"
                   min="0"
                   step="100"
-                  className="w-full px-4 py-3 pr-16 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-16 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.totalRevenue")}
                 />
-                <span className={`absolute ${isRTL ? "left-4" : "right-4"} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm`}>
+                <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
                   {currencySymbol}
                 </span>
               </div>
@@ -211,10 +209,10 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   min="0"
                   max="100"
                   step="1"
-                  className="w-full px-4 py-3 pr-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.classAttendance")}
                 />
-                <span className={`absolute ${isRTL ? "left-4" : "right-4"} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm`}>
+                <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
                   %
                 </span>
               </div>
@@ -233,10 +231,10 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   min="0"
                   max="5"
                   step="0.1"
-                  className="w-full px-4 py-3 pr-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.trainerRating")}
                 />
-                <span className={`absolute ${isRTL ? "left-4" : "right-4"} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm`}>
+                <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
                   /5
                 </span>
               </div>

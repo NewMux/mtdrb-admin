@@ -774,7 +774,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
         {submitError && (
           <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
             <div className="flex items-center">
-              <FiAlertCircle className="h-5 w-5 text-red-500 mr-2" />
+              <FiAlertCircle className="h-5 w-5 text-red-500 me-2" />
               <p className="text-sm text-red-700 dark:text-red-300">{submitError}</p>
             </div>
           </div>

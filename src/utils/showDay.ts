@@ -9,3 +9,6 @@ export const showInstant = (instant: string | number, language: string, timeZone
   const date = new Date(instant);
   return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle, timeZone }).format(date);
 };
+
+/** A phone number inside a sentence: on an Arabic line the plus would jump to its other end. */
+export const ltr = (text: string): string => `\u2066${text}\u2069`;

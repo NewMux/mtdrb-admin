@@ -167,9 +167,9 @@ SELECT test.expect_err($q$UPDATE public.members SET plan_id = 'b0000000-0000-000
 SELECT test.expect_err($q$INSERT INTO public.members (tenant_id, first_name, last_name, email, membership_type, join_date, plan_id) VALUES ('aaaaaaaa-0000-0000-0000-000000000001', 'X', 'Y', 'x@a.dev', 'Standard', current_date, 'b0000000-0000-0000-0000-000000000009')$q$, '42501', 'does not belong', 'direct insert with another gym''s plan is refused');
 RESET ROLE;
 
--- Deleting a plan leaves the member without one (and keeps their type name).
-DELETE FROM public.plans WHERE id = 'b0000000-0000-0000-0000-000000000002';
-SELECT test.ok((SELECT plan_id IS NULL AND membership_type = 'Yearly' FROM public.members WHERE id = '11111111-0000-0000-0000-000000000001'), 'deleting a plan unlinks its members but keeps the type name');
+-- A plan somebody is on is not deleted (it can be made inactive).
+SELECT test.expect_err($q$DELETE FROM public.plans WHERE id = 'b0000000-0000-0000-0000-000000000002'$q$, '23503', NULL, 'a plan in use is not deleted');
+SELECT test.ok((SELECT plan_id = 'b0000000-0000-0000-0000-000000000002' FROM public.members WHERE id = '11111111-0000-0000-0000-000000000001'), 'its member keeps it');
 
 -- --------------------------------------------------------------------------
 -- 6. Invoice options

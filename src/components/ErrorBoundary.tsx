@@ -82,7 +82,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
               {/* Only show error details in development to prevent info leakage */}
               {isDevelopment && this.state.error && (
-                <details className="mt-4 text-left">
+                <details className="mt-4 text-start">
                   <summary className="cursor-pointer text-sm text-gray-600 hover:text-gray-800">
                     {i18n.t("errorBoundary.details")}
                   </summary>
@@ -92,7 +92,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 </details>
               )}
 
-              <div className="mt-6 flex space-x-3">
+              <div className="mt-6 flex gap-x-3">
                 <button
                   onClick={this.handleRetry}
                   className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors"

@@ -173,7 +173,7 @@ export default function ImportMembersModal({ onClose, onImported }: { onClose: (
                   {members.slice(0, PREVIEW_ROWS).map((m, i) => (
                     <tr key={i}>
                       <td className={td}>{m.name}</td>
-                      <td className={td}>{m.email || m.phone}</td>
+                      <td className={td}><bdi dir="ltr">{m.email || m.phone}</bdi></td>
                       <td className={td}>{m.plan || t("membershipPlans.noPlan")}</td>
                       <td className={td}>{m.ends ? formatDay(m.ends, i18n.language) : t("members.importForm.noEnd")}</td>
                     </tr>

@@ -197,7 +197,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
             <thead>
               <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-700/50">
                 <th
-                  className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
+                  className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
                   onClick={() => handleSort("name")}
                 >
                   <div className="flex items-center gap-1">
@@ -210,7 +210,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                   </div>
                 </th>
                 <th
-                  className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
+                  className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
                   onClick={() => handleSort("trainer_id")}
                 >
                   <div className="flex items-center gap-1">
@@ -223,7 +223,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                   </div>
                 </th>
                 <th
-                  className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
+                  className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
                   onClick={() => handleSort("start_time")}
                 >
                   <div className="flex items-center gap-1">
@@ -236,7 +236,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                   </div>
                 </th>
                 <th
-                  className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
+                  className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
                   onClick={() => handleSort("current_bookings")}
                 >
                   <div className="flex items-center gap-1">
@@ -249,7 +249,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                   </div>
                 </th>
                 <th
-                  className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'} text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700`}
+                  className="px-6 py-4 text-start text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
                   onClick={() => handleSort("status")}
                 >
                   <div className="flex items-center gap-1">
@@ -261,7 +261,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                     )}
                   </div>
                 </th>
-                <th className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'} text-sm font-medium text-gray-700 dark:text-gray-300`}>
+                <th className="px-6 py-4 text-end text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t("classes.actions")}
                 </th>
               </tr>

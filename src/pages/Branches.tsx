@@ -3,7 +3,6 @@ import { AnimatePresence } from "framer-motion";
 import {
   FiPlus,
   FiSearch,
-  FiFilter,
   FiMapPin,
   FiRefreshCw,
 } from "react-icons/fi";
@@ -30,7 +29,6 @@ import {
 } from "../api/locations";
 import { PLATFORM_CURRENCY } from "../config/runtimeConfig";
 import { Branch } from "../types";
-import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
 
@@ -48,7 +46,6 @@ const Branches: React.FC = () => {
   const [branches, setBranches] = React.useState<Branch[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
-  const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
   // How many locations the plan allows. null = unknown or unlimited: the
   // database enforces the limit either way, this only explains it up front.
   const [usage, setUsage] = React.useState<LocationUsage | null>(null);
@@ -67,10 +64,7 @@ const Branches: React.FC = () => {
       setBranches(data || []);
     } catch (error: unknown) {
       console.error("Error fetching branches:", error);
-      const message = error instanceof Error ? error.message : undefined;
-      toast.error(
-        message || t("branches.errors.failedToFetchBranches") || "Failed to fetch branches"
-      );
+      toast.error(t("branches.errors.failedToFetchBranches"));
     } finally {
       setLoading(false);
     }
@@ -85,17 +79,17 @@ const Branches: React.FC = () => {
   const filters = [
     {
       id: "all",
-      name: t("branches.allBranches") || "All Branches",
+      name: t("branches.allBranches"),
       count: branches.length,
     },
     {
       id: "active",
-      name: t("branches.active") || "Active",
+      name: t("branches.active"),
       count: branches.filter((b) => b.is_active).length,
     },
     {
       id: "inactive",
-      name: t("branches.inactive") || "Inactive",
+      name: t("branches.inactive"),
       count: branches.filter((b) => !b.is_active).length,
     },
   ];
@@ -113,7 +107,7 @@ const Branches: React.FC = () => {
   };
 
   const handleModalSuccess = () => {
-    toast.success(t("common.success") || "Action completed successfully!");
+    toast.success(t("common.success"));
     handleCloseModal();
     setRefreshKey((prev) => prev + 1);
   };
@@ -157,7 +151,7 @@ const Branches: React.FC = () => {
 
   const handleRefresh = () => {
     setRefreshKey((prev) => prev + 1);
-    toast.success(t("branches.dataRefreshed") || "Data refreshed");
+    toast.success(t("branches.dataRefreshed"));
   };
 
   // Filter branches based on selected filter
@@ -210,16 +204,16 @@ const Branches: React.FC = () => {
 
   const branchStats = [
     {
-      name: t("branches.totalBranches") || "Total Branches",
+      name: t("branches.totalBranches"),
       value: branches.length.toString(),
-      change: `+${branches.filter((b) => b.is_active).length} ${t("branches.active") || "active"}`,
+      change: `+${branches.filter((b) => b.is_active).length} ${t("branches.active")}`,
       icon: FiMapPin,
       color: "bg-blue-500",
     },
     {
-      name: t("branches.activeBranches") || "Active Branches",
+      name: t("branches.activeBranches"),
       value: branches.filter((b) => b.is_active).length.toString(),
-      change: `${branches.filter((b) => !b.is_active).length} ${t("branches.inactive") || "inactive"}`,
+      change: `${branches.filter((b) => !b.is_active).length} ${t("branches.inactive")}`,
       icon: FiMapPin,
       color: "bg-emerald-500",
     },
@@ -229,8 +223,8 @@ const Branches: React.FC = () => {
     <div className="space-y-6" dir={isRTL ? "rtl" : "ltr"}>
       {/* Header */}
       <PageHeader
-        title={t("branches.branchManagement") || "Branch Management"}
-        subtitle={t("branches.manageBranchesDesc") || "Manage your gym branches and locations"}
+        title={t("branches.branchManagement")}
+        subtitle={t("branches.manageBranchesDesc")}
         actions={
           <>
             <button
@@ -238,14 +232,14 @@ const Branches: React.FC = () => {
               className="btn btn-secondary"
             >
               <FiRefreshCw className="w-4 h-4" />
-              <span>{t("common.refresh") || "Refresh"}</span>
+              <span>{t("common.refresh")}</span>
             </button>
             <button
               onClick={handleAddBranch}
               className="btn btn-primary"
             >
               <FiPlus className="w-4 h-4" />
-              <span>{t("branches.addBranch") || "Add Branch"}</span>
+              <span>{t("branches.addBranch")}</span>
             </button>
           </>
         }
@@ -270,13 +264,13 @@ const Branches: React.FC = () => {
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
-            <FiSearch className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 w-4 h-4`} />
+            <FiSearch className="absolute start-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 w-4 h-4" />
             <input
               type="text"
-              placeholder={t("branches.searchPlaceholder") || "Search branches..."}
+              placeholder={t("branches.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className={`w-full ${isRTL ? 'pr-10 pl-4 text-right' : 'pl-10 pr-4 text-left'} py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200`}
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -296,18 +290,6 @@ const Branches: React.FC = () => {
                 </option>
               ))}
             </select>
-
-            <button
-              onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-              className={`p-2 rounded-lg transition-colors ${
-                showAdvancedFilters
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
-                  : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
-              }`}
-              aria-label={t("trainers.advancedFilters")}
-            >
-              <FiFilter className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </div>
@@ -317,10 +299,10 @@ const Branches: React.FC = () => {
         <div className="flex items-center justify-between gap-4 mb-6">
           <div className="text-start">
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t("branches.allBranches") || "All Branches"}
+              {t("branches.allBranches")}
             </h2>
             <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              {t("branches.manageAllBranches") || "Manage all your gym branches"}
+              {t("branches.manageAllBranches")}
             </p>
           </div>
         </div>
@@ -329,7 +311,7 @@ const Branches: React.FC = () => {
           <div className="text-center py-12">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
-              {t("common.loading") || "Loading..."}
+              {t("common.loading")}
             </p>
           </div>
         ) : (
@@ -394,19 +376,6 @@ const Branches: React.FC = () => {
           />
         )}
       </AnimatePresence>
-
-      {/* Filter Modal */}
-      <AdvancedFilterModal
-        isOpen={showAdvancedFilters}
-        onClose={() => setShowAdvancedFilters(false)}
-        title={t("branches.advancedFilters") || "Advanced Filters"}
-        clearLabel={t("branches.clearAllFilters") || "Clear All Filters"}
-        onClear={() => {
-          setSelectedFilter("all");
-        }}
-      >
-        {/* Add filter content here if needed */}
-      </AdvancedFilterModal>
     </div>
   );
 };

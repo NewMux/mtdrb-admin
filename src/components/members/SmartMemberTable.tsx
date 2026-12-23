@@ -193,9 +193,9 @@ const Pagination: React.FC<PaginationProps> = ({
   const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   return (
-    <div className={`flex flex-wrap items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between gap-y-3 px-4 sm:px-6 py-4 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}>
+    <div className="flex flex-wrap items-center justify-between gap-y-3 px-4 sm:px-6 py-4 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
       {/* Items per page selector */}
-      <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-2`}>
+      <div className="flex items-center gap-x-2">
         <span className="text-sm text-gray-700 dark:text-gray-300">{t("members.show")}</span>
         <select
           aria-label={t("members.show")}
@@ -218,7 +218,7 @@ const Pagination: React.FC<PaginationProps> = ({
       </div>
 
       {/* Pagination controls */}
-      <div className={`flex flex-wrap items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} space-x-1`}>
+      <div className="flex flex-wrap items-center gap-x-1">
         {/* First page */}
         <button
           onClick={() => onPageChange(1)}
@@ -307,7 +307,6 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
   totalItems = 0,
 }) => {
   const { t, i18n: { language } } = useTranslation();
-  const { isRTL } = useRTL();
   const { config } = useGymConfig();
   // Permission checks
   const { canEdit, canDelete } = usePermissions();
@@ -345,21 +344,21 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.name")}
                 </th>
-                <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("common.status")}
                 </th>
                 {activity !== undefined && (
-                  <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                  <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("members.activity.lastVisit")}
                   </th>
                 )}
-                <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.tags")}
                 </th>
-                <th className={`px-6 py-3 ${isRTL ? 'text-right' : 'text-left'} text-xs font-medium text-gray-500 dark:text-gray-400`}>
+                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.actions")}
                 </th>
               </tr>
@@ -393,7 +392,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                             {member.name}
                           </div>
                           <div className="text-sm text-gray-500 dark:text-gray-400">
-                            {member.phone || member.email}
+                            <bdi dir="ltr">{member.phone || member.email}</bdi>
                           </div>
                           {isMemberGoalType(member.fitnessGoal) && (
                             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300" data-testid="member-goal">

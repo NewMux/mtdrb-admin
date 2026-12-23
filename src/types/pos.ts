@@ -139,7 +139,8 @@ export interface PosSaleInputItem {
   quantity: number;
 }
 
-export interface PosSaleReceipt {
+/** What the database worked out for a sale. */
+export interface PosSaleTotals {
   sale_id: string;
   sale_number: string;
   subtotal: number;
@@ -148,6 +149,15 @@ export interface PosSaleReceipt {
   tax_breakdown?: TaxBreakdownLine[] | null;
   total: number;
   currency: string;
+}
+
+/** A sale as the customer keeps it. */
+export interface PosSaleReceipt extends PosSaleTotals {
+  created_at: string;
+  payment_method: PosPaymentMethod;
+  /** Null for somebody who walked in. */
+  customer: string | null;
+  lines: { name: string; quantity: number; amount: number }[];
 }
 
 export interface PosReturnInputItem {

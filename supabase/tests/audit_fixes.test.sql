@@ -200,6 +200,24 @@ SELECT test.ok((SELECT metadata -> 'general' FROM public.gym_settings WHERE tena
 UPDATE public.gym_settings SET metadata = metadata #- '{general,gym_name}' WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 SELECT test.ok((SELECT name FROM public.tenants WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') = 'From The App', 'no name in Settings leaves the business its own');
 
+-- ==========================================================================
+-- 8. A plan somebody is on
+-- ==========================================================================
+INSERT INTO public.plans (id, tenant_id, name, price, duration, status) VALUES
+  ('77777777-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Monthly', 25, 30, 'active'),
+  ('77777777-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Unused', 25, 30, 'active');
+UPDATE public.members SET plan_id = '77777777-0000-4000-8000-000000000001' WHERE id = '22222222-0000-0000-0000-000000000001';
+SELECT test.expect_err($$DELETE FROM public.plans WHERE id = '77777777-0000-4000-8000-000000000001'$$, '23503', NULL, 'a plan somebody is on is not deleted');
+SELECT test.ok((SELECT plan_id FROM public.members WHERE id = '22222222-0000-0000-0000-000000000001') = '77777777-0000-4000-8000-000000000001', 'and they keep it');
+DELETE FROM public.plans WHERE id = '77777777-0000-4000-8000-000000000002';
+SELECT test.ok((SELECT count(*) FROM public.plans WHERE id = '77777777-0000-4000-8000-000000000002') = 0, 'one nobody is on goes');
+RESET ROLE;
+SAVEPOINT gone;
+DELETE FROM public.tenants WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT test.ok((SELECT count(*) FROM public.plans WHERE id = '77777777-0000-4000-8000-000000000001') = 0
+               AND (SELECT count(*) FROM public.members WHERE id = '22222222-0000-0000-0000-000000000001') = 0, 'a business still goes with its plans and members');
+ROLLBACK TO SAVEPOINT gone;
+
 RESET ROLE;
 SELECT test.ok(NOT has_function_privilege('authenticated', 'public.business_name_follows()', 'EXECUTE'), 'nor is the name trigger');
 SELECT test.ok(NOT has_function_privilege('authenticated', 'public.classes_bookings_follow()', 'EXECUTE'), 'the bookings trigger is nobody''s to call');

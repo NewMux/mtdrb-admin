@@ -167,7 +167,7 @@ export default function ResetPassword() {
       {/* ===== RIGHT COLUMN - FORM ===== */}
       <div className="flex-1 lg:w-1/2 flex items-center justify-center px-8 py-12 bg-white dark:bg-gray-900">
         <div className="w-full max-w-md">
-          <div className={`absolute top-8 ${isRTL ? "left-8 lg:left-8" : "right-8 lg:right-8"}`}>
+          <div className="absolute top-8 end-8 lg:end-8">
             <LanguageSwitcher />
           </div>
 
@@ -200,7 +200,7 @@ export default function ResetPassword() {
                   className="inline-flex items-center font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 transition-colors"
                 >
                   {t("auth.requestNewResetLink")}
-                  <FiArrowRight className={`h-4 w-4 ${isRTL ? "mr-2 rotate-180" : "ml-2"}`} />
+                  <FiArrowRight className="h-4 w-4 ms-2 rtl:rotate-180" />
                 </Link>
               </div>
             )}
@@ -244,14 +244,14 @@ export default function ResetPassword() {
                     </label>
                     <div className="relative">
                       <div
-                        className={`absolute inset-y-0 ${isRTL ? "right-0 pr-3" : "left-0 pl-3"} flex items-center pointer-events-none`}
+                        className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none"
                       >
                         <FiLock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                       </div>
                       <input
                         type={showPassword ? "text" : "password"}
                         id="new-password"
-                        className={`block w-full ${isRTL ? "pr-10 pl-12" : "pl-10 pr-12"} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                        className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                         placeholder={t("auth.passwordPlaceholder")}
                         autoComplete="new-password"
                         required
@@ -262,7 +262,7 @@ export default function ResetPassword() {
                       />
                       <button
                         type="button"
-                        className={`absolute inset-y-0 ${isRTL ? "left-0 pl-3" : "right-0 pr-3"} flex items-center`}
+                        className="absolute inset-y-0 end-0 pe-3 flex items-center"
                         onClick={() => setShowPassword(!showPassword)}
                       >
                         {showPassword ? (
@@ -286,14 +286,14 @@ export default function ResetPassword() {
                     </label>
                     <div className="relative">
                       <div
-                        className={`absolute inset-y-0 ${isRTL ? "right-0 pr-3" : "left-0 pl-3"} flex items-center pointer-events-none`}
+                        className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none"
                       >
                         <FiLock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                       </div>
                       <input
                         type={showPassword ? "text" : "password"}
                         id="confirm-new-password"
-                        className={`block w-full ${isRTL ? "pr-10 pl-3" : "pl-10 pr-3"} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                        className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                         placeholder={t("auth.passwordPlaceholder")}
                         autoComplete="new-password"
                         required
@@ -319,9 +319,9 @@ export default function ResetPassword() {
                     disabled={loading}
                   >
                     {loading ? (
-                      <div className={`flex items-center ${isRTL ? "flex-row-reverse" : ""}`}>
+                      <div className="flex items-center">
                         <div
-                          className={`animate-spin rounded-full h-5 w-5 border-b-2 border-white ${isRTL ? "ml-2" : "mr-2"}`}
+                          className="animate-spin rounded-full h-5 w-5 border-b-2 border-white me-2"
                         ></div>
                         {t("common.loading")}
                       </div>

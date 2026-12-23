@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import i18n from "../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { FiX, FiLock } from "react-icons/fi";
@@ -42,27 +42,7 @@ export const MacSheet: React.FC<MacSheetProps> = ({
 }) => {
   const { isRTL } = useRTL();
   const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialogRef, isOpen);
-
-  // Handle escape key
-  useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      // Prevent body scroll when modal is open
-      document.body.style.overflow = "hidden";
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "unset";
-    };
-  }, [isOpen, onClose]);
+  useDialogFocus(dialogRef, isOpen, onClose);
 
   return (
     <AnimatePresence>

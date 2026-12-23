@@ -114,14 +114,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) 
                 navigate(`/dashboard/members?search=${encodeURIComponent(query)}`);
               }}
             >
-              <FiSearch className={`absolute ${isRTL ? 'right-2' : 'left-2'} top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 w-3.5 h-3.5 pointer-events-none`} />
+              <FiSearch className="absolute start-2 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 w-3.5 h-3.5 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={t("topbar.searchPlaceholder")}
                 aria-label={t("topbar.searchPlaceholder")}
-                className={`mac-search ${isRTL ? 'pr-7 pl-2 text-right' : 'pl-7 pr-2 text-left'}`}
+                className="mac-search ps-7 pe-2 text-start"
                 dir={isRTL ? "rtl" : "ltr"}
               />
             </form>
@@ -149,7 +149,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) 
                 <span className="sr-only">{t("topbar.notifications")}</span>
                 {waiting > 0 && <span className="sr-only">{t("sidebar.requestsWaiting", { count: waiting })}</span>}
                 {waiting > 0 && (
-                  <span aria-hidden="true" className={`absolute top-0.5 ${isRTL ? 'left-0.5' : 'right-0.5'} min-w-[14px] h-[14px] bg-red-600 rounded-full flex items-center justify-center text-white text-[9px] font-semibold px-1`}>
+                  <span aria-hidden="true" className="absolute top-0.5 end-0.5 min-w-[14px] h-[14px] bg-red-600 rounded-full flex items-center justify-center text-white text-[9px] font-semibold px-1">
                     {waiting > 9 ? "9+" : waiting}
                   </span>
                 )}
@@ -163,7 +163,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) 
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.12 }}
-                    className={`absolute ${isRTL ? 'left-0 origin-top-left' : 'right-0 origin-top-right'} mt-1.5 w-80 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl backdrop-saturate-150 rounded-xl shadow-xl z-50 max-h-96 overflow-hidden flex flex-col`}
+                    className="absolute end-0 origin-top-right rtl:origin-top-left mt-1.5 w-80 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl backdrop-saturate-150 rounded-xl shadow-xl z-50 max-h-96 overflow-hidden flex flex-col"
                   >
                     <h2 className="px-3 py-2 border-b border-black/5 dark:border-white/10 text-sm font-semibold text-start text-gray-900 dark:text-gray-100">
                       {t("topbar.notifications")}

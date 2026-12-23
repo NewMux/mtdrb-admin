@@ -61,22 +61,16 @@ export function splitVat(
   const rate = (vatRatePercent || 0) / 100;
   const safeAmount = Number.isFinite(amount) ? amount : 0;
 
+  // The two parts always add up to the whole, whichever way the rounding falls.
   if (isInclusive) {
-    const net = rate === 0 ? safeAmount : safeAmount / (1 + rate);
-    const vat = safeAmount - net;
-    return {
-      net: roundMoney(net, decimals),
-      vat: roundMoney(vat, decimals),
-      gross: roundMoney(safeAmount, decimals),
-    };
+    const gross = roundMoney(safeAmount, decimals);
+    const net = roundMoney(safeAmount / (1 + rate), decimals);
+    return { net, vat: roundMoney(gross - net, decimals), gross };
   }
 
-  const vat = safeAmount * rate;
-  return {
-    net: roundMoney(safeAmount, decimals),
-    vat: roundMoney(vat, decimals),
-    gross: roundMoney(safeAmount + vat, decimals),
-  };
+  const net = roundMoney(safeAmount, decimals);
+  const vat = roundMoney(safeAmount * rate, decimals);
+  return { net, vat, gross: roundMoney(net + vat, decimals) };
 }
 
 export interface InvoiceLineInput {
@@ -84,10 +78,12 @@ export interface InvoiceLineInput {
   unitPrice: number;
   discountPercent?: number;
   vatRatePercent: number;
+  /** The unit price already has the tax in it. */
+  includesTax?: boolean;
 }
 
 export interface InvoiceLineTotals extends VatSplit {
-  // The discounted net before VAT - exposed for line-item display.
+  // Quantity x price less the discount - exposed for line-item display.
   discountedNet: number;
 }
 
@@ -106,7 +102,7 @@ export function computeLineTotals(
   const rawNet = (line.quantity || 0) * (line.unitPrice || 0);
   const discountFraction = (line.discountPercent || 0) / 100;
   const discountedNet = rawNet * (1 - discountFraction);
-  const split = splitVat(discountedNet, line.vatRatePercent, false, currencyCode);
+  const split = splitVat(discountedNet, line.vatRatePercent, line.includesTax ?? false, currencyCode);
   return {
     ...split,
     discountedNet: roundMoney(discountedNet, decimals),

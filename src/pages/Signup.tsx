@@ -387,13 +387,13 @@ export default function Signup() {
                   {t("auth.gymName")} *
                 </label>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${isRTL ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
+                  <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
                     <FiHome className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                   </div>
                   <input
                     type="text"
                     id="gymName"
-                    className={`block w-full ${isRTL ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                    className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.gymNamePlaceholder")}
                     required
                     value={gymName}
@@ -411,13 +411,13 @@ export default function Signup() {
                   {isTrainer ? t("welcome.trainerName") : t("auth.fullName")} *
                 </label>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${isRTL ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
+                  <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
                     <FiUser className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                   </div>
                   <input
                     type="text"
                     id="name"
-                    className={`block w-full ${isRTL ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                    className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.fullNamePlaceholder")}
                     required
                     value={name}
@@ -444,13 +444,13 @@ export default function Signup() {
                   {t("auth.emailAddress")} *
                 </label>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${isRTL ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
+                  <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
                     <FiMail className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                   </div>
                   <input
                     type="email"
                     id="email"
-                    className={`block w-full ${isRTL ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                    className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.emailPlaceholder")}
                     autoComplete="email"
                     required
@@ -468,13 +468,13 @@ export default function Signup() {
                   {t("auth.password")} *
                 </label>
                 <div className="relative">
-                  <div className={`absolute inset-y-0 ${isRTL ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
+                  <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
                     <FiLock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
                   </div>
                   <input
                     type={showPassword ? "text" : "password"}
                     id="password"
-                    className={`block w-full ${isRTL ? 'pr-10 pl-12' : 'pl-10 pr-12'} py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200`}
+                    className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.passwordPlaceholder")}
                     autoComplete="new-password"
                     required
@@ -485,7 +485,7 @@ export default function Signup() {
                   />
                   <button
                     type="button"
-                    className={`absolute inset-y-0 ${isRTL ? 'left-0 pl-3' : 'right-0 pr-3'} flex items-center`}
+                    className="absolute inset-y-0 end-0 pe-3 flex items-center"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                     aria-pressed={showPassword}
@@ -513,7 +513,7 @@ export default function Signup() {
                     required
                   />
                 </div>
-                <div className={`${isRTL ? 'mr-3' : 'ml-3'} text-sm`}>
+                <div className="ms-3 text-sm">
                   <label htmlFor="terms" className="text-gray-700 dark:text-gray-300">
                     {t("auth.agreeTerms")}{" "}
                     <Link to="/terms" className="text-blue-600 dark:text-blue-400 hover:text-blue-500">
@@ -536,7 +536,7 @@ export default function Signup() {
                         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                       </svg>
                     </div>
-                    <div className="ml-3">
+                    <div className="ms-3">
                       <p className="text-sm text-red-700">{error}</p>
                     </div>
                   </div>
@@ -554,16 +554,16 @@ export default function Signup() {
                 disabled={loading || isLocked || captcha.pending || signupsPaused}
               >
                 {loading ? (
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''}`}>
-                    <div className={`animate-spin rounded-full h-5 w-5 border-b-2 border-white ${isRTL ? 'ml-2' : 'mr-2'}`}></div>
+                  <div className="flex items-center">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white me-2"></div>
                     {t("auth.creatingAccount")}
                   </div>
                 ) : isLocked ? (
                   t("auth.tooManyAttempts", { seconds: remainingSeconds })
                 ) : (
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''}`}>
+                  <div className="flex items-center">
                     {t("auth.createAccountButton")}
-                    <FiArrowRight className={`${isRTL ? 'mr-2 rotate-180' : 'ml-2'} h-4 w-4`} />
+                    <FiArrowRight className="ms-2 rtl:rotate-180 h-4 w-4" />
                   </div>
                 )}
               </motion.button>
@@ -635,16 +635,16 @@ export default function Signup() {
             )}
 
             {!onboardingError && (
-              <div className={`space-y-4 ${isRTL ? 'space-y-reverse' : ''}`}>
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'}`}>
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${onboardingLoading ? 'bg-blue-600 animate-pulse' : 'bg-green-500'}`}></div>
                   <span className="text-sm text-gray-700">{t("auth.creatingOrganization")}</span>
                 </div>
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'}`}>
+                <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${onboardingLoading ? 'bg-blue-600 animate-pulse' : 'bg-green-500'}`}></div>
                   <span className="text-sm text-gray-700">{t("auth.settingUpAccount")}</span>
                 </div>
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : 'space-x-3'}`}>
+                <div className="flex items-center gap-3">
                   <div className="w-2 h-2 bg-gray-300 rounded-full"></div>
                   <span className="text-sm text-gray-500 dark:text-gray-400">{t("auth.redirectingToSubscription")}</span>
                 </div>

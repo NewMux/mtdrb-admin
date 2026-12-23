@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FiShield, FiFileText, FiRefreshCw, FiArrowLeft, FiHelpCircle } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
-import { useRTL } from "../hooks/useRTL";
 import LanguageSwitcher from "../components/LanguageSwitcher";
 
 interface LegalProps {
@@ -11,7 +10,6 @@ interface LegalProps {
 
 const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
   const { i18n } = useTranslation();
-  const { isRTL } = useRTL();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<"terms" | "privacy" | "refund">(initialTab);
 
@@ -51,22 +49,22 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-150 dark:border-gray-800 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-4 sm:space-x-8">
+          <div className="flex items-center gap-x-4 sm:gap-x-8">
             <Link
               to="/"
-              className="flex items-center space-x-2 text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent"
+              className="flex items-center gap-x-2 text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent"
             >
               <span>MTDRB / إدراة</span>
             </Link>
             <Link
               to="/signup"
-              className={`text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-1`}
+              className="text-sm text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white flex items-center gap-x-1"
             >
-              <FiArrowLeft className={`w-4 h-4 ${isRTL ? 'rotate-180' : ''}`} />
+              <FiArrowLeft className="w-4 h-4 rtl:rotate-180" />
               <span>{isArabic ? "العودة للتسجيل" : "Back to Sign Up"}</span>
             </Link>
           </div>
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center gap-x-4">
             <LanguageSwitcher />
           </div>
         </div>
@@ -85,9 +83,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center ${
-                      isRTL ? "space-x-reverse text-right" : "text-left"
-                    } space-x-3 px-4 py-3.5 rounded-2xl text-sm font-medium transition-all ${
+                    className={`w-full flex items-center text-start gap-x-3 px-4 py-3.5 rounded-2xl text-sm font-medium transition-all ${
                       isActive
                         ? "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
                         : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-700/50"
@@ -100,7 +96,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
               })}
             </div>
             <div className="mt-6 p-5 bg-blue-50/50 dark:bg-blue-900/10 rounded-3xl border border-blue-100/50 dark:border-blue-900/30">
-              <div className="flex items-center space-x-2 text-blue-600 dark:text-blue-400 mb-2">
+              <div className="flex items-center gap-x-2 text-blue-600 dark:text-blue-400 mb-2">
                 <FiHelpCircle className="w-5 h-5 shrink-0" />
                 <span className="font-semibold text-sm">{isArabic ? "هل تحتاج لمساعدة؟" : "Need help?"}</span>
               </div>

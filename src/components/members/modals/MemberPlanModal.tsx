@@ -17,7 +17,8 @@ import {
 } from "../../../api/membershipPlans";
 import { fetchPromoCodeWaiting, PROMO_ERRORS, type PromoQuote } from "../../../api/promoCodes";
 import { formatMoney } from "../../../utils/formatMoney";
-import { getCurrencyDecimals } from "../../../utils/invoiceMath";
+import { taxRateToApply } from "../../../config/gymConfig";
+import { getCurrencyDecimals, splitVat } from "../../../utils/invoiceMath";
 import { formatDay } from "../goalFormat";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
 import PromoCodeField from "../../plans/PromoCodeField";
@@ -93,6 +94,9 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
   }, [sent, plans, decimals]);
 
   const selected = plans.find((p) => p.id === planId);
+  // What the invoice will say: the plan's price with the business's tax, as assign_member_plan() works it out.
+  const money = (amount: number) => formatMoney(amount, config.currency, i18n.language);
+  const toCollect = splitVat(quote?.final ?? Number(price), taxRateToApply(config), config.tax.pricesIncludeTax, config.currency);
 
   const choose = (id: string) => {
     setPlanId(id);
@@ -129,7 +133,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
       setError(
         hint === "member_frozen" ? t("members.lifecycle.errors.member_frozen")
           : refused ? t(`promoCodes.errors.${refused}`)
-          : e instanceof Error ? e.message : t("membershipPlans.failed"),
+          : t("membershipPlans.failed"),
       );
     } finally {
       setSaving(false);
@@ -139,7 +143,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
   const footer = (
     <>
       <SmartButton variant="secondary" onClick={onClose} disabled={saving}>
-        {t("common.cancel", "Cancel")}
+        {t("common.cancel")}
       </SmartButton>
       <SmartButton variant="primary" onClick={() => submit()} loading={saving} disabled={!selected}>
         {saving ? t("membershipPlans.saving") : t("membershipPlans.save")}
@@ -204,11 +208,16 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
                     planId={planId}
                     memberId={member.id}
                     price={Number(price)}
-                    money={(amount) => formatMoney(amount, config.currency, i18n.language)}
+                    money={money}
                     onQuote={setQuote}
                     fromCustomer={sent !== null && sent.code === promo.trim().toUpperCase()}
                     disabled={saving}
                   />
+                )}
+                {toCollect.vat > 0 && (
+                  <p className="text-sm font-medium text-gray-900 dark:text-white text-start" data-testid="to-collect">
+                    {t("membershipPlans.toCollect", { total: money(toCollect.gross), tax: money(toCollect.vat), name: config.tax.name })}
+                  </p>
                 )}
                 {Number(price) > 0 && quote?.final !== 0 ? (
                   <div className="space-y-3">

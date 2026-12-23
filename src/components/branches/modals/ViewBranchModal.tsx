@@ -8,7 +8,6 @@ import {
   FiXCircle,
 } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
-import { useRTL } from "../../../hooks/useRTL";
 import { UnifiedModal } from "../../ui/UnifiedModal";
 import { SmartButton } from "../../ui/DesignSystem";
 import { Branch, BusinessHours } from "../../../types";
@@ -29,7 +28,6 @@ export default function ViewBranchModal({
   onEdit,
 }: ViewBranchModalProps) {
   const { t } = useTranslation();
-  const { isRTL } = useRTL();
 
   const handleEdit = () => {
     onClose();
@@ -39,7 +37,7 @@ export default function ViewBranchModal({
   const footer = (
     <>
       <SmartButton variant="secondary" onClick={onClose}>
-        {t("common.close") || "Close"}
+        {t("common.close")}
       </SmartButton>
       {onEdit && (
         <SmartButton
@@ -47,7 +45,7 @@ export default function ViewBranchModal({
           onClick={handleEdit}
           className="bg-blue-600 hover:bg-blue-700"
         >
-          {t("common.edit") || "Edit"}
+          {t("common.edit")}
         </SmartButton>
       )}
     </>
@@ -57,7 +55,7 @@ export default function ViewBranchModal({
     <UnifiedModal
       isOpen={isOpen}
       onClose={onClose}
-      title={t("branches.branchDetails") || "Branch Details"}
+      title={t("branches.branchDetails")}
       subtitle={branch.name}
       footer={footer}
       maxWidth="4xl"
@@ -75,20 +73,20 @@ export default function ViewBranchModal({
               )}
             </div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t("branches.status") || "Status"}
+              {t("branches.status")}
             </h3>
           </div>
 
-          <div className={`flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} justify-start gap-2`}>
+          <div className="flex items-center justify-start gap-2">
             {branch.is_active ? (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300">
-                <FiCheckCircle className={`w-4 h-4 ${isRTL ? 'ml-1' : 'mr-1'}`} />
-                {t("branches.active") || "Active"}
+                <FiCheckCircle className="w-4 h-4 me-1" />
+                {t("branches.active")}
               </span>
             ) : (
               <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300">
-                <FiXCircle className={`w-4 h-4 ${isRTL ? 'ml-1' : 'mr-1'}`} />
-                {t("branches.inactive") || "Inactive"}
+                <FiXCircle className="w-4 h-4 me-1" />
+                {t("branches.inactive")}
               </span>
             )}
           </div>
@@ -98,27 +96,27 @@ export default function ViewBranchModal({
         <section className="space-y-6">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t("branches.branchInformation") || "Branch Information"}
+              {t("branches.branchInformation")}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
             <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
-              <label className={`block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 ${isRTL ? 'text-right' : ''}`}>
-                {t("branches.branchName") || "Branch Name"}
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 text-start">
+                {t("branches.branchName")}
               </label>
-              <p className={`text-base font-semibold text-gray-900 dark:text-white ${isRTL ? 'text-right' : ''}`}>
+              <p className="text-base font-semibold text-gray-900 dark:text-white text-start">
                 {branch.name}
               </p>
             </div>
 
             {branch.address && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
-                <label className={`block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-1 ${isRTL ? 'text-right' : ''}`}>
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center gap-1 text-start">
                   <FiMapPin className="w-3 h-3" />
-                  {t("branches.address") || "Address"}
+                  {t("branches.address")}
                 </label>
-                <p className={`text-base text-gray-900 dark:text-white ${isRTL ? 'text-right' : ''}`}>
+                <p className="text-base text-gray-900 dark:text-white text-start">
                   {branch.address}
                 </p>
               </div>
@@ -126,23 +124,23 @@ export default function ViewBranchModal({
 
             {branch.phone && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
-                <label className={`block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-1 ${isRTL ? 'text-right' : ''}`}>
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center gap-1 text-start">
                   <FiPhone className="w-3 h-3" />
-                  {t("branches.phone") || "Phone"}
+                  {t("branches.phone")}
                 </label>
-                <p className={`text-base text-gray-900 dark:text-white ${isRTL ? 'text-right' : ''}`}>
-                  {branch.phone}
+                <p className="text-base text-gray-900 dark:text-white text-start">
+                  <bdi dir="ltr">{branch.phone}</bdi>
                 </p>
               </div>
             )}
 
             {branch.email && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
-                <label className={`block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-1 ${isRTL ? 'text-right' : ''}`}>
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center gap-1 text-start">
                   <FiMail className="w-3 h-3" />
-                  {t("branches.email") || "Email"}
+                  {t("branches.email")}
                 </label>
-                <p className={`text-base text-gray-900 dark:text-white ${isRTL ? 'text-right' : ''}`}>
+                <p className="text-base text-gray-900 dark:text-white text-start">
                   {branch.email}
                 </p>
               </div>
@@ -150,11 +148,11 @@ export default function ViewBranchModal({
 
             {branch.manager_name && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
-                <label className={`block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center ${isRTL ? 'flex-row-reverse space-x-reverse' : ''} gap-1 ${isRTL ? 'text-right' : ''}`}>
+                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 flex items-center gap-1 text-start">
                   <FiUser className="w-3 h-3" />
-                  {t("branches.managerName") || "Manager Name"}
+                  {t("branches.managerName")}
                 </label>
-                <p className={`text-base text-gray-900 dark:text-white ${isRTL ? 'text-right' : ''}`}>
+                <p className="text-base text-gray-900 dark:text-white text-start">
                   {branch.manager_name}
                 </p>
               </div>
@@ -167,7 +165,7 @@ export default function ViewBranchModal({
           <section className="space-y-6">
             <div className="flex items-center gap-3">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                {t("branches.businessHours") || "Business Hours"}
+                {t("branches.businessHours")}
               </h3>
             </div>
 
@@ -177,10 +175,10 @@ export default function ViewBranchModal({
                 return (
                   <div
                     key={day}
-                    className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700`}
+                    className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-700"
                   >
                     <span className="text-sm font-medium text-gray-900 dark:text-white capitalize w-24">
-                      {t(`branches.days.${day}`) || day}
+                      {t(`branches.days.${day}`)}
                     </span>
                     {dayHours?.is_open ? (
                       <span className="text-sm text-gray-600 dark:text-gray-300">
@@ -188,7 +186,7 @@ export default function ViewBranchModal({
                       </span>
                     ) : (
                       <span className="text-sm text-gray-500 dark:text-gray-400 italic">
-                        {t("branches.closed") || "Closed"}
+                        {t("branches.closed")}
                       </span>
                     )}
                   </div>

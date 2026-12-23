@@ -308,7 +308,7 @@ const Settings: React.FC = () => {
         <div className="card">
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
-            <span className={`${isRTL ? 'mr-3' : 'ml-3'} text-gray-600 dark:text-gray-400`}>
+            <span className="ms-3 text-gray-600 dark:text-gray-400">
               {t("settings.loadingSettings")}
             </span>
           </div>
@@ -336,7 +336,7 @@ const Settings: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4"
           >
-            <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
+            <div className="flex items-center gap-x-2">
               <FiAlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               <span className="text-sm text-amber-800 dark:text-amber-300">
                 {t("settings.unsavedChanges")} {t(`settings.${activeTab}`)}
@@ -479,7 +479,7 @@ const Settings: React.FC = () => {
                       onClick={toggleTheme}
                       className={`w-12 h-6 rounded-full transition-colors duration-200 ${
                         isDark ? "bg-sky-500" : "bg-gray-300"
-                      } flex items-center ${isDark ? (isRTL ? "justify-start" : "justify-end") : (isRTL ? "justify-end" : "justify-start")} px-1`}
+                      } flex items-center ${isDark ? "justify-end" : "justify-start"} px-1`}
                       aria-label={isDark ? t("settings.disableDarkMode") : t("settings.enableDarkMode")}
                     >
                       <div className="w-4 h-4 bg-white rounded-full"></div>
@@ -505,11 +505,11 @@ const Settings: React.FC = () => {
           {activeTab === "profile" && (
             <div className="space-y-6">
               <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between mb-6 p-6 pb-0`}>
+                <div className="flex items-center justify-between mb-6 p-6 pb-0">
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                     {t("settings.profileSettings")}
                   </h3>
-                  <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+                  <div className="flex items-center gap-x-3">
                     {sectionChanges.profile && (
                       <SmartButton
                         variant="secondary"
@@ -537,7 +537,7 @@ const Settings: React.FC = () => {
 
                 <div className="space-y-6">
                   {/* Profile Picture */}
-                  <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
+                  <div className="flex items-center gap-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
                     {settings.profile.profilePicture && photoFailed !== settings.profile.profilePicture ? (
                       <div className="w-20 h-20 rounded-full ring-2 ring-white shadow-sm overflow-hidden">
                         <img
@@ -568,7 +568,7 @@ const Settings: React.FC = () => {
                         onChange={handleFileChange}
                         className="hidden"
                       />
-                      <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-2`}>
+                      <div className="flex items-center gap-x-2">
                         <SmartButton
                           variant="secondary"
                           size="sm"
@@ -714,11 +714,11 @@ const Settings: React.FC = () => {
           {activeTab === "security" && (
             <div className="space-y-6">
               <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
-                <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between mb-6 p-6 pb-0`}>
+                <div className="flex items-center justify-between mb-6 p-6 pb-0">
                   <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                     {t("settings.securitySettings")}
                   </h3>
-                  <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+                  <div className="flex items-center gap-x-3">
                     {sectionChanges.security && (
                       <SmartButton
                         variant="secondary"
@@ -748,7 +748,7 @@ const Settings: React.FC = () => {
                   {tenantId && <StaffMfaSetting tenantId={tenantId} />}
 
                   {/* Password Expiry */}
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
                     <div>
                       <label
                         htmlFor="password-expiry"
@@ -760,7 +760,7 @@ const Settings: React.FC = () => {
                         {t("settings.passwordExpiryDesc")}
                       </p>
                     </div>
-                    <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+                    <div className="flex items-center gap-x-3">
                       <input
                         id="password-expiry"
                         type="number"
@@ -793,7 +793,7 @@ const Settings: React.FC = () => {
                   </div>
 
                   {/* Session Timeout */}
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
                     <div>
                       <label
                         htmlFor="session-timeout"
@@ -805,7 +805,7 @@ const Settings: React.FC = () => {
                         {t("settings.sessionTimeoutDesc")}
                       </p>
                     </div>
-                    <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-3`}>
+                    <div className="flex items-center gap-x-3">
                       <input
                         id="session-timeout"
                         type="number"
@@ -838,7 +838,7 @@ const Settings: React.FC = () => {
                   </div>
 
                   {/* Change Password */}
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
                     <div>
                       <h4 className="text-sm font-medium text-gray-900 dark:text-white">
                         {t("settings.changePassword")}
@@ -857,7 +857,7 @@ const Settings: React.FC = () => {
                   </div>
 
                   {/* Login History */}
-                  <div className={`flex items-center ${isRTL ? 'flex-row-reverse' : ''} justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
                     <div>
                       <h4 className="text-sm font-medium text-gray-900 dark:text-white">
                         {t("settings.loginHistory")}

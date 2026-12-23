@@ -203,12 +203,11 @@ export const FormField: React.FC<FormFieldProps> = ({
   required = false,
   className = '',
 }) => {
-  const { isRTL } = useRTL();
   return (
     <div className={`${MODAL_STYLES.form.field} ${className}`}>
       <label className={MODAL_STYLES.form.label}>
         {label}
-        {required && <span className={`text-red-500 ${isRTL ? 'mr-1' : 'ml-1'}`}>*</span>}
+        {required && <span className="text-red-500 ms-1">*</span>}
       </label>
       {children}
       {error && (
@@ -283,9 +282,9 @@ export const Toggle: React.FC<ToggleProps> = ({
 }) => {
   const { isRTL } = useRTL();
   return (
-    <div className={`${MODAL_STYLES.smartForm.inline} ${className} ${isRTL ? 'flex-row-reverse' : ''}`}>
+    <div className={`${MODAL_STYLES.smartForm.inline} ${className}`}>
       {label && (
-        <span className={`text-sm font-medium text-gray-700 dark:text-gray-300 ${isRTL ? 'ml-3' : 'mr-3'}`}>
+        <span className="text-sm font-medium text-gray-700 dark:text-gray-300 me-3">
           {label}
         </span>
       )}

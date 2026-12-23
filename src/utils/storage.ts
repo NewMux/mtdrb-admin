@@ -68,6 +68,18 @@ export async function openPrivateFile(bucket: PrivateBucket, path: string): Prom
   return true;
 }
 
+/** The folder each bucket's rules let a business's staff write to. */
+const ATTACHMENT_FOLDERS = { "invoice-files": "invoices", "expense-receipts": "receipts", "task-attachments": "attachments" } as const;
+
+/** Uploads the file kept with an invoice, an expense or a task; the answer is the path to store. */
+export async function uploadAttachment(bucket: keyof typeof ATTACHMENT_FOLDERS, tenantId: string, file: File, folder?: string): Promise<string> {
+  const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
+  const path = `${ATTACHMENT_FOLDERS[bucket]}/${tenantId}/${folder ? `${folder}/` : ""}${crypto.randomUUID()}_${name}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, file);
+  if (error) throw error;
+  return path;
+}
+
 /** Best effort, for files nothing points at any more. */
 export async function removePrivateFiles(bucket: PrivateBucket, paths: string[]): Promise<void> {
   if (paths.length === 0) return;

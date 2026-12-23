@@ -35,7 +35,7 @@ export const DashboardSkeleton: React.FC = () => (
           <div className="w-32 h-6 bg-gray-200 dark:bg-gray-700 rounded mb-4"></div>
           <div className="space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center space-x-3">
+              <div key={i} className="flex items-center gap-x-3">
                 <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
                 <div className="flex-1">
                   <div className="w-3/4 h-4 bg-gray-200 dark:bg-gray-700 rounded mb-2"></div>
@@ -61,7 +61,7 @@ export const MembersListSkeleton: React.FC = () => (
           <div className="w-32 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
           <div className="w-24 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
         </div>
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center gap-x-4">
           <div className="w-64 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
           <div className="w-32 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
           <div className="w-24 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
@@ -85,7 +85,7 @@ export const MembersListSkeleton: React.FC = () => (
             key={i}
             className="grid grid-cols-6 gap-4 py-4 border-b border-gray-50 dark:border-gray-700/50"
           >
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center gap-x-3">
               <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
               <div className="w-24 h-4 bg-gray-200 dark:bg-gray-700 rounded"></div>
             </div>
@@ -108,12 +108,12 @@ export const ClassesScheduleSkeleton: React.FC = () => (
     <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
       <div className="animate-pulse">
         <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center gap-x-4">
             <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
             <div className="w-32 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
             <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-x-2">
             <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
             <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
             <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
@@ -158,7 +158,7 @@ export const ClassesScheduleSkeleton: React.FC = () => (
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="flex items-center space-x-4 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
+              className="flex items-center gap-x-4 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
             >
               <div className="w-12 h-12 bg-gray-200 dark:bg-gray-600 rounded-lg"></div>
               <div className="flex-1">
@@ -166,7 +166,7 @@ export const ClassesScheduleSkeleton: React.FC = () => (
                 <div className="w-48 h-4 bg-gray-200 dark:bg-gray-600 rounded mb-1"></div>
                 <div className="w-24 h-3 bg-gray-200 dark:bg-gray-600 rounded"></div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className="w-16 h-4 bg-gray-200 dark:bg-gray-600 rounded mb-1"></div>
                 <div className="w-20 h-3 bg-gray-200 dark:bg-gray-600 rounded"></div>
               </div>
@@ -230,7 +230,7 @@ export const TrainersSkeleton: React.FC = () => (
           className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6"
         >
           <div className="animate-pulse">
-            <div className="flex items-center space-x-4 mb-4">
+            <div className="flex items-center gap-x-4 mb-4">
               <div className="w-16 h-16 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
               <div className="flex-1">
                 <div className="w-32 h-5 bg-gray-200 dark:bg-gray-700 rounded mb-2"></div>
@@ -246,7 +246,7 @@ export const TrainersSkeleton: React.FC = () => (
               </div>
             </div>
             <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
-              <div className="flex space-x-2">
+              <div className="flex gap-x-2">
                 <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
                 <div className="w-16 h-8 bg-gray-200 dark:bg-gray-700 rounded"></div>
               </div>
@@ -329,7 +329,7 @@ export const FormSkeleton: React.FC = () => (
         ))}
       </div>
 
-      <div className="flex justify-end space-x-3">
+      <div className="flex justify-end gap-x-3">
         <div className="w-20 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
         <div className="w-24 h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
       </div>
@@ -345,7 +345,7 @@ export const ListSkeleton: React.FC<{ items?: number }> = ({ items = 5 }) => (
         key={i}
         className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4"
       >
-        <div className="animate-pulse flex items-center space-x-4">
+        <div className="animate-pulse flex items-center gap-x-4">
           <div className="w-12 h-12 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
           <div className="flex-1">
             <div className="w-3/4 h-4 bg-gray-200 dark:bg-gray-700 rounded mb-2"></div>

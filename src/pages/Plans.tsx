@@ -108,7 +108,7 @@ export default function Plans() {
       title: t("plans.avgPlanValue"),
       value:
         plans.length > 0
-          ? money(Math.round(plans.reduce((sum, p) => sum + p.price, 0) / plans.length))
+          ? money(plans.reduce((sum, p) => sum + p.price, 0) / plans.length)
           : money(0),
       icon: <FiDollarSign className="h-6 w-6" />,
       color: "green" as const,
@@ -169,7 +169,8 @@ export default function Plans() {
           price: Number(row.price),
           duration: row.duration,
           features: Array.isArray(row.features) ? (row.features as string[]) : [],
-          status: row.status === "inactive" ? "inactive" : "active",
+          // MTDRB Go calls a plan it took off sale "archived".
+          status: row.status === "active" ? "active" : "inactive",
           members_count: counts[row.id] ?? 0,
           created_at: row.created_at,
         })),
@@ -200,12 +201,30 @@ export default function Plans() {
     setShowPlanModal(true);
   };
 
-  const handleDeletePlan = async (planId: string) => {
-    if (!window.confirm(t("plans.deleteConfirm"))) return;
+  /** A plan somebody is on is never deleted (the database refuses): it can be taken off sale. */
+  const offerToRetire = async (plan: Plan, members: number) => {
+    if (plan.status === "inactive") {
+      toast.error(t("plans.inUse", { count: members }));
+      return;
+    }
+    if (!window.confirm(t("plans.inUseConfirm", { count: members }))) return;
+    const { error } = await supabase.from("plans").update({ status: "inactive" }).eq("id", plan.id);
+    if (error) throw error;
+    setPlans((prev) => prev.map((p) => (p.id === plan.id ? { ...p, status: "inactive" } : p)));
+    toast.success(t("plans.updated"));
+  };
+
+  const handleDeletePlan = async (plan: Plan) => {
     try {
-      const { error } = await supabase.from("plans").delete().eq("id", planId);
+      // Everybody whose record says this plan, also those whose time ran out.
+      const { count, error: countError } = await supabase
+        .from("members").select("id", { count: "exact", head: true }).eq("plan_id", plan.id);
+      if (countError) throw countError;
+      if (count) return await offerToRetire(plan, count);
+      if (!window.confirm(t("plans.deleteConfirm"))) return;
+      const { error } = await supabase.from("plans").delete().eq("id", plan.id);
       if (error) throw error;
-      setPlans((prev) => prev.filter((p) => p.id !== planId));
+      setPlans((prev) => prev.filter((p) => p.id !== plan.id));
       toast.success(t("plans.deleted"));
     } catch (error) {
       console.error("Error deleting plan:", error);
@@ -276,9 +295,7 @@ export default function Plans() {
       fetchPlans();
     } catch (error) {
       console.error("Error saving plan:", error);
-      toast.error(
-        (error instanceof Error ? error.message : undefined) || t("plans.saveFailed"),
-      );
+      toast.error(t("plans.saveFailed"));
     } finally {
       setSavingPlan(false);
     }
@@ -323,7 +340,7 @@ export default function Plans() {
       title={t("plans.title")}
       subtitle={t("plans.subtitle")}
       actions={
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
           {contextualActions.map((action, index) => (
             <SmartButton
               key={index}
@@ -402,10 +419,11 @@ export default function Plans() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
+              <label htmlFor="plan-min-price" className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.minPrice")}
               </label>
               <input
+                id="plan-min-price"
                 type="number"
                 value={priceRange.min}
                 onChange={(e) => setPriceRange({ ...priceRange, min: e.target.value })}
@@ -414,10 +432,11 @@ export default function Plans() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
+              <label htmlFor="plan-max-price" className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.maxPrice")}
               </label>
               <input
+                id="plan-max-price"
                 type="number"
                 value={priceRange.max}
                 onChange={(e) => setPriceRange({ ...priceRange, max: e.target.value })}
@@ -426,10 +445,11 @@ export default function Plans() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
+              <label htmlFor="plan-length" className="block text-sm font-medium text-gray-600 mb-1 dark:text-gray-300">
                 {t("plans.duration")}
               </label>
               <select
+                id="plan-length"
                 value={durationFilter}
                 onChange={(e) => setDurationFilter(e.target.value)}
                 className="w-full ps-3 pe-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
@@ -464,7 +484,7 @@ export default function Plans() {
                 }}
                 variant="primary"
               >
-                <FiPlus className="h-4 w-4 mr-2" />
+                <FiPlus className="h-4 w-4 me-2" />
                 {t("plans.createFirst")}
               </SmartButton>
             }
@@ -514,7 +534,7 @@ export default function Plans() {
                           key={index}
                           className="text-sm text-gray-600 flex items-center dark:text-gray-300"
                         >
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full mr-2"></div>
+                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full me-2"></div>
                           {feature}
                         </li>
                       ))}
@@ -529,12 +549,12 @@ export default function Plans() {
                   {/* Members Count */}
                   <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                     <div className="flex items-center text-gray-600 dark:text-gray-300">
-                      <FiUsers className="h-4 w-4 mr-1" />
+                      <FiUsers className="h-4 w-4 me-1" />
                       <span className="text-sm">
                         {t("plans.members", { count: plan.members_count })}
                       </span>
                     </div>
-                    <div className="flex space-x-2">
+                    <div className="flex gap-2">
                       <SmartButton
                         variant="ghost"
                         size="sm"
@@ -545,7 +565,7 @@ export default function Plans() {
                       <SmartButton
                         variant="danger"
                         size="sm"
-                        onClick={() => handleDeletePlan(plan.id)}
+                        onClick={() => void handleDeletePlan(plan)}
                       >
                         {t("plans.delete")}
                       </SmartButton>
@@ -572,7 +592,7 @@ export default function Plans() {
                 {t("plans.popularPlans")}
               </h3>
               <div className="space-y-4">
-                {plans
+                {[...plans]
                   .sort((a, b) => b.members_count - a.members_count)
                   .slice(0, 3)
                   .map((plan, index) => (
@@ -582,7 +602,7 @@ export default function Plans() {
                     >
                       <div className="flex items-center">
                         <div
-                          className={`w-3 h-3 rounded-full mr-3 ${
+                          className={`w-3 h-3 rounded-full me-3 ${
                             index === 0
                               ? "bg-green-500"
                               : index === 1
@@ -599,12 +619,7 @@ export default function Plans() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-medium text-gray-900 dark:text-white">
-                          {plan.members_count}
-                        </p>
-                        <p className="text-sm text-gray-600 dark:text-gray-300">{t("plans.members", { count: 0 }).replace("0 ", "")}</p>
-                      </div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">{t("plans.members", { count: plan.members_count })}</p>
                     </div>
                   ))}
               </div>

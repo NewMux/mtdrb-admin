@@ -1,4 +1,6 @@
+import i18n from "../i18n";
 import { parseTaxBreakdown } from "../utils/taxMath";
+import { fetchAllRows } from "../utils/fetchAllRows";
 import { supabase } from "../supabaseClient";
 import type {
   PosCategory,
@@ -8,7 +10,7 @@ import type {
   PosReturnResult,
   PosSale,
   PosSaleInputItem,
-  PosSaleReceipt,
+  PosSaleTotals,
   PosStockMovement,
   PosPaymentMethod,
   PosMovementType,
@@ -33,9 +35,29 @@ const toNumber = (value: unknown): number => {
   return Number.isFinite(number) ? number : 0;
 };
 
-const getErrorMessage = (error: PosError | null | undefined, fallback: string): string => {
-  if (!error) return fallback;
-  return [error.message, error.details, error.hint, error.code].filter(Boolean).join(" ") || fallback;
+/** What the database refuses, in the reader's language. */
+const REFUSALS: [RegExp, string][] = [
+  [/Inventory cannot become negative/, "pos.errors.belowZero"],
+  [/Insufficient stock for (?<name>.+)/, "pos.errors.notEnough"],
+  [/Return quantity exceeds the remaining quantity for (?<name>.+)/, "pos.errors.returnTooMany"],
+  [/Product not found/, "pos.errors.productGone"],
+  [/Sale is already closed/, "pos.errors.saleClosed"],
+  [/Member does not belong/, "pos.errors.memberGone"],
+  [/requires employee access|row-level security|permission denied/i, "pos.errors.notAllowed"],
+  [/pos_products_tenant_id_sku_key/, "pos.errors.skuTaken"],
+  [/pos_products_tenant_id_barcode_key/, "pos.errors.barcodeTaken"],
+  [/pos_categories_tenant_id_name_key/, "pos.errors.categoryTaken"],
+];
+
+/** An error whose message can be shown as it is. Anything unexpected stays in the console. */
+export const posError = (error: PosError, fallback: string): Error => {
+  const message = error.message ?? "";
+  for (const [pattern, key] of REFUSALS) {
+    const match = pattern.exec(message);
+    if (match) return new Error(i18n.t(key, { name: match.groups?.name ?? "", interpolation: { escapeValue: false } }));
+  }
+  console.error("Shop:", error);
+  return new Error(i18n.t(fallback));
 };
 
 const normalizeCategory = (row: PosRow): PosCategory => ({
@@ -144,7 +166,7 @@ export async function listPosCategories(tenantId: string): Promise<PosCategory[]
     .eq("tenant_id", tenantId)
     .eq("is_active", true)
     .order("name");
-  if (error) throw new Error(getErrorMessage(error, "Unable to load product categories."));
+  if (error) throw posError(error, "pos.unableToLoad");
   return (data ?? []).map(normalizeCategory);
 }
 
@@ -157,7 +179,7 @@ export async function createPosCategory(
     .insert({ tenant_id: tenantId, name: input.name.trim(), color: input.color })
     .select()
     .single();
-  if (error) throw new Error(getErrorMessage(error, "Unable to create the category."));
+  if (error) throw posError(error, "pos.unableToCreateCategory");
   return normalizeCategory(data);
 }
 
@@ -167,7 +189,7 @@ export async function listPosProducts(tenantId: string): Promise<PosProduct[]> {
     .select("*, category:pos_categories(id,name,color)")
     .eq("tenant_id", tenantId)
     .order("name");
-  if (error) throw new Error(getErrorMessage(error, "Unable to load products."));
+  if (error) throw posError(error, "pos.unableToLoad");
   return (data ?? []).map(normalizeProduct);
 }
 
@@ -196,7 +218,7 @@ export async function createPosProduct(
     })
     .select("*, category:pos_categories(id,name,color)")
     .single();
-  if (error) throw new Error(getErrorMessage(error, "Unable to create the product."));
+  if (error) throw posError(error, "pos.unableToSaveProduct");
   let product = normalizeProduct(data);
   if (openingStock > 0 && input.track_inventory) {
     const result = await adjustPosInventory(product.id, openingStock, "opening", "Opening stock");
@@ -230,7 +252,7 @@ export async function updatePosProduct(
     .eq("tenant_id", tenantId)
     .select("*, category:pos_categories(id,name,color)")
     .single();
-  if (error) throw new Error(getErrorMessage(error, "Unable to update the product."));
+  if (error) throw posError(error, "pos.unableToSaveProduct");
   return normalizeProduct(data);
 }
 
@@ -246,20 +268,33 @@ export async function adjustPosInventory(
     p_movement_type: movementType,
     p_reason: reason.trim() || null,
   });
-  if (error) throw new Error(getErrorMessage(error, "Unable to adjust inventory."));
+  if (error) throw posError(error, "pos.unableToUpdateInventory");
   const result = unwrapRpcResult<{ product_id: string; stock_quantity: number }>(data);
   return { product_id: result.product_id, stock_quantity: toNumber(result.stock_quantity) };
 }
 
-export async function listPosSales(tenantId: string): Promise<PosSale[]> {
-  const { data, error } = await posClient
-    .from("pos_sales")
-    .select("*, member:members(first_name,last_name,email), items:pos_sale_items(*)")
-    .eq("tenant_id", tenantId)
-    .order("created_at", { ascending: false })
-    .limit(150);
-  if (error) throw new Error(getErrorMessage(error, "Unable to load sales history."));
-  return (data ?? []).map(normalizeSale);
+const SALE_FIELDS = "*, member:members(first_name,last_name,email), items:pos_sale_items(*)";
+
+/** The newest sales, `limit` of them, or every sale since `since` when that is more. */
+export async function listPosSales(tenantId: string, limit: number, since: string): Promise<PosSale[]> {
+  try {
+    const rows = await fetchAllRows<PosRow>(async (from, to) => {
+      const { data, error } = await posClient
+        .from("pos_sales")
+        .select(SALE_FIELDS)
+        .eq("tenant_id", tenantId)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to);
+      const page = (data ?? []) as PosRow[];
+      // Past the limit, only today's are still wanted: anything older ends the reading.
+      const wanted = page.filter((row, index) => from + index < limit || String(row.created_at) >= since);
+      return { data: wanted, error };
+    }, Math.min(limit, 500));
+    return rows.map(normalizeSale);
+  } catch (error) {
+    throw posError(error as PosError, "pos.unableToLoad");
+  }
 }
 
 export async function completePosSale(input: {
@@ -270,7 +305,7 @@ export async function completePosSale(input: {
   notes?: string;
   items: PosSaleInputItem[];
   currency: string;
-}): Promise<PosSaleReceipt> {
+}): Promise<PosSaleTotals> {
   const { data, error } = await posClient.rpc("complete_pos_sale", {
     p_member_id: input.memberId || null,
     p_discount: input.discount,
@@ -280,8 +315,8 @@ export async function completePosSale(input: {
     p_items: input.items,
     p_currency: input.currency,
   });
-  if (error) throw new Error(getErrorMessage(error, "Unable to complete the sale."));
-  const result = unwrapRpcResult<PosSaleReceipt>(data);
+  if (error) throw posError(error, "pos.unableToCompleteSale");
+  const result = unwrapRpcResult<PosSaleTotals>(data);
   return {
     sale_id: result.sale_id,
     sale_number: result.sale_number,
@@ -304,7 +339,7 @@ export async function returnPosSale(
     p_items: items,
     p_reason: reason.trim() || null,
   });
-  if (error) throw new Error(getErrorMessage(error, "Unable to process the return."));
+  if (error) throw posError(error, "pos.unableToProcessReturn");
   const result = unwrapRpcResult<PosReturnResult>(data);
   return {
     return_id: result.return_id,
@@ -325,6 +360,6 @@ export async function listPosStockMovements(
     .eq("product_id", productId)
     .order("created_at", { ascending: false })
     .limit(100);
-  if (error) throw new Error(getErrorMessage(error, "Unable to load stock movements."));
+  if (error) throw posError(error, "pos.unableToLoad");
   return (data ?? []) as PosStockMovement[];
 }

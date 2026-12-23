@@ -22,14 +22,15 @@ vi.mock("../../../../api/promoCodes", () => ({
   PROMO_ERRORS: ["promo_ended", "promo_used"],
 }));
 vi.mock("../../../../contexts/AuthContext", () => ({ useAuth: () => ({ tenantId: "t1" }) }));
-vi.mock("../../../../contexts/gym-config-context", () => ({ useGymConfig: () => ({ config: { currency: "BHD" } }) }));
+const tax = { enabled: false, rate: 0, name: "VAT", pricesIncludeTax: false };
+vi.mock("../../../../contexts/gym-config-context", () => ({ useGymConfig: () => ({ config: { currency: "BHD", tax } }) }));
 vi.mock("react-i18next", () => ({
   // The shared modal frame reads the app's i18n instance, which registers this plugin.
   initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({
     i18n: { language: "en" },
     t: (key: string, opts?: Record<string, unknown> | string) =>
-      typeof opts === "string" ? opts : opts && "date" in opts ? `${key} ${opts.date}` : key,
+      typeof opts === "string" ? opts : opts && "date" in opts ? `${key} ${opts.date}` : opts && "tax" in opts ? `${key} ${opts.total} ${opts.tax}` : key,
   }),
 }));
 vi.mock("react-hot-toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -69,6 +70,21 @@ describe("MemberPlanModal", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(result));
   });
 
+  it("says what to collect once tax is added to the price, or is in it already", async () => {
+    Object.assign(tax, { enabled: true, rate: 10 });
+    const { unmount } = render(<MemberPlanModal isOpen onClose={() => undefined} member={{ id: "m1", name: "Sara", planEnd: null }} onDone={() => undefined} />);
+    await screen.findByRole("option", { name: "Yearly" });
+    fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p2" } });
+    expect(screen.getByTestId("to-collect").textContent).toMatch(/220\.000.*20\.000/);
+    unmount();
+    tax.pricesIncludeTax = true;
+    open(null);
+    await screen.findByRole("option", { name: "Yearly" });
+    fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p2" } });
+    expect(screen.getByTestId("to-collect").textContent).toMatch(/200\.000.*18\.182/);
+    Object.assign(tax, { enabled: false, rate: 0, pricesIncludeTax: false });
+  });
+
   it("lets the owner start fresh instead, and change the price", async () => {
     open(future);
     await screen.findByRole("option", { name: "Yearly" });
@@ -88,13 +104,13 @@ describe("MemberPlanModal", () => {
     await waitFor(() => expect(assignMemberPlan).toHaveBeenCalledWith("m1", "p1", { renew: false, price: 20.5, invoice: true, paymentMethod: "cash", promoCode: "" }));
   });
 
-  it("shows the database's error and does not close", async () => {
+  it("says when it did not work, in the reader's language, and does not close", async () => {
     assignMemberPlan.mockRejectedValue(new Error("This plan is not active"));
     const onDone = open(null);
     await screen.findByRole("option", { name: "Monthly" });
     fireEvent.change(screen.getByLabelText("membershipPlans.selectPlan"), { target: { value: "p1" } });
     fireEvent.click(screen.getByRole("button", { name: "membershipPlans.save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("This plan is not active");
+    expect(await screen.findByRole("alert")).toHaveTextContent("membershipPlans.failed");
     expect(onDone).not.toHaveBeenCalled();
   });
 

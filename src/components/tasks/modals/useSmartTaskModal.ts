@@ -41,6 +41,9 @@ export interface TaskCompletion {
   attachments: string[];
 }
 
+/** The answers that leave a task to be done another day. */
+export const ON_HOLD_OUTCOMES: readonly string[] = ["blocked", "deferred"];
+
 type TaskUpdate = Database["public"]["Tables"]["tasks"]["Update"];
 
 function completionOf(metadata: Record<string, unknown> | null): TaskCompletion | undefined {
@@ -159,8 +162,10 @@ export const useSmartTaskModal = ({ taskId }: { taskId?: string } = {}) => {
     );
   };
 
+  /** Finishes a task, or puts it on hold when the answer is that it could not be done now. */
   const completeTask = async (id: string, completion: TaskCompletion) => {
-    const completedAt = new Date().toISOString();
+    const done = !ON_HOLD_OUTCOMES.includes(completion.outcome);
+    const answeredAt = new Date().toISOString();
     return write(
       async () => {
         // Written back with what is kept there now, so nothing of it is lost.
@@ -168,11 +173,12 @@ export const useSmartTaskModal = ({ taskId }: { taskId?: string } = {}) => {
         if (error) return { error };
         const metadata = {
           ...data.metadata,
-          completion: { ...completion, comment: completion.comment || undefined, completedAt },
+          completion: { ...completion, comment: completion.comment || undefined, completedAt: answeredAt },
         };
-        return supabase.from("tasks").update({ status: "completed", completed_at: completedAt, metadata }).eq("id", id).select("id").single();
+        return supabase.from("tasks")
+          .update({ status: done ? "completed" : "paused", completed_at: done ? answeredAt : null, metadata }).eq("id", id).select("id").single();
       },
-      "toasts.taskCompleted",
+      done ? "toasts.taskCompleted" : "toasts.taskSaved",
       "toasts.taskSaveFailed",
     );
   };

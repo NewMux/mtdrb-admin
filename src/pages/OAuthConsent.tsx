@@ -366,7 +366,7 @@ export default function OAuthConsent() {
                   disabled={busy || !password}
                 >
                   <FiLock
-                    className={`h-4 w-4 ${isRTL ? "ml-2" : "mr-2"}`}
+                    className="h-4 w-4 me-2"
                     aria-hidden
                   />
                   {t("oauthConsent.signIn")}
@@ -378,7 +378,7 @@ export default function OAuthConsent() {
                   disabled={busy}
                 >
                   <FiMail
-                    className={`h-4 w-4 ${isRTL ? "ml-2" : "mr-2"}`}
+                    className="h-4 w-4 me-2"
                     aria-hidden
                   />
                   {t("oauthConsent.emailLink")}

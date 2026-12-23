@@ -10,14 +10,13 @@ import {
   FiAlertTriangle,
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
-import { useSmartTaskModal } from "./useSmartTaskModal";
+import { ON_HOLD_OUTCOMES, useSmartTaskModal } from "./useSmartTaskModal";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { isTaskOverdue } from "../../../utils/tasks";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { formatDay } from "../../members/goalFormat";
 import { useAuth } from "../../../contexts/AuthContext";
-import { supabase } from "../../../supabaseClient";
-import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES } from "../../../utils/storage";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, removePrivateFiles, uploadAttachment } from "../../../utils/storage";
 
 interface CompleteTaskModalProps {
   open: boolean;
@@ -36,7 +35,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
   const { tenantId } = useAuth();
 
   const [comment, setComment] = React.useState("");
-  const [outcomeSummary, setOutcomeSummary] = React.useState("");
+  const [outcomeSummary, setOutcomeSummary] = React.useState("success");
   const [uploadedFiles, setUploadedFiles] = React.useState<File[]>([]);
   const [uploading, setUploading] = React.useState(false);
 
@@ -62,35 +61,25 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
   const handleCompleteTask = async () => {
     if (!task) return;
 
-    let attachments: string[] = [];
-    if (uploadedFiles.length > 0 && tenantId) {
+    const attachments: string[] = [];
+    if (tenantId && uploadedFiles.length > 0) {
       setUploading(true);
-      try {
-        const uploads = await Promise.all(
-          uploadedFiles.map(async (file) => {
-            const safeFileName = file.name
-              .replace(/[^a-zA-Z0-9._-]/g, "_")
-              .slice(-120);
-            const path = `attachments/${tenantId}/${task.id}/${crypto.randomUUID()}_${safeFileName}`;
-            const { error } = await supabase.storage
-              .from("task-attachments")
-              .upload(path, file);
-            if (error) throw error;
-            return path;
-          }),
-        );
-        attachments = uploads;
-      } catch (error) {
-        console.error("Error uploading task attachments:", error);
+      const uploads = await Promise.allSettled(
+        uploadedFiles.map((file) => uploadAttachment("task-attachments", tenantId, file, task.id)),
+      );
+      setUploading(false);
+      for (const upload of uploads) if (upload.status === "fulfilled") attachments.push(upload.value);
+      if (attachments.length < uploads.length) {
+        void removePrivateFiles("task-attachments", attachments);
         toast.error(i18n.t("toasts.attachmentsFailed"));
         return;
-      } finally {
-        setUploading(false);
       }
     }
 
     if (await completeTask(task.id, { comment, outcome: outcomeSummary, attachments })) onClose();
+    else void removePrivateFiles("task-attachments", attachments);
   };
+  const onHold = ON_HOLD_OUTCOMES.includes(outcomeSummary);
 
   const outcomeOptions = [
     {
@@ -275,7 +264,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             <div className="flex items-center gap-2">
               <FiZap className="w-4 h-4 text-blue-500" />
               <span className="text-sm text-gray-600 dark:text-gray-400">
-                {isLate ? t("tasks.completeForm.lateFooter") : t("tasks.completeForm.readyFooter")}
+                {onHold ? t("tasks.completeForm.holdFooter") : isLate ? t("tasks.completeForm.lateFooter") : t("tasks.completeForm.readyFooter")}
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -293,7 +282,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                 className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 <FiCheck className="w-4 h-4" />
-                <span>{uploading ? t("tasks.completeForm.uploading") : loading ? t("tasks.completeForm.completing") : t("tasks.completeForm.title")}</span>
+                <span>{uploading ? t("tasks.completeForm.uploading") : loading ? t("tasks.completeForm.completing") : t(onHold ? "tasks.completeForm.holdButton" : "tasks.completeForm.title")}</span>
               </button>
             </div>
           </div>

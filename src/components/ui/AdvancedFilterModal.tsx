@@ -36,27 +36,7 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   const panelRef = React.useRef<HTMLDivElement>(null);
-  useDialogFocus(panelRef, isOpen);
-
-  // Handle escape key
-  React.useEffect(() => {
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      // Prevent body scroll when modal is open
-      document.body.style.overflow = "hidden";
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "unset";
-    };
-  }, [isOpen, onClose]);
+  useDialogFocus(panelRef, isOpen, onClose);
 
   const maxWidthClasses = {
     sm: "max-w-sm",
@@ -109,13 +89,13 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
               stiffness: 200,
               duration: 0.3,
             }}
-            className={`fixed ${isRTL ? "left-0" : "right-0"} top-0 h-full w-full ${maxWidthClasses[maxWidth]} bg-white dark:bg-gray-800 shadow-2xl z-50 overflow-y-auto`}
+            className={`fixed end-0 top-0 h-full w-full ${maxWidthClasses[maxWidth]} bg-white dark:bg-gray-800 shadow-2xl z-50 overflow-y-auto`}
             dir={isRTL ? "rtl" : "ltr"}
           >
             {/* Header */}
             <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200/50 dark:border-gray-700/50 px-6 py-4 z-10">
               <div
-                className={`flex items-center ${isRTL ? "flex-row-reverse" : ""} justify-between`}
+                className="flex items-center justify-between"
               >
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
                 <button
@@ -134,7 +114,7 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
             {/* Footer with Action Buttons */}
             {(onClear || onApply) && (
               <div className="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-gray-200/50 dark:border-gray-700/50 px-6 py-4">
-                <div className={`flex ${isRTL ? "flex-row-reverse" : ""} gap-3`}>
+                <div className="flex gap-3">
                   {onClear && (
                     <button
                       onClick={handleClear}

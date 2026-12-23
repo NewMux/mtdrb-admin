@@ -129,7 +129,7 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
                     {trainer.email}
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">
-                    {trainer.phone}
+                    <bdi dir="ltr">{trainer.phone}</bdi>
                   </div>
                 </div>
               </td>

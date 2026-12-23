@@ -447,36 +447,18 @@ html[dir="rtl"] .landing-page h3 {
   font-family: "SF Arabic", "Geeza Pro", 'Cairo', system-ui, -apple-system, sans-serif !important;
 }
 
-/* Tailwind Space-X utilities in RTL mode */
-[dir="rtl"] .space-x-1 > :not([hidden]) ~ :not([hidden]),
-[dir="rtl"] .space-x-2 > :not([hidden]) ~ :not([hidden]),
-[dir="rtl"] .space-x-3 > :not([hidden]) ~ :not([hidden]),
-[dir="rtl"] .space-x-4 > :not([hidden]) ~ :not([hidden]),
-[dir="rtl"] .space-x-6 > :not([hidden]) ~ :not([hidden]),
-[dir="rtl"] .space-x-8 > :not([hidden]) ~ :not([hidden]) {
-  --tw-space-x-reverse: 1 !important;
-}
-
-/* RTL Text Alignment */
-[dir="rtl"] .text-left {
-  text-align: right;
-}
-
-[dir="rtl"] .text-right {
-  text-align: left;
-}
-
-/* RTL Form Inputs & Labels */
-[dir="rtl"] input[type="text"],
-[dir="rtl"] input[type="email"],
-[dir="rtl"] input[type="password"],
-[dir="rtl"] input[type="search"],
-[dir="rtl"] input[type="tel"],
-[dir="rtl"] input[type="number"],
-[dir="rtl"] textarea,
-[dir="rtl"] select {
-  text-align: right;
+/* Fields start at the right, but what is typed keeps its own direction: a phone number, an
+   email address or a negative amount would otherwise read back to front. */
+[dir="rtl"] input:is([type="text"], [type="email"], [type="password"], [type="search"], [type="tel"], [type="number"], [type="url"]),
+[dir="rtl"] textarea {
   direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
+[dir="rtl"] select {
+  direction: rtl;
+  text-align: right;
 }
 
 [dir="rtl"] label {
@@ -491,25 +473,13 @@ html[dir="rtl"] .landing-page h3 {
 }
 
 /* RTL Table Alignment */
-[dir="rtl"] table th,
-[dir="rtl"] table td {
+:where([dir="rtl"] table) :is(th, td) {
   text-align: right;
 }
 
 /* RTL Helper for directional icons */
 [dir="rtl"] .rtl-flip {
   transform: scaleX(-1);
-}
-
-/* RTL Margin Autos */
-[dir="rtl"] .ml-auto {
-  margin-left: unset;
-  margin-right: auto;
-}
-
-[dir="rtl"] .mr-auto {
-  margin-right: unset;
-  margin-left: auto;
 }
 
 /* Force LTR layout for specific components if needed */

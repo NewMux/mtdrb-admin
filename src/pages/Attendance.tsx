@@ -338,7 +338,7 @@ const Attendance: React.FC = () => {
                   <div>
                     <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">{t("attendance.selectedMember", "Selected member")}</p>
                     <p className="mt-1 text-lg font-bold text-gray-900 dark:text-white">{buildMemberName(selectedMember)}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{selectedMember.email || selectedMember.phone}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400"><bdi dir="ltr">{selectedMember.email || selectedMember.phone}</bdi></p>
                   </div>
                   <div className="flex gap-2">
                     <button

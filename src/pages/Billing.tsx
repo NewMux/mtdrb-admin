@@ -22,15 +22,13 @@ import TabFallback from "../components/ui/TabFallback";
 // Each loads when its tab is first opened.
 const VatDashboard = React.lazy(() => import("../components/billing/VatDashboard"));
 const FinancialInsights = React.lazy(() => import("../components/billing/FinancialInsights"));
-import { NewInvoiceModal } from "../components/billing/NewInvoiceModal";
 import ExportBillingDataModal from "../components/billing/modals/ExportBillingDataModal";
-import AddExpenseModal from "../components/billing/AddExpenseModal";
-import AddInvoiceModal from "../components/billing/AddInvoiceModal";
+import ExpenseFormModal from "../components/billing/ExpenseFormModal";
+import InvoiceFormModal from "../components/billing/InvoiceFormModal";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../supabaseClient";
 import { useGymConfig } from "../contexts/gym-config-context";
-import { taxRateToApply } from "../config/gymConfig";
 import { expenseCategoryKey } from "../config/expenseCategories";
 import {
   billingFigures,
@@ -44,14 +42,13 @@ import {
 } from "../utils/billingFilters";
 import { fetchAllRows } from "../utils/fetchAllRows";
 import { formatMoney as formatCurrency } from "../utils/formatMoney";
-import { invoiceMember, invoiceNumber, toEditableInvoice, type StoredInvoice } from "../utils/invoiceFields";
+import { invoiceMember, invoiceNumber, type StoredInvoice } from "../utils/invoiceFields";
 import { resolveInvoiceGrossAmount } from "../utils/invoiceMath";
 import { INVOICE_STATUSES, type CanonicalInvoiceStatus } from "../utils/invoiceStatus";
 import { toZonedDateString } from "../utils/periodBoundaries";
 import { formatDay, formatNumber } from "../components/members/goalFormat";
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { AppleInput } from "../components/AppleStyleModal";
-import type { Expense } from "../types";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
 import Can from "../components/auth/Can";
@@ -179,9 +176,6 @@ const Billing: React.FC = () => {
     refresh();
     toast.success(message);
   };
-  // The form reloads when this object changes, so it must not be rebuilt on every render.
-  const gymRate = taxRateToApply(gymConfig);
-  const editableInvoice = React.useMemo(() => (selectedInvoice ? toEditableInvoice(selectedInvoice, gymRate) : null), [selectedInvoice, gymRate]);
 
   const statusBadge = (invoice: StoredInvoice) => {
     const status = invoiceStatusOn(invoice, today);
@@ -422,14 +416,14 @@ const Billing: React.FC = () => {
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
-            <FiSearch className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 w-4 h-4`} />
+            <FiSearch className="absolute start-3 top-1/2 transform -translate-y-1/2 text-gray-500 dark:text-gray-400 w-4 h-4" />
             <input
               type="text"
               aria-label={t("billing.searchPlaceholder")}
               placeholder={t("billing.searchPlaceholder")}
               value={filters.search}
               onChange={(e) => change({ search: e.target.value })}
-              className={`w-full ${isRTL ? 'pr-10 pl-4 text-right' : 'pl-10 pr-4 text-left'} py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200`}
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -503,33 +497,22 @@ const Billing: React.FC = () => {
 
       {/* Modals */}
       {activeModal === "addInvoice" && (
-        <AddInvoiceModal isOpen onClose={closeModal} tenantId={tenantId} invoice={null} onInvoiceAdded={() => saved(t("billing.invoiceCreated"))} />
+        <InvoiceFormModal invoices={invoices} clients={clientOptions} onClose={closeModal} onSaved={() => saved(t("billing.invoiceCreated"))} />
       )}
-      {activeModal === "expense" && (
-        <AddExpenseModal isOpen onClose={closeModal} tenantId={tenantId} expense={null} onExpenseAdded={() => saved(t("billing.expenseAdded"))} />
-      )}
+      {activeModal === "expense" && <ExpenseFormModal onClose={closeModal} onSaved={() => saved(t("billing.expenseAdded"))} />}
       {activeModal === "export" && <ExportBillingDataModal open onClose={closeModal} />}
-      {editableInvoice && (activeModal === "view" || activeModal === "edit") && (
-        <NewInvoiceModal
-          isOpen
-          onClose={closeModal}
+      {selectedInvoice && (activeModal === "view" || activeModal === "edit") && (
+        <InvoiceFormModal
+          invoice={selectedInvoice}
+          invoices={invoices}
           clients={clientOptions}
-          tenantId={tenantId ?? ""}
-          onSave={() => saved(t("billing.invoiceUpdated"))}
-          invoice={editableInvoice}
           readOnly={activeModal === "view"}
+          onClose={closeModal}
+          onSaved={() => saved(t("billing.invoiceUpdated"))}
         />
       )}
       {selectedExpense && (activeModal === "view" || activeModal === "edit") && (
-        <AddExpenseModal
-          isOpen
-          onClose={closeModal}
-          // The row as stored: the form writes every field back.
-          expense={selectedExpense as Expense}
-          tenantId={tenantId}
-          onExpenseAdded={() => saved(t("billing.expenseUpdated"))}
-          readOnly={activeModal === "view"}
-        />
+        <ExpenseFormModal expense={selectedExpense} readOnly={activeModal === "view"} onClose={closeModal} onSaved={() => saved(t("billing.expenseUpdated"))} />
       )}
 
       <AdvancedFilterModal
