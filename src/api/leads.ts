@@ -34,7 +34,14 @@ export interface Lead {
   stage: LeadStage;
   planId: string | null;
   plan: string | null;
+  /** What staff wrote about them. */
   note: string | null;
+  /** What they wrote themselves, on the business's page. */
+  message: string | null;
+  fromPage: boolean;
+  /** The class they asked to try. */
+  className: string | null;
+  classAt: string | null;
   /** The day to get back to them, yyyy-mm-dd. */
   nextOn: string | null;
   lostReason: LostReason | null;
@@ -71,6 +78,7 @@ export function parseLeads(data: unknown): LeadList {
         phone: textOrNull(i.phone), email: textOrNull(i.email),
         source: LEAD_SOURCES.find((s) => s === i.source) ?? "other",
         planId: textOrNull(i.plan_id), plan: textOrNull(i.plan), note: textOrNull(i.note), nextOn: textOrNull(i.next_on),
+        message: textOrNull(i.message), fromPage: i.from_page === true, className: textOrNull(i.class), classAt: textOrNull(i.class_at),
         lostReason: LOST_REASONS.find((r) => r === i.lost_reason) ?? null, memberId: textOrNull(i.member_id),
         createdAt: textOf(i.created_at), contactedAt: textOrNull(i.contacted_at), closedAt: textOrNull(i.closed_at),
       }];

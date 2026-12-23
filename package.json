@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "build:deploy": "npm run typecheck && node scripts/check-env.mjs && vite build && node scripts/check-dist-no-mock.mjs",
     "preview": "vite preview",
-    "lint": "eslint src e2e scripts playwright.config.ts --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0",
+    "lint": "eslint src e2e scripts playwright.config.ts --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0 && eslint api --ext js --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint src --ext ts,tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "test": "vitest",

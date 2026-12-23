@@ -4,6 +4,7 @@
  */
 
 import { mockAutomationsRpc } from "./automationsMock";
+import { mockBusinessPagesRpc } from "./businessPagesMock";
 import { mockLeadsRpc } from "./leadsMock";
 import { applyPromo, mockPromoCodesRpc } from "./promoCodesMock";
 import { mockShareRpc } from "./shareMock";
@@ -650,7 +651,7 @@ export function createMockSupabaseClient() {
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
       const audience = isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms";
-      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, audience) ?? mockNoticesRpc(name, args, audience) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
+      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, audience) ?? mockNoticesRpc(name, args, audience) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockBusinessPagesRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),

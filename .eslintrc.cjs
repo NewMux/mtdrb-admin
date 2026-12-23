@@ -27,7 +27,7 @@ module.exports = {
   overrides: [
     {
       // Run by Node: command-line tools talk through the console.
-      files: ['scripts/**/*.mjs', 'e2e/**/*.ts', 'playwright.config.ts'],
+      files: ['scripts/**/*.mjs', 'e2e/**/*.ts', 'playwright.config.ts', 'api/**/*.js'],
       env: { browser: true, node: true },
       rules: { 'no-console': 'off', 'react-hooks/rules-of-hooks': 'off' },
     },

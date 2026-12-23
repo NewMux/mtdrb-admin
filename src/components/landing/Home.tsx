@@ -582,6 +582,9 @@ const Home: React.FC = () => {
             <button onClick={() => scrollTo("#pricing")} className="hover:text-gray-900">
               {t("home.nav_pricing")}
             </button>
+            <Link to="/discover" className="hover:text-gray-900">
+              {t("home.footer_discover")}
+            </Link>
             <Link to="/terms" className="hover:text-gray-900">
               {t("home.terms")}
             </Link>

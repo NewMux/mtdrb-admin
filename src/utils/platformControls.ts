@@ -45,6 +45,11 @@ export const SWITCHES: SwitchInfo[] = [
     label: "Phone notifications",
     whenOff: "No phone gets a notification from MTDRB. The bell in the app and on the dashboard still fills, and what is less than a day old goes out when this is on again.",
   },
+  {
+    key: "public_pages",
+    label: "Public pages",
+    whenOff: "Nobody can open a gym’s or trainer’s page on the web, or ask to join from one. Their addresses are kept.",
+  },
 ];
 
 export function switchLabel(key: string | undefined): string {

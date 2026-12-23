@@ -39,7 +39,7 @@ const ok = (data: unknown): MockResult => ({ data, error: null });
 
 /** sessionStorage key: { off: SwitchKey[], changed: SwitchKey[], announcements: MockAnnouncement[] } */
 export const DEMO_CONTROLS_KEY = "mtdrb.demoControls";
-const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector", "reminders", "notifications"];
+const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector", "reminders", "notifications", "public_pages"];
 
 interface MockAnnouncement {
   id: string;

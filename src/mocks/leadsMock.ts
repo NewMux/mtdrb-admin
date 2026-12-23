@@ -16,22 +16,22 @@ type MockResult = { data: unknown; error: { message: string; code?: string; hint
 const refuse = (message: string, code: string, hint?: string): MockResult => ({ data: null, error: { message, code, hint } });
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-const phoneKey = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-8);
+export const phoneKey = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-8);
 
 /** Who has asked at the demo gym. Filled the first time it is looked at. */
-function leads(tables: MockTables): Row[] {
+export function demoLeads(tables: MockTables): Row[] {
   const rows = tables.rows("leads");
   if (rows.length === 0 && tables.rows("demo_leads_ready").length === 0) {
     tables.rows("demo_leads_ready").push({ id: "ready" });
     const today = isoDay(new Date());
     const seed = (n: number, first: string, last: string, extra: Row): Row => ({
       id: `1ead0000-0000-4000-8000-00000000000${n}`, first_name: first, last_name: last, phone: null, email: null, source: "walk_in", stage: "new", plan_id: null,
-      note: null, next_on: null, lost_reason: null, member_id: null, contacted_at: null, closed_at: null, ...extra,
+      note: null, message: null, from_page: false, class: null, class_at: null, next_on: null, lost_reason: null, member_id: null, contacted_at: null, closed_at: null, ...extra,
     });
     rows.push(
       seed(1, "Noor", "Al Khalifa", { phone: "3311 2200", source: "instagram", next_on: today, plan_id: "90000000-0000-0000-0000-000000000002", note: "Asked about the ladies' classes in the evening.", created_at: daysAgo(1) }),
       seed(2, "Rashid", "Saleh", { phone: "+973 3322 4400", source: "walk_in", created_at: daysAgo(0) }),
-      seed(3, "Dana", "Yusuf", { email: "dana@email.demo", source: "website", stage: "contacted", next_on: addDays(today, 3), created_at: daysAgo(4), contacted_at: daysAgo(3) }),
+      seed(3, "Dana", "Yusuf", { email: "dana@email.demo", source: "website", from_page: true, message: "Is there a class for beginners in the evening?", stage: "contacted", next_on: addDays(today, 3), created_at: daysAgo(4), contacted_at: daysAgo(3) }),
       seed(4, "Omar", "Nasser", { phone: "+973 3344 5500", source: "referral", stage: "trial", next_on: addDays(today, 1), note: "Trial class with Ahmed.", created_at: daysAgo(6), contacted_at: daysAgo(5) }),
       seed(5, "Hind", "Jaber", { phone: "+973 3355 6600", source: "instagram", stage: "lost", lost_reason: "price", created_at: daysAgo(30), contacted_at: daysAgo(29), closed_at: daysAgo(20) }),
       seed(6, "Youssef", "Ibrahim", { phone: "+966 55 600 6006", source: "whatsapp", stage: "won", member_id: "30000000-0000-0000-0000-000000000006", created_at: daysAgo(12), contacted_at: daysAgo(11), closed_at: daysAgo(7) }),
@@ -44,7 +44,7 @@ const isOpen = (r: Row) => !["won", "lost"].includes(String(r.stage));
 
 export function mockLeadsRpc(name: string, args: Record<string, unknown> = {}, tables: MockTables): MockResult | undefined {
   if (!/^leads?_/.test(name)) return undefined;
-  const rows = leads(tables);
+  const rows = demoLeads(tables);
   const today = isoDay(new Date());
   const due = (r: Row) => isOpen(r) && r.next_on !== null && String(r.next_on) <= today;
   const row = rows.find((r) => r.id === args.p_id);

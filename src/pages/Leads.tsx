@@ -9,6 +9,7 @@ import {
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import LeadModal from "../components/leads/LeadModal";
 import LeadSources from "../components/leads/LeadSources";
+import PageStrip from "../components/leads/PageStrip";
 import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 import { formatDay } from "../components/members/goalFormat";
 import { SmartButton } from "../components/ui/DesignSystem";
@@ -16,6 +17,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { useRemoteData } from "../hooks/useRemoteData";
+import { showInstant } from "../utils/showDay";
 import { whatsAppLink } from "../utils/whatsappLink";
 
 type View = "open" | "closed";
@@ -88,12 +90,21 @@ export default function Leads() {
           {!open && lead.closedAt && <span className={muted}>{day(lead.closedAt)}{lead.lostReason && ` · ${t(`leads.reasons.${lead.lostReason}`)}`}</span>}
         </div>
         <p className={`mt-1 ${muted}`}>
-          {[t(`leads.sources.${lead.source}`), lead.plan, t("leads.asked", { day: day(lead.createdAt) })].filter(Boolean).join(" · ")}
+          {[t(`leads.sources.${lead.source}`), lead.fromPage && t("leads.fromPage"), lead.plan, t("leads.asked", { day: day(lead.createdAt) })].filter(Boolean).join(" · ")}
         </p>
+        {lead.className && lead.classAt && (
+          <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{t("leads.wantsClass", { name: lead.className, when: showInstant(lead.classAt, i18n.language, config.timezone, "short") })}</p>
+        )}
         <p className={`${muted} flex flex-wrap gap-x-3`}>
           {lead.phone && <span dir="ltr">{lead.phone}</span>}
           {lead.email && <a className="break-all hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>}
         </p>
+        {lead.message && (
+          <blockquote className="mt-2 rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+            <p className="text-xs font-medium text-gray-600 dark:text-gray-400">{t("leads.wrote")}</p>
+            <p className="mt-0.5 whitespace-pre-line break-words" dir="auto">{lead.message}</p>
+          </blockquote>
+        )}
         {lead.note && <p className="mt-2 whitespace-pre-line text-sm text-gray-800 dark:text-gray-200">{lead.note}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {open && (
@@ -173,6 +184,7 @@ export default function Leads() {
           </>
         }
       />
+      <PageStrip />
       {list && list.appRequests > 0 && (
         <p className="rounded-xl bg-blue-50 px-4 py-2 text-sm text-blue-900 dark:bg-blue-900/30 dark:text-blue-100">
           {t("leads.appRequests", { count: list.appRequests })}{" "}

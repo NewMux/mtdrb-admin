@@ -868,7 +868,7 @@ export interface PlatformListingList {
   rows: PlatformListing[];
 }
 
-export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications";
+export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications" | "public_pages";
 
 export interface PlatformSwitch {
   key: SwitchKey;

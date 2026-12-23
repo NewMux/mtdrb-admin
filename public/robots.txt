@@ -1,2 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /superadmin
+Disallow: /onboarding
+Disallow: /me
+
+Sitemap: https://mtdrb.net/sitemap.xml

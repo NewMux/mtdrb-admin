@@ -39,7 +39,7 @@ import BusinessSettingsTab from "../components/settings/BusinessSettingsTab";
 import DataPrivacyTab from "../components/settings/DataPrivacyTab";
 import TeamSettingsTab from "../components/settings/TeamSettingsTab";
 import AutomationsTab from "../components/settings/AutomationsTab";
-import MarketplaceTab from "../components/settings/MarketplaceTab";
+import ListingTab from "../components/settings/ListingTab";
 import { resumeSubscription } from "../api/billing";
 import ChangePasswordModal from "../components/auth/ChangePasswordModal";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -497,7 +497,7 @@ const Settings: React.FC = () => {
             <TeamSettingsTab />
           )}
 
-          {activeTab === "marketplace" && userMetadata?.role === "admin" && <MarketplaceTab />}
+          {activeTab === "marketplace" && userMetadata?.role === "admin" && <ListingTab />}
 
           {activeTab === "automations" && userMetadata?.role === "admin" && <AutomationsTab />}
 

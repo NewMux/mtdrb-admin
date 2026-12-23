@@ -23,6 +23,7 @@ import {
   type MarketplaceRatings,
 } from "../../api/customers";
 import { problemText } from "../../utils/problem";
+import { COVER_LONGEST, LOGO_LONGEST, shrinkPhoto } from "../../utils/shrinkPhoto";
 
 // Settings > Marketplace: how the gym appears in the MTDRB Go app's directory,
 // where people search for gyms and personal trainers and ask to join. Only the
@@ -34,7 +35,7 @@ const inputClass =
 const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300";
 const hintClass = "mt-1 text-xs text-gray-500 dark:text-gray-400";
 
-export default function MarketplaceTab() {
+export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
   const { t } = useTranslation();
   const { tenantId, userMetadata } = useAuth();
   const { config } = useGymConfig();
@@ -113,6 +114,7 @@ export default function MarketplaceTab() {
       if (stored.current.logo !== next.logoPath) void removeMarketplacePhoto(stored.current.logo);
       toast.success(t("toasts.marketplaceSaved"));
       refresh();
+      onSaved?.();
     } catch (e) {
       toast.error(problemText(e, t("accessControl.failed")));
     } finally {
@@ -123,14 +125,15 @@ export default function MarketplaceTab() {
   const disabled = !isAdmin || saving;
 
   const onPhoto = (kind: MarketplacePhotoKind) => async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const chosen = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !tenantId) return;
-    const problem = marketplacePhotoProblem(file);
-    setPhotoError(problem);
-    if (problem) return;
+    if (!chosen || !tenantId) return;
     setUploading(kind);
     try {
+      const file = await shrinkPhoto(chosen, kind === "cover" ? COVER_LONGEST : LOGO_LONGEST);
+      const problem = marketplacePhotoProblem(file);
+      setPhotoError(problem);
+      if (problem) return;
       const path = await uploadMarketplacePhoto(tenantId, kind, file);
       set(kind === "cover" ? "coverPath" : "logoPath", path);
     } catch {
