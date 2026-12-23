@@ -25,11 +25,11 @@ try {
 // No checkout settings to check: gyms subscribe in the MTDRB Go app (App Store),
 // not on the web. scripts/checkoutConfig.mjs is the retired Paddle check.
 
-if (process.env.VERCEL_ENV === "production" && !process.env.VITE_TURNSTILE_SITE_KEY?.trim()) {
-  console.warn(
-    "Warning: VITE_TURNSTILE_SITE_KEY is not set, so sign-up, sign-in and password reset have no captcha. " +
-      "Set it and enable CAPTCHA in Supabase Auth (DEPLOYMENT.md, \"Self-serve sign-up\") before a public launch.",
-  );
+// CAPTCHA works only with both halves: with the site key here and nothing in Supabase it
+// protects nothing, and on in Supabase it stops MTDRB Go's email sign-in (DEPLOYMENT.md,
+// "Self-serve sign-up").
+if (process.env.VERCEL_ENV === "production" && process.env.VITE_TURNSTILE_SITE_KEY?.trim()) {
+  console.warn("Warning: VITE_TURNSTILE_SITE_KEY is set. CAPTCHA in Supabase Auth locks out MTDRB Go's email sign-in until an app build sends a token too.");
 }
 
 console.log("Production environment check passed.");

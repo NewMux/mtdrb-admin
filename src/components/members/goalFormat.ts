@@ -2,6 +2,8 @@
 import type { TFunction } from "i18next";
 import { refusalKey } from "../../api/memberGoals";
 
+export { shiftDay } from "../../utils/memberActivity";
+
 /** A calendar day (YYYY-MM-DD) as a local date, so it never shifts a day in another zone. */
 export function dayToDate(day: string): Date {
   const [y, m, d] = day.split("-").map(Number);
@@ -21,12 +23,6 @@ export function formatNumber(value: number | null | undefined, language: string,
 /** Today in the browser's calendar, as YYYY-MM-DD. */
 export function todayIso(): string {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-export function shiftDay(day: string, days: number): string {
-  const d = dayToDate(day);
-  d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 

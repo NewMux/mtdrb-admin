@@ -8,6 +8,7 @@ import { FiMail, FiLock, FiEye, FiEyeOff, FiArrowRight } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
 import { useRTL } from "../hooks/useRTL";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
+import { problemKey } from "../utils/problem";
 import Captcha from "../components/auth/Captcha";
 import EmailLinkSignIn from "../components/auth/EmailLinkSignIn";
 import { useCaptcha } from "../hooks/useCaptcha";
@@ -105,8 +106,10 @@ export default function Login() {
     captcha.reset();
     if (error) {
       setLoading(false);
-      registerFailure();
-      setError(t("auth.invalidCredentials"));
+      // Being offline, or an email not confirmed yet, is not a wrong password.
+      const reason = problemKey(error);
+      if (!reason) registerFailure();
+      setError(reason ? t(reason) : t("auth.invalidCredentials"));
     } else {
       setLoading(false);
       reset();

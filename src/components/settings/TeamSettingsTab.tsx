@@ -13,6 +13,7 @@ import {
   type StaffMember,
   type StaffRole,
 } from "../../api/staff";
+import { problemText } from "../../utils/problem";
 
 // Settings > Team & roles (gym admins only; the database refuses everyone else).
 // A role is picked as "admin" | "employee" | "trainer" | "custom:<role id>".
@@ -29,7 +30,7 @@ const memberLabel = (m: StaffMember) => m.name || m.email || m.userId;
 export default function TeamSettingsTab() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { data, error, loading, refresh } = useRemoteData(
+  const { data, loading, refresh } = useRemoteData(
     async () => {
       const [staff, roles] = await Promise.all([listStaff(), listRoles()]);
       return { staff, roles };
@@ -69,7 +70,7 @@ export default function TeamSettingsTab() {
       await setStaffRole(member.userId, role, customRoleId);
       toast.success(t("team.roleChanged"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("team.roleChangeFailed"));
+      toast.error(problemText(e, t("team.roleChangeFailed")));
     }
     refresh();
   };
@@ -80,7 +81,7 @@ export default function TeamSettingsTab() {
       await removeStaff(member.userId);
       toast.success(t("team.removed", { name: memberLabel(member) }));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("team.removeFailed"));
+      toast.error(problemText(e, t("team.removeFailed")));
     }
     refresh();
   };
@@ -96,7 +97,7 @@ export default function TeamSettingsTab() {
       setEmail("");
       refresh();
     } catch (e) {
-      setInviteError(e instanceof Error ? e.message : t("team.inviteFailed"));
+      setInviteError(problemText(e, t("team.inviteFailed")));
     } finally {
       setInviting(false);
     }
@@ -108,7 +109,7 @@ export default function TeamSettingsTab() {
     return (
       <div className="card rounded-3xl p-6 text-start dark:bg-gray-800">
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-          {error ?? t("team.loadFailed")}
+          {t("team.loadFailed")}
         </p>
         <button type="button" className="mt-3 text-sm text-sky-600 dark:text-sky-400 hover:underline" onClick={refresh}>
           {t("team.retry")}

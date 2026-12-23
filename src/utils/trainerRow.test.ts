@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classesByTrainer, dbTrainerStatus, trainerRowToUI, type TrainerRow } from "./trainerRow";
+import { classesByTrainer, trainerRowToUI, type TrainerRow } from "./trainerRow";
 
 const row: TrainerRow = { id: "t1", first_name: "Rana", last_name: "Coach", email: "rana@gym.dev", phone: null, specialties: ["Yoga"], rating: "4.8", status: "on_leave" };
 const none = new Map<string, number>();
@@ -14,11 +14,5 @@ describe("trainerRowToUI", () => {
   it("never makes up a rating, an experience or a specialty", () => {
     expect(trainerRowToUI({ ...row, rating: null, specialties: [] }, none)).toMatchObject({ rating: null, experience: "", specialty: "" });
     expect(trainerRowToUI({ ...row, metadata: { experience_level: "advanced" } }, none).experience).toBe("advanced");
-  });
-
-  it("keeps available and busy, which the table has no value for", () => {
-    for (const status of ["active", "available", "busy", "on_leave", "inactive"] as const) {
-      expect(trainerRowToUI({ ...row, status: dbTrainerStatus(status), metadata: { status_label: status } }, none).status).toBe(status);
-    }
   });
 });

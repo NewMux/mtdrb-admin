@@ -3,11 +3,14 @@ import { useTranslation } from "react-i18next";
 import { changePassword } from "../../api/changePassword";
 import { fetchGymSettings } from "../../api/settings";
 import { useAuth } from "../../contexts/AuthContext";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import { showSuccess } from "../../hooks/useToast";
 import { DEFAULT_PASSWORD_POLICY, validatePassword } from "../../utils/passwordPolicy";
+import { problemText } from "../../utils/problem";
 import { AppleInput } from "../AppleStyleModal";
 import { SmartButton } from "../ui/DesignSystem";
 import { UnifiedModal } from "../ui/UnifiedModal";
+import Captcha from "./Captcha";
 
 /** Anyone on the team changes their own password, once they have typed the one they use now. */
 export default function ChangePasswordModal({ onClose }: { onClose: () => void }) {
@@ -19,6 +22,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
   const [again, setAgain] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string; again?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  const captcha = useCaptcha();
 
   // The business may ask for more than the platform does.
   useEffect(() => {
@@ -44,16 +48,16 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
     if (found.current || found.next || found.again) return;
     setBusy(true);
     try {
-      if ((await changePassword(user.email, current, next)) === "wrong") setErrors({ current: t("settings.passwordWrong") });
+      if ((await changePassword(user.email, current, next, captcha.token)) === "wrong") setErrors({ current: t("settings.passwordWrong") });
       else {
         showSuccess(t("settings.passwordUpdated"));
         onClose();
         return;
       }
     } catch (error) {
-      console.error("Changing the password failed:", error);
-      setErrors({ form: `${t("settings.passwordUpdateFailed")}. ${error instanceof Error ? error.message : ""}`.trim() });
+      setErrors({ form: problemText(error, t("settings.passwordUpdateFailed")) });
     }
+    captcha.reset();
     setBusy(false);
   };
 
@@ -71,7 +75,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
           <SmartButton variant="secondary" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </SmartButton>
-          <SmartButton type="submit" form="change-password" loading={busy} disabled={busy}>
+          <SmartButton type="submit" form="change-password" loading={busy} disabled={busy || captcha.pending}>
             {t("settings.changePassword")}
           </SmartButton>
         </>
@@ -88,6 +92,7 @@ export default function ChangePasswordModal({ onClose }: { onClose: () => void }
         {field(t("settings.currentPassword"), current, setCurrent, errors.current, "current-password")}
         {field(t("settings.newPassword"), next, setNext, errors.next, "new-password")}
         {field(t("settings.confirmPassword"), again, setAgain, errors.again, "new-password")}
+        <Captcha captcha={captcha} />
       </form>
     </UnifiedModal>
   );

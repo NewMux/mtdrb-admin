@@ -13,6 +13,7 @@ import {
   unusedExtraLocations,
   type LocationUsage,
 } from "../../../api/locations";
+import { problemText } from "../../../utils/problem";
 
 interface ExtraLocationModalProps {
   isOpen: boolean;
@@ -60,7 +61,7 @@ const ExtraLocationModal: React.FC<ExtraLocationModalProps> = ({ isOpen, onClose
       if (!result.synced) toast(t("branches.locations.pendingSync"));
       onDone();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("common.error") || "Something went wrong");
+      toast.error(problemText(error, t("accessControl.failed")));
     } finally {
       setLoading(false);
     }

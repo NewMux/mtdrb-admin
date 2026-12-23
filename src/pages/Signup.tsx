@@ -9,7 +9,6 @@ import {
   ensureGym,
   ensureTrainerWorkspace,
   guessTrainerCountry,
-  SignupsPausedError,
   type GymSetupClient,
   type TrainerSetupClient,
 } from "../utils/ensureGym";
@@ -19,6 +18,7 @@ import { useAppSwitches } from "../hooks/useAppSwitches";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
+import { problemText } from "../utils/problem";
 import { validatePassword, DEFAULT_PASSWORD_POLICY } from "../utils/passwordPolicy";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 
@@ -174,7 +174,7 @@ export default function Signup() {
     setLoading(false);
     if (error) {
       registerFailure();
-      setError(error.message);
+      setError(problemText(error, t("accessControl.failed")));
     } else if (data?.user) {
       // Store the user and session from signup response
       const createdUser = data.user;
@@ -226,8 +226,7 @@ export default function Signup() {
       navigate("/subscribe");
     } catch (err: unknown) {
       if (import.meta.env.DEV) console.error("Tenant creation error:", err);
-      const message = err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : undefined;
-      setOnboardingError(message || (isTrainer ? t("welcome.businessFailed") : t("welcome.failed")));
+      setOnboardingError(problemText(err, isTrainer ? t("welcome.businessFailed") : t("welcome.failed")));
       setOnboardingLoading(false);
     }
   };

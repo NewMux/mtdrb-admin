@@ -101,10 +101,10 @@ describe("ExtraLocationModal (add)", () => {
   });
 
   it("shows the error and does not continue when billing fails", async () => {
-    setExtraLocations.mockRejectedValue(new Error("Check your payment method."));
+    setExtraLocations.mockRejectedValue(new Error("Billing could not make that change, so nothing was charged and your plan is unchanged. Check your payment method and try again."));
     const { onDone } = open(usage());
     fireEvent.click(confirmButton(/add location/i)!);
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Check your payment method."));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/nothing was charged.*Check your payment method/)));
     expect(onDone).not.toHaveBeenCalled();
   });
 

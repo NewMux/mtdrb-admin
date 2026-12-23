@@ -9,6 +9,7 @@ import { useRTL } from "../hooks/useRTL";
 import { useAuthAttemptLimiter } from "../hooks/useAuthAttemptLimiter";
 import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
+import { problemText } from "../utils/problem";
 
 // ===== FORGOT PASSWORD PAGE =====
 export default function ForgotPassword() {
@@ -69,7 +70,7 @@ export default function ForgotPassword() {
 
     setLoading(false);
     if (resetError) {
-      setError(resetError.message || t("auth.resetLinkError"));
+      setError(problemText(resetError, t("auth.resetLinkError")));
       return;
     }
     setSent(true);

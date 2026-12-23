@@ -241,6 +241,14 @@ SELECT test.ok((SELECT o->'memberships'->0->>'tenant_name' = 'Alpha Gym' AND o->
                        AND o->'memberships'->0->>'currency' = 'BHD' AND (o->'memberships'->0->>'can_book')::boolean
                        AND (o->'memberships'->0->>'tenant_active')::boolean FROM ov1), 'with gym name, kind, currency and booking state');
 SELECT test.ok((SELECT (o->'memberships'->0->>'amount_due')::numeric = 26.25 FROM ov1), 'the amount due counts open invoices');
+RESET ROLE;
+CREATE TEMP TABLE kept AS SELECT id, plan_id, membership_type FROM public.members WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
+UPDATE public.members SET plan_id = NULL, membership_type = 'Standard' WHERE id IN (SELECT id FROM kept);
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
+SELECT test.ok((SELECT o->'memberships'->0->>'plan_name' = 'Monthly' FROM ov1) AND public.portal_overview()->'memberships'->0->>'plan_name' IS NULL, 'the plan is named, and somebody on none is not shown a placeholder');
+RESET ROLE;
+UPDATE public.members AS m SET plan_id = k.plan_id, membership_type = k.membership_type FROM kept AS k WHERE k.id = m.id;
+SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 SELECT test.ok((SELECT jsonb_array_length(o->'memberships'->0->'plans') = 1 FROM ov1), 'only active plans are offered');
 SELECT test.ok((SELECT jsonb_array_length(o->'invoices') = 1 FROM ov1), 'drafts are not shown to the customer');
 

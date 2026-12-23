@@ -20,6 +20,7 @@ import { useSubscription } from "../contexts/SubscriptionContext";
 import { PLATFORM_CONFIG_DEFAULTS, useGymConfig } from "../contexts/gym-config-context";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import { useRemoteData } from "../hooks/useRemoteData";
+import { problemText } from "../utils/problem";
 import { useRTL } from "../hooks/useRTL";
 import { fetchGymSettings, type GymSettings } from "../api/settings";
 import { completeOnboarding, saveOnboardingStep } from "../api/onboarding";
@@ -158,9 +159,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
     try {
       await action();
     } catch (err) {
-      console.error("Gym set-up:", err);
-      const reason = err instanceof Error ? err.message : "";
-      setError(reason ? t("onboarding.saveFailedBecause", { reason }) : t("onboarding.saveFailed"));
+      setError(problemText(err, t("onboarding.saveFailed")));
     } finally {
       setBusy(false);
     }

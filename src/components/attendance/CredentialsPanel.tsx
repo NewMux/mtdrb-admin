@@ -12,6 +12,7 @@ import {
   type CredentialType,
   type MemberCredential,
 } from "../../api/accessControl";
+import { problemText } from "../../utils/problem";
 
 interface MemberOption {
   id: string;
@@ -64,7 +65,7 @@ export default function CredentialsPanel({ members }: { members: MemberOption[] 
       await action();
       if (memberId) await reload(memberId);
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : t("accessControl.failed"));
+      toast.error(problemText(err, t("accessControl.failed")));
     } finally {
       setBusy(false);
     }

@@ -6,6 +6,7 @@ import { AppleInput } from "../AppleStyleModal";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../hooks/useToast";
+import { problemText } from "../../utils/problem";
 import { useTranslation } from "react-i18next";
 import type { DashboardTargets } from "../../api/businessFigures";
 import { useGymConfig } from "../../contexts/gym-config-context";
@@ -94,18 +95,13 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
           onConflict: "tenant_id"
         });
 
-      if (error) {
-        console.error("Error saving targets:", error);
-        throw error;
-      }
+      if (error) throw error;
 
       showSuccess(t("dashboard.targets.saved"), t("dashboard.targets.savedDesc"));
       onSave?.();
       onClose();
     } catch (error) {
-      console.error("Error saving targets:", error);
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      showError(t("dashboard.targets.saveError"), errorMessage || t("dashboard.targets.saveErrorDesc"));
+      showError(t("dashboard.targets.saveError"), problemText(error, t("dashboard.targets.saveErrorDesc")));
     } finally {
       setLoading(false);
     }

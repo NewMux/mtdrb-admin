@@ -34,27 +34,21 @@ export const exportJSON = (data: unknown, filename: string) => {
   URL.revokeObjectURL(url);
 };
 
+/** A CSV file's text. The titles are quoted like the values: some have a comma in them. */
+export const csvText = (rows: Record<string, unknown>[]): string => {
+  const headers = exportColumns(rows);
+  const line = (values: unknown[]) => values.map((value) => `"${String(sanitizeSpreadsheetValue(value)).replace(/"/g, '""')}"`).join(",");
+  return [line(headers), ...rows.map((row) => line(headers.map((header) => row[header])))].join("\n");
+};
+
 export const exportCSV = <T extends Record<string, unknown>>(
   data: T[],
   filename: string,
 ) => {
   if (!data.length) return;
 
-  const headers = exportColumns(data);
-  const csvContent = [
-    headers.join(","),
-    ...data.map((row) =>
-      headers
-        .map((header) => {
-          const escaped = String(sanitizeSpreadsheetValue(row[header])).replace(/"/g, '""');
-          return `"${escaped}"`;
-        })
-        .join(","),
-    ),
-  ].join("\n");
-
   // The mark at the start is what makes Excel read Arabic names as UTF-8.
-  const blob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF", csvText(data)], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

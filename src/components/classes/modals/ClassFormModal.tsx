@@ -49,7 +49,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
   // Making a series creates new classes: the class it starts from is only read.
   const { saveClasses: createClasses, loading: creating } = useSmartClassModal({});
 
-  const [form, setForm] = useState<Form>({ ...EMPTY, recurrence: mode === "series" ? "weekly" : "none", ...(at ? { ...at, end: hourLater(at.start) } : {}) });
+  const [form, setForm] = useState<Form>({ ...EMPTY, ...(isTrainer ? { type: "personal-training", capacity: "1" } : {}), recurrence: mode === "series" ? "weekly" : "none", ...(at ? { ...at, end: hourLater(at.start) } : {}) });
   const [conflicts, setConflicts] = useState<ClassConflict[]>([]);
   const [newRoom, setNewRoom] = useState<{ name: string; capacity: string } | null>(null);
   const [addingRoom, setAddingRoom] = useState(false);
@@ -102,7 +102,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
   const price = form.price.trim() === "" ? null : Number(form.price);
   const priceValid = price === null || (Number.isFinite(price) && price >= 0);
   const valid = Boolean(
-    form.name.trim().length > 1 && form.type && form.trainer_id && sessions.length > 0 && Number.isInteger(capacity) && capacity > 0 && priceValid,
+    form.name.trim().length > 1 && (form.type || mode === "edit") && form.trainer_id && sessions.length > 0 && Number.isInteger(capacity) && capacity > 0 && priceValid,
   );
   const busy = loading || creating;
 
@@ -182,7 +182,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
             <h3 className={heading}>{t("classes.form.info")}</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <AppleInput label={t("classes.form.name")} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("classes.form.namePlaceholder")} required />
-              <AppleSelect label={t("classes.form.type")} value={form.type} onChange={(e) => set({ type: e.target.value })} required>
+              <AppleSelect label={t("classes.form.type")} value={form.type} onChange={(e) => set({ type: e.target.value })} required={mode !== "edit"}>
                 <option value="">{t("classes.form.selectType")}</option>
                 {/* A type set in the class's settings, where it is typed in, is kept. */}
                 {form.type && !CLASS_TYPES.includes(form.type) && <option value={form.type}>{form.type}</option>}

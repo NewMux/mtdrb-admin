@@ -19,7 +19,7 @@ interface Props {
 
 export default function MembershipHistory({ memberId, memberName, onChanged }: Props) {
   const { t, i18n } = useTranslation();
-  const { canEdit } = usePermissions();
+  const { canManageMembers: canEdit } = usePermissions();
   const { data, error, refresh } = useRemoteData(() => fetchMemberHistory(memberId), [memberId]);
   const [busy, setBusy] = useState(false);
   const show = (day: string) => formatDay(day, i18n.language);

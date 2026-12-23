@@ -4,16 +4,17 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { FiAlertTriangle, FiDownload, FiTrash2 } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
-import { AccountDeletionError, deleteAccount } from "../../api/accountDeletion";
+import { deleteAccount } from "../../api/accountDeletion";
 import { exportMyData } from "../../api/portal";
 import { downloadJson, exportFileName } from "../../utils/gymExport";
 import { Card, LockedNote } from "../../components/portal/cards";
 import { useBodyFormat, usePortal } from "../../components/portal/portalContext";
 import { errorClass, inputClass, labelClass, linkButton, mutedClass, secondaryButton } from "../../components/portal/styles";
+import { problemText } from "../../utils/problem";
 
 /** Who is signed in, personal tracking, sign out and deleting the account (/me/account). */
 export default function Account() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user, signOut } = useAuth();
   const { tracking } = usePortal();
   const format = useBodyFormat("metric");
@@ -34,7 +35,7 @@ export default function Account() {
       toast.success(t("dataPrivacy.deleted"));
       await signOut().catch(() => {}); // the login is gone already, so a refusal here changes nothing
     } catch (err) {
-      setError(err instanceof AccountDeletionError && i18n.language !== "ar" ? err.message : t("dataPrivacy.deleteFailed"));
+      setError(problemText(err, t("dataPrivacy.deleteFailed")));
       setDeleting(false);
     }
   };

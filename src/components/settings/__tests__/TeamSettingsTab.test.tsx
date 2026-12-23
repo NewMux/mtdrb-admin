@@ -19,7 +19,8 @@ vi.mock("../../../api/staff", () => ({
 }));
 vi.mock("../../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() }, toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (original) => ({
+  ...(await original<typeof import("react-i18next")>()),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) => (opts?.name ? `${key}:${opts.name}` : opts?.email ? `${key}:${opts.email}` : key),
   }),
@@ -87,7 +88,7 @@ describe("TeamSettingsTab", () => {
     inviteStaff.mockRejectedValueOnce(new Error("That email already has an account."));
     fireEvent.change(screen.getByPlaceholderText("team.email"), { target: { value: "dup@a.dev" } });
     fireEvent.click(screen.getByRole("button", { name: "team.invite" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That email already has an account.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already has an account/);
   });
 
   it("never offers 'admin' when inviting", async () => {
@@ -100,7 +101,7 @@ describe("TeamSettingsTab", () => {
   it("shows a retry when the team cannot be loaded", async () => {
     listStaff.mockRejectedValue(new Error("You do not have access to this."));
     render(<TeamSettingsTab />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("team.loadFailed");
   });
 });
 
@@ -139,7 +140,7 @@ describe("RolesPanel (inside the tab)", () => {
     fireEvent.click(screen.getByRole("button", { name: "team.newRole" }));
     fireEvent.change(screen.getByLabelText(/team.roleName/), { target: { value: "Front desk" } });
     fireEvent.click(screen.getByRole("button", { name: "team.save" }));
-    expect(await screen.findByText("A role with that name already exists")).toBeInTheDocument();
+    expect(await screen.findByText("You already have a role with this name.")).toBeInTheDocument();
   });
 
   it("explains that a role in use cannot be deleted", async () => {

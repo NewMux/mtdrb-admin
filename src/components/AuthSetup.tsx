@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import i18n from "../i18n";
 import { supabase, IS_MOCK_MODE } from "../supabaseClient";
 import { FiAlertTriangle } from "react-icons/fi";
 import { fetchPlatformAdminStatus } from "../api/platformAdmin";
 import { setupKindFor } from "../utils/ensureGym";
 import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
 import { needsGymOnboarding } from "../api/onboarding";
+import { problemKey, problemText } from "../utils/problem";
 import { mayInterruptForOnboarding, ONBOARDING_PATH } from "../utils/gymOnboarding";
 
 /** Where an account without a business goes from the dashboard: a customer to their own area, anyone else to /welcome. */
@@ -21,7 +21,7 @@ interface AuthSetupProps {
 const AuthSetup = ({ children }: AuthSetupProps) => {
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ signInAgain: boolean; text: string } | null>(null);
   const { t } = useTranslation();
   // Held in a ref so the run-once setup effect below keeps its [] dependencies.
   const navigate = useNavigate();
@@ -73,9 +73,9 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
       };
     }
 
-    const failSetup = (message: string) => {
+    const failSetup = (err: unknown) => {
       if (cancelled) return;
-      setError(message);
+      setFailure({ signInAgain: problemKey(err) === "problems.signInAgain", text: problemText(err, "") });
       setIsLoading(false);
     };
 
@@ -98,16 +98,10 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
             .limit(1);
 
           const { error: pingError } = await connectionPromise;
-          if (pingError) {
-            throw new Error(
-              "Database connection failed. Please check your internet connection and try again.",
-            );
-          }
+          if (pingError) throw pingError;
         } catch (pingError) {
           console.error("Connection test failed:", pingError);
-          throw new Error(
-            "Unable to connect to the server. Please check your internet connection.",
-          );
+          throw pingError;
         }
 
         // First, check if there's an active session
@@ -171,24 +165,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
             }
           }
           
-          // If we still have an error after retry, throw appropriate error
-          if (userError) {
-            const retryErrorMessage = userError.message?.toLowerCase() || "";
-            if (retryErrorMessage.includes("jwt") || retryErrorMessage.includes("token") || retryErrorMessage.includes("expired")) {
-              throw new Error(
-                "Your session has expired. Please log in again.",
-              );
-            } else if (retryErrorMessage.includes("network") || retryErrorMessage.includes("fetch")) {
-              throw new Error(
-                "Network error. Please check your internet connection and try again.",
-              );
-            } else {
-              // Generic error with more context
-              throw new Error(
-                `Unable to verify your account: ${userError.message || "Please try logging in again."}`,
-              );
-            }
-          }
+          if (userError) throw userError;
         }
 
         if (!user) {
@@ -207,9 +184,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
 
         if (membershipError) {
           console.error("Error checking membership:", membershipError);
-          throw new Error(
-            "Unable to verify your membership. Please try again.",
-          );
+          throw membershipError;
         }
 
         if (existingMembership) {
@@ -270,20 +245,16 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
           },
         );
 
-        if (newTenantError?.hint === "paused") throw new Error(i18n.t("auth.signupsPaused"));
         if (newTenantError || !newTenantId) {
           console.error("Error creating tenant:", newTenantError);
-          throw new Error("Unable to create your organization. Please try again.");
+          throw newTenantError ?? new Error("No business was returned");
         }
 
         finishSetup();
         clearTimeout(timeoutId);
       } catch (err) {
         console.error("AuthSetup error:", err);
-        failSetup(
-          (err as Error).message ||
-            "An unexpected error occurred. Please try again.",
-        );
+        failSetup(err);
         clearTimeout(timeoutId);
       }
     };
@@ -326,7 +297,7 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
         }
       } catch (err) {
         console.error("AuthSetup runSetup error:", err);
-        failSetup((err as Error).message || "An unexpected error occurred.");
+        failSetup(err);
         clearTimeout(timeoutId);
       }
     };
@@ -350,22 +321,18 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
     );
   }
 
-  if (error) {
-    const isSessionError = error.toLowerCase().includes("session") || 
-                          error.toLowerCase().includes("log in") ||
-                          error.toLowerCase().includes("expired");
-    
+  if (failure) {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white">
         <div className="text-center max-w-md p-8 bg-white rounded-3xl shadow-lg">
           <FiAlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" />
           <h1 className="text-xl font-bold text-red-600 mb-4">
-            {isSessionError ? t("authSetup.sessionTitle") : t("authSetup.connectionTitle")}
+            {failure.signInAgain ? t("authSetup.sessionTitle") : t("authSetup.connectionTitle")}
           </h1>
-          <p className="text-gray-700 mb-2">{isSessionError ? t("authSetup.sessionBody") : t("authSetup.connectionBody")}</p>
-          <p className="text-xs text-gray-600 mb-6" dir="auto">{error}</p>
+          <p className="text-gray-700 mb-2">{failure.signInAgain ? t("authSetup.sessionBody") : t("authSetup.connectionBody")}</p>
+          {!failure.signInAgain && failure.text && <p className="text-sm text-gray-600 mb-6">{failure.text}</p>}
           <div className="flex gap-3 justify-center">
-            {isSessionError ? (
+            {failure.signInAgain ? (
               <button
                 onClick={() => {
                   window.location.href = "/login";

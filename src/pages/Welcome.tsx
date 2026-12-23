@@ -15,13 +15,13 @@ import {
   existingTenantId,
   guessTrainerCountry,
   setupKindFor,
-  SignupsPausedError,
   trainerCountry,
   trainerNameFor,
   type GymSetupClient,
   type TrainerSetupClient,
 } from "../utils/ensureGym";
 import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
+import { problemText } from "../utils/problem";
 
 // Where a signed-in account without a business lands: after confirming its email,
 // or from the dashboard (AuthSetup). It makes the business the sign-up asked for (a
@@ -65,12 +65,7 @@ export default function Welcome() {
 
   const failed = React.useCallback(
     (setup: Setup | null, err: unknown) => {
-      const message = err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : "";
-      setView({
-        step: "error",
-        setup,
-        message: message || (setup === "gym" ? t("welcome.failed") : t("welcome.businessFailed")),
-      });
+      setView({ step: "error", setup, message: problemText(err, setup === "gym" ? t("welcome.failed") : t("welcome.businessFailed")) });
     },
     [t],
   );
@@ -146,9 +141,6 @@ export default function Welcome() {
     void run();
   }, [attempt, navigate, failed]);
 
-  const problem = (err: unknown): string =>
-    err instanceof SignupsPausedError ? t("auth.signupsPaused") : err instanceof Error ? err.message : "";
-
   const createTrainer = async (event: React.FormEvent) => {
     event.preventDefault();
     const user = userRef.current;
@@ -161,7 +153,7 @@ export default function Welcome() {
       await ensureTrainerWorkspace(supabase as unknown as TrainerSetupClient, user, { name, country });
       navigate("/subscribe", { replace: true });
     } catch (err) {
-      setFormError(problem(err) || t("welcome.businessFailed"));
+      setFormError(problemText(err, t("welcome.businessFailed")));
     } finally {
       setBusy(false);
     }
@@ -181,7 +173,7 @@ export default function Welcome() {
       });
       navigate("/subscribe", { replace: true });
     } catch (err) {
-      setFormError(problem(err) || t("welcome.failed"));
+      setFormError(problemText(err, t("welcome.failed")));
     } finally {
       setBusy(false);
     }

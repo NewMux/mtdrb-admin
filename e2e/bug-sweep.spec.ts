@@ -89,10 +89,12 @@ test.describe("billing", () => {
     await page.getByRole("button", { name: /export/i }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("radio", { name: /^Money/ }).check();
+    await dialog.getByRole("combobox", { name: /^Period/ }).selectOption({ label: "This quarter" });
+    await dialog.getByRole("combobox", { name: /^Format/ }).selectOption({ label: "CSV" });
     const download = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: /export/i }).last().click();
+    await dialog.getByRole("button", { name: "Download" }).click();
     const csv = readFileSync(await (await download).path(), "utf8");
-    const [head, row] = csv.trim().split(/\r?\n/).map((line) => line.replace(/"/g, "").split(","));
+    const [head, row] = csv.trim().split(/\r?\n/).map((line) => [...line.matchAll(/(?:^|,)(?:"([^"]*)"|([^,"]*))/g)].map((m) => m[1] ?? m[2]));
     const cell = (name: string) => Number(row[head.indexOf(name)]);
     expect(cell("Of those, paid")).toBeGreaterThan(0);
     expect(cell("Of those, paid")).toBeLessThan(cell("Invoices sent"));

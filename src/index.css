@@ -489,23 +489,35 @@ html[dir="rtl"] .landing-page h3 {
   text-align: left !important;
 }
 
+/* A receipt prints alone. Its window is a fixed, scrolling box that would cut it off at
+   the first page, so on paper everything around it goes and what holds it is a plain block. */
 @media print {
-  body * {
-    visibility: hidden !important;
+  body:has(.receipt-print-area) :not(:has(.receipt-print-area)):not(.receipt-print-area):not(.receipt-print-area *) {
+    display: none !important;
+  }
+
+  :has(.receipt-print-area) {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
   }
 
   .receipt-print-area,
   .receipt-print-area * {
-    visibility: visible !important;
-  }
-
-  .receipt-print-area {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    border: 0 !important;
-    box-shadow: none !important;
     color: #111827 !important;
     background: #ffffff !important;
+  }
+
+  .receipt-print-area li {
+    break-inside: avoid;
   }
 }

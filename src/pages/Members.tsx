@@ -347,7 +347,7 @@ const Members: React.FC = () => {
   }, [tenantId, timezone, t, i18n.language]);
 
   // Permission checks
-  const { canCreate, canEdit } = usePermissions();
+  const { canManageMembers: canEdit } = usePermissions();
   const { canUseAnalytics } = useSubscription();
 
   const allTabs = [
@@ -506,7 +506,7 @@ const Members: React.FC = () => {
                     <FiDownload className="w-4 h-4" />
                     <span>{t("members.export")}</span>
                   </button>
-                  {canCreate && (
+                  {canEdit && (
                     <button
                       onClick={() => setOpen({ kind: "add" })}
                       className="btn btn-primary"
@@ -565,7 +565,7 @@ const Members: React.FC = () => {
         subtitle={t("members.intelligentTracking")}
         actions={
           <>
-            {canCreate && (
+            {canEdit && (
               <button
                 onClick={() => setOpen({ kind: "add" })}
                 className="btn btn-primary"

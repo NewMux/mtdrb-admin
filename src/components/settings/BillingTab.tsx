@@ -7,6 +7,7 @@ import { SmartButton } from "../ui/DesignSystem";
 import { fetchBillingOverview, fetchInvoiceUrl, type BillingOverview, type Invoice, type PaymentMethod } from "../../api/billing";
 import { formatMoney } from "../../utils/formatMoney";
 import type { BusinessKind } from "../../types/business";
+import { problemText } from "../../utils/problem";
 
 /** What Settings knows about the gym's platform subscription row. */
 export interface SubscriptionInfo {
@@ -98,7 +99,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
     setLoad({ state: "loading" });
     fetchBillingOverview().then(
       (data) => setLoad({ state: "ready", data }),
-      (error: unknown) => setLoad({ state: "error", message: error instanceof Error ? error.message : t("billingTab.loadFailed") }),
+      (error: unknown) => setLoad({ state: "error", message: problemText(error, t("billingTab.loadFailed")) }),
     );
   }, [t]);
 
@@ -112,7 +113,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
       // The link is served as an attachment, so the browser downloads it and this page stays open.
       window.location.assign(await fetchInvoiceUrl(invoice.id));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("billingTab.downloadFailed"));
+      toast.error(problemText(error, t("billingTab.downloadFailed")));
     } finally {
       setDownloading(null);
     }

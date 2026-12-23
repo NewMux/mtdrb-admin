@@ -733,9 +733,13 @@ in the repo and the app cannot check them):
 - Authentication → SMTP: configure **custom SMTP**. Supabase's built-in mailer is
   heavily rate-limited (a handful of emails per hour) and meant for testing; at
   launch sign-ups would silently stop receiving their confirmation email.
-- **CAPTCHA (Cloudflare Turnstile).** The sign-up, sign-in, forgot-password and
-  resend-confirmation forms render a Turnstile challenge and send its token to
-  Supabase. Setup, in this order:
+- **CAPTCHA (Cloudflare Turnstile): leave it off in Supabase for now.** Supabase asks
+  every caller for a token once it is on, and MTDRB Go's own email sign-in, sign-up and
+  password-reset forms have no challenge to solve, so turning it on locks app users out.
+  Supabase's rate limits and the per-account lockout protect these forms meanwhile. The website is ready for it:
+  every form that signs in, signs up, resends, resets or checks a password renders a
+  Turnstile challenge when a site key is set. Once an app build that sends a token is
+  what people have, set it up in this order:
   1. Cloudflare dashboard → Turnstile → add a widget for your production domain
      (and `localhost` if you test there). Copy the **site key** and **secret key**.
   2. Set `VITE_TURNSTILE_SITE_KEY` (Vercel env / Docker build arg) and redeploy.
@@ -1388,8 +1392,8 @@ the sandbox, run the smoke test, then repeat steps 3-6 for live.
    `scripts/run-sql-tests.sh` against a throwaway Postgres to be sure the repo
    itself is green.
 2. **Auth.** Supabase dashboard: Confirm email on; Site URL and `<url>/welcome`
-   redirect; custom SMTP; Turnstile captcha with the secret key (and
-   `VITE_TURNSTILE_SITE_KEY` in step 6 - both or neither).
+   redirect; custom SMTP. No CAPTCHA yet: it would lock MTDRB Go's email sign-in out
+   ("Self-serve sign-up").
 3. **Create the Paddle catalog** (in the sandbox, with the sandbox API key
    - sandbox keys contain `_sdbx`):
 
@@ -1505,8 +1509,9 @@ Things the code cannot do for you, in the order I would do them.
    (EU gyms may expect EU hosting); it cannot be moved later without a migration.
    Use a paid Supabase plan: the free tier pauses after inactivity and has no
    point-in-time recovery. Turn on backups/PITR and test a restore once.
-6. **Email and abuse.** Custom SMTP, Confirm email, redirect URLs and the
-   Turnstile captcha, as described under "Self-serve sign-up".
+6. **Email and abuse.** Custom SMTP, Confirm email, redirect URLs and Auth's rate
+   limits, as described under "Self-serve sign-up" (CAPTCHA stays off until the app
+   has it).
 7. **Support and status.** A monitored `support@` / `legal@mtdrb.net` mailbox
    (the legal pages publish `legal@mtdrb.net`), a place to report problems, and a
    status page. Set `VITE_SENTRY_DSN` so you hear about errors before customers do.

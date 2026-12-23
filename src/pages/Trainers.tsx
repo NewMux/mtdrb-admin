@@ -140,6 +140,7 @@ const Trainers: React.FC = () => {
   ];
   const tabs = allTabs.filter((tab) => tab.id !== "analytics" || canUseAnalytics);
 
+  const onLeaveCount = safeTrainers.filter((trainer) => trainer.status === "on_leave").length;
   const filters = [
     { id: "all", name: t("trainers.allTrainers"), count: safeTrainers.length },
     {
@@ -148,14 +149,14 @@ const Trainers: React.FC = () => {
       count: safeTrainers.filter((t) => t.status === "active").length,
     },
     {
-      id: "available",
-      name: t("trainers.available"),
-      count: safeTrainers.filter((t) => t.status === "available").length,
+      id: "on_leave",
+      name: t("trainers.addForm.statuses.onLeave"),
+      count: onLeaveCount,
     },
     {
-      id: "busy",
-      name: t("trainers.busy"),
-      count: safeTrainers.filter((t) => t.status === "busy").length,
+      id: "inactive",
+      name: t("trainers.inactive"),
+      count: safeTrainers.filter((t) => t.status === "inactive").length,
     },
   ];
 
@@ -207,16 +208,10 @@ const Trainers: React.FC = () => {
     setActiveTab(tabId);
   };
 
-  const activeTrainersCount = safeTrainers.filter(
-    (trainer) => trainer.status === "active" || trainer.status === "available",
-  ).length;
+  const activeTrainersCount = safeTrainers.filter((trainer) => trainer.status === "active").length;
   // Of the trainers somebody rated: one nobody has is not a zero.
   const ratings = safeTrainers.flatMap((trainer) => (trainer.rating === null ? [] : [trainer.rating]));
   const averageRating = ratings.length > 0 ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
-  const activePercentage =
-    safeTrainers.length > 0
-      ? Math.round((activeTrainersCount / safeTrainers.length) * 100)
-      : 0;
 
   const trainerStats = [
     {
@@ -241,9 +236,9 @@ const Trainers: React.FC = () => {
       color: "bg-green-500",
     },
     {
-      name: t("trainers.availableTrainers"),
-      value: `${activePercentage}%`,
-      change: `${activeTrainersCount}/${safeTrainers.length} ${t("trainers.available")}`,
+      name: t("trainers.addForm.statuses.onLeave"),
+      value: String(onLeaveCount),
+      change: "",
       icon: FiTrendingUp,
       color: "bg-purple-500",
     },
@@ -581,8 +576,6 @@ const Trainers: React.FC = () => {
             <option value="active">{t("trainers.active")}</option>
             <option value="inactive">{t("trainers.inactive")}</option>
             <option value="on_leave">{t("trainers.addForm.statuses.onLeave")}</option>
-            <option value="available">{t("trainers.available")}</option>
-            <option value="busy">{t("trainers.busy")}</option>
           </select>
         </div>
       </AdvancedFilterModal>

@@ -13,6 +13,7 @@ import { SmartModal } from "../ui/SmartModal";
 import { SmartButton } from "../ui/DesignSystem";
 import { supabase } from "../../supabaseClient";
 import { cancelSubscription } from "../../api/billing";
+import { problemText } from "../../utils/problem";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "react-i18next";
 
@@ -81,10 +82,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
   };
 
   const handleCancelSubscription = async () => {
-    if (confirmText.toLowerCase() !== "cancel") {
-      setError("Please type 'cancel' to confirm");
-      return;
-    }
+    if (confirmText.toLowerCase() !== "cancel") return;
 
     setIsProcessing(true);
     setError(null);
@@ -127,7 +125,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
       onSuccess(cancelAt);
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to cancel subscription");
+      setError(problemText(err, t("accessControl.failed")));
     } finally {
       setIsProcessing(false);
     }

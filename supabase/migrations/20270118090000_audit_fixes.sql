@@ -221,7 +221,11 @@ BEGIN
     SELECT m.id AS member_id, t.id AS tenant_id, t.name AS tenant_name, t.kind AS tenant_kind,
            g.currency,
            m.first_name, m.last_name, m.status, m.membership_status,
-           m.plan_id, m.membership_type AS plan_name, m.join_date, m.expiry_date,
+           m.plan_id,
+           -- The column can't be empty: these three only say that they are on no plan.
+           CASE WHEN m.plan_id IS NULL AND lower(m.membership_type) IN ('standard', 'personal_training', 'new')
+                THEN NULL ELSE m.membership_type END AS plan_name,
+           m.join_date, m.expiry_date,
            CASE WHEN m.expiry_date IS NULL THEN NULL
                 ELSE m.expiry_date - public.attendance_local_date(m.tenant_id, now()) END AS days_left,
            public.portal_member_can_book(m) AS can_book,
@@ -254,7 +258,7 @@ BEGIN
            -- Moved up from the waitlist: the app tells them they have a place.
            COALESCE(b.metadata ->> 'source' = 'waitlist', false) AS from_waitlist, b.metadata ->> 'promoted_at' AS promoted_at,
            CASE WHEN b.status = 'booked' THEN public.class_cancel_free_until(c, public.class_booking_rules(c), b.metadata) END AS cancel_free_until,
-           c.id AS class_id, c.name, c.start_time, c.end_time, c.room,
+           c.id AS class_id, c.name, c.start_time, c.end_time, c.room, public.tenant_timezone(t.id) AS time_zone,
            t.id AS tenant_id, t.name AS tenant_name, t.kind AS tenant_kind,
            (SELECT concat_ws(' ', tr.first_name, tr.last_name) FROM public.trainers AS tr WHERE tr.id = c.trainer_id) AS trainer_name
     FROM public.class_bookings AS b

@@ -16,11 +16,8 @@ export interface GymSetupClient {
   rpc(
     fn: "create_tenant_with_membership",
     args: { p_tenant_name: string; p_user_role: "admin"; p_tenant_metadata: Record<string, never> },
-  ): PromiseLike<{ data: string | null; error: { message: string; hint?: string | null } | null }>;
+  ): PromiseLike<{ data: string | null; error: { message: string } | null }>;
 }
-
-/** The platform owner has paused new accounts of this kind (tenants_signups_guard). */
-export class SignupsPausedError extends Error {}
 
 export interface GymSetupUser {
   id: string;
@@ -98,7 +95,6 @@ export async function ensureGym(client: GymSetupClient, user: GymSetupUser): Pro
     15000,
     "Setting up your gym is taking longer than expected. Please check your connection and try again.",
   );
-  if (error?.hint === "paused") throw new SignupsPausedError(error.message);
   if (error) throw new Error(error.message || "Failed to create organization");
   if (!tenantId) throw new Error("Failed to create organization: No tenant ID returned");
   return tenantId;
@@ -118,7 +114,7 @@ export interface TrainerSetupClient {
       p_currency: string;
       p_timezone: string;
     },
-  ): PromiseLike<{ data: string | null; error: { message: string; code?: string; hint?: string | null } | null }>;
+  ): PromiseLike<{ data: string | null; error: { message: string; code?: string } | null }>;
 }
 
 /** The six Gulf states MTDRB Go is offered in, in the app's order (mtdrb-go/lib/gcc.ts). */
@@ -193,7 +189,6 @@ export async function ensureTrainerWorkspace(
     const created = await existingTenantId(client, user);
     if (created) return created;
   }
-  if (error?.hint === "paused") throw new SignupsPausedError(error.message);
   if (error) throw new Error(error.message || "Failed to set up your business");
   if (!tenantId) throw new Error("Failed to set up your business: no business was returned");
   return tenantId;

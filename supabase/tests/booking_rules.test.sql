@@ -240,6 +240,7 @@ SELECT test.ok(public.portal_cancel_booking(test.bid(1, 1)) @> '{"late": false}'
 SELECT test.ok(test.st(1, 2) = 'booked' AND test.waiting(1) = '3', 'the first in line has the place');
 SELECT test.become('00000000-0000-0000-0000-0000000000c2');
 SELECT test.ok((SELECT (u ->> 'from_waitlist')::boolean AND u ->> 'promoted_at' IS NOT NULL FROM jsonb_array_elements(public.portal_overview() -> 'upcoming') AS u), 'and the app can tell them');
+SELECT test.ok((SELECT u ->> 'time_zone' = 'UTC' FROM jsonb_array_elements(public.portal_overview() -> 'upcoming') AS u), 'and in which time zone the class is');
 
 -- More places: a bigger room lets the next one in, and stops when nobody is left.
 RESET ROLE; UPDATE public.classes SET capacity = 5 WHERE id = test.c(1);

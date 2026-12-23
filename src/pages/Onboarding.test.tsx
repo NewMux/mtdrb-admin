@@ -111,10 +111,10 @@ describe("the wizard's frame", () => {
 
   it("stays on the step, saying why, when it can't be saved", async () => {
     h.metadata = atLocation;
-    h.save.mockRejectedValue(new Error("offline"));
+    h.save.mockRejectedValue(new TypeError("Failed to fetch"));
     show();
     fireEvent.click(await screen.findByText("save location"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/internet|connection|offline/i);
     expect(h.saveStep).not.toHaveBeenCalled();
     expect(screen.getByText("save location")).toBeInTheDocument();
   });

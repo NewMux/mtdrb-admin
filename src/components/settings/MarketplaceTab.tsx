@@ -22,6 +22,7 @@ import {
   type MarketplaceProfile,
   type MarketplaceRatings,
 } from "../../api/customers";
+import { problemText } from "../../utils/problem";
 
 // Settings > Marketplace: how the gym appears in the MTDRB Go app's directory,
 // where people search for gyms and personal trainers and ask to join. Only the
@@ -113,7 +114,7 @@ export default function MarketplaceTab() {
       toast.success(t("toasts.marketplaceSaved"));
       refresh();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));
+      toast.error(problemText(e, t("accessControl.failed")));
     } finally {
       setSaving(false);
     }

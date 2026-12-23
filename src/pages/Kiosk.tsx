@@ -15,6 +15,7 @@ import {
   type CredentialType,
   type ScanResult,
 } from "../api/accessControl";
+import { problemText } from "../utils/problem";
 
 type Direction = "auto" | "check_in" | "check_out";
 type ReaderType = "auto" | CredentialType;
@@ -81,7 +82,7 @@ export default function Kiosk() {
       clearTimer.current = setTimeout(() => setResult(null), RESULT_MS);
     } catch (err) {
       setResult(null);
-      setError(err instanceof Error && err.message ? err.message : t("accessControl.failed"));
+      setError(problemText(err, t("accessControl.failed")));
     } finally {
       setValue("");
       setBusy(false);

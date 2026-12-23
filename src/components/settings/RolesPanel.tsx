@@ -9,6 +9,7 @@ import {
   type StaffPermission,
   type StaffTier,
 } from "../../config/staffPermissions";
+import { problemText } from "../../utils/problem";
 
 interface Props {
   roles: StaffRole[];
@@ -64,7 +65,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
       setDraft(null);
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("team.saveFailed"));
+      setError(problemText(e, t("team.saveFailed")));
     } finally {
       setSaving(false);
     }
@@ -77,7 +78,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
       toast.success(t("team.deleted"));
       onChanged();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("team.deleteFailed"));
+      toast.error(problemText(e, t("team.deleteFailed")));
     }
   };
 

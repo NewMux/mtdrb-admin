@@ -654,6 +654,25 @@ function wholeNumber(
   return v;
 }
 
+/**
+ * A moment as the clock reads where it happens: the database answers in UTC, and an AI
+ * app doesn't know which country the gym is in. Without a usable zone, the moment as given.
+ */
+export function localTime(at: unknown, zone: unknown): string {
+  const text = str(at);
+  const moment = new Date(text);
+  if (!str(zone) || Number.isNaN(moment.getTime())) return text;
+  try {
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: str(zone),
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(moment);
+  } catch {
+    return text;
+  }
+}
+
 interface GoalPreview {
   goal: string;
   target: number | null;
@@ -1334,10 +1353,10 @@ export async function runTool(
         const upcoming = arr(o.upcoming).map(rec).slice(0, 10);
         const memberships = arr(o.memberships).map(rec);
         const lines = [
-          upcoming.length ? "Coming up:" : "Nothing booked.",
+          upcoming.length ? "Coming up, in the time of the place:" : "Nothing booked.",
           ...upcoming.map(
             (b) =>
-              `- ${b.start_time}: ${b.name} at ${b.tenant_name}${b.trainer_name ? ` with ${b.trainer_name}` : ""}`,
+              `- ${localTime(b.start_time, b.time_zone)}: ${b.name} at ${b.tenant_name}${b.trainer_name ? ` with ${b.trainer_name}` : ""}`,
           ),
           memberships.length ? "Memberships:" : "No gym or coach memberships.",
           ...memberships.map(
@@ -1348,8 +1367,8 @@ export async function runTool(
         return ok(lines.join("\n"), {
           upcoming: upcoming.map((b) => ({
             name: b.name,
-            start: b.start_time,
-            end: b.end_time,
+            start: localTime(b.start_time, b.time_zone),
+            end: localTime(b.end_time, b.time_zone),
             place: b.tenant_name,
             trainer: b.trainer_name,
             status: b.status,

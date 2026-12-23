@@ -67,10 +67,10 @@ export function writeMemberDetails(metadata: unknown, d: MemberDetails): Record<
   };
 }
 
-/** The plan's name, or "" for somebody on none: "Standard" and "personal_training" only say that. */
+/** The plan's name, or "" for somebody on none: "Standard", "personal_training" and "New" only say that. */
 export function planNameOf(m: { plan_id?: string | null; membership_type?: string | null }): string {
   const name = text(m.membership_type);
-  return !m.plan_id && /^(standard|personal_training)$/i.test(name) ? "" : name;
+  return !m.plan_id && /^(standard|personal_training|new)$/i.test(name) ? "" : name;
 }
 
 export const splitName = (name: string): { first_name: string; last_name: string } => {

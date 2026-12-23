@@ -37,16 +37,6 @@ function toBranchRow<T extends Partial<Branch>>(data: T, existingMetadata: Recor
 
 export const api = {
   auth: {
-    signUp: async (email: string, password: string, name: string) => {
-      return supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { name } },
-      });
-    },
-    signIn: async (email: string, password: string) => {
-      return supabase.auth.signInWithPassword({ email, password });
-    },
     signOut: async () => {
       return supabase.auth.signOut();
     },

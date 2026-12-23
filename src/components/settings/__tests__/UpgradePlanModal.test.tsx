@@ -89,7 +89,7 @@ describe("UpgradePlanModal", () => {
     const { onDone } = open();
     await screen.findByText(/charged to your card today/i);
     fireEvent.click(screen.getByRole("button", { name: /upgrade and pay/i }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/not charged/i)));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/nothing was charged/i)));
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /upgrade and pay/i })).toBeEnabled();
   });
@@ -97,7 +97,7 @@ describe("UpgradePlanModal", () => {
   it("explains why it cannot show a price", async () => {
     previewUpgradeToPro.mockRejectedValue(new Error("Your subscription is set to end. Keep your subscription first, then upgrade."));
     open();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/keep your subscription first/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/keep it first/i);
     expect(screen.getByRole("button", { name: /upgrade and pay/i })).toBeDisabled();
   });
 

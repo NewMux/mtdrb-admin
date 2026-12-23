@@ -168,7 +168,7 @@ describe("payment method", () => {
   it("shows the reason billing could not be loaded and tries again on request", async () => {
     fetchBillingOverview.mockRejectedValueOnce(new Error("Could not reach billing. Try again."));
     show();
-    expect(await screen.findByText("Could not reach billing. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText(/Billing didn't answer/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Visa ending 4242")).toBeInTheDocument();
     expect(fetchBillingOverview).toHaveBeenCalledTimes(2);
@@ -209,7 +209,7 @@ describe("billing history", () => {
     fetchInvoiceUrl.mockRejectedValue(new Error("Could not prepare the invoice. Try again."));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Download invoice 1001-1" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not prepare the invoice. Try again."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not download the invoice."));
   });
 
   it("says there are no invoices yet, but not when the list simply failed to load", async () => {

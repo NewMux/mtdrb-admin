@@ -8,6 +8,7 @@ import { SmartButton } from "../ui/DesignSystem";
 import { useAuth } from "../../contexts/AuthContext";
 import { previewUpgradeToPro, upgradeToPro, type UpgradePreview } from "../../api/billing";
 import { formatMoney } from "../../utils/formatMoney";
+import { problemText } from "../../utils/problem";
 
 interface UpgradePlanModalProps {
   isOpen: boolean;
@@ -42,7 +43,7 @@ const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({ isOpen, onClose, on
         if (!cancelled) setPreview(result);
       },
       (error: unknown) => {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : t("upgradePlan.loadFailed"));
+        if (!cancelled) setLoadError(problemText(error, t("upgradePlan.loadFailed")));
       },
     );
     return () => {
@@ -61,7 +62,7 @@ const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({ isOpen, onClose, on
       }
       await onDone();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("common.error") || "Something went wrong");
+      toast.error(problemText(error, t("accessControl.failed")));
     } finally {
       setWorking(false);
     }

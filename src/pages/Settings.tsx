@@ -43,6 +43,7 @@ import MarketplaceTab from "../components/settings/MarketplaceTab";
 import { resumeSubscription } from "../api/billing";
 import ChangePasswordModal from "../components/auth/ChangePasswordModal";
 import { PageHeader } from "../components/ui/PageHeader";
+import { problemText } from "../utils/problem";
 
 const Settings: React.FC = () => {
   usePageThemeContext();
@@ -175,7 +176,7 @@ const Settings: React.FC = () => {
     } catch (error) {
       showError(
         t("settings.keepSubscriptionFailed", "Could not keep your subscription"),
-        error instanceof Error ? error.message : undefined,
+        problemText(error, ""),
       );
     } finally {
       setResumingSubscription(false);
@@ -243,7 +244,7 @@ const Settings: React.FC = () => {
       }
     } catch (error) {
       console.error("Upload error:", error);
-      showError(t("settings.uploadFailed"), error instanceof Error ? error.message : "");
+      showError(t("settings.uploadFailed"), problemText(error, ""));
     } finally {
       setUploadingImage(false);
     }

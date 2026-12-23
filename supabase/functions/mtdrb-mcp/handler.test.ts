@@ -11,6 +11,7 @@ import {
   createRateLimiter,
   foodItems,
   gulfToday,
+  localTime,
   workoutSets,
   type McpDeps,
   type McpUser,
@@ -639,7 +640,9 @@ describe("reading tools", () => {
           {
             booking_id: "b-1",
             name: "HIIT",
-            start_time: "2026-12-15T18:00:00+03:00",
+            start_time: "2026-12-15T15:00:00+00:00",
+            end_time: "2026-12-15T16:00:00+00:00",
+            time_zone: "Asia/Dubai",
             tenant_name: "Iron House",
             trainer_name: "Omar",
           },
@@ -653,8 +656,12 @@ describe("reading tools", () => {
     );
     const { result } = await res.json();
     expect(result.content[0].text).toContain(
-      "- 2026-12-15T18:00:00+03:00: HIIT at Iron House with Omar",
+      "- 2026-12-15 19:00: HIIT at Iron House with Omar",
     );
+    expect(result.structuredContent.upcoming[0]).toMatchObject({
+      start: "2026-12-15 19:00",
+      end: "2026-12-15 20:00",
+    });
     expect(result.content[0].text).toContain(
       "- Iron House: Monthly, 12 days left",
     );
@@ -1330,5 +1337,14 @@ describe("gulfToday", () => {
   it("uses UTC+3", () => {
     expect(gulfToday(new Date("2026-12-14T20:59:00Z"))).toBe("2026-12-14");
     expect(gulfToday(new Date("2026-12-14T21:00:00Z"))).toBe("2026-12-15");
+  });
+});
+
+describe("localTime", () => {
+  it("reads the clock where the class is, and gives the moment as it is without a zone", () => {
+    expect(localTime("2026-12-15T21:30:00+00:00", "Asia/Riyadh")).toBe("2026-12-16 00:30");
+    expect(localTime("2026-12-15T21:30:00+00:00", undefined)).toBe("2026-12-15T21:30:00+00:00");
+    expect(localTime("2026-12-15T21:30:00+00:00", "Not/AZone")).toBe("2026-12-15T21:30:00+00:00");
+    expect(localTime(null, "Asia/Riyadh")).toBe("");
   });
 });

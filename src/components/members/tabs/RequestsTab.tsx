@@ -20,6 +20,7 @@ import CancelMembershipModal from "../modals/CancelMembershipModal";
 import FreezeMemberModal from "../modals/FreezeMemberModal";
 import { formatDay } from "../goalFormat";
 import { ltr } from "../../../utils/showDay";
+import { problemText } from "../../../utils/problem";
 
 // Members > Requests: what customers sent from the MTDRB Go app.
 //   * Join requests - people who found the gym in the marketplace. Accepting
@@ -45,9 +46,9 @@ interface Props {
 
 export default function RequestsTab({ onMembersChanged }: Props) {
   const { t, i18n } = useTranslation();
-  const { canEdit } = usePermissions();
+  const { canManageMembers: canEdit } = usePermissions();
   const { tenantId } = useAuth();
-  const { data, error, loading, refresh } = useRemoteData(async () => {
+  const { data, loading, refresh } = useRemoteData(async () => {
     const [joins, changes, plans] = await Promise.all([
       listJoinRequests(),
       listMembershipRequests(),
@@ -70,7 +71,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
       await action();
       answered(id);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));
+      toast.error(problemText(e, t("accessControl.failed")));
     } finally {
       setBusy(null);
     }
@@ -98,7 +99,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
     return (
       <div className="rounded-xl bg-gray-50 p-6 text-start dark:bg-gray-800">
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-          {error ?? t("customers.requests.loadFailed")}
+          {t("customers.requests.loadFailed")}
         </p>
         <button type="button" className="mt-3 text-sm text-sky-600 dark:text-sky-400 hover:underline" onClick={refresh}>
           {t("customers.requests.retry")}

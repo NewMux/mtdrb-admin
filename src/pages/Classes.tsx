@@ -1,4 +1,5 @@
 import i18n from "../i18n";
+import { CLASS_TYPES } from "../utils/classNotes";
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
@@ -618,16 +619,9 @@ export default function SmartClassManagement() {
             }
           >
             <option value="">{t("classes.allTypes")}</option>
-            <option value="yoga">{t("classes.form.types.yoga")}</option>
-            <option value="pilates">{t("classes.form.types.pilates")}</option>
-            <option value="hiit">{t("classes.form.types.hiit")}</option>
-            <option value="strength">{t("classes.form.types.strength")}</option>
-            <option value="cardio">{t("classes.form.types.cardio")}</option>
-            <option value="spinning">{t("classes.form.types.spinning")}</option>
-            <option value="zumba">{t("classes.form.types.zumba")}</option>
-            <option value="boxing">{t("classes.form.types.boxing")}</option>
-            <option value="martial-arts">{t("classes.form.types.martial-arts")}</option>
-            <option value="dance">{t("classes.form.types.dance")}</option>
+            {CLASS_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`classes.form.types.${type}`)}</option>
+            ))}
           </select>
         </div>
 

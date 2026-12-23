@@ -13,7 +13,9 @@ import { useRTL } from "../hooks/useRTL";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useGymConfig } from "../contexts/gym-config-context";
+import { useBusinessToday } from "../hooks/useBusinessToday";
 import { visitsToday } from "../utils/liveActivity";
+import { isMemberActive, standingOf } from "../utils/memberActivity";
 import { showInstant } from "../utils/showDay";
 import { useToast } from "../hooks/useToast";
 import {
@@ -31,6 +33,7 @@ import { Link } from "react-router-dom";
 import { reasonKey } from "../api/accessControl";
 import { StatStrip } from "../components/ui/StatStrip";
 import Can from "../components/auth/Can";
+import { problemText } from "../utils/problem";
 
 const methodOptions: Array<{
   value: AttendanceMethod;
@@ -42,15 +45,6 @@ const methodOptions: Array<{
   { value: "passkey", label: "Passkey", description: "Member confirms on their device" },
   { value: "staff", label: "Staff assisted", description: "Reception confirms identity" },
 ];
-
-const statusLabel = (status: string) => {
-  const normalized = status.toLowerCase();
-  if (normalized === "active") return "Active";
-  if (normalized === "trial") return "Trial";
-  if (normalized === "suspended") return "Suspended";
-  if (normalized === "expired") return "Expired";
-  return status || "Unknown";
-};
 
 const Attendance: React.FC = () => {
   usePageThemeContext();
@@ -65,7 +59,7 @@ const Attendance: React.FC = () => {
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedMemberId, setSelectedMemberId] = React.useState("");
   const [selectedBranchId, setSelectedBranchId] = React.useState("");
-  const [method, setMethod] = React.useState<AttendanceMethod>("qr");
+  const [method, setMethod] = React.useState<AttendanceMethod>("staff");
   const [submittingDirection, setSubmittingDirection] = React.useState<"check_in" | "check_out" | null>(null);
 
   const loadSnapshot = React.useCallback(async (showSpinner = true) => {
@@ -80,7 +74,7 @@ const Attendance: React.FC = () => {
     } catch (error) {
       showError(
         t("attendance.loadFailed", "Attendance could not be loaded"),
-        error instanceof Error ? error.message : t("common.tryAgain", "Please try again."),
+        problemText(error, t("common.tryAgain")),
       );
     } finally {
       setLoading(false);
@@ -92,35 +86,21 @@ const Attendance: React.FC = () => {
     void loadSnapshot();
   }, [loadSnapshot]);
 
-  const activeMembers = React.useMemo(
-    () =>
-      (snapshot?.members ?? []).filter((member) => {
-        const status = String(member.membership_status ?? member.status ?? "active").toLowerCase();
-        return status === "active" || status === "trial";
-      }),
-    [snapshot?.members],
-  );
-
+  // Without a search, who can be let in. A search also finds the others, with why not: the
+  // scanner (attendance_decide_access) would refuse them too.
+  const day = useBusinessToday();
   const visibleMembers = React.useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) return activeMembers.slice(0, 8);
-    return activeMembers
-      .filter((member) => {
-        const haystack = [
-          buildMemberName(member),
-          member.email,
-          member.phone,
-          member.id,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(query);
-      })
+    return (snapshot?.members ?? [])
+      .map((member) => ({ member, standing: standingOf(member, day), mayEnter: isMemberActive(member, day) }))
+      .filter(({ member, mayEnter }) =>
+        query ? [buildMemberName(member), member.email, member.phone, member.id].filter(Boolean).join(" ").toLowerCase().includes(query) : mayEnter,
+      )
+      .sort((x, y) => Number(y.mayEnter) - Number(x.mayEnter))
       .slice(0, 8);
-  }, [activeMembers, searchTerm]);
+  }, [day, searchTerm, snapshot?.members]);
 
-  const selectedMember = activeMembers.find((member) => member.id === selectedMemberId);
+  const selectedMember = snapshot?.members.find((member) => member.id === selectedMemberId);
   const selectedMemberEvents = React.useMemo(
     () =>
       (snapshot?.events ?? [])
@@ -170,7 +150,7 @@ const Attendance: React.FC = () => {
     } catch (error) {
       showError(
         t("attendance.recordFailed", "Attendance could not be recorded"),
-        error instanceof Error ? error.message : t("common.tryAgain", "Please try again."),
+        problemText(error, t("common.tryAgain")),
       );
     } finally {
       setSubmittingDirection(null);
@@ -311,21 +291,22 @@ const Attendance: React.FC = () => {
                 <p className="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   {t("attendance.noMembers", "No active members match your search.")}
                 </p>
-              ) : visibleMembers.map((member, index) => {
+              ) : visibleMembers.map(({ member, standing, mayEnter }) => {
                 const isSelected = member.id === selectedMemberId;
                 return (
                   <button
                     type="button"
-                    key={`${member.id}-${index}`}
+                    key={member.id}
                     onClick={() => selectMember(member.id)}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-start transition ${isSelected ? "bg-sky-600 text-white shadow-sm" : "bg-white text-gray-800 hover:bg-sky-50 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800"}`}
+                    disabled={!mayEnter}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-start transition ${isSelected ? "bg-sky-600 text-white shadow-sm" : "bg-white text-gray-800 enabled:hover:bg-sky-50 dark:bg-gray-900 dark:text-gray-100 dark:enabled:hover:bg-gray-800"}`}
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{buildMemberName(member)}</span>
                       <span className={`block truncate text-xs ${isSelected ? "text-sky-100" : "text-gray-500 dark:text-gray-400"}`}>{member.email}</span>
                     </span>
-                    <span className={`ms-3 shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${isSelected ? "bg-white/15 text-white" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300"}`}>
-                      {statusLabel(String(member.membership_status ?? member.status ?? "active"))}
+                    <span className={`ms-3 shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${isSelected ? "bg-white/15 text-white" : mayEnter ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300" : "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200"}`}>
+                      {t(`members.${standing}`)}
                     </span>
                   </button>
                 );

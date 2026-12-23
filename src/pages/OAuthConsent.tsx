@@ -13,6 +13,9 @@ import {
 } from "../utils/oauthConsent";
 import { fetchAppSwitches } from "../api/notices";
 import { oauthConsentApi, type OAuthError } from "../api/oauthConsent";
+import Captcha from "../components/auth/Captcha";
+import { useCaptcha } from "../hooks/useCaptcha";
+import { problemText } from "../utils/problem";
 import { needsCode } from "../utils/secondStep";
 
 // ===== AI APP APPROVAL (/oauth/consent) =====
@@ -60,6 +63,7 @@ export default function OAuthConsent() {
   const authorizationId = params.get("authorization_id");
   const [state, setState] = React.useState<State>({ kind: "loading" });
   const [busy, setBusy] = React.useState(false);
+  const captcha = useCaptcha();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [formError, setFormError] = React.useState("");
@@ -165,10 +169,12 @@ export default function OAuthConsent() {
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
+      options: { captchaToken: captcha.token },
     });
+    captcha.reset();
     setBusy(false);
     if (error) {
-      setFormError(t("oauthConsent.signInFailed"));
+      setFormError(problemText(error, t("oauthConsent.signInFailed")));
       return;
     }
     setPassword("");
@@ -191,8 +197,10 @@ export default function OAuthConsent() {
       options: {
         shouldCreateUser: false,
         emailRedirectTo: window.location.href,
+        captchaToken: captcha.token,
       },
     });
+    captcha.reset();
     setBusy(false);
     if (error) {
       setFormError(t("oauthConsent.linkFailed"));
@@ -360,10 +368,11 @@ export default function OAuthConsent() {
                     {formError}
                   </p>
                 )}
+                <Captcha captcha={captcha} />
                 <button
                   type="submit"
                   className={primaryButton}
-                  disabled={busy || !password}
+                  disabled={busy || !password || captcha.pending}
                 >
                   <FiLock
                     className="h-4 w-4 me-2"
@@ -375,7 +384,7 @@ export default function OAuthConsent() {
                   type="button"
                   className={secondaryButton}
                   onClick={emailLink}
-                  disabled={busy}
+                  disabled={busy || captcha.pending}
                 >
                   <FiMail
                     className="h-4 w-4 me-2"

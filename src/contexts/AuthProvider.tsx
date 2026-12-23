@@ -6,6 +6,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import { supabase, getCurrentUser, IS_MOCK_MODE } from "../supabaseClient";
 import { isValidRole } from "../types/roles";
+import { problemText } from "../utils/problem";
 import { withTimeout } from "../utils/withTimeout";
 import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
@@ -631,56 +632,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [sessionTimeoutMinutes, user, navigate]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        if (IS_MOCK_MODE) {
-          if (typeof window !== "undefined") {
-            sessionStorage.setItem("mock_logged_in", "true");
-          }
-        }
-        const { error } = await api.auth.signIn(email, password);
-        if (error) throw error;
-        toast.success(i18n.t("toasts.signedIn"));
-      } catch (err) {
-        const errorState = handleAuthError(err);
-        toast.error(errorState.message);
-        throw err;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [handleAuthError],
-  );
-
-  const signUp = useCallback(
-    async (email: string, password: string, name: string) => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        if (IS_MOCK_MODE) {
-          if (typeof window !== "undefined") {
-            sessionStorage.setItem("mock_logged_in", "true");
-          }
-        }
-        const { error } = await api.auth.signUp(email, password, name);
-        if (error) throw error;
-        toast.success(
-          i18n.t("toasts.signedUp"),
-        );
-      } catch (err) {
-        const errorState = handleAuthError(err);
-        toast.error(errorState.message);
-        throw err;
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [handleAuthError],
-  );
-
   const signOut = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -709,7 +660,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       navigate("/", { replace: true });
     } catch (err) {
       const errorState = handleAuthError(err);
-      toast.error(errorState.message);
+      toast.error(problemText(errorState, i18n.t("accessControl.failed")));
       setUser(null);
       setUserMetadata(null);
       setTenantId(null);
@@ -719,25 +670,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   }, [handleAuthError, navigate]);
-
-  const hasPermission = useCallback(
-    (permission: string): boolean => {
-      if (!userMetadata) return false;
-
-      const rolePermissions = {
-        admin: ["all"],
-        employee: ["read", "write", "manage_staff"],
-        trainer: ["read", "write_classes"],
-      };
-
-      return (
-        rolePermissions[userMetadata.role]?.includes(permission) ||
-        rolePermissions[userMetadata.role]?.includes("all") ||
-        false
-      );
-    },
-    [userMetadata],
-  );
 
   const can = useCallback(
     (permission: string | readonly string[]): boolean => {
@@ -773,11 +705,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       error,
       userMetadata,
-      signIn,
-      signUp,
       signOut,
       checkAuth,
-      hasPermission,
       can,
       refreshSession,
     }),
@@ -787,11 +716,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       error,
       userMetadata,
-      signIn,
-      signUp,
       signOut,
       checkAuth,
-      hasPermission,
       can,
       refreshSession,
     ],

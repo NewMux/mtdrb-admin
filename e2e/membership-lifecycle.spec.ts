@@ -123,7 +123,7 @@ test.describe("booking rules", () => {
     await settings().click();
     const dialog = page.getByRole("dialog");
     const capacity = await dialog.getByLabel(/capacity/i).first().inputValue();
-    await dialog.getByRole("button", { name: "Advanced" }).click();
+    await dialog.getByRole("tab", { name: "Advanced" }).click();
     await dialog.getByLabel("Booking closes, hours before").fill("500");
     await expect(dialog).toContainText("A whole number from 0 to 168.");
     await dialog.getByLabel("Booking closes, hours before").fill("2");
@@ -134,7 +134,7 @@ test.describe("booking rules", () => {
 
     await settings().click();
     await expect(dialog.getByLabel(/capacity/i).first()).toHaveValue(capacity);
-    await dialog.getByRole("button", { name: "Advanced" }).click();
+    await dialog.getByRole("tab", { name: "Advanced" }).click();
     await expect(dialog.getByLabel("Booking closes, hours before")).toHaveValue("2");
     await expect(dialog.getByLabel("Customers can join the waitlist of a full class")).toHaveValue("off");
   });

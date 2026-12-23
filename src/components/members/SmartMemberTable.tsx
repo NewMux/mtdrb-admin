@@ -309,7 +309,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
   const { t, i18n: { language } } = useTranslation();
   const { config } = useGymConfig();
   // Permission checks
-  const { canEdit, canDelete } = usePermissions();
+  const { canManageMembers: canEdit } = usePermissions();
   const today = toZonedDateString(new Date(), config.timezone);
   const showDate = (day: string) =>
     new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
@@ -504,7 +504,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                           </button>
                         )}
 
-                        {canDelete && (
+                        {canEdit && (
                           <button
                             onClick={() => onDelete(member)}
                             className="p-1.5 -m-1 rounded-md text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300"

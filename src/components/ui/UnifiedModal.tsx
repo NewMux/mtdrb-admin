@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useId, useRef } from "react";
 import i18n from "../../i18n";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { FiX, FiLock } from "react-icons/fi";
@@ -41,6 +41,8 @@ export const MacSheet: React.FC<MacSheetProps> = ({
   panelRef,
 }) => {
   const { isRTL } = useRTL();
+  // Two can be open at once (one opened from another), so each names itself.
+  const id = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, isOpen, onClose);
 
@@ -52,8 +54,8 @@ export const MacSheet: React.FC<MacSheetProps> = ({
           className="fixed inset-0 z-50 flex justify-center items-center p-4"
           aria-modal="true"
           role="dialog"
-          aria-labelledby="modal-title"
-          aria-describedby={subtitle ? "modal-subtitle" : undefined}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={subtitle ? `${id}-subtitle` : undefined}
           dir={isRTL ? "rtl" : "ltr"}
         >
           {/* Overlay */}
@@ -88,14 +90,14 @@ export const MacSheet: React.FC<MacSheetProps> = ({
                 )}
                 <div className="flex-1 min-w-0">
                   <h2
-                    id="modal-title"
+                    id={`${id}-title`}
                     className="text-base font-semibold text-gray-900 dark:text-gray-100"
                   >
                     {title}
                   </h2>
                   {subtitle && (
                     <p
-                      id="modal-subtitle"
+                      id={`${id}-subtitle`}
                       className="text-sm text-gray-500 dark:text-gray-400 mt-0.5"
                     >
                       {subtitle}

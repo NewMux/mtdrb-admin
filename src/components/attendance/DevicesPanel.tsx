@@ -14,6 +14,7 @@ import {
   type DeviceDirection,
   type DeviceType,
 } from "../../api/accessControl";
+import { problemText } from "../../utils/problem";
 
 interface BranchOption {
   id: string;
@@ -54,7 +55,7 @@ export default function DevicesPanel({ tenantId, devices, branches, isAdmin, onC
       await action();
       onChanged();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : failure);
+      toast.error(problemText(err, failure));
     } finally {
       setBusy(false);
     }

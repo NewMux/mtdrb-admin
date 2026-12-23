@@ -181,8 +181,8 @@ test.describe("member goals", () => {
     await form.getByRole("textbox", { name: /^email/i }).fill("goal.tester@example.com");
     await form.getByRole("textbox", { name: /phone/i }).fill("+973 3600 4321");
     await form.getByRole("combobox", { name: /plan/i }).selectOption({ label: "Basic Monthly" });
-    await form.locator('input[name="weight"]').fill("85");
-    await form.locator('input[name="target_weight"]').fill("78");
+    await form.getByLabel("Current Weight (kg)").fill("85");
+    await form.getByLabel("Target Weight (kg)").fill("78");
     await form.getByLabel("Goal", { exact: true }).selectOption("lose_weight");
     await form.getByLabel("Sessions a week").fill("4");
     await form.getByRole("button", { name: /^add member$/i }).click();

@@ -11,6 +11,7 @@ import {
   DEFAULT_PASSWORD_POLICY,
   type PasswordPolicy,
 } from "../utils/passwordPolicy";
+import { problemText } from "../utils/problem";
 
 // ===== RESET PASSWORD PAGE =====
 // Reached via the recovery link Supabase emails from resetPasswordForEmail.
@@ -128,7 +129,7 @@ export default function ResetPassword() {
     setLoading(false);
 
     if (updateError) {
-      setError(updateError.message || t("auth.resetPasswordError"));
+      setError(problemText(updateError, t("auth.resetPasswordError")));
       return;
     }
     setDone(true);

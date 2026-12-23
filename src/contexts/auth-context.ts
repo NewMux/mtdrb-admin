@@ -39,11 +39,8 @@ export interface AuthContextType {
   isLoading: boolean;
   error: AuthErrorState | null;
   userMetadata: UserMetadata | null;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, name: string) => Promise<void>;
   signOut: () => Promise<void>;
   checkAuth: () => Promise<void>;
-  hasPermission: (permission: string) => boolean;
   /** Whether the person may do something their role limits (see config/staffPermissions.ts). Any-of for a list. */
   can: (permission: string | readonly string[]) => boolean;
   refreshSession: () => Promise<void>;

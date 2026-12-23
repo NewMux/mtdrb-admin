@@ -6,7 +6,7 @@ import { AppleInput, AppleSelect } from "../../AppleStyleModal";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import { supabase } from "../../../supabaseClient";
-import { EXPERIENCE_LEVELS, TRAINER_STATUS_KEYS, dbTrainerStatus, isExperienceLevel, type TrainerStatus, type TrainerUI } from "../../../utils/trainerRow";
+import { EXPERIENCE_LEVELS, TRAINER_STATUS_KEYS, isExperienceLevel, type TrainerStatus, type TrainerUI } from "../../../utils/trainerRow";
 
 interface EditTrainerModalProps {
   isOpen: boolean;
@@ -78,8 +78,8 @@ export default function EditTrainerModal({ isOpen, onClose, trainer, onSuccess }
           phone: form.phone.trim(),
           specialties: [form.specialty.trim(), ...(existing.specialties ?? []).slice(1)],
           rating,
-          status: dbTrainerStatus(form.status),
-          metadata: { ...(existing.metadata ?? {}), experience_level: form.experience || null, status_label: form.status },
+          status: form.status,
+          metadata: { ...(existing.metadata ?? {}), experience_level: form.experience || null },
         })
         .eq("id", trainer.id)
         .select("id");

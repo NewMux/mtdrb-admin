@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { FiDownload, FiTrash2, FiAlertTriangle } from "react-icons/fi";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/auth-context";
-import { deleteAccount, AccountDeletionError } from "../../api/accountDeletion";
+import { deleteAccount } from "../../api/accountDeletion";
 import {
   downloadJson,
   exportFileName,
@@ -13,6 +13,7 @@ import {
   exportMemberData,
   type ExportClient,
 } from "../../utils/gymExport";
+import { problemText } from "../../utils/problem";
 
 const buttonClass =
   "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed";
@@ -108,7 +109,7 @@ export default function DataPrivacyTab({ paymentProvider }: { paymentProvider?: 
       await supabase.auth.signOut();
       navigate("/", { replace: true });
     } catch (err) {
-      setDeleteError(err instanceof AccountDeletionError ? err.message : t("dataPrivacy.deleteFailed"));
+      setDeleteError(problemText(err, t("dataPrivacy.deleteFailed")));
       setDeleting(false);
     }
   };

@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import { FiSmartphone } from "react-icons/fi";
 import { createAppInvite, disconnectApp, fetchAppConnected, type AppInvite } from "../../api/customers";
 import { usePermissions } from "../../hooks/usePermissions";
+import { problemText } from "../../utils/problem";
 
 // The member's link to the MTDRB Go customer app: a one-time code to connect it,
 // or a way to disconnect. The code is shown once (only its hash is stored).
@@ -15,7 +16,7 @@ interface Props {
 
 export default function MemberAppAccess({ memberId, memberName }: Props) {
   const { t, i18n } = useTranslation();
-  const { canEdit } = usePermissions();
+  const { canManageMembers: canEdit } = usePermissions();
   const [connected, setConnected] = React.useState<boolean | null>(null);
   const [invite, setInvite] = React.useState<AppInvite | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -35,7 +36,7 @@ export default function MemberAppAccess({ memberId, memberName }: Props) {
     try {
       setInvite(await createAppInvite(memberId));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));
+      toast.error(problemText(e, t("accessControl.failed")));
     } finally {
       setBusy(false);
     }
@@ -49,7 +50,7 @@ export default function MemberAppAccess({ memberId, memberName }: Props) {
       setConnected(false);
       toast.success(t("toasts.appDisconnected"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("toasts.unknownError"));
+      toast.error(problemText(e, t("accessControl.failed")));
     } finally {
       setBusy(false);
     }

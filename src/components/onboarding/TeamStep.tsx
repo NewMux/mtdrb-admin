@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/auth-context";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { inviteStaff, listStaff } from "../../api/staff";
 import { FieldError, hintClass, inputClass, labelClass, secondaryButton, STEP_FORM_ID, type StepProps } from "./shared";
+import { problemText } from "../../utils/problem";
 
 // The team is invited by email through invite-staff, which makes each person their own
 // login; nothing is written for someone whose address isn't known.
@@ -39,7 +40,7 @@ export default function TeamStep({ onContinue, onSaved }: StepProps) {
       refresh();
       return true;
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t("team.inviteFailed"));
+      setError(problemText(err, t("team.inviteFailed")));
       return false;
     } finally {
       inFlight.current = false;

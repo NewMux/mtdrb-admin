@@ -1,5 +1,6 @@
 import i18n from "../../i18n";
 import React, { useState } from "react";
+import type { TrainerStatus } from "../../utils/trainerRow";
 import { useTranslation } from "react-i18next";
 import {
   FiX,
@@ -45,7 +46,7 @@ interface TrainerFormData {
   specialty: string;
   experience_level: string;
   hourly_rate: string;
-  status: string;
+  status: TrainerStatus;
   certifications: string;
   education: string;
   bio: string;
@@ -139,7 +140,6 @@ const statusOptions = [
   { value: "active", label: "active" },
   { value: "inactive", label: "inactive" },
   { value: "on_leave", label: "onLeave" },
-  { value: "terminated", label: "terminated" },
 ];
 
 export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
@@ -281,12 +281,6 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
       }
       const pathOf = (type: FileUpload["type"]) => uploads.find((u) => u.type === type)?.path ?? null;
 
-      // "No longer with us" has no value of its own in the table: it is kept in the label.
-      const dbStatus =
-        formData.status === "active" || formData.status === "inactive" || formData.status === "on_leave"
-          ? formData.status
-          : "inactive";
-
       // What the table has no column for goes into `metadata`.
       const { error: trainerError } = await supabase.from("trainers").insert({
         tenant_id: tenantId,
@@ -294,7 +288,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
         last_name: formData.last_name.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim() || null,
-        status: dbStatus,
+        status: formData.status,
         specialties: formData.specialty.trim() ? [formData.specialty.trim()] : [],
         hourly_rate: parseFloat(formData.hourly_rate) || 0,
         metadata: {
@@ -312,7 +306,6 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
             .filter((u) => u.type === "certifications")
             .map((u) => ({ url: u.path, verified: false, uploaded_at: new Date().toISOString() })),
           national_id_url: pathOf("national_id"),
-          status_label: formData.status,
         },
       });
 

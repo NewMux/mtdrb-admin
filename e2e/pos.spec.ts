@@ -36,9 +36,20 @@ test.describe("point of sale", () => {
     await expect(checkout).toContainText("Protein shake × 2");
     await checkout.getByRole("button", { name: /complete sar 4\.73/i }).click();
 
-    const receipt = page.getByRole("dialog");
+    const receipt = page.getByRole("dialog", { name: "Sale receipt" });
     await expect(receipt).toContainText("Payment recorded");
     await expect(receipt).toContainText("SAR 4.73");
+    // On paper the receipt is alone, and its window no longer cuts it off.
+    await page.emulateMedia({ media: "print" });
+    await expect(cart).toBeHidden();
+    const paper = page.locator(".receipt-print-area");
+    await expect(paper.getByText("Total", { exact: true })).toBeVisible();
+    expect(await paper.evaluate((el) => {
+      const cutting: string[] = [];
+      for (let e = el.parentElement; e; e = e.parentElement) if (getComputedStyle(e).overflowY !== "visible") cutting.push(`${e.tagName}.${e.className}`);
+      return cutting;
+    })).toEqual([]);
+    await page.emulateMedia({ media: null });
     await receipt.getByRole("button", { name: /^close$/i }).first().click();
     await expect(receipt).toBeHidden();
 
