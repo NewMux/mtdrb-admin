@@ -3,7 +3,7 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import { FiBell } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { fetchMyNotices, markNoticesRead, NOTICES_CHANGED_EVENT, type Notice } from "../api/myNotices";
+import { fetchMyNotices, markNoticesRead, NOTICES_CHANGED_EVENT, type Notice, type NoticeSide } from "../api/myNotices";
 import { useAuth } from "../contexts/AuthContext";
 import { usePoll } from "../hooks/usePoll";
 import type { NoticeTarget } from "../utils/noticeLinks";
@@ -17,6 +17,7 @@ interface Line {
 }
 
 interface NoticeBellProps {
+  side: NoticeSide;
   linkFor: (notice: NoticeTarget) => string | null;
   timeZone: string;
   buttonClassName: string;
@@ -27,11 +28,11 @@ interface NoticeBellProps {
 const NONE: Notice[] = [];
 
 /** The bell, on the dashboard and in the customer's area: what the person was told, newest first. */
-export default function NoticeBell({ linkFor, timeZone, buttonClassName, waiting }: NoticeBellProps) {
+export default function NoticeBell({ side, linkFor, timeZone, buttonClassName, waiting }: NoticeBellProps) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const language = i18n.language;
-  const all = usePoll(() => fetchMyNotices(language), NONE, {
+  const all = usePoll(() => fetchMyNotices(language, side), NONE, {
     allowed: Boolean(user),
     event: NOTICES_CHANGED_EVENT,
     subject: `${user?.id ?? ""} ${language}`,
@@ -60,7 +61,7 @@ export default function NoticeBell({ linkFor, timeZone, buttonClassName, waiting
   }, [open]);
 
   // A failed one stays marked as new, which is all there is to say about it.
-  const read = (ids?: string[]) => void markNoticesRead(ids).catch(() => undefined);
+  const read = (ids?: string[]) => void markNoticesRead(side, ids).catch(() => undefined);
 
   return (
     <div className="relative" ref={box}>

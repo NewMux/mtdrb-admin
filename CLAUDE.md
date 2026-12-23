@@ -195,8 +195,8 @@ function/table near them:
 
 `DEPLOYMENT.md`, "Phone notifications". When touching them:
 
-- `app_notices` is written only by the `notice_from_*` triggers through `notice_add()`, which
-  leaves out whoever did it and anyone who may not see it. Never send a push any other way, and
+- `app_notices` is written only by the `notice_from_*` triggers and `notices_on_time()`, through
+  `notice_add()`, which leaves out whoever did it and anyone who may not see it. Never send a push any other way, and
   keep each trigger's `EXCEPTION` block: a notice must never stop the booking that raised it.
 - `notice_kinds()` decides who may see a kind, when it is made, listed and sent. A new kind also
   needs its words in both languages, `src/utils/noticeLinks.ts`, `mtdrb-go/lib/notice-routes.ts`

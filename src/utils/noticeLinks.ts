@@ -16,6 +16,7 @@ export function staffNoticeLink({ kind, memberName }: NoticeTarget): string | nu
       return "/dashboard/members?tab=requests";
     case "client_booked":
     case "client_cancelled":
+    case "day_ahead":
       return "/dashboard/classes";
     case "programme_done":
     case "form_filled":
@@ -38,6 +39,7 @@ export function customerNoticeLink({ kind }: NoticeTarget): string | null {
     case "class_cancelled":
     case "class_back":
     case "class_moved":
+    case "class_soon":
     case "join_accepted":
     case "join_declined":
     case "request_approved":

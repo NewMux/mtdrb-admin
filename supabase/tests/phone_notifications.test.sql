@@ -128,8 +128,8 @@ SELECT test.ok(public.notice_allowed(test.u('a3'), 'client_booked', 'aaaaaaaa-00
   AND public.notice_allowed(test.u('a4'), 'task', 'aaaaaaaa-0000-0000-0000-000000000001'), 'bookings need classes or members; a task is for anyone');
 SELECT test.ok(NOT public.notice_allowed(test.u('b1'), 'lead', 'aaaaaaaa-0000-0000-0000-000000000001') AND NOT public.notice_allowed(test.u('c1'), 'lead', 'aaaaaaaa-0000-0000-0000-000000000001'),
   'nobody hears about another business');
-SELECT test.ok(public.notice_allowed(test.u('c1'), 'booked', 'aaaaaaaa-0000-0000-0000-000000000001') AND NOT public.notice_allowed(test.u('a3'), 'booked', 'aaaaaaaa-0000-0000-0000-000000000001')
-  AND NOT public.notice_allowed(test.u('c1'), 'no_such_kind', NULL), 'a customer''s notices are for people who work nowhere');
+SELECT test.ok(public.notice_allowed(test.u('c1'), 'booked', 'aaaaaaaa-0000-0000-0000-000000000001') AND public.notice_allowed(test.u('a3'), 'booked', 'bbbbbbbb-0000-0000-0000-000000000001')
+  AND NOT public.notice_allowed(test.u('c1'), 'no_such_kind', NULL), 'a customer''s are their own, also when they work somewhere');
 SELECT test.ok(public.notice_coach('aaaaaaaa-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001') = ARRAY[test.u('a3')], 'a coach is found by the email on their record');
 UPDATE public.trainers SET metadata = jsonb_build_object('user_id', test.u('a1')) WHERE id = 'd0000000-0000-0000-0000-000000000001';
 SELECT test.ok(public.notice_coach('aaaaaaaa-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001') = ARRAY[test.u('a1')], 'or by the login it is linked to, which wins');
@@ -249,7 +249,7 @@ SELECT test.ok(test.told('b1', true) = 'join_request|Request to join|Sara A. wan
 SELECT test.become(test.u('b1'));
 SELECT public.join_request_accept(test.id('join'));
 SELECT test.ok(test.told('c1', true) = 'join_accepted|You are in|Coach Ali accepted your request. Book your first visit in the app.', 'the answer: the person');
-SELECT test.ok((public.my_notices('en') ->> 'unread')::integer = 0 AND test.told('b1') = 'join_request', 'and the request is no longer new for the business; joining by request is not told twice');
+SELECT test.ok((public.my_notices('en', 'business') ->> 'unread')::integer = 0 AND test.told('b1') = 'join_request', 'and the request is no longer new for the business; joining by request is not told twice');
 SELECT test.clear();
 SELECT test.become(test.u('c1'));
 SELECT public.portal_request_change(test.m('c1'), 'freeze', 'Travelling');
@@ -259,7 +259,7 @@ SELECT test.become(test.u('a2'));
 SELECT public.membership_request_resolve((SELECT r.id FROM public.membership_requests AS r WHERE r.member_id = test.m('c1')), false, 'Private reason');
 SELECT test.ok(test.told('c1', true) = 'request_declined|About your request|Alpha Gym declined your freeze request. Their answer is in the app.', 'declined: they are told where to read why, not why');
 SELECT test.become(test.u('a1'));
-SELECT test.ok(public.my_notices('en') -> 'items' -> 0 ->> 'member_name' = 'Sara Ahmed', 'staff see who it is about');
+SELECT test.ok(public.my_notices('en', 'business') -> 'items' -> 0 ->> 'member_name' = 'Sara Ahmed', 'staff see who it is about');
 SELECT test.ok(public.my_notices_unread() = 0, 'answered by one colleague, it is not new for the other');
 SELECT test.clear();
 
@@ -359,8 +359,8 @@ SELECT test.ok(public.my_notices_unread() = 1, 'read in the inbox is read in the
 SELECT public.my_notices_read();
 SELECT test.ok((public.portal_inbox() ->> 'unread')::integer = 0, 'and read in the list is read in the inbox');
 SELECT test.system();
-INSERT INTO public.platform_tracking_grants (user_id, until) VALUES (test.u('c2'), '2100-03-01 12:00+00'), (test.u('a1'), NULL);
-SELECT test.ok(test.told('c2', true) LIKE '%free_tracking|A gift from MTDRB|Your personal tracker is free until 1 March 2100.' AND test.told('a1') = '', 'the owner''s gift');
+INSERT INTO public.platform_tracking_grants (user_id, until) VALUES (test.u('c2'), '2100-03-01 12:00+00'), (test.u('c3'), NULL);
+SELECT test.ok(test.told('c2', true) LIKE '%free_tracking|A gift from MTDRB|Your personal tracker is free until 1 March 2100.' AND test.told('c3', true) LIKE '%free_tracking|A gift from MTDRB|Your personal tracker is free.', 'the owner''s gift, for a while or for good');
 UPDATE public.platform_tracking_grants SET until = '2100-02-01 12:00+00' WHERE user_id = test.u('c2');
 SELECT test.ok(test.told('c2') = 'message,free_tracking', 'made shorter: nothing to announce');
 DELETE FROM public.platform_tracking_grants;
@@ -369,7 +369,7 @@ DELETE FROM public.platform_tracking_grants;
 -- 5. The list
 -- --------------------------------------------------------------------------
 SELECT test.become(test.u('c2'));
-SELECT test.ok(public.my_notices('en') -> 'items' -> 0 ->> 'title' IS NOT NULL AND jsonb_array_length(public.my_notices('en', 1) -> 'items') = 1 AND (public.my_notices('en', 1) ->> 'unread')::integer = 2, 'the list, and how many are new');
+SELECT test.ok(public.my_notices('en') -> 'items' -> 0 ->> 'title' IS NOT NULL AND jsonb_array_length(public.my_notices('en', 'customer', 1) -> 'items') = 1 AND (public.my_notices('en', 'customer', 1) ->> 'unread')::integer = 2, 'the list, and how many are new');
 SELECT test.ok(public.my_notices('en') -> 'items' -> 1 -> 'member_name' = 'null'::jsonb, 'a customer is not told their own name');
 SELECT test.ok(public.my_notices('ar')::text LIKE '%هدية من MTDRB%' AND public.my_notices('en')::text NOT LIKE '%هدية%', 'in the reader''s language');
 SELECT public.my_notices_read(ARRAY[(SELECT (x ->> 'id')::uuid FROM jsonb_array_elements(public.my_notices('en') -> 'items') AS x WHERE x ->> 'kind' = 'message')]);
@@ -385,9 +385,22 @@ SELECT test.ok(public.my_notices_unread() = 1, 'the front desk sees the enquiry'
 SELECT test.become(test.u('a1'));
 SELECT public.staff_set_role(test.u('a2'), 'employee', test.id('till'));
 SELECT test.become(test.u('a2'));
-SELECT test.ok(public.my_notices_unread() = 0 AND public.my_notices('en') -> 'items' = '[]', 'and not once they may not manage members');
+SELECT test.ok(public.my_notices_unread() = 0 AND public.my_notices('en', 'business') -> 'items' = '[]', 'and not once they may not manage members');
 SELECT test.become(test.u('a1'));
 SELECT public.staff_set_role(test.u('a2'), 'employee', test.id('desk'));
+-- One login on both sides: the coach is a client of Coach Ali too.
+SELECT test.system();
+SELECT test.clear();
+SELECT public.notice_add('programme', ARRAY[test.u('a3')], 'mine', 'bbbbbbbb-0000-0000-0000-000000000001', NULL, 'Yours', 'Yours', 'B', 'B'),
+       public.notice_add('task', ARRAY[test.u('a3')], 'work', 'aaaaaaaa-0000-0000-0000-000000000001', NULL, 'Work', 'Work', 'B', 'B'),
+       public.notice_add('task', ARRAY[test.u('a3')], 'work2', 'aaaaaaaa-0000-0000-0000-000000000001', NULL, 'Work 2', 'Work 2', 'B', 'B');
+SELECT test.become(test.u('a3'));
+SELECT test.ok(jsonb_path_query_array(public.my_notices('en'), '$.items[*].title') = '["Yours"]' AND public.my_notices('en') @> '{"unread": 1, "unread_all": 3}'
+  AND jsonb_array_length(public.my_notices('en', 'business') -> 'items') = 2 AND public.my_notices('en', 'business') @> '{"unread": 2, "unread_all": 3}' AND public.my_notices_unread() = 3,
+  'each side has its own list; the number on the icon counts both');
+SELECT public.my_notices_read(NULL, 'business');
+SELECT test.ok(public.my_notices('en') @> '{"unread": 1, "unread_all": 1}' AND public.my_notices('en', 'business') @> '{"unread": 0}', 'and is read by itself');
+SELECT test.clear();
 
 -- --------------------------------------------------------------------------
 -- 6. Phones, switched-off groups, quiet hours
@@ -415,12 +428,13 @@ DELETE FROM public.push_devices;
 SELECT test.clear();
 
 SELECT test.become(test.u('c1'));
-SELECT test.ok(public.push_settings() = '{"phones": 0, "categories": [{"key": "messages", "on": true}, {"key": "bookings", "on": true}, {"key": "coaching", "on": true}, {"key": "requests", "on": true}, {"key": "community", "on": true}]}',
+SELECT test.ok(public.push_settings() = '{"phones": 0, "reached": false, "categories": [{"key": "messages", "side": "customer", "on": true}, {"key": "bookings", "side": "customer", "on": true},
+  {"key": "coaching", "side": "customer", "on": true}, {"key": "requests", "side": "customer", "on": true}, {"key": "community", "side": "customer", "on": true}]}',
   'a customer''s groups');
 SELECT test.become(test.u('a4'));
-SELECT test.ok(public.push_settings() -> 'categories' = '[{"key": "tasks", "on": true}]', 'the till can only be sent tasks');
+SELECT test.ok(jsonb_path_query_array(public.push_settings(), '$.categories[*] ? (@.side == "business").key') = '["tasks"]', 'at work, the till can only be sent tasks');
 SELECT test.become(test.u('a1'));
-SELECT test.ok(jsonb_path_query_array(public.push_settings(), '$.categories[*].key') = '["enquiries", "schedule", "clients", "tasks"]', 'an admin''s groups');
+SELECT test.ok(jsonb_path_query_array(public.push_settings(), '$.categories[*] ? (@.side == "business").key') = '["enquiries", "schedule", "clients", "tasks"]', 'an admin''s groups');
 SELECT test.expect_err('SELECT public.push_setting_save(''nothing'', false)', '22023', 'Unknown', 'only groups there are');
 
 SELECT test.system();
@@ -440,7 +454,7 @@ UPDATE public.push_devices SET timezone = test.zone(12) WHERE user_id = test.u('
 
 SELECT test.become(test.u('c2'));
 SELECT public.push_setting_save('community', false);
-SELECT test.ok(public.push_settings() -> 'categories' -> 4 = '{"key": "community", "on": false}', 'switched off');
+SELECT test.ok(public.push_settings() -> 'categories' -> 4 = '{"key": "community", "side": "customer", "on": false}', 'switched off');
 SELECT test.become(test.u('c1'));
 SELECT public.community_post_save(NULL, test.id('club'), 'update', 'Five', 'x');
 SELECT test.system();
@@ -458,6 +472,85 @@ SELECT test.ok(public.push_settings() -> 'categories' @> '[{"key": "community", 
 SELECT test.system();
 SELECT test.clear();
 SELECT test.expect_err($q$SELECT public.notice_add('nonsense', NULL, 'x', NULL, NULL, 'a', 'a', 'a', 'a')$q$, '22023', 'Unknown notice', 'only kinds there are');
+
+-- --------------------------------------------------------------------------
+-- 6b. What comes round by itself
+-- --------------------------------------------------------------------------
+DELETE FROM public.push_devices;
+INSERT INTO public.classes (id, tenant_id, name, trainer_id, start_time, end_time, capacity, status) VALUES
+  (test.k(5), 'aaaaaaaa-0000-0000-0000-000000000001', 'Spin', 'd0000000-0000-0000-0000-000000000001', now() + interval '50 minutes', now() + interval '2 hours', 5, 'scheduled'),
+  (test.k(6), 'aaaaaaaa-0000-0000-0000-000000000001', 'Swim', 'd0000000-0000-0000-0000-000000000001', now() + interval '50 minutes', now() + interval '2 hours', 5, 'cancelled'),
+  (test.k(7), 'bbbbbbbb-0000-0000-0000-000000000001', 'PT session', 'd0000000-0000-0000-0000-000000000002', now() + interval '1 hour', now() + interval '2 hours', 5, 'scheduled'),
+  (test.k(8), 'aaaaaaaa-0000-0000-0000-000000000001', 'Row', 'd0000000-0000-0000-0000-000000000001', now() + interval '61 minutes', now() + interval '2 hours', 5, 'scheduled');
+INSERT INTO public.class_bookings (tenant_id, class_id, member_id, status, created_at, metadata)
+SELECT c.tenant_id, c.id, x.member, x.status, now() - x.ago, x.metadata
+FROM (VALUES (test.k(5), test.m('c1'), 'booked', interval '1 day', '{}'::jsonb), (test.k(5), test.m('c2'), 'booked', interval '5 minutes', '{}'), (test.k(5), test.m('f9'), 'booked', interval '1 day', '{}'),
+             (test.k(6), test.m('c1'), 'booked', interval '1 day', '{}'), (test.k(7), test.m('c3'), 'booked', interval '1 day', '{}'), (test.k(8), test.m('c1'), 'booked', interval '1 day', '{}')) AS x (class, member, status, ago, metadata)
+JOIN public.classes AS c ON c.id = x.class;
+UPDATE public.community_posts SET starts_at = now() + interval '30 minutes', cancelled_at = NULL WHERE id = test.id('event');
+INSERT INTO public.community_rsvps (post_id, user_id, status, created_at) VALUES (test.id('event'), test.u('c1'), 'going', now() - interval '1 day')
+  ON CONFLICT (post_id, user_id) DO UPDATE SET status = 'going', created_at = EXCLUDED.created_at;
+INSERT INTO public.push_devices (token, user_id, language, timezone) VALUES ('ExponentPushToken[late]', test.u('c1'), 'en', test.zone(23));
+SELECT test.clear();
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('c1', true) = 'class_soon|Your class starts at ' || to_char((now() + interval '50 minutes') AT TIME ZONE 'Asia/Bahrain', 'HH24:MI') || '|Spin, Alpha Gym,event_soon|Run Club|Starting within the hour: Sunrise run',
+  'an hour before: whoever is booked or going, not for what is called off or further away');
+SELECT test.ok(test.arabic('c1') LIKE 'حصتك تبدأ الساعة %|Spin، Alpha Gym,%', 'in Arabic too');
+SELECT test.ok(test.told('c2') = '', 'whoever booked just now knows');
+SELECT test.ok(test.told('c3', true) LIKE 'class_soon|Your session starts at %|PT session, Coach Ali', 'a trainer has sessions');
+SELECT test.ok((SELECT count(*) = 2 AND bool_and(push = 'queued' AND send_after = now()) FROM public.app_notices WHERE user_id = test.u('c1')), 'these cannot wait for the morning');
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('c1') = 'class_soon,event_soon', 'once each');
+UPDATE public.classes SET start_time = now() - interval '10 minutes' WHERE id = test.k(5);
+UPDATE public.app_notices SET created_at = now() - interval '71 minutes' WHERE kind = 'class_soon' AND user_id = test.u('c1');
+DELETE FROM public.app_notices WHERE kind = 'class_moved';
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('c1') = 'event_soon', 'and gone once it has begun');
+UPDATE public.class_bookings SET metadata = '{"rebooked_at": "nonsense"}' WHERE class_id = test.k(7);
+SELECT test.clear();
+SET LOCAL client_min_messages = error;
+SELECT public.notices_on_time();
+RESET client_min_messages;
+SELECT test.ok(test.told('c3') = '' AND test.told('c1') = 'event_soon', 'trouble with one does not stop the others');
+
+-- In the evening: tomorrow, for whoever teaches it.
+CREATE FUNCTION test.at(p_zone text, p_clock text) RETURNS timestamptz LANGUAGE sql AS $$ SELECT ((now() AT TIME ZONE p_zone)::date + 1 + p_clock::time) AT TIME ZONE p_zone $$;
+UPDATE public.gym_settings SET metadata = jsonb_set(metadata, '{general,timezone}', to_jsonb(test.zone(20)));
+UPDATE public.classes SET start_time = test.at(test.zone(20), '18:00'), end_time = test.at(test.zone(20), '19:00'), status = 'scheduled' WHERE id IN (test.k(5), test.k(7));
+UPDATE public.classes SET start_time = test.at(test.zone(20), '09:00'), end_time = test.at(test.zone(20), '10:00'), status = 'scheduled' WHERE id = test.k(8);
+UPDATE public.classes SET start_time = test.at(test.zone(20), '07:00'), end_time = test.at(test.zone(20), '08:00'), status = 'cancelled' WHERE id = test.k(6);
+UPDATE public.classes SET start_time = test.at(test.zone(20), '08:00') + interval '1 day', end_time = test.at(test.zone(20), '09:00') + interval '1 day' WHERE id = test.k(2);
+SELECT test.clear();
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('a3', true) = 'day_ahead|Tomorrow: 2 classes|The first is at 09:00: Row.', 'a gym''s coach: their own classes tomorrow, called off ones left out');
+SELECT test.ok(test.arabic('a3') = 'حصص الغد: 2|أولها الساعة 09:00: Row.', 'in Arabic too');
+SELECT test.ok(test.told('b1', true) = 'day_ahead|Tomorrow: 1 session|At 18:00: PT session.' AND test.told('a1') = '', 'a personal trainer: theirs, and nobody else');
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('a3') = 'day_ahead', 'once an evening');
+SELECT test.clear();
+UPDATE public.platform_subscriptions SET current_period_end = now() - interval '40 days', status = 'cancelled' WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001';
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('b1') = '' AND test.told('a3') = 'day_ahead', 'not for a business whose plan has ended');
+UPDATE public.platform_subscriptions SET current_period_end = now() + interval '20 days', status = 'active' WHERE tenant_id = 'bbbbbbbb-0000-0000-0000-000000000001';
+SELECT test.clear();
+UPDATE public.gym_settings SET metadata = jsonb_set(metadata, '{general,timezone}', to_jsonb(test.zone(18)));
+SELECT public.notices_on_time();
+SELECT test.ok(test.told('a3') = '' AND test.told('b1') = '', 'and not in the afternoon');
+UPDATE public.gym_settings SET metadata = jsonb_set(metadata, '{general,timezone}', '"Asia/Bahrain"');
+DELETE FROM public.push_devices;
+INSERT INTO public.push_devices (token, user_id, language, timezone) VALUES
+  ('ExponentPushToken[day]', test.u('c1'), 'ar', test.zone(12)), ('ExponentPushToken[night]', test.u('c2'), 'en', test.zone(12));
+-- The job asks for them every few minutes.
+UPDATE public.classes SET start_time = now() + interval '20 minutes', end_time = now() + interval '2 hours' WHERE id = test.k(5);
+SELECT test.clear();
+SELECT public.push_run();
+SELECT test.ok(test.told('c1') LIKE '%class_soon%', 'raised by the job');
+SELECT test.clear();
+SELECT public.push_run();
+SELECT test.ok(test.told('c1') = '', 'not every minute');
+DELETE FROM public.classes WHERE id IN (test.k(5), test.k(6), test.k(7), test.k(8));
+UPDATE public.community_posts SET starts_at = now() + interval '6 days' WHERE id = test.id('event');
+SELECT test.clear();
 
 -- --------------------------------------------------------------------------
 -- 7. The sender
@@ -520,8 +613,21 @@ SELECT public.push_receipts_report('[{"ticket": "t1", "gone": false}, {"ticket":
 SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.push_tickets) AND (SELECT string_agg(token, ',' ORDER BY token) FROM public.push_devices) = 'ExponentPushToken[day],ExponentPushToken[desk]', 'answered, and the phone that is gone is forgotten');
 SELECT public.push_problem('Apple refuses the push key');
 SELECT test.ok((SELECT problem = 'Apple refuses the push key' AND problem_at = now() FROM public.push_status), 'what stops everyone''s is kept for the owner');
+SELECT test.become(test.u('c1'));
+SELECT test.ok(public.push_settings() ->> 'reached' = 'false', 'the app is told that nothing arrives');
+SELECT test.system();
 SELECT public.push_problem(NULL);
-SELECT test.ok((SELECT problem IS NULL AND problem_at IS NULL FROM public.push_status), 'until it is solved');
+SELECT test.ok((SELECT problem IS NULL AND problem_at IS NULL AND working_at = now() FROM public.push_status), 'until it is solved');
+SELECT test.become(test.u('c1'));
+SELECT test.ok(public.push_settings() ->> 'reached' = 'true', 'and that it does');
+SELECT test.become(test.u('c3'));
+SELECT test.ok(public.push_settings() ->> 'reached' = 'false', 'not for somebody with no phone saved');
+SELECT test.system();
+UPDATE public.platform_switches SET enabled = false WHERE key = 'notifications';
+SELECT test.become(test.u('c1'));
+SELECT test.ok(public.push_settings() ->> 'reached' = 'false', 'nor while the owner has paused them');
+SELECT test.system();
+UPDATE public.platform_switches SET enabled = true WHERE key = 'notifications';
 
 -- The job calls the function next to the alert job's, and only when something waits.
 CREATE SCHEMA vault;

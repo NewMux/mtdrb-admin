@@ -114,7 +114,7 @@ export default function PortalLayout() {
           <span className="flex h-14 items-center whitespace-nowrap font-semibold text-gray-900 dark:text-white">MTDRB Go</span>
           <div className="ms-auto flex items-center gap-1">
             <LanguageSwitcher />
-            <NoticeBell linkFor={customerNoticeLink} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} buttonClassName={iconButton} />
+            <NoticeBell side="customer" linkFor={customerNoticeLink} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} buttonClassName={iconButton} />
             <button type="button" onClick={toggleTheme} aria-label={isDark ? t("portal.nav.light") : t("portal.nav.dark")} className={iconButton}>
               {isDark ? <FiSun className="h-4 w-4" aria-hidden="true" /> : <FiMoon className="h-4 w-4" aria-hidden="true" />}
             </button>

@@ -27,11 +27,13 @@ const DEMO: Record<Audience, Demo[]> = {
   ],
   trainers: [
     { id: "t1", kind: "client_booked", hoursAgo: 0.6, member: "Emily Chen", title: ["New booking", "حجز جديد"], body: ["Emily C.: PT session, tomorrow, 18:00.", "حجز جديد من Emily C.: PT session، غدًا، 18:00."] },
+    { id: "t4", kind: "day_ahead", hoursAgo: 2, title: ["Tomorrow: 4 sessions", "جلسات الغد: 4"], body: ["The first is at 07:00: PT session.", "أولها الساعة 07:00: PT session."] },
     { id: "t2", kind: "programme_done", hoursAgo: 3, member: "Emily Chen", title: ["Training done", "اكتمل التمرين"], body: ["Emily C. finished Day A.", "اكتمل يوم من برنامج Emily C.: Day A."] },
     { id: "t3", kind: "form_filled", hoursAgo: 30, member: "Emily Chen", title: ["Health form filled in", "نموذج صحي جديد"], body: ["Emily C. filled in the health form. Read it before you train together.", "نموذج صحي من Emily C. اقرأه قبل التدريب معًا."] },
   ],
   customers: [
     { id: "c1", kind: "place_free", hoursAgo: 1, title: ["You have a place", "أصبح لك مكان"], body: ["You got a place from the waitlist: Yoga, tomorrow, 18:00.", "حصلت على مكان من قائمة الانتظار: Yoga، غدًا، 18:00."] },
+    { id: "c3", kind: "class_soon", hoursAgo: 23, title: ["Your class starts at 18:00", "حصتك تبدأ الساعة 18:00"], body: ["HIIT, Iron House", "HIIT، Iron House"] },
     { id: "c2", kind: "programme", hoursAgo: 26, title: ["New programme", "برنامج جديد"], body: ["Your coach has a programme for you: Strength.", "لديك برنامج من مدربك: Strength."] },
   ],
 };

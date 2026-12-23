@@ -19,7 +19,7 @@ describe("where a notice leads", () => {
 
   it("leaves what only the app has without a link", () => {
     const none = kinds.filter((k) => k.side === "customer" && customerNoticeLink({ kind: k.kind, memberName: null }) === null).map((k) => k.kind);
-    expect(none).toEqual(["programme", "goal", "community_post", "community_event", "event_cancelled", "event_back", "event_moved", "event_place"]);
+    expect(none).toEqual(["programme", "goal", "community_post", "community_event", "event_cancelled", "event_back", "event_moved", "event_place", "event_soon"]);
     expect(staffNoticeLink({ kind: "something_new", memberName: null })).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ let items: Record<string, unknown>[] = [];
 const show = (waiting?: React.ComponentProps<typeof NoticeBell>["waiting"]) =>
   render(
     <MemoryRouter>
-      <NoticeBell linkFor={staffNoticeLink} timeZone="Asia/Bahrain" buttonClassName="" waiting={waiting} />
+      <NoticeBell side="business" linkFor={staffNoticeLink} timeZone="Asia/Bahrain" buttonClassName="" waiting={waiting} />
     </MemoryRouter>,
   );
 const bell = () => screen.getByRole("button", { expanded: false });
@@ -43,7 +43,8 @@ describe("the bell", () => {
     fireEvent.click(bell());
     items = items.map((n) => ({ ...n, read: true }));
     await act(async () => fireEvent.click(screen.getByRole("link", { name: /Title a/ })));
-    expect(rpc).toHaveBeenCalledWith("my_notices_read", { p_ids: ["a"] });
+    expect(rpc).toHaveBeenCalledWith("my_notices_read", { p_ids: ["a"], p_side: "business" });
+    expect(rpc).toHaveBeenCalledWith("my_notices", expect.objectContaining({ p_side: "business" }));
     await waitFor(() => expect(bell()).not.toHaveTextContent("2"));
   });
 

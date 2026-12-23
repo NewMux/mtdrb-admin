@@ -15,6 +15,9 @@ export interface Notice {
   read: boolean;
 }
 
+/** Somebody can be a client somewhere and work somewhere else: each has its own list. */
+export type NoticeSide = "business" | "customer";
+
 /** Fired on window after notices were read, so the bell catches up. */
 export const NOTICES_CHANGED_EVENT = "mtdrb:notices-changed";
 
@@ -43,15 +46,15 @@ export function parseNotices(raw: unknown): Notice[] {
 }
 
 /** Newest first. */
-export async function fetchMyNotices(language: string, limit = 40): Promise<Notice[]> {
-  const { data, error } = await client.rpc("my_notices", { p_language: language.startsWith("ar") ? "ar" : "en", p_limit: limit });
+export async function fetchMyNotices(language: string, side: NoticeSide, limit = 40): Promise<Notice[]> {
+  const { data, error } = await client.rpc("my_notices", { p_language: language.startsWith("ar") ? "ar" : "en", p_side: side, p_limit: limit });
   if (error) throw new Error(error.message);
   return parseNotices(data);
 }
 
-/** Some, or all of them. */
-export async function markNoticesRead(ids?: string[]): Promise<void> {
-  const { error } = await client.rpc("my_notices_read", { p_ids: ids ?? null });
+/** Some, or all of them on one side. */
+export async function markNoticesRead(side: NoticeSide, ids?: string[]): Promise<void> {
+  const { error } = await client.rpc("my_notices_read", { p_ids: ids ?? null, p_side: side });
   if (error) throw new Error(error.message);
   window.dispatchEvent(new Event(NOTICES_CHANGED_EVENT));
 }

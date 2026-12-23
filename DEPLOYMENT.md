@@ -1296,13 +1296,21 @@ Tests: `supabase/tests/automations.test.sql`, `supabase/functions/member-automat
 
 `20270120090000_phone_notifications.sql`, the `push-send` Edge Function, the bell on the
 dashboard and at `/me` (`NoticeBell.tsx`, `src/api/myNotices.ts`), and MTDRB Go's
-notifications screen. One list of notices per person (`app_notices`), and the same notices on
-their phone.
+bell and settings. One list of notices per person (`app_notices`), and the same notices on
+their phone. Somebody can be a client of one gym and work at another, so `my_notices()` and
+`my_notices_read()` take a side: the dashboard shows the business's, `/me` the customer's, and
+the number on the app's icon counts both.
 
 - **Raised by the database.** Triggers `notice_from_*` sit where each thing happens, so the
   app, the website and the AI connector all raise the same one. Nobody is told about their own
   doing, a booking undone within two minutes takes its notice back, and trouble with a notice
   is a warning in the log, never a failed booking.
+- **By the clock.** `notices_on_time()` makes the ones nothing happens for: a class, session or
+  event that starts within the hour, and tomorrow's schedule for a coach between 20:00 and 22:00
+  where the business is. `push_run()` calls it about every five minutes. The app reminds of the
+  same things by itself on a phone the server does not reach; `push_settings()` says so
+  (`reached`: a phone is saved, Apple took one lately, and the owner has not paused them), and
+  then the app leaves them to the server.
 - **Who.** `notice_kinds()` has each kind's side, the group people can switch off, and the tier
   and permission it needs. It is asked when the notice is made, when the list is read and
   before anything is sent, so somebody who leaves or loses a permission stops seeing clients.
@@ -1332,17 +1340,19 @@ thing that stopped everybody's.
 1. `supabase db push`, then `supabase functions deploy push-send`. It answers 503 until
    `PLATFORM_ALERTS_CRON_SECRET` is set, and nothing calls it until the two Vault secrets are
    ("Alerts"). The list in the app and on the dashboard works without any of that.
-2. An iPhone needs a push key from Apple. In MTDRB Go's folder: `npx eas-cli credentials`, iOS,
-   production, *Push Notifications: Manage your Apple Push Notifications Key*. Then build with
-   `MTDRB_PUSH=1` (`mtdrb-go/README.md`): without it the app has no push entitlement, which is
-   what lets it build with the signing profile it has now. Its own reminders work either way.
+2. An iPhone needs a push key from Apple and a build that asks for the right: the `full` build
+   profile, step by step in `mtdrb-go/release-checklist.md`, "The full build". The usual build
+   leaves it out, which is what lets it build with the signing profile it has now. The app's
+   own reminders and the list behind the bell work either way.
 3. Leave *Enhanced Security for Push Notifications* off at expo.dev, or set
    `EXPO_ACCESS_TOKEN` as an Edge Function secret.
 
 **Adding a kind.** A line in `notice_kinds()`, a trigger that ends in the same `EXCEPTION` block,
-words in both languages that say nothing private, `src/utils/noticeLinks.ts` and
-`mtdrb-go/lib/notice-routes.ts` (each has a test that reads the kinds from the migration), and a
-case in `supabase/tests/phone_notifications.test.sql`.
+words in both languages that say nothing private, `src/utils/noticeLinks.ts` (its test reads the
+kinds from the migration), `mtdrb-go/lib/notice-routes.ts` (another repository, so by hand: the
+list of kinds, the screen and the icon), and a case in
+`supabase/tests/phone_notifications.test.sql`. An app that does not know a kind shows it in the
+list and opens nothing.
 
 Tests: `supabase/tests/phone_notifications.test.sql`, `supabase/functions/push-send/handler.test.ts`,
 `src/components/__tests__/NoticeBell.test.tsx`, `e2e/notifications.spec.ts`. The demo's stand-in is

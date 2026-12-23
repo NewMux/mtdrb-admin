@@ -5,10 +5,12 @@
 --     called off, a new programme, a request to join. Triggers raise it where the thing
 --     itself happens, so the app, the website and the AI connector all raise the same one.
 --     Nobody is told about their own doing, and trouble with a notice never stops the
---     booking, the request or the post that raised it.
+--     booking, the request or the post that raised it. What comes round by itself (a class
+--     in an hour, tomorrow's classes for a coach) is raised by the job: notices_on_time().
 --   * notice_kinds() says who each kind is for and what a member of staff must be allowed to
 --     do to see it. That is asked again when the list is read and before anything is sent:
---     someone who leaves a business, or loses a permission, stops seeing its clients.
+--     someone who leaves a business, or loses a permission, stops seeing its clients. One
+--     login can be a client somewhere and work somewhere else, so there are two lists.
 --   * push_devices has the phones people allowed; push_preferences what they switched off.
 --     Switching a group off silences the phone. The list in the app still has everything.
 --   * push_run() is called every minute and calls the push-send Edge Function only when there
@@ -112,12 +114,19 @@ CREATE TABLE public.push_status (
   seen_at timestamptz,
   receipts_at timestamptz,
   tidied_at timestamptz,
+  -- When notices_on_time() last looked.
+  timed_at timestamptz,
+  -- When Apple last said it took one.
+  working_at timestamptz,
   problem text,
   problem_at timestamptz
 );
 INSERT INTO public.push_status DEFAULT VALUES;
 ALTER TABLE public.push_status ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.push_status FROM PUBLIC, anon, authenticated;
+
+-- For the job that looks for events about to start.
+CREATE INDEX community_posts_starting_idx ON public.community_posts (starts_at) WHERE kind = 'event';
 
 -- The platform owner can stop every phone notification at once (Controls, in the console).
 ALTER TABLE public.platform_switches DROP CONSTRAINT platform_switches_key_check;
@@ -147,6 +156,7 @@ AS $$
     ('class_cancelled', 'customer', 'bookings', 0, NULL),
     ('class_back', 'customer', 'bookings', 0, NULL),
     ('class_moved', 'customer', 'bookings', 0, NULL),
+    ('class_soon', 'customer', 'bookings', 0, NULL),
     ('programme', 'customer', 'coaching', 0, NULL),
     ('goal', 'customer', 'coaching', 0, NULL),
     ('join_accepted', 'customer', 'requests', 0, NULL),
@@ -159,11 +169,13 @@ AS $$
     ('event_back', 'customer', 'community', 0, NULL),
     ('event_moved', 'customer', 'community', 0, NULL),
     ('event_place', 'customer', 'community', 0, NULL),
+    ('event_soon', 'customer', 'community', 0, NULL),
     ('lead', 'business', 'enquiries', 2, ARRAY['members.manage']),
     ('join_request', 'business', 'enquiries', 2, ARRAY['members.manage']),
     ('membership_request', 'business', 'enquiries', 2, ARRAY['members.manage']),
     ('client_booked', 'business', 'schedule', 1, ARRAY['classes.manage', 'members.manage']),
     ('client_cancelled', 'business', 'schedule', 1, ARRAY['classes.manage', 'members.manage']),
+    ('day_ahead', 'business', 'schedule', 1, ARRAY['classes.manage', 'members.manage']),
     ('programme_done', 'business', 'clients', 1, ARRAY['members.manage']),
     ('form_filled', 'business', 'clients', 1, ARRAY['members.manage']),
     ('client_linked', 'business', 'clients', 1, ARRAY['members.manage']),
@@ -187,8 +199,8 @@ AS $$
   LIMIT 1;
 $$;
 
--- Whether a kind of notice about this business is this person's to see now. The app shows
--- a customer's side only to someone who works nowhere, so theirs would open nothing.
+-- Whether a kind of notice about this business is this person's to see now. A customer's is
+-- their own, also when they work somewhere: a coach can be a client of another gym.
 CREATE FUNCTION public.notice_allowed(p_user uuid, p_kind text, p_tenant uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -197,7 +209,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
   SELECT COALESCE((
-    SELECT CASE WHEN k.side = 'customer' THEN j.tenant_id IS NULL
+    SELECT CASE WHEN k.side = 'customer' THEN true
                 ELSE j.tenant_id = p_tenant AND j.rank >= k.min_rank
                      AND (k.needs IS NULL OR j.built_in OR k.needs && COALESCE(j.permissions, '{}'::text[])) END
     FROM public.notice_kinds() AS k LEFT JOIN public.notice_job(p_user) AS j ON true
@@ -980,6 +992,99 @@ CREATE TRIGGER platform_tracking_grants_notice
   AFTER INSERT OR UPDATE OF until ON public.platform_tracking_grants
   FOR EACH ROW EXECUTE FUNCTION public.notice_from_free_tracking();
 
+-- What comes round by itself, worked out at that moment, so what was called off is never
+-- announced: a class or an event within the hour, and in the evening tomorrow's classes for
+-- whoever teaches them. push_run() asks for it every five minutes.
+CREATE FUNCTION public.notices_on_time()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v record;
+  v_time text;
+BEGIN
+  -- Of no use once the thing has begun.
+  DELETE FROM public.app_notices AS n
+  WHERE n.kind IN ('class_soon', 'event_soon', 'day_ahead') AND n.created_at > now() - interval '3 days'
+    AND n.created_at < now() - CASE n.kind WHEN 'day_ahead' THEN interval '24 hours' ELSE interval '70 minutes' END;
+
+  FOR v IN
+    SELECT b.id, b.created_at, b.metadata, m.id AS member, m.user_id, c.tenant_id, c.id AS class, c.name, c.start_time, t.kind AS business
+    FROM public.classes AS c
+    JOIN public.class_bookings AS b ON b.class_id = c.id AND b.tenant_id = c.tenant_id AND b.status = 'booked'
+    JOIN public.members AS m ON m.id = b.member_id AND m.user_id IS NOT NULL
+    JOIN public.tenants AS t ON t.id = c.tenant_id
+    WHERE c.start_time > now() AND c.start_time <= now() + interval '1 hour' AND c.status = 'scheduled'
+      AND NOT EXISTS (SELECT 1 FROM public.app_notices AS n
+                      WHERE n.user_id = m.user_id AND n.dedupe_key = 'class_soon:' || b.id || ':' || extract(epoch FROM c.start_time)::bigint)
+  LOOP
+    BEGIN
+      -- Whoever booked just now knows.
+      CONTINUE WHEN GREATEST(v.created_at, (v.metadata ->> 'rebooked_at')::timestamptz, (v.metadata ->> 'promoted_at')::timestamptz)
+                    > v.start_time - interval '90 minutes';
+      v_time := to_char(v.start_time AT TIME ZONE public.tenant_timezone(v.tenant_id), 'HH24:MI');
+      PERFORM public.notice_add('class_soon', ARRAY[v.user_id], 'class_soon:' || v.id || ':' || extract(epoch FROM v.start_time)::bigint,
+        v.tenant_id, v.member,
+        CASE WHEN v.business = 'trainer' THEN 'Your session starts at ' ELSE 'Your class starts at ' END || v_time,
+        CASE WHEN v.business = 'trainer' THEN 'جلستك تبدأ الساعة ' ELSE 'حصتك تبدأ الساعة ' END || v_time,
+        v.name || ', ' || public.automation_business(v.tenant_id), v.name || '، ' || public.automation_business(v.tenant_id),
+        jsonb_build_object('class', v.class, 'member', v.member), true);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'No reminder for booking %: %', v.id, SQLERRM;
+    END;
+  END LOOP;
+
+  FOR v IN
+    SELECT p.id, p.title, p.community_id, p.starts_at, c.name, array_agg(r.user_id) AS users
+    FROM public.community_posts AS p
+    JOIN public.communities AS c ON c.id = p.community_id
+    JOIN public.community_rsvps AS r ON r.post_id = p.id AND r.status = 'going' AND r.created_at < p.starts_at - interval '90 minutes'
+    WHERE p.kind = 'event' AND p.starts_at > now() AND p.starts_at <= now() + interval '1 hour' AND p.cancelled_at IS NULL
+    GROUP BY p.id, c.name
+  LOOP
+    BEGIN
+      PERFORM public.notice_add('event_soon', v.users, 'event_soon:' || v.id || ':' || extract(epoch FROM v.starts_at)::bigint, NULL, NULL,
+        v.name, v.name, 'Starting within the hour: ' || v.title, 'تبدأ خلال ساعة: ' || v.title,
+        jsonb_build_object('community', v.community_id, 'post', v.id), true);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'No reminder for event %: %', v.id, SQLERRM;
+    END;
+  END LOOP;
+
+  -- From 20:00 at the business. A gym's coach has their own classes, a personal trainer all.
+  FOR v IN
+    WITH busy AS (
+      SELECT x.id, x.kind, public.tenant_timezone(x.id) AS zone
+      FROM (SELECT DISTINCT t.id, t.kind FROM public.classes AS c JOIN public.tenants AS t ON t.id = c.tenant_id
+            WHERE c.start_time > now() AND c.start_time < now() + interval '30 hours' AND c.status = 'scheduled') AS x
+    ), evening AS (
+      SELECT b.*, (now() AT TIME ZONE b.zone)::date + 1 AS day FROM busy AS b WHERE extract(hour FROM now() AT TIME ZONE b.zone) BETWEEN 20 AND 21
+    )
+    SELECT e.id AS tenant_id, e.kind AS business, e.day, e.zone, CASE WHEN e.kind = 'gym' THEN c.trainer_id END AS trainer,
+           count(*) AS classes, min(c.start_time) AS first, (array_agg(c.name ORDER BY c.start_time, c.name))[1] AS name
+    FROM evening AS e
+    JOIN public.classes AS c ON c.tenant_id = e.id AND c.status = 'scheduled'
+      AND c.start_time >= e.day::timestamp AT TIME ZONE e.zone AND c.start_time < (e.day + 1)::timestamp AT TIME ZONE e.zone
+    GROUP BY e.id, e.kind, e.day, e.zone, CASE WHEN e.kind = 'gym' THEN c.trainer_id END
+  LOOP
+    BEGIN
+      CONTINUE WHEN NOT public.is_tenant_entitled(v.tenant_id);
+      v_time := to_char(v.first AT TIME ZONE v.zone, 'HH24:MI');
+      PERFORM public.notice_add('day_ahead', public.notice_coach(v.tenant_id, v.trainer), 'day_ahead:' || v.day, v.tenant_id, NULL,
+        'Tomorrow: ' || v.classes || CASE WHEN v.business = 'trainer' THEN ' session' ELSE ' class' END
+          || CASE WHEN v.classes = 1 THEN '' WHEN v.business = 'trainer' THEN 's' ELSE 'es' END,
+        CASE WHEN v.business = 'trainer' THEN 'جلسات الغد: ' ELSE 'حصص الغد: ' END || v.classes,
+        CASE WHEN v.classes = 1 THEN 'At ' ELSE 'The first is at ' END || v_time || ': ' || v.name || '.',
+        CASE WHEN v.classes = 1 THEN 'الساعة ' ELSE 'أولها الساعة ' END || v_time || ': ' || v.name || '.');
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'No evening summary for business %: %', v.tenant_id, SQLERRM;
+    END;
+  END LOOP;
+END;
+$$;
+
 -- Someone who no longer works there keeps nothing about its clients.
 CREATE FUNCTION public.notices_leave_with_job()
 RETURNS trigger
@@ -1018,8 +1123,8 @@ BEGIN
 END;
 $$;
 
--- What a person may see of their own notices now.
-CREATE FUNCTION public.notices_of(p_user uuid)
+-- What a person may see of their own notices now: on one side, or on both.
+CREATE FUNCTION public.notices_of(p_user uuid, p_side text DEFAULT NULL)
 RETURNS SETOF public.app_notices
 LANGUAGE sql
 STABLE
@@ -1030,13 +1135,15 @@ AS $$
   FROM public.app_notices AS n
   JOIN public.notice_kinds() AS k ON k.kind = n.kind
   LEFT JOIN public.notice_job(p_user) AS j ON true
-  WHERE n.user_id = p_user
-    AND CASE WHEN k.side = 'customer' THEN j.tenant_id IS NULL
+  WHERE n.user_id = p_user AND (p_side IS NULL OR k.side = p_side)
+    AND CASE WHEN k.side = 'customer' THEN true
              ELSE j.tenant_id = n.tenant_id AND j.rank >= k.min_rank
                   AND (k.needs IS NULL OR j.built_in OR k.needs && COALESCE(j.permissions, '{}'::text[])) END;
 $$;
 
-CREATE FUNCTION public.my_notices(p_language text DEFAULT 'en', p_limit integer DEFAULT 60)
+-- The list on one side ('customer' or 'business'), newest first. unread_all counts both, as
+-- the number on the app's icon does.
+CREATE FUNCTION public.my_notices(p_language text DEFAULT 'en', p_side text DEFAULT 'customer', p_limit integer DEFAULT 60)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -1046,23 +1153,26 @@ AS $$
 DECLARE
   v_user uuid := public.notice_me();
   v_ar boolean := COALESCE(p_language, 'en') = 'ar';
+  v_side text := CASE WHEN p_side = 'business' THEN 'business' ELSE 'customer' END;
 BEGIN
   RETURN (
-    WITH mine AS (SELECT * FROM public.notices_of(v_user))
+    WITH mine AS (SELECT n.*, k.side FROM public.notices_of(v_user) AS n JOIN public.notice_kinds() AS k ON k.kind = n.kind)
     SELECT jsonb_build_object(
-      'unread', (SELECT count(*) FROM mine WHERE mine.read_at IS NULL),
+      'unread', (SELECT count(*) FROM mine WHERE mine.read_at IS NULL AND mine.side = v_side),
+      'unread_all', (SELECT count(*) FROM mine WHERE mine.read_at IS NULL),
       'items', COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', x.id, 'kind', x.kind, 'title', CASE WHEN v_ar THEN x.title_ar ELSE x.title_en END,
           'body', CASE WHEN v_ar THEN x.body_ar ELSE x.body_en END, 'member_id', x.member_id, 'about', x.about,
           -- Staff find someone by name on the dashboard.
-          'member_name', CASE WHEN k.side = 'business' THEN (SELECT btrim(m.first_name || ' ' || COALESCE(m.last_name, '')) FROM public.members AS m WHERE m.id = x.member_id) END,
+          'member_name', CASE WHEN x.side = 'business' THEN (SELECT btrim(m.first_name || ' ' || COALESCE(m.last_name, '')) FROM public.members AS m WHERE m.id = x.member_id) END,
           'at', x.created_at, 'read', x.read_at IS NOT NULL) ORDER BY x.created_at DESC, x.id)
-        FROM (SELECT * FROM mine ORDER BY mine.created_at DESC, mine.id LIMIT LEAST(GREATEST(COALESCE(p_limit, 60), 1), 200)) AS x
-        JOIN public.notice_kinds() AS k ON k.kind = x.kind), '[]'::jsonb)));
+        FROM (SELECT * FROM mine WHERE mine.side = v_side ORDER BY mine.created_at DESC, mine.id
+              LIMIT LEAST(GREATEST(COALESCE(p_limit, 60), 1), 200)) AS x), '[]'::jsonb)));
 END;
 $$;
 
+-- How many are new on both sides: the number on the app's icon.
 CREATE FUNCTION public.my_notices_unread()
 RETURNS integer
 LANGUAGE plpgsql
@@ -1077,8 +1187,9 @@ BEGIN
 END;
 $$;
 
--- Marks some read, or all of them. A message that is also in the inbox is read there too.
-CREATE FUNCTION public.my_notices_read(p_ids uuid[] DEFAULT NULL)
+-- Marks some read, or all of them on one side (on both, without one). A message that is also
+-- in the inbox is read there too.
+CREATE FUNCTION public.my_notices_read(p_ids uuid[] DEFAULT NULL, p_side text DEFAULT NULL)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1092,6 +1203,7 @@ BEGIN
     UPDATE public.app_notices AS n
     SET read_at = now(), push = CASE WHEN n.push = 'queued' THEN 'none' ELSE n.push END
     WHERE n.user_id = v_user AND n.read_at IS NULL AND (p_ids IS NULL OR n.id = ANY (p_ids))
+      AND (p_side IS NULL OR EXISTS (SELECT 1 FROM public.notice_kinds() AS k WHERE k.kind = n.kind AND k.side = p_side))
     RETURNING n.kind, n.about
   )
   SELECT array_agg((done.about ->> 'message')::uuid) INTO v_messages FROM done WHERE done.kind = 'message' AND done.about ? 'message';
@@ -1144,7 +1256,8 @@ BEGIN
 END;
 $$;
 
--- The groups this person can be sent, and which they switched off.
+-- The groups this person can be sent, by side, and which they switched off. reached: what the
+-- server sends does arrive on their phone; until then the app reminds them of classes itself.
 CREATE FUNCTION public.push_settings()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -1159,11 +1272,14 @@ DECLARE
 BEGIN
   RETURN jsonb_build_object(
     'phones', (SELECT count(*) FROM public.push_devices AS d WHERE d.user_id = v_user),
+    'reached', EXISTS (SELECT 1 FROM public.push_devices AS d WHERE d.user_id = v_user)
+               AND EXISTS (SELECT 1 FROM public.push_status AS s WHERE s.problem IS NULL AND s.working_at > now() - interval '30 days')
+               AND NOT EXISTS (SELECT 1 FROM public.platform_switches AS w WHERE w.key = 'notifications' AND NOT w.enabled),
     'categories', COALESCE((
-      SELECT jsonb_agg(jsonb_build_object('key', x.category, 'on', NOT x.category = ANY (v_muted)) ORDER BY x.place)
-      FROM (SELECT k.category, min(k.place) AS place FROM (
+      SELECT jsonb_agg(jsonb_build_object('key', x.category, 'side', x.side, 'on', NOT x.category = ANY (v_muted)) ORDER BY x.place)
+      FROM (SELECT k.category, k.side, min(k.place) AS place FROM (
               SELECT s.*, row_number() OVER () AS place FROM public.notice_kinds() AS s) AS k
-            WHERE public.notice_allowed(v_user, k.kind, v_tenant) GROUP BY k.category) AS x), '[]'::jsonb));
+            WHERE public.notice_allowed(v_user, k.kind, v_tenant) GROUP BY k.category, k.side) AS x), '[]'::jsonb));
 END;
 $$;
 
@@ -1262,6 +1378,15 @@ BEGIN
     END;
   END IF;
 
+  UPDATE public.push_status AS s SET timed_at = now() WHERE s.timed_at IS NULL OR s.timed_at < now() - interval '4 minutes 30 seconds';
+  IF FOUND THEN
+    BEGIN
+      PERFORM public.notices_on_time();
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'push_run: no reminders this time: %', SQLERRM;
+    END;
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM public.app_notices AS n WHERE n.push = 'queued' AND n.send_after <= now())
      AND NOT EXISTS (SELECT 1 FROM public.push_tickets AS t CROSS JOIN public.push_status AS s
                      WHERE t.created_at < now() - interval '15 minutes'
@@ -1273,7 +1398,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.push_run() IS
-  'Calls the push-send function when a notice or a receipt is waiting, and tidies up once a day. Run every minute by pg_cron.';
+  'Raises what comes round by itself, calls the push-send function when a notice or a receipt is waiting, and tidies up once a day. Run every minute by pg_cron.';
 
 -- The next notifications, one for each phone. Only the service role.
 CREATE FUNCTION public.push_claim(p_limit integer DEFAULT 100)
@@ -1358,14 +1483,16 @@ BEGIN
 END;
 $$;
 
--- Something that keeps everyone's from going out, for the owner console.
+-- Something that keeps everyone's from going out, for the owner console; NULL: Apple took one.
 CREATE FUNCTION public.push_problem(p_problem text)
 RETURNS void
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  UPDATE public.push_status AS s SET problem = left(NULLIF(btrim(p_problem), ''), 300), problem_at = CASE WHEN NULLIF(btrim(p_problem), '') IS NOT NULL THEN now() END;
+  UPDATE public.push_status AS s
+  SET problem = left(NULLIF(btrim(p_problem), ''), 300), problem_at = CASE WHEN NULLIF(btrim(p_problem), '') IS NOT NULL THEN now() END,
+      working_at = CASE WHEN NULLIF(btrim(p_problem), '') IS NULL THEN now() ELSE s.working_at END;
 $$;
 
 -- Tickets Expo can answer for by now. It keeps the answers for a day.
@@ -1693,12 +1820,13 @@ REVOKE ALL ON FUNCTION public.notice_from_task() FROM PUBLIC, anon, authenticate
 REVOKE ALL ON FUNCTION public.notice_from_post() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.notice_from_rsvp() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.notice_from_free_tracking() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.notices_on_time() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.notices_leave_with_job() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.notice_me() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.notices_of(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.my_notices(text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.notices_of(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.my_notices(text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.my_notices_unread() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.my_notices_read(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.my_notices_read(uuid[], text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.push_device_save(text, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.push_device_forget(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.push_settings() FROM PUBLIC, anon, authenticated;
@@ -1714,9 +1842,9 @@ REVOKE ALL ON FUNCTION public.push_receipts_report(jsonb) FROM PUBLIC, anon, aut
 REVOKE ALL ON FUNCTION public.portal_export_more(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.portal_export() FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.my_notices(text, integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.my_notices(text, text, integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.my_notices_unread() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.my_notices_read(uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.my_notices_read(uuid[], text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.push_device_save(text, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.push_device_forget(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.push_settings() TO authenticated;

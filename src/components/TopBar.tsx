@@ -113,6 +113,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) 
             </button>
 
             <NoticeBell
+              side="business"
               linkFor={staffNoticeLink}
               timeZone={timezone}
               buttonClassName="mac-toolbar-button"
