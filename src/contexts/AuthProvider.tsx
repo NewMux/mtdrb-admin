@@ -12,6 +12,7 @@ import { isSubscriptionEntitled } from "../utils/subscriptionEntitlement";
 import { isPlatformAdminPath } from "../utils/platformAdmin";
 import { isOAuthConsentPath } from "../utils/oauthConsent";
 import { CUSTOMER_AREA_PATH, isCustomerAreaPath } from "../utils/customerArea";
+import { isOpenPath, isPublicPath } from "../utils/publicPaths";
 import { needsGymOnboarding } from "../api/onboarding";
 import { mayInterruptForOnboarding, ONBOARDING_PATH } from "../utils/gymOnboarding";
 import { hasSignupBusiness, needsGymSetupRedirect, setupKindFor } from "../utils/ensureGym";
@@ -259,8 +260,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let loggedIn = typeof window !== "undefined" ? sessionStorage.getItem("mock_logged_in") : null;
         
         if (loggedIn === null && typeof window !== "undefined") {
-          const publicRoutes = ["/", "/login", "/signup", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/reminders", "/oauth/consent"];
-          if (publicRoutes.includes(location.pathname)) {
+          // The set-up pages are opened signed in: the demo has nobody to sign up.
+          if (isPublicPath(location.pathname) && !["/subscribe", "/onboarding", "/welcome"].includes(location.pathname)) {
             loggedIn = "false";
           } else {
             sessionStorage.setItem("mock_logged_in", "true");
@@ -284,21 +285,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setTenantId(null);
         }
 
-        const publicRoutes = [
-          "/",
-          "/login",
-          "/signup",
-          "/subscribe",
-          "/onboarding",
-          "/reset-password",
-          "/forgot-password",
-          "/terms",
-          "/privacy",
-          "/refund",
-          "/reminders",
-          "/oauth/consent",
-        ];
-        if (publicRoutes.includes(location.pathname)) {
+        if (isPublicPath(location.pathname)) {
           setIsLoading(false);
           return;
         }
@@ -351,22 +338,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const publicRoutes = [
-        "/",
-        "/login",
-        "/signup",
-        "/subscribe",
-        "/onboarding",
-        "/welcome",
-        "/reset-password",
-        "/forgot-password",
-        "/terms",
-        "/privacy",
-        "/refund",
-        "/reminders",
-        "/oauth/consent",
-      ];
-      if (publicRoutes.includes(location.pathname)) {
+      if (isPublicPath(location.pathname)) {
         setIsLoading(false);
         return;
       }
@@ -393,24 +365,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         navigate("/subscribe", { replace: true });
       }
     } catch (err) {
+      // Nobody is signed in, on a page that asks nobody to be: nothing went wrong.
+      if (isPublicPath(location.pathname) && (err as AuthError | null)?.name === "AuthSessionMissingError") return;
       const errorState = handleAuthError(err);
-      const publicRoutes = [
-        "/",
-        "/login",
-        "/signup",
-        "/subscribe",
-        "/onboarding",
-        "/welcome",
-        "/reset-password",
-        "/forgot-password",
-        "/terms",
-        "/privacy",
-        "/refund",
-        "/reminders",
-        "/oauth/consent",
-      ];
       // CustomerGuard keeps the way back when it sends someone to sign in.
-      if (!publicRoutes.includes(location.pathname) && !isCustomerAreaPath(location.pathname)) {
+      if (!isPublicPath(location.pathname) && !isCustomerAreaPath(location.pathname)) {
         navigate("/login", {
           replace: true,
           state: {
@@ -455,17 +414,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // The AI-app approval page signs people in itself and stays put.
           if (isOAuthConsentPath(window.location.pathname)) break;
 
-          if (
-            pathnameRef.current === "/signup" ||
-            pathnameRef.current === "/reset-password" ||
-            pathnameRef.current === "/forgot-password" ||
-            pathnameRef.current === "/terms" ||
-            pathnameRef.current === "/privacy" ||
-            pathnameRef.current === "/refund" ||
-            pathnameRef.current === "/reminders"
-          ) {
-            break;
-          }
+          if (isOpenPath(pathnameRef.current) || ["/signup", "/reset-password", "/forgot-password"].includes(pathnameRef.current)) break;
 
           // SIGNED_IN also re-fires on tab refocus and after an MFA verify, so
           // it must leave the platform console alone. Read the live location:
@@ -504,8 +453,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         case "SIGNED_OUT":
           signedInUserId.current = null;
-          // "Not you?" on the AI-app approval page signs out and stays there.
-          if (isOAuthConsentPath(window.location.pathname)) break;
+          // "Not you?" on the AI-app approval page signs out and stays there, and a session that
+          // ran out must not take a page away from whoever is reading it.
+          if (isOAuthConsentPath(window.location.pathname) || isOpenPath(pathnameRef.current)) break;
           navigate("/");
           break;
 

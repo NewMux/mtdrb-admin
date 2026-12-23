@@ -38,7 +38,8 @@ vi.mock("../../supabaseClient", () => {
     IS_MOCK_MODE: false,
     getCurrentUser: async () => {
       h.userChecks += 1;
-      return { user: h.current, error: null };
+      // What supabase-js answers when nobody is signed in.
+      return { user: h.current, error: h.current ? null : Object.assign(new Error("Auth session missing!"), { name: "AuthSessionMissingError" }) };
     },
     supabase: {
       from: (table: string) =>
@@ -211,5 +212,49 @@ describe("AuthProvider session events", () => {
     });
     await waitFor(() => expect(h.userChecks).toBeGreaterThan(checks));
     await waitFor(() => expect(seen.path).toBe("/subscribe"));
+  });
+});
+
+// A gym's page, a page a trainer sent, the support page the App Store links to: people open
+// these without an account, and used to be sent to the sign-in page.
+describe("pages anyone can read", () => {
+  const PAGES = ["/go/alpha", "/discover", "/s/abc123", "/support", "/privacy", "/reminders"];
+
+  it.each(PAGES)("%s stays open for somebody who is not signed in", async (path) => {
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    h.current = null;
+    await mount(path);
+    await waitFor(() => expect(h.userChecks).toBe(1));
+    await act(async () => {
+      await emit("INITIAL_SESSION", null);
+      // A session from long ago that could not be renewed.
+      await emit("SIGNED_OUT", null);
+    });
+    expect(seen.path).toBe(path);
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
+  it("is not taken from a business whose plan ended, or from a gym that is still being set up", async () => {
+    h.plan = { ...h.plan, status: "canceled" };
+    await mount("/support");
+    await act(async () => {
+      await emit("SIGNED_IN", { user: makeUser() });
+    });
+    expect(seen.path).toBe("/support");
+    h.plan = { ...h.plan, status: "active" };
+    await act(async () => {
+      seen.go("/go/alpha");
+    });
+    await act(async () => {
+      await emit("SIGNED_IN", { user: makeUser({ id: "u2" }) });
+    });
+    expect(seen.path).toBe("/go/alpha");
+  });
+
+  it("while the dashboard still asks who you are", async () => {
+    h.current = null;
+    await mount("/dashboard/members");
+    await waitFor(() => expect(seen.path).toBe("/login"));
   });
 });

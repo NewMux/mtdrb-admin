@@ -86,7 +86,7 @@ describe("ensureGym", () => {
 
 describe("needsGymSetupRedirect", () => {
   it("leaves auth, welcome and legal pages alone", () => {
-    for (const p of ["/", "/login", "/signup", "/welcome", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/reminders", "/me", "/me/goal"]) {
+    for (const p of ["/", "/login", "/signup", "/welcome", "/reset-password", "/forgot-password", "/terms", "/privacy", "/refund", "/reminders", "/support", "/discover", "/s/abc", "/go/alpha", "/me", "/me/goal"]) {
       expect(needsGymSetupRedirect(p)).toBe(false);
     }
   });

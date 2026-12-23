@@ -3,10 +3,12 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
+import { isPlatformAdminPath } from "../../utils/platformAdmin";
+import { isOpenPath } from "../../utils/publicPaths";
 import { needsCode } from "../../utils/secondStep";
 
 // Pages anyone can read, and the owner console, which has its own check (MfaGate).
-const OPEN = /^\/(s\/|superadmin|terms|privacy|refund|support|$)/;
+const isOpen = (pathname: string) => pathname === "/" || isOpenPath(pathname) || isPlatformAdminPath(pathname);
 
 /**
  * Two-step sign-in, which people turn on in MTDRB Go (Account, Security): after the
@@ -33,7 +35,7 @@ export default function SecondStepGate({
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if ((!asked && !busy) || OPEN.test(pathname)) return <>{children}</>;
+  if ((!asked && !busy) || isOpen(pathname)) return <>{children}</>;
 
   const digits = code.replace(/\D/g, "");
   const submit = async (event: React.FormEvent) => {
