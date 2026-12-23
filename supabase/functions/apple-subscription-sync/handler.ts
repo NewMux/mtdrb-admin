@@ -9,8 +9,12 @@
 //     location, whatever the product id), into platform_subscriptions, so
 //     is_tenant_entitled() - and with it every RLS write rule - unlocks the
 //     workspace and the web dashboard;
-//   * a customer's yearly "tracking" subscription into app_entitlements, with
-//     the end of the paid year, which the fitness_tracking_gate trigger reads.
+//   * a customer's "tracking" subscription (monthly or yearly) into
+//     app_entitlements, with the end of the current period, which the
+//     fitness_tracking_gate trigger reads.
+// Every plan starts with Apple's free trial (an introductory offer). A trial
+// unlocks like a paid period, and is recorded as one that has not been paid for
+// (metadata.period_type 'trial', is_trial), so it never counts as revenue.
 //
 // Two callers:
 //   * the app, right after a purchase or restore, with the person's own
@@ -75,15 +79,20 @@ export type FetchSubscriber = { ok: true; subscriber: unknown } | { ok: false; s
 
 export type WorkspaceKind = "trainer" | "gym";
 
-/** A row of app_entitlements (the yearly personal-tracking subscription). */
+/** A row of app_entitlements (the personal-tracking subscription). */
 export interface TrackingRow {
   status: "active" | "revoked";
   product_id: string;
   store: string;
   sandbox: boolean;
   purchased_at: string | null;
-  /** End of the paid year (or of Apple's billing grace period); null for a purchase that does not expire. */
+  /** End of the current period (or of Apple's billing grace period); null for a purchase that does not expire. */
   expires_at: string | null;
+  billing_period: "month" | "year";
+  /** The current period is the free trial. Stays true when a trial ends without a payment. */
+  is_trial: boolean;
+  /** When it ends because renewal is turned off; null while it renews. */
+  cancel_at: string | null;
 }
 
 export interface SyncDeps {
@@ -201,6 +210,9 @@ export function desiredSubscription(
       sandbox,
       list_price: listPrice,
       billing_period: annual ? "year" : "month",
+      // 'trial' until a renewal is paid, so a trial that lapses, or whose first
+      // payment fails, never counts as a paying business (platform_never_paid).
+      period_type: periodType === "trial" ? "trial" : "normal",
       plan: kind === "gym" ? "gym" : "trainer_pro",
     },
   };
@@ -234,9 +246,9 @@ export function desiredSubscription(
 
 /**
  * The customer's personal tracking as RevenueCat has it, or null when this
- * account never held it. It is a yearly auto-renewing subscription: it is held
- * until the end of the paid year, or of Apple's billing grace period after a
- * failed renewal, and a refund ends it at once. The old one-time unlock (a
+ * account never held it. It renews by the month or by the year: it is held
+ * until the end of the current period (the free trial included), or of Apple's
+ * billing grace period after a failed renewal, and a refund ends it at once. The old one-time unlock (a
  * non-subscription purchase, only ever bought in the sandbox) is still read: it
  * does not expire unless it is refunded. Anything not held reads as "revoked".
  */
@@ -253,6 +265,7 @@ export function desiredTracking(subscriberRaw: unknown, entitlementId: string, n
     const grace = time(entitlement.grace_period_expires_date) ?? time(subscription.grace_period_expires_date);
     const refunded = time(subscription.refunded_at) !== null;
     const end = grace !== null && (expires === null || grace > expires) ? grace : expires;
+    const unsubscribed = time(subscription.unsubscribe_detected_at) !== null;
     return {
       status: !refunded && end !== null && end > at ? "active" : "revoked",
       product_id: productId.slice(0, 120),
@@ -260,6 +273,9 @@ export function desiredTracking(subscriberRaw: unknown, entitlementId: string, n
       sandbox: subscription.is_sandbox === true,
       purchased_at: iso(time(entitlement.purchase_date) ?? time(subscription.purchase_date)),
       expires_at: iso(end),
+      billing_period: isAnnualProduct(productId) ? "year" : "month",
+      is_trial: text(subscription.period_type)?.toLowerCase() === "trial",
+      cancel_at: unsubscribed ? iso(end) : null,
     };
   }
 
@@ -276,6 +292,10 @@ export function desiredTracking(subscriberRaw: unknown, entitlementId: string, n
     sandbox: latest.is_sandbox === true,
     purchased_at: iso(time(entitlement.purchase_date) ?? time(latest.purchase_date)),
     expires_at: iso(expires),
+    // Paid once and kept: no period to renew. 'year' is the column's default.
+    billing_period: "year",
+    is_trial: false,
+    cancel_at: null,
   };
 }
 
@@ -390,7 +410,10 @@ async function syncTracking(userId: string, subscriber: unknown, deps: SyncDeps,
       existing.status !== desired.status ||
       existing.product_id !== desired.product_id ||
       existing.sandbox !== desired.sandbox ||
-      sameInstant(existing.expires_at, desired.expires_at) === false
+      existing.billing_period !== desired.billing_period ||
+      existing.is_trial !== desired.is_trial ||
+      !sameInstant(existing.expires_at, desired.expires_at) ||
+      !sameInstant(existing.cancel_at, desired.cancel_at)
     ) {
       await deps.writeTracking(userId, desired);
     }

@@ -559,6 +559,7 @@ SELECT test.ok(test.r('a30') -> 'recent' = '{"days": 30, "by_plan": {
                  "gym_year":      {"gained": 0, "came_back": 0, "lost": 0},
                  "trainer_month": {"gained": 1, "came_back": 0, "lost": 0},
                  "trainer_year":  {"gained": 0, "came_back": 0, "lost": 1},
+                 "tracker_month": {"gained": 0, "came_back": 0, "lost": 0},
                  "tracker":       {"gained": 0, "came_back": 0, "lost": 0}}}'::jsonb,
                'recent, 30 days: an expiry 29 days ago counts and one 31 days ago does not; a lapse and its return; a trial''s conversion, not its start or lapse; refunds are no movement');
 SELECT test.ok(test.r('a90') -> 'recent' = test.r('a30') -> 'recent'
@@ -572,6 +573,7 @@ SELECT test.ok(test.r('a7') -> 'recent' = '{"days": 7, "by_plan": {
                  "gym_year":      {"gained": 0, "came_back": 0, "lost": 0},
                  "trainer_month": {"gained": 1, "came_back": 0, "lost": 0},
                  "trainer_year":  {"gained": 0, "came_back": 0, "lost": 0},
+                 "tracker_month": {"gained": 0, "came_back": 0, "lost": 0},
                  "tracker":       {"gained": 0, "came_back": 0, "lost": 0}}}'::jsonb,
                'recent, 7 days: only the last 7 days (the trial''s conversion 5 days ago, though it started 12 days ago; not the running trial or the lapsed one)');
 
@@ -614,7 +616,7 @@ SELECT test.expect_err($q$SELECT public.platform_money(NULL)$q$, '22023', '7, 30
 RESET ROLE;
 
 SELECT test.ok((test.r('money30') ->> 'days')::int = 30 AND test.r('money30') ? 'generated_at', 'the range comes back');
-SELECT test.ok(test.r('money30') -> 'plans' = '{"gym_month": 2, "gym_year": 0, "trainer_month": 0, "trainer_year": 1, "tracker": 1}'::jsonb,
+SELECT test.ok(test.r('money30') -> 'plans' = '{"gym_month": 2, "gym_year": 0, "trainer_month": 0, "trainer_year": 1, "tracker_month": 0, "tracker": 1}'::jsonb,
                'plans: the live counts (not the free trial)');
 SELECT test.ok(test.r('money30') -> 'paying' = '{"businesses": 3, "customers": 1}'::jsonb, 'paying businesses and customers (a free trial is not paying)');
 SELECT test.ok(test.r('money30') -> 'past_due' = '{"gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0}'::jsonb,
@@ -668,9 +670,9 @@ SELECT test.ok((SELECT sum((m ->> 'lost')::int) = 1 AND sum((m ->> 'came_back'):
 
 -- "MRR this month": the last 30 days (7 on the 7-day range), by event time.
 SELECT test.ok(test.r('money30') -> 'recent' -> 'by_plan' -> 'gym_month' = '{"gained": 1, "came_back": 0, "lost": 1}'::jsonb
-               AND (SELECT count(*) = 4 AND bool_and(x.v = '{"gained": 0, "came_back": 0, "lost": 0}'::jsonb)
+               AND (SELECT count(*) = 5 AND bool_and(x.v = '{"gained": 0, "came_back": 0, "lost": 0}'::jsonb)
                     FROM jsonb_each(test.r('money30') -> 'recent' -> 'by_plan') AS x(k, v) WHERE x.k <> 'gym_month'),
-               'recent, 30 days: one gym gained and one lost; the other four plans at zero');
+               'recent, 30 days: one gym gained and one lost; the other five plans at zero');
 SELECT test.ok(test.r('money90') -> 'recent' = test.r('money30') -> 'recent',
                'recent, 90 days: still the last 30 (the trainer who came back 40 days ago is only in the weekly movements)');
 SELECT test.ok((test.r('money7') -> 'recent' ->> 'days')::int = 7
@@ -678,12 +680,12 @@ SELECT test.ok((test.r('money7') -> 'recent' ->> 'days')::int = 7
                'recent, 7 days: the expiry 6 days ago, not the purchase 10 days ago');
 
 -- By country: the subscriber's latest production event.
-SELECT test.ok((SELECT c = '{"country_code": "SA", "gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker": 0}'::jsonb
+SELECT test.ok((SELECT c = '{"country_code": "SA", "gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker_month": 0, "tracker": 0}'::jsonb
                 FROM jsonb_array_elements(test.r('money30') -> 'by_country') AS c WHERE c ->> 'country_code' = 'SA'),
                'the paying gym''s admin is placed by their latest event (SA, not the earlier AE)');
 SELECT test.ok((SELECT (c ->> 'tracker')::int = 1 FROM jsonb_array_elements(test.r('money30') -> 'by_country') AS c WHERE c ->> 'country_code' = 'BH'),
                'the tracker subscriber is placed by their event');
-SELECT test.ok((SELECT c = '{"country_code": "unknown", "gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 1, "tracker": 0}'::jsonb
+SELECT test.ok((SELECT c = '{"country_code": "unknown", "gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 1, "tracker_month": 0, "tracker": 0}'::jsonb
                 FROM jsonb_array_elements(test.r('money30') -> 'by_country') AS c WHERE c ->> 'country_code' = 'unknown'),
                'subscribers without a stored event are unknown');
 SELECT test.ok(jsonb_array_length(test.r('money30') -> 'by_country') = 3
@@ -691,7 +693,7 @@ SELECT test.ok(jsonb_array_length(test.r('money30') -> 'by_country') = 3
 
 -- Coming up in the next 30 days.
 SELECT test.ok(test.r('money30') -> 'coming_up' -> 'renewals'
-               = '{"gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker": 0}'::jsonb,
+               = '{"gym_month": 1, "gym_year": 0, "trainer_month": 0, "trainer_year": 0, "tracker_month": 0, "tracker": 0}'::jsonb,
                'renewals due: the monthly gym (the yearly trainer and the tracker renew later; sandbox, grace and the free trial left out)');
 SELECT test.ok((test.r('money30') -> 'coming_up' ->> 'free_ending')::int = 2, 'two free accesses end within 30 days');
 

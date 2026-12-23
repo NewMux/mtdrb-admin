@@ -169,7 +169,7 @@ SELECT test.ok((SELECT r -> 'tracking' ->> 'state' FROM jsonb_array_elements(:'l
 SELECT test.ok((SELECT r -> 'tracking' ->> 'state' FROM jsonb_array_elements(:'l'::jsonb -> 'rows') AS r WHERE r ->> 'email' = 'plain@test.dev') = 'none', 'never bought: none');
 SELECT test.ok((SELECT (r ->> 'banned')::boolean FROM jsonb_array_elements(:'l'::jsonb -> 'rows') AS r WHERE r ->> 'email' = 'banned@test.dev'), 'a ban shows');
 SELECT test.ok((SELECT (r ->> 'links')::int FROM jsonb_array_elements(:'l'::jsonb -> 'rows') AS r WHERE r ->> 'email' = 'member@test.dev') = 1, 'a gym member shows one link');
-SELECT test.ok(:'l'::jsonb -> 'counts' = '{"all": 6, "subscribed": 1, "free": 0, "test": 1, "lapsed": 1, "none": 3, "banned": 1}'::jsonb, 'counts per state');
+SELECT test.ok(:'l'::jsonb -> 'counts' = '{"all": 6, "subscribed": 1, "trial": 0, "free": 0, "test": 1, "lapsed": 1, "none": 3, "banned": 1}'::jsonb, 'counts per state');
 
 SELECT test.ok((public.platform_list_customers('SUB@', 'all', 'created_desc', 25, 0) ->> 'total')::int = 1, 'search by email, any case');
 SELECT test.ok((public.platform_list_customers(NULL, 'banned', 'created_desc', 25, 0) -> 'rows' -> 0 ->> 'email') = 'banned@test.dev', 'banned filter');

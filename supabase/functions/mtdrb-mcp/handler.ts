@@ -49,7 +49,7 @@ export type { McpAccount, McpDeps, McpUser, RateDecision, RpcResult } from "./to
 export const STAFF_REFUSAL =
   "AI apps work with MTDRB Go's customer and personal trainer accounts. A gym's staff login can't connect one. Sign in with a personal account instead.";
 
-// Logging from an AI app is part of the customer's yearly personal tracker
+// Logging from an AI app is part of the customer's personal tracker
 // subscription (app_entitlements; the database refuses new entries without it anyway).
 export const LOCKED_REFUSAL =
   "AI apps come with MTDRB Go's personal tracker subscription. Subscribe in the MTDRB Go app (Account → Personal tracker), then connect again.";

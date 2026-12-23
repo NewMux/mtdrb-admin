@@ -6,6 +6,8 @@ describe("planForProduct", () => {
     expect(planForProduct("mtdrb_gym_month")).toEqual({ plan: "gym", billing_period: "month" });
     expect(planForProduct("mtdrb_go_pro_annual")).toEqual({ plan: "trainer_pro", billing_period: "year" });
     expect(planForProduct("mtdrb_go_pro_month")).toEqual({ plan: "trainer_pro", billing_period: "month" });
+    expect(planForProduct("mtdrb_gym_annual")).toEqual({ plan: "gym", billing_period: "year" });
+    expect(planForProduct("mtdrb_tracking_month")).toEqual({ plan: "tracking", billing_period: "month" });
     expect(planForProduct("mtdrb_tracking_annual")).toEqual({ plan: "tracking", billing_period: "year" });
   });
 

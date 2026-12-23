@@ -89,19 +89,37 @@ describe("desiredSubscription", () => {
     const raw = {
       subscriber: {
         entitlements: { pro: { product_identifier: "mtdrb_go_pro_annual", expires_date: future } },
-        subscriptions: { mtdrb_go_pro_annual: { period_type: "normal", price: { amount: 119.99, currency: "USD" } } },
+        subscriptions: { mtdrb_go_pro_annual: { period_type: "normal", price: { amount: 129.99, currency: "USD" } } },
       },
     };
     const row = desiredSubscription(raw, "pro", USER, NOW)!;
-    expect(row.amount).toBe(9.999);
-    expect(row.metadata).toMatchObject({ billing_period: "year", list_price: 119.99 });
+    expect(row.amount).toBe(10.833);
+    expect(row.metadata).toMatchObject({ billing_period: "year", list_price: 129.99, period_type: "normal" });
   });
 
   it("maps an introductory free trial to trialing", () => {
     const row = desiredSubscription(subscriber({ expires_date: future }, { period_type: "TRIAL" }), "pro", USER, NOW)!;
     expect(row.status).toBe("trialing");
     expect(row.trial_end).toBe(new Date(future).toISOString());
+    expect(row.metadata).toMatchObject({ period_type: "trial" });
     expect(rowIsLive(row, NOW)).toBe(true);
+  });
+
+  it("still says it was never paid for when the first payment after the trial fails, or the trial lapses", () => {
+    const failing = desiredSubscription(
+      subscriber(
+        { expires_date: past, grace_period_expires_date: "2026-12-20T12:00:00Z" },
+        { period_type: "trial", billing_issues_detected_at: past },
+      ),
+      "pro",
+      USER,
+      NOW,
+    )!;
+    expect(failing.status).toBe("past_due");
+    expect(failing.metadata).toMatchObject({ period_type: "trial" });
+    const lapsed = desiredSubscription(subscriber({ expires_date: past }, { period_type: "trial" }), "pro", USER, NOW)!;
+    expect(rowIsLive(lapsed, NOW)).toBe(false);
+    expect(lapsed.metadata).toMatchObject({ period_type: "trial" });
   });
 
   it("keeps access through Apple's billing grace period as past_due", () => {
@@ -284,7 +302,7 @@ describe("handleSync", () => {
 const gymSubscriber = (productId: string, expires = future) => ({
   subscriber: {
     entitlements: { gym: { product_identifier: productId, expires_date: expires } },
-    subscriptions: { [productId]: { period_type: "normal", is_sandbox: false, price: { amount: 49.99, currency: "USD" } } },
+    subscriptions: { [productId]: { period_type: "normal", is_sandbox: false, price: { amount: productId.includes("annual") ? 249.99 : 24.99, currency: "USD" } } },
   },
 });
 
@@ -312,8 +330,22 @@ const yearRow = (patch: Partial<TrackingRow> = {}): TrackingRow => ({
   sandbox: false,
   purchased_at: new Date(past).toISOString(),
   expires_at: new Date(future).toISOString(),
+  billing_period: "year",
+  is_trial: false,
+  cancel_at: null,
   ...patch,
 });
+
+const monthSubscriber = (expiresIn: string, patch: Record<string, unknown> = {}) => ({
+  subscriber: {
+    entitlements: { tracking: { product_identifier: "mtdrb_tracking_month", expires_date: expiresIn, purchase_date: past } },
+    subscriptions: {
+      mtdrb_tracking_month: { store: "app_store", period_type: "normal", is_sandbox: false, purchase_date: past, expires_date: expiresIn, ...patch },
+    },
+  },
+});
+
+const monthRow = (patch: Partial<TrackingRow> = {}): TrackingRow => yearRow({ product_id: "mtdrb_tracking_month", billing_period: "month", ...patch });
 
 describe("the gym plan", () => {
   it("is one plan with everything, whatever the product id", () => {
@@ -326,10 +358,10 @@ describe("the gym plan", () => {
   });
 
   it("stores the monthly price, and a yearly gym product as its monthly equivalent", () => {
-    expect(desiredSubscription(gymSubscriber("mtdrb_gym_month"), "gym", USER, NOW, "gym")!.amount).toBe(49.99);
+    expect(desiredSubscription(gymSubscriber("mtdrb_gym_month"), "gym", USER, NOW, "gym")!.amount).toBe(24.99);
     const yearly = desiredSubscription(gymSubscriber("mtdrb_gym_annual"), "gym", USER, NOW, "gym")!;
-    expect(yearly.amount).toBeCloseTo(49.99 / 12, 3);
-    expect(yearly.metadata).toMatchObject({ billing_period: "year", list_price: 49.99 });
+    expect(yearly.amount).toBeCloseTo(249.99 / 12, 3);
+    expect(yearly.metadata).toMatchObject({ billing_period: "year", list_price: 249.99 });
   });
 
   it("a trainer's subscription is MTDRB Go Pro, monthly or yearly", () => {
@@ -356,10 +388,24 @@ describe("the gym plan", () => {
   });
 });
 
-describe("personal tracking, a yearly subscription", () => {
-  it("is held until the end of the paid year, and records that date", () => {
+describe("personal tracking, monthly or yearly", () => {
+  it("is held until the end of the period, and records that date and which period it is", () => {
+    expect(desiredTracking(monthSubscriber(future), "tracking", NOW)).toEqual(monthRow());
     expect(desiredTracking(yearSubscriber(future), "tracking", NOW)).toEqual(yearRow());
     expect(desiredTracking(subscriber(null), "tracking", NOW)).toBeNull();
+  });
+
+  it("is held during the free trial, and says it is one", () => {
+    expect(desiredTracking(monthSubscriber(future, { period_type: "trial" }), "tracking", NOW)).toEqual(monthRow({ is_trial: true }));
+    expect(desiredTracking(yearSubscriber(future, { period_type: "TRIAL" }), "tracking", NOW)).toEqual(yearRow({ is_trial: true }));
+    // Not paid at the end: it locks, and is still recorded as a trial that was never paid for.
+    expect(desiredTracking(monthSubscriber(past, { period_type: "trial" }), "tracking", NOW)).toMatchObject({ status: "revoked", is_trial: true });
+  });
+
+  it("records when it ends if renewal was turned off, and keeps it open until then", () => {
+    expect(desiredTracking(monthSubscriber(future, { unsubscribe_detected_at: past }), "tracking", NOW)).toEqual(
+      monthRow({ cancel_at: new Date(future).toISOString() }),
+    );
   });
 
   it("ends when the year runs out, and at once on a refund", () => {
@@ -389,6 +435,9 @@ describe("personal tracking, a yearly subscription", () => {
       sandbox: false,
       purchased_at: new Date(past).toISOString(),
       expires_at: null,
+      billing_period: "year",
+      is_trial: false,
+      cancel_at: null,
     });
     expect(desiredTracking(unlockSubscriber({}, [{ purchase_date: past, refunded_at: past }]), "tracking", NOW)!.status).toBe("revoked");
     expect(desiredTracking(unlockSubscriber({ expires_date: past }), "tracking", NOW)!.status).toBe("revoked");
@@ -415,6 +464,21 @@ describe("personal tracking, a yearly subscription", () => {
     expect(d.unlocks).toEqual([yearRow({ expires_at: new Date(nextYear).toISOString() })]);
   });
 
+  it.each([
+    ["the trial being paid for", monthSubscriber(future), monthRow({ is_trial: true }), monthRow()],
+    ["renewal turned off", monthSubscriber(future, { unsubscribe_detected_at: past }), monthRow(), monthRow({ cancel_at: new Date(future).toISOString() })],
+    ["renewal turned on again", monthSubscriber(future), monthRow({ cancel_at: "2027-01-11T12:00:00+00:00" }), monthRow()],
+    ["a move from monthly to yearly", yearSubscriber(future), monthRow(), yearRow()],
+  ])("writes %s, though the end date is the same", async (_what, subscriberNow, stored, written) => {
+    const d = deps({
+      findWorkspace: vi.fn(async () => null),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: subscriberNow })),
+      loadTracking: vi.fn(async () => stored),
+    });
+    await handleSync(post("Bearer good-jwt"), d);
+    expect(d.unlocks).toEqual([written]);
+  });
+
   it("an expiry webhook locks it", async () => {
     const d = deps({
       findWorkspace: vi.fn(async () => null),
@@ -438,8 +502,8 @@ describe("personal tracking, a yearly subscription", () => {
 
   it("is not rewritten when nothing changed (the database writes times its own way), and ignores sandbox purchases when told to", async () => {
     const same = deps({
-      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(future) })),
-      loadTracking: vi.fn(async () => yearRow({ expires_at: "2027-01-11T12:00:00+00:00" })),
+      fetchSubscriber: vi.fn(async () => ({ ok: true as const, subscriber: yearSubscriber(future, { unsubscribe_detected_at: past }) })),
+      loadTracking: vi.fn(async () => yearRow({ expires_at: "2027-01-11T12:00:00+00:00", cancel_at: "2027-01-11T12:00:00+00:00" })),
     });
     await handleSync(post("Bearer good-jwt"), same);
     expect(same.writeTracking).not.toHaveBeenCalled();

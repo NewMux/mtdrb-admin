@@ -1,5 +1,5 @@
 // Keeps MTDRB Go's Apple in-app purchases (sold through RevenueCat) in step with
-// the database: a trainer's or a gym's subscription, and a customer's yearly
+// the database: a trainer's or a gym's subscription, and a customer's
 // tracking subscription. See handler.ts for the flow,
 // and DEPLOYMENT.md ("MTDRB Go: trainers, customer app and marketplace") for setup.
 // Every webhook event is also stored with platform_record_billing_event (the
@@ -110,7 +110,7 @@ const deps: SyncDeps = {
   async loadTracking(userId) {
     const { data, error } = await admin
       .from("app_entitlements")
-      .select("status, product_id, store, sandbox, purchased_at, expires_at")
+      .select("status, product_id, store, sandbox, purchased_at, expires_at, billing_period, is_trial, cancel_at")
       .eq("user_id", userId)
       .eq("entitlement", "tracking")
       .maybeSingle();
