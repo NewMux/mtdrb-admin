@@ -1380,12 +1380,68 @@ the plan they want, a note and the day to get back to them.
 - **Who.** Employee or higher with `members.manage`. The table is closed; everything goes through
   `lead_*`. The note is the business's own: a customer's copy of their data (`portal_export()`)
   has the enquiry without it.
+- **From the business's page.** An enquiry sent on `mtdrb.net/go/<name>` arrives here by itself, with
+  the person's own message ("Public pages").
 - **WhatsApp links.** A number written the local way gets the business's country code
   (`src/utils/whatsappLink.ts`, by country, or by currency when no country is set).
 
+## Public pages
+
+`20270121090000_public_pages.sql`, `mtdrb.net/go/<name>` (`src/pages/BusinessPage.tsx`,
+`src/components/businessPage/`), the directory `/discover` (`src/pages/Discover.tsx`), *Your
+page* under Settings → Marketplace (`PublicPageCard.tsx`) and in MTDRB Go, `api/go.js` and
+`api/sitemap.js`. A page any gym or trainer can put in an Instagram bio, on a poster or in a
+chat: what they offer, what it costs, this week's classes, and a form that turns the visitor
+into a lead.
+
+- **When there is one.** The first time a business publishes its listing it gets a page by
+  itself, named after it ("Gold's Gym" → `golds-gym`; Arabic names are spelled in Latin
+  letters). An admin can also make one without publishing: then only people with the link find
+  it, and search engines are told to leave it out.
+- **What is on it** is the listing (name, photos, prices when *show prices* is on, description,
+  coaches' first names, rating from three ratings up) and what the admin switches on: WhatsApp,
+  Instagram, group classes of the next seven days, active locations with their hours. Never a
+  member, a one-to-one session, a surname, or contact details nobody chose. `public_page()` is
+  callable by anyone, so everything it returns is public.
+- **When it shows.** `page_state()`: the owner's switch (`public_pages`, under Controls), a
+  listing taken down in moderation, the business's plan, then the admin's own switch. A page that
+  cannot be seen and a name nobody has look the same from outside.
+- **Names.** Three to thirty letters, digits and dashes; words that could pass for MTDRB or for a
+  part of the site are refused (`page_name_reserved()`). A business can have six in all, and the
+  old ones go on opening its page, because they are printed on posters. Nobody else can take one.
+- **Asking.** `public_enquiry()` makes a lead ("Leads") with where the person came from, the plan
+  or class they chose and their message (no links in it). Somebody who is on the list already is
+  brought up to date instead of written twice. Limits: 20 an hour from one address, 60 an hour
+  and 300 a day to one business. Nothing is paid on the page.
+- **The numbers** are counts per day and per source (`business_page_days`), one visit a day per
+  browser, with no trace of who it was. `?s=qr`, `?s=instagram` and the like say where a link was
+  put; without one, the site the visitor came from does. 400 days are kept.
+- **A WhatsApp number typed the local way** gets the business's own country code
+  (`page_phone()`): "055 000 0000" on its own would open a chat with somebody in Brazil.
+
+**Link previews.** WhatsApp, Instagram and search engines do not run the website, so on Vercel
+`/go/<name>` goes to `api/go.js`: the same `index.html` with the business's name, photo and
+description in it, and the page's data, so it opens at once. It uses the public key like any
+visitor (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`), is kept at the edge for a minute (a page
+that was switched off is gone within five), and falls back to the plain `index.html` when the
+database does not answer. `/sitemap.xml` lists every page that search engines may show. On
+another host both addresses still work, without the previews.
+
+Photos are made smaller in the browser before they are uploaded (`src/utils/shrinkPhoto.ts`):
+WhatsApp leaves out the picture under a link when the file is large.
+
+Going live: apply the migration, then release the website. Businesses whose listing is public get
+their page from the migration itself. Submit `https://mtdrb.net/sitemap.xml` in Google Search
+Console once.
+
+Tests: `supabase/tests/public_pages.test.sql`, `api/_lib/pageHtml.test.js` (against the real
+`index.html` and `vercel.json`), `src/utils/businessPage.test.ts`, `e2e/public-pages.spec.ts`. The
+demo's stand-in is `src/mocks/businessPagesMock.ts`: `/go/demo-gym` is the demo gym's own page, and
+what is sent there arrives in its Leads.
+
 ## Promo codes
 
-The same migration, Plans → **Promo codes** (`src/components/plans/`, `src/api/promoCodes.ts`). A
+`20270116090000_leads_and_promo_codes.sql`, Plans → **Promo codes** (`src/components/plans/`, `src/api/promoCodes.ts`). A
 code takes a percentage or an amount off the business's **own** plans, sold at the front desk or
 arranged with the coach. It has nothing to do with what MTDRB sells through the App Store.
 
@@ -2946,7 +3002,7 @@ New receipt and invoice records store an object path rather than a public URL. T
 
 ## Vercel
 
-The repository’s `vercel.json` uses `npm ci`, `npm run build:deploy`, SPA routing, and security headers including `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS. `build:deploy` runs typecheck and `scripts/check-env.mjs`, which fails fast if the public Supabase URL/key are missing or malformed. Production source maps are disabled in `vite.config.ts`.
+The repository’s `vercel.json` uses `npm ci`, `npm run build:deploy`, SPA routing, two functions in `api/` (link previews and the sitemap, see “Public pages”), and security headers including `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS. `build:deploy` runs typecheck and `scripts/check-env.mjs`, which fails fast if the public Supabase URL/key are missing or malformed. Production source maps are disabled in `vite.config.ts`.
 
 Use the actual Production deployment URL (Vercel → project → Domains — the one marked **Production**, not a `-git-<branch>-` preview alias). Confirm that Deployment Protection is not blocking Production if the application is intended to be publicly reachable.
 

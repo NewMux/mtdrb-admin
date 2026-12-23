@@ -2800,7 +2800,7 @@ const ar = {
         },
         listing: {
           publishHint: "اتركها من دون تحديد لحفظ مسودة تراها وحدك.",
-          more: "تجد الصور والأسعار والعروض في الإعدادات، قسم السوق.",
+          more: "ويمنحك ذلك أيضاً صفحة خاصة بك ترسل رابطها لمن تشاء مع رمز QR. تجد الصور والأسعار والصفحة في الإعدادات، قسم السوق.",
         },
         app: {
           step1: "أنشئ رمزاً لعضو من هنا أو من صفحته.",
@@ -3035,15 +3035,15 @@ const ar = {
         whatsappNamed: "راسل {{name}} على واتساب",
         whatsappText: "مرحبًا {{name}}، رأيت صفحتكم وأودّ معرفة المزيد.",
         ask: "اسأل عن الانضمام",
-        plans: { title: "الأسعار", from: "ابتداءً من {{price}}", ask: "اسأل عنها", askNamed: "اسأل عن {{name}}", note: "تدفع إلى {{name}} مباشرة. لا يُدفع أي شيء في هذه الصفحة." },
+        plans: { title: "الأسعار", from: "ابتداءً من {{price}}", ask: "اسأل عنها", note: "تدفع إلى {{name}} مباشرة. لا يُدفع أي شيء في هذه الصفحة." },
         length: {
           days_zero: "{{count}} يوم", days_one: "يوم واحد", days_two: "يومان", days_few: "{{count}} أيام", days_many: "{{count}} يومًا", days_other: "{{count}} يوم",
           weeks_zero: "{{count}} أسبوع", weeks_one: "أسبوع واحد", weeks_two: "أسبوعان", weeks_few: "{{count}} أسابيع", weeks_many: "{{count}} أسبوعًا", weeks_other: "{{count}} أسبوع",
           months_zero: "{{count}} شهر", months_one: "شهر واحد", months_two: "شهران", months_few: "{{count}} أشهر", months_many: "{{count}} شهرًا", months_other: "{{count}} شهر",
           years_zero: "{{count}} سنة", years_one: "سنة واحدة", years_two: "سنتان", years_few: "{{count}} سنوات", years_many: "{{count}} سنة", years_other: "{{count}} سنة",
         },
-        classes: { title: "حصص هذا الأسبوع", with: "مع {{coach}}", full: "مكتملة", ask: "اسأل عن تجربتها", askNamed: "اسأل عن تجربة {{name}}، {{when}}" },
-        places: { title: "أين تجدنا", map: "افتح في الخرائط", mapNamed: "افتح {{name}} في الخرائط", open: "مفتوح الآن", closedNow: "مغلق الآن", closed: "مغلق", hours: "ساعات العمل، {{name}}" },
+        classes: { title: "حصص هذا الأسبوع", with: "مع {{coach}}", full: "مكتملة", ask: "اسأل عن تجربتها" },
+        places: { title: "أين تجدنا", map: "افتح في الخرائط", open: "مفتوح الآن", closedNow: "مغلق الآن", closed: "مغلق", hours: "ساعات العمل، {{name}}" },
         team: { title: "المدربون" },
         about: { title: "نبذة" },
         form: {

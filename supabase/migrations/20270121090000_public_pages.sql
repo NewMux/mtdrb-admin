@@ -29,7 +29,7 @@ CREATE TABLE public.business_pages (
   tenant_id uuid PRIMARY KEY REFERENCES public.tenants (id) ON DELETE CASCADE,
   page_on boolean NOT NULL DEFAULT true,
   -- Digits with the country code, as WhatsApp's links take them.
-  whatsapp text CHECK (whatsapp ~ '^[1-9][0-9]{7,14}$'),
+  whatsapp text CHECK (whatsapp ~ '^[1-9][0-9]{9,14}$'),
   -- The account's name, without the @.
   instagram text CHECK (instagram ~ '^[a-z0-9._]{1,30}$'),
   -- For a gym: its group classes of the next week, and its locations with address and hours.
@@ -586,6 +586,35 @@ BEGIN
 END;
 $$;
 
+-- A WhatsApp number as its digits with the country code. One typed the local way gets the
+-- business's own (from its country or its currency, which begins with the same two letters),
+-- because without it the link would open a chat with a stranger. src/utils/whatsappLink.ts
+-- has the same rule.
+CREATE FUNCTION public.page_phone(p_tenant uuid, p_phone text)
+RETURNS text
+LANGUAGE sql
+STABLE
+SET search_path = ''
+AS $$
+  SELECT CASE
+    WHEN n.digits = '' THEN NULL
+    WHEN n.digits LIKE '00%' THEN substr(n.digits, 3)
+    WHEN n.typed LIKE '+%' THEN n.digits
+    WHEN n.dial IS NOT NULL AND length(n.short) IN (8, 9) THEN n.dial || n.short
+    ELSE n.digits
+  END
+  FROM (
+    SELECT t.typed, d.digits, regexp_replace(d.digits, '^0', '') AS short,
+           (SELECT CASE upper(left(COALESCE(NULLIF(gs.metadata #>> '{general,country}', ''), NULLIF(mp.country_code, ''), gs.currency, ''), 2))
+                     WHEN 'AE' THEN '971' WHEN 'BH' THEN '973' WHEN 'KW' THEN '965' WHEN 'OM' THEN '968' WHEN 'QA' THEN '974' WHEN 'SA' THEN '966' END
+            FROM (SELECT p_tenant AS id) AS one
+            LEFT JOIN public.gym_settings AS gs ON gs.tenant_id = one.id
+            LEFT JOIN public.marketplace_profiles AS mp ON mp.tenant_id = one.id) AS dial
+    FROM (SELECT btrim(translate(COALESCE(p_phone, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789')) AS typed) AS t
+    CROSS JOIN LATERAL (SELECT regexp_replace(t.typed, '[^0-9]', '', 'g') AS digits) AS d
+  ) AS n;
+$$;
+
 CREATE FUNCTION public.my_page_save(p_page_on boolean, p_whatsapp text, p_instagram text, p_show_classes boolean, p_show_locations boolean)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -594,10 +623,10 @@ SET search_path = ''
 AS $$
 DECLARE
   v_tenant uuid := public.page_admin_tenant();
-  v_whatsapp text := NULLIF(regexp_replace(regexp_replace(translate(COALESCE(p_whatsapp, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789'), '[^0-9]', '', 'g'), '^0+', ''), '');
+  v_whatsapp text := public.page_phone(v_tenant, p_whatsapp);
   v_instagram text := NULLIF(regexp_replace(regexp_replace(lower(btrim(COALESCE(p_instagram, ''))), '^(https?://)?(www\.)?(instagram\.com/)?@?', ''), '[/?#].*$', ''), '');
 BEGIN
-  IF v_whatsapp !~ '^[1-9][0-9]{7,14}$' THEN
+  IF v_whatsapp !~ '^[1-9][0-9]{9,14}$' THEN
     RAISE EXCEPTION 'The WhatsApp number needs its country code' USING ERRCODE = '22023', HINT = 'page_whatsapp';
   END IF;
   IF v_instagram !~ '^[a-z0-9._]{1,30}$' THEN
@@ -853,6 +882,7 @@ REVOKE ALL ON FUNCTION public.page_caller() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.page_source(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.page_count(uuid, text, integer, integer, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.page_admin_tenant() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.page_phone(uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.public_page(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.page_directory(text, text, text, text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.page_handles() FROM PUBLIC, anon, authenticated;

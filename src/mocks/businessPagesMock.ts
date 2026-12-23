@@ -9,6 +9,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { whatsAppDigits } from "../utils/whatsappLink";
 import { readDemoKind } from "./demoKind";
 import { isDemoNewGym } from "./demoSetup";
 import { demoLeads, phoneKey } from "./leadsMock";
@@ -214,9 +215,9 @@ export function mockBusinessPagesRpc(name: string, args: Record<string, unknown>
       return myPage(tables);
 
     case "my_page_save": {
-      const digits = String(args.p_whatsapp ?? "").replace(/\D/g, "").replace(/^0+/, "");
+      const digits = whatsAppDigits(String(args.p_whatsapp ?? ""), String(tables.rows("gym_settings")[0]?.currency ?? "SAR"));
       const account = String(args.p_instagram ?? "").trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?(instagram\.com\/)?@?/, "").replace(/[/?#].*$/, "");
-      if (digits && !/^[1-9]\d{7,14}$/.test(digits)) return refuse("The WhatsApp number needs its country code", "22023", "page_whatsapp");
+      if (digits && !/^[1-9]\d{9,14}$/.test(digits)) return refuse("The WhatsApp number needs its country code", "22023", "page_whatsapp");
       if (account && !/^[a-z0-9._]{1,30}$/.test(account)) return refuse("This is not an Instagram name", "22023", "page_instagram");
       Object.assign(mine(tables), { on: args.p_page_on === true, whatsapp: digits || null, instagram: account || null, show_classes: args.p_show_classes === true, show_locations: args.p_show_locations === true });
       tables.persist();

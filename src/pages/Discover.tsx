@@ -156,7 +156,7 @@ function Card({ item }: { item: DirectoryEntry }) {
   const cover = marketplacePhotoUrl(item.coverPath);
   const logo = marketplacePhotoUrl(item.logoPath);
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white transition-shadow focus-within:ring-2 focus-within:ring-blue-600 hover:shadow-lg">
+    <li data-testid="discover-card" className="relative flex flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white transition-shadow focus-within:ring-2 focus-within:ring-blue-600 hover:shadow-lg">
       <div className="relative h-40 bg-gradient-to-br from-slate-900 via-blue-950 to-blue-700">
         {cover && <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />}
         {item.offer && (

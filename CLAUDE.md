@@ -211,8 +211,8 @@ function/table near them:
 `DEPLOYMENT.md`, "Leads" and "Promo codes". When touching them:
 
 - `leads`, `promo_codes` and `promo_code_uses` are closed: only the `lead_*`, `promo_code_*` and
-  `assign_member_plan()` functions write them. A lead becomes a member only through
-  `lead_convert()`.
+  `assign_member_plan()` functions write them, and `public_enquiry()` for what arrives from a
+  business's page. A lead becomes a member only through `lead_convert()`.
 - A promo code is a discount on a business's own plans, used by selling the plan with it. Never
   apply one to anything MTDRB sells, take a payment with one in the app or on the web, or count a
   use anywhere but in the sale.
@@ -220,6 +220,23 @@ function/table near them:
   `portal_promo_quote()` does, with its hourly limit.
 - Staff notes on a lead are the business's own: keep them out of `portal_export()` and the app's
   customer side.
+
+## Public pages
+
+`DEPLOYMENT.md`, "Public pages" (`mtdrb.net/go/<name>`, `/discover`). When touching them:
+
+- Everything `public_page()`, `page_directory()` and `page_handles()` return is public, and so is
+  what `api/go.js` writes in the document. Never add a member, a one-to-one session, a surname, or
+  contact details the admin did not type for the page. A page that cannot be seen answers like a
+  name nobody has.
+- Nothing is sold or paid on a page, and it never shows MTDRB's own prices. It asks; the business
+  answers from Leads.
+- `api/` runs outside React and with the public key only: escape everything through
+  `escapeHtml()` / `scriptJson()`, and never put the service role there. Files in `api/_lib/` are
+  not functions. Its rewrites stay above the catch-all in `vercel.json`.
+- Counts are per day and source, never per person. A new source goes into `page_source()`, the
+  check on `business_page_days`, `PageSource` (`src/utils/businessPage.ts`) and the card's words.
+- An old address keeps working for ever: never let another business take one.
 
 ## Time zones
 
@@ -254,6 +271,9 @@ one function; a second way of counting is how every page came to show a differen
 - Tables go in an `overflow-x-auto` wrapper, never `overflow-hidden`, so phones can scroll them; row action buttons need at least 24×24 px of hit area. Give the wrapper `relative` when the table contains an `sr-only` element: it is absolutely positioned, escapes the scroller otherwise, and makes the whole page scroll sideways.
 - A flow that needs a database function the demo backend does not imitate gets a stand-in in `src/mocks/` (lazy state, no top-level side effects — `scripts/check-dist-no-mock.mjs` guards the production bundle).
 - User-facing toast text lives in the `toasts` block of `src/i18n.ts` / `src/i18n.ar.ts`; code with no component (hooks, `src/api`, modals) calls `i18n.t("toasts.…")`. Never hard-code English into `toast.*` (or `showSuccess`/`showError`).
+- A page that works signed out goes in `src/utils/publicPaths.ts`, or everyone it was made for gets
+  the sign-in page. The demo backend is always signed in, so it does not show this:
+  `publicPaths.test.ts` compares the list with the routes.
 - Every `t("…")` key must exist in both `src/i18n.ts` and `src/i18n.ar.ts`: `src/i18nKeys.test.ts` fails otherwise. Don't lean on a default text in the call (`t("key", "English")`): it shows English on Arabic screens. Text the screens show is never a bare English string; values stored in the database stay in English and only their labels are translated.
 - Build-only packages (Tailwind and its plugins, PostCSS, Vite) stay in `devDependencies`, so `npm audit --omit=dev` reflects what actually ships; it must stay at 0 critical/high.
 

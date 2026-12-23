@@ -34,8 +34,8 @@ export function Plans({ page, onAsk }: { page: BusinessPage; onAsk: (topic: Topi
               {plan.description && <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-gray-600" dir="auto">{plan.description}</p>}
             </div>
             {page.accepting && (
-              <button type="button" className={askButton} aria-label={t("businessPage.plans.askNamed", { name: plan.name })} onClick={() => onAsk(`plan:${plan.id}`)}>
-                {t("businessPage.plans.ask")}
+              <button type="button" className={askButton} onClick={() => onAsk(`plan:${plan.id}`)}>
+                {t("businessPage.plans.ask")}{" "}<span className="sr-only">{plan.name}</span>
               </button>
             )}
           </li>
@@ -71,8 +71,8 @@ export function Classes({ page, onAsk }: { page: BusinessPage; onAsk: (topic: To
                   {c.full ? (
                     <span className="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">{t("businessPage.classes.full")}</span>
                   ) : page.accepting ? (
-                    <button type="button" className={askButton} aria-label={t("businessPage.classes.askNamed", { name: c.name, when: `${day}, ${at}` })} onClick={() => onAsk(`class:${c.id}`)}>
-                      {t("businessPage.classes.ask")}
+                    <button type="button" className={askButton} onClick={() => onAsk(`class:${c.id}`)}>
+                      {t("businessPage.classes.ask")}{" "}<span className="sr-only">{c.name}, {day}, {at}</span>
                     </button>
                   ) : null}
                 </li>
@@ -107,11 +107,10 @@ export function Locations({ page }: { page: BusinessPage }) {
                 <p className="mt-1 break-words text-[15px] text-gray-600" dir="auto">{place.address}</p>
                 <a
                   href={mapLink([place.address, page.city, page.countryCode].filter(Boolean).join(", "))} target="_blank" rel="noopener noreferrer"
-                  aria-label={t("businessPage.places.mapNamed", { name: place.name })}
                   className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-sm font-semibold text-blue-700 underline-offset-2 hover:underline"
                 >
                   <FiMapPin className="h-4 w-4" aria-hidden="true" />
-                  {t("businessPage.places.map")}
+                  {t("businessPage.places.map")}{" "}<span className="sr-only">{place.name}</span>
                 </a>
               </>
             )}

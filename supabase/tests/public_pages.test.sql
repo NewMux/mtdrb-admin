@@ -188,6 +188,13 @@ SELECT test.ok(public.public_page('nobody') IS NULL AND public.public_page(NULL)
 
 SELECT test.become('00000000-0000-0000-0000-0000000000a1');
 SELECT test.ok((SELECT p ->> 'whatsapp' = '97333112200' AND p ->> 'instagram' = 'alpha.gym' AND p -> 'show_classes' = 'true' FROM public.my_page_save(true, '+٩٧٣ 3311 2200', 'https://www.instagram.com/Alpha.Gym/?hl=en', true, true) AS p), 'a number and an account however they are typed');
+SELECT test.ok((SELECT p ->> 'whatsapp' = '97333112200' FROM public.my_page_save(true, '3311 2200', 'alpha.gym', true, true) AS p), 'a number typed the local way gets the gym''s country code');
+RESET ROLE;
+SELECT test.ok((SELECT string_agg(COALESCE(public.page_phone(x.t::uuid, x.n), '-'), ' ' ORDER BY x.i) FROM (VALUES
+  (1, 'bbbbbbbb-0000-0000-0000-000000000001', '050 123 4567'), (2, 'bbbbbbbb-0000-0000-0000-000000000001', '0044 7700 900123'), (3, 'bbbbbbbb-0000-0000-0000-000000000001', '+44 7700 900123'),
+  (4, 'bbbbbbbb-0000-0000-0000-000000000001', '971501234567'), (5, 'cccccccc-0000-0000-0000-000000000001', '0501234567'), (6, 'aaaaaaaa-0000-0000-0000-000000000001', ' ')) AS x (i, t, n))
+  = '971501234567 447700900123 447700900123 971501234567 0501234567 -', 'and a whole one stays as it is: a business with no country is asked for the code');
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
 SELECT test.visitor();
 SELECT test.put('page', public.public_page('alpha-gym'));
 SELECT test.ok((SELECT jsonb_array_length(p -> 'classes') = 1 AND p -> 'classes' -> 0 ->> 'name' = 'Boxing' AND p -> 'classes' -> 0 ->> 'coach' = 'Hala' AND p -> 'classes' -> 0 -> 'full' = 'true' FROM (SELECT test.v('page') AS p) AS x), 'group classes of the week: not one-to-one, called off or far away');

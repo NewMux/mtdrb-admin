@@ -2623,7 +2623,7 @@ const resources = {
         },
         listing: {
           publishHint: "Leave it unticked to save a draft only you can see.",
-          more: "Photos, prices and an offer are under Settings, Marketplace.",
+          more: "It also gives you a page of your own to send people, with a QR code. Photos, prices and the page are under Settings, Marketplace.",
         },
         app: {
           step1: "Create a code for a member below, or on the member's page.",
@@ -2823,13 +2823,13 @@ const resources = {
         whatsappNamed: "Message {{name}} on WhatsApp",
         whatsappText: "Hi {{name}}, I saw your page and I'd like to know more.",
         ask: "Ask to join",
-        plans: { title: "Prices", from: "From {{price}}", ask: "Ask about it", askNamed: "Ask about {{name}}", note: "You pay {{name}} directly. Nothing is paid on this page." },
+        plans: { title: "Prices", from: "From {{price}}", ask: "Ask about it", note: "You pay {{name}} directly. Nothing is paid on this page." },
         length: {
           days_one: "{{count}} day", days_other: "{{count}} days", weeks_one: "{{count}} week", weeks_other: "{{count}} weeks",
           months_one: "{{count}} month", months_other: "{{count}} months", years_one: "{{count}} year", years_other: "{{count}} years",
         },
-        classes: { title: "Classes this week", with: "with {{coach}}", full: "Full", ask: "Ask to try it", askNamed: "Ask to try {{name}}, {{when}}" },
-        places: { title: "Where to find us", map: "Open in Maps", mapNamed: "Open {{name}} in Maps", open: "Open now", closedNow: "Closed now", closed: "Closed", hours: "Opening hours, {{name}}" },
+        classes: { title: "Classes this week", with: "with {{coach}}", full: "Full", ask: "Ask to try it" },
+        places: { title: "Where to find us", map: "Open in Maps", open: "Open now", closedNow: "Closed now", closed: "Closed", hours: "Opening hours, {{name}}" },
         team: { title: "Coaches" },
         about: { title: "About" },
         form: {
