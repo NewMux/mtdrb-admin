@@ -43,7 +43,7 @@ interface Plan {
   features: string[];
   status: "active" | "inactive";
   members_count: number;
-  created_at: string;
+  created_at: string | null;
 }
 
 interface PlanFormData {

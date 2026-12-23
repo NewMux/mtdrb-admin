@@ -469,7 +469,7 @@ SELECT test.ok(NOT has_function_privilege('authenticated', 'public.tenant_roles_
 SELECT test.ok(NOT has_table_privilege('anon', 'public.tenant_roles', 'SELECT')
            AND NOT has_table_privilege('authenticated', 'public.tenant_roles', 'INSERT,UPDATE,DELETE')
            AND has_table_privilege('authenticated', 'public.tenant_roles', 'SELECT'), 'tenant_roles: read-only for the browser');
-SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 57, 'the restrictive overlay is in place');
+SELECT test.ok((SELECT count(*) FROM pg_policies WHERE policyname LIKE '%\_perm\_%' AND permissive = 'RESTRICTIVE') = 58, 'the restrictive overlay is in place');
 
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;

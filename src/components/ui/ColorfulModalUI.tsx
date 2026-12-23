@@ -10,6 +10,8 @@ interface ColorfulModalUIProps {
   subtitle?: string;
   actionLabel?: string;
   actionVariant?: "primary" | "secondary" | "danger";
+  /** While it is being done, or when there is nothing to do yet. */
+  actionDisabled?: boolean;
   children: React.ReactNode;
   modalRef?: React.RefObject<HTMLDivElement>;
 }
@@ -18,17 +20,18 @@ const ColorfulModalUI: React.FC<ColorfulModalUIProps> = ({
   open,
   onClose,
   onAction,
-  actionLabel = "Confirm",
+  actionLabel,
   actionVariant = "primary",
   title,
   subtitle,
   children,
   modalRef,
+  actionDisabled = false,
 }) => (
   <MacSheet
     isOpen={open}
     onClose={onClose}
-    title={title || "Modal"}
+    title={title ?? ""}
     subtitle={subtitle}
     widthClass="max-w-4xl"
     panelRef={modalRef}
@@ -41,13 +44,14 @@ const ColorfulModalUI: React.FC<ColorfulModalUIProps> = ({
           <button
             type="button"
             onClick={onAction}
-            className={`btn ${
+            disabled={actionDisabled}
+            className={`btn disabled:cursor-not-allowed disabled:opacity-60 ${
               actionVariant === "danger"
                 ? "bg-red-500 hover:bg-red-600 text-white shadow-sm"
                 : "btn-primary"
             }`}
           >
-            {actionLabel}
+            {actionLabel ?? i18n.t("common.confirm")}
           </button>
         </>
       )

@@ -106,7 +106,8 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
         if (tenantId) {
           await supabase.from("activities").insert({
             tenant_id: tenantId,
-            type: "subscription",
+            // One of the kinds the table takes; "subscription" was refused.
+            type: "renewal",
             title: "Subscription Cancelled",
             description: `${currentPlan} subscription cancelled. Reason: ${selectedReason}`,
             status: "success",

@@ -30,19 +30,6 @@ interface ExportOption {
   format: "csv" | "xlsx" | "pdf";
 }
 
-interface TrainerExportRecord {
-  id: string;
-  first_name?: string;
-  last_name?: string;
-  email?: string;
-  phone?: string;
-  status?: string;
-  specialties?: string[] | string;
-  hourly_rate?: number;
-  created_at?: string;
-  rating?: number | string;
-}
-
 interface ClassExportRecord {
   id: string;
   name?: string;
@@ -114,7 +101,7 @@ export default function ExportTrainerDataModal({
   };
 
   const handleSelectAll = () => {
-    setSelectedOptions(exportOptions.map((opt) => opt.id));
+    setSelectedOptions(exportOptions.filter((opt) => opt.id !== "trainer-analytics" || isPro).map((opt) => opt.id));
   };
 
   const handleDeselectAll = () => {
@@ -173,30 +160,30 @@ export default function ExportTrainerDataModal({
         const filename = `${option.id}-${new Date().toISOString().split("T")[0]}`;
 
         if (optionId === "all-trainers") {
-          exportData = (trainers || []).map((trainer: TrainerExportRecord) => ({
+          exportData = (trainers || []).map((trainer) => ({
             "First Name": trainer.first_name || "",
             "Last Name": trainer.last_name || "",
             Email: trainer.email || "",
             Phone: trainer.phone || "",
             Status: trainer.status || "active",
-            "Specialties": Array.isArray(trainer.specialties)
-              ? trainer.specialties.join(", ")
-              : trainer.specialties || "",
+            "Specialties": (trainer.specialties ?? []).join(", "),
             "Hourly Rate": trainer.hourly_rate || 0,
-            "Join Date": trainer.created_at
-              ? new Date(trainer.created_at).toLocaleDateString()
-              : "N/A",
+            "Added On": trainer.created_at
+              ? trainer.created_at.slice(0, 10)
+              : "",
           }));
         } else if (optionId === "trainer-performance") {
           // Fetch performance data for each trainer
           const trainersWithPerformance = await Promise.all(
-            (trainers || []).map(async (trainer: TrainerExportRecord) => {
+            (trainers || []).map(async (trainer) => {
               const { data: classes } = await supabase
                 .from("classes")
                 .select("id, price")
                 .eq("trainer_id", trainer.id)
                 .eq("tenant_id", tenantId)
-                .gte("created_at", startDate.toISOString());
+                .gte("start_time", startDate.toISOString())
+                .lte("start_time", now.toISOString())
+                .neq("status", "cancelled");
 
               const classIds = (classes || []).map((c) => c.id);
               const { data: bookings } = classIds.length
@@ -220,9 +207,9 @@ export default function ExportTrainerDataModal({
                 "Trainer Name": `${trainer.first_name || ""} ${trainer.last_name || ""}`.trim() || trainer.email || "",
                 Email: trainer.email || "",
                 "Total Classes": classes?.length || 0,
-                "Total Bookings": bookings?.length || 0,
-                "Total Revenue": totalRevenue,
-                "Average Rating": trainer.rating ?? "N/A",
+                "Total Bookings": ((bookings || []) as BookingExportRecord[]).filter((b) => b.status !== "cancelled").length,
+                "Value of Bookings": totalRevenue,
+                "Rating": trainer.rating ?? "",
                 Status: trainer.status || "active",
               };
             }),
@@ -232,7 +219,7 @@ export default function ExportTrainerDataModal({
         } else if (optionId === "trainer-schedule") {
           // Fetch schedule data
           const trainersWithSchedule = await Promise.all(
-            (trainers || []).map(async (trainer: TrainerExportRecord) => {
+            (trainers || []).map(async (trainer) => {
               const { data: classes } = await supabase
                 .from("classes")
                 .select("id, name, start_time, end_time, status")
@@ -272,13 +259,15 @@ export default function ExportTrainerDataModal({
         } else if (optionId === "trainer-analytics" && isPro) {
           // Comprehensive analytics (Pro only)
           const trainersWithAnalytics = await Promise.all(
-            (trainers || []).map(async (trainer: TrainerExportRecord) => {
+            (trainers || []).map(async (trainer) => {
               const { data: classes } = await supabase
                 .from("classes")
                 .select("id, name, start_time, end_time, price")
                 .eq("trainer_id", trainer.id)
                 .eq("tenant_id", tenantId)
-                .gte("created_at", startDate.toISOString());
+                .gte("start_time", startDate.toISOString())
+                .lte("start_time", now.toISOString())
+                .neq("status", "cancelled");
 
               const classIds = (classes || []).map((c) => c.id);
               const { data: bookings } = classIds.length
@@ -311,14 +300,12 @@ export default function ExportTrainerDataModal({
                 "Trainer Name": `${trainer.first_name || ""} ${trainer.last_name || ""}`.trim() || trainer.email || "",
                 Email: trainer.email || "",
                 "Total Classes": classes?.length || 0,
-                "Total Bookings": bookings?.length || 0,
-                "Total Revenue": totalRevenue,
+                "Total Bookings": ((bookings || []) as BookingExportRecord[]).filter((b) => b.status !== "cancelled").length,
+                "Value of Bookings": totalRevenue,
                 "Attendance Rate": `${attendanceRate}%`,
-                "Average Rating": trainer.rating ?? "N/A",
+                "Rating": trainer.rating ?? "",
                 Status: trainer.status || "active",
-                "Specialties": Array.isArray(trainer.specialties)
-                  ? trainer.specialties.join(", ")
-                  : trainer.specialties || "",
+                "Specialties": (trainer.specialties ?? []).join(", "),
               };
             }),
           );
@@ -368,13 +355,14 @@ export default function ExportTrainerDataModal({
       <div className="space-y-6">
         {/* Date Range Selection */}
         <div>
-          <h3 className="text-base font-semibold text-gray-900 mb-4">
+          <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4">
             {t("classes.exportForm.dateRange")}
           </h3>
           <select
+            aria-label={t("classes.exportForm.dateRange")}
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
-            className="w-full ps-3 pe-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            className="w-full ps-3 pe-9 py-2 border border-gray-300 rounded-lg bg-white text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
             <option value="last-7-days">{t("trainers.exportForm.ranges.last-7-days")}</option>
             <option value="last-30-days">{t("trainers.exportForm.ranges.last-30-days")}</option>
@@ -387,20 +375,20 @@ export default function ExportTrainerDataModal({
         {/* Export Options */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-gray-900">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white">
               {t("classes.exportForm.options")}
             </h3>
             <div className="flex items-center gap-2">
               <button
                 onClick={handleSelectAll}
-                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                className="text-sm text-blue-600 hover:text-blue-700 font-medium dark:text-blue-400"
               >
                 {t("trainers.exportForm.selectAll")}
               </button>
               <span className="text-gray-500">|</span>
               <button
                 onClick={handleDeselectAll}
-                className="text-sm text-gray-600 hover:text-gray-700 font-medium"
+                className="text-sm text-gray-600 hover:text-gray-700 font-medium dark:text-gray-400"
               >
                 {t("trainers.exportForm.deselectAll")}
               </button>
@@ -409,28 +397,26 @@ export default function ExportTrainerDataModal({
 
           <div className="space-y-3">
             {exportOptions.map((option) => (
-              <div
+              <label
                 key={option.id}
-                className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                className={`flex items-center gap-3 p-4 text-start rounded-lg border-2 cursor-pointer transition-all ${
                   selectedOptions.includes(option.id)
-                    ? "border-blue-500 bg-blue-50"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                    : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                 }`}
-                onClick={() => handleToggleOption(option.id)}
               >
                 <input
                   type="checkbox"
                   checked={selectedOptions.includes(option.id)}
+                  disabled={option.id === "trainer-analytics" && !isPro}
                   onChange={() => handleToggleOption(option.id)}
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 />
                 <div className="flex items-center gap-3 flex-1">
                   <option.icon className="text-gray-500 w-5 h-5" />
                   <div className="flex-1">
-                    <h4 className="font-medium text-gray-900">{t(option.name)}</h4>
-                    <p className="text-sm text-gray-600">
-                      {t(option.description)}
-                    </p>
+                    <span className="block font-medium text-gray-900 dark:text-white">{t(option.name)}</span>
+                    <span className="block text-sm text-gray-600 dark:text-gray-400">{t(option.description)}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -443,25 +429,25 @@ export default function ExportTrainerDataModal({
                     </span>
                   )}
                 </div>
-              </div>
+              </label>
             ))}
           </div>
         </div>
 
         {/* Export Summary */}
         {selectedOptions.length > 0 && (
-          <div className="bg-green-50 rounded-lg p-4">
-            <h4 className="font-medium text-green-900 mb-2">{t("trainers.exportForm.summary")}</h4>
+          <div className="bg-green-50 rounded-lg p-4 text-start dark:bg-green-900/20">
+            <h4 className="font-medium text-green-900 mb-2 dark:text-green-200">{t("trainers.exportForm.summary")}</h4>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-green-700">{t("trainers.exportForm.selected")}</span>
-                <span className="font-medium text-green-900 ml-2">
+                <span className="text-green-700 dark:text-green-300">{t("trainers.exportForm.selected")}</span>
+                <span className="font-medium text-green-900 ms-2 dark:text-green-100">
                   {selectedOptions.length}
                 </span>
               </div>
               <div>
-                <span className="text-green-700">{t("trainers.exportForm.rangeLabel")}</span>
-                <span className="font-medium text-green-900 ml-2">
+                <span className="text-green-700 dark:text-green-300">{t("trainers.exportForm.rangeLabel")}</span>
+                <span className="font-medium text-green-900 ms-2 dark:text-green-100">
                   {t(`trainers.exportForm.ranges.${dateRange}`)}
                 </span>
               </div>
@@ -471,14 +457,14 @@ export default function ExportTrainerDataModal({
       </div>
 
       {/* Footer Actions */}
-      <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-gray-200">
+      <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
         <SmartButton
           variant="secondary"
           size="sm"
           onClick={handleClose}
           disabled={loading}
         >
-          <FiX className="h-4 w-4 mr-2" />
+          <FiX className="h-4 w-4 me-2" />
           {t("common.cancel")}
         </SmartButton>
 
@@ -488,7 +474,7 @@ export default function ExportTrainerDataModal({
           onClick={handleExport}
           loading={loading}
         >
-          <FiDownload className="h-4 w-4 mr-2" />
+          <FiDownload className="h-4 w-4 me-2" />
           {loading ? t("classes.exportForm.exporting") : t("classes.exportForm.export")}
         </SmartButton>
       </div>

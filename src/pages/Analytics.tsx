@@ -24,7 +24,7 @@ import { useBusinessKind } from "../hooks/useBusinessKind";
 // Analytics Components
 import MemberAnalytics from "../components/analytics/MemberAnalytics";
 import RevenueOverview from "../components/analytics/RevenueOverview";
-const ClassAnalyticsTab = React.lazy(() => import("../components/classes/tabs/ClassAnalyticsTab"));
+const ClassActivityReport = React.lazy(() => import("../components/analytics/ClassActivityReport"));
 
 type MemberAnalyticsData = React.ComponentProps<typeof MemberAnalytics>;
 type RevenueOverviewData = React.ComponentProps<typeof RevenueOverview>;
@@ -158,7 +158,7 @@ export default function Analytics() {
           .from("gym_settings")
           .select("currency")
           .eq("tenant_id", tenantId)
-          .single(),
+          .maybeSingle(),
         supabase
           .from("branches")
           .select("id, name")
@@ -251,7 +251,7 @@ export default function Analytics() {
         name: `${member.first_name || ""} ${member.last_name || ""}`.trim(),
         full_name: `${member.first_name || ""} ${member.last_name || ""}`.trim(),
       })) as Member[];
-      const invoices = (invoicesResult.data || []) as Invoice[];
+      const invoices = (invoicesResult.data || []) as unknown as Invoice[];
       const bookings = bookingsResult.data || [];
 
       const invoiceCurrency =
@@ -934,8 +934,7 @@ export default function Analytics() {
         );
 
       case "classes":
-        // The same session analytics as on the Classes page's Analytics tab (it reads
-        // its own data); this tab used to be an empty "coming soon" placeholder.
+        // It reads its own data, and has its own period.
         return (
           <React.Suspense
             fallback={
@@ -947,7 +946,7 @@ export default function Analytics() {
               </div>
             }
           >
-            <ClassAnalyticsTab classes={[]} />
+            <ClassActivityReport view="classes" />
           </React.Suspense>
         );
 

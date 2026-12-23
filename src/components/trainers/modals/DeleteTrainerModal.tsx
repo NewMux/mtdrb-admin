@@ -5,24 +5,15 @@ import ColorfulModalUI from "../../ui/ColorfulModalUI";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
 import { supabase } from "../../../supabaseClient";
+import type { TrainerUI } from "../../../utils/trainerRow";
+import { removePrivateFiles } from "../../../utils/storage";
+import { TRAINER_DOCUMENTS_BUCKET, trainerFilePaths } from "../../../utils/trainerFiles";
 
-interface Trainer {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  specialty: string;
-  rating: number;
-  status: "active" | "inactive" | "busy" | "available";
-  classes: number;
-  experience: string;
-  avatar: string;
-}
 
 interface DeleteTrainerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  trainer: Trainer;
+  trainer: TrainerUI;
   onSuccess?: () => void;
   isPro?: boolean;
 }
@@ -41,12 +32,16 @@ export default function DeleteTrainerModal({
     setLoading(true);
 
     try {
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from("trainers")
         .delete()
-        .eq("id", trainer.id);
+        .eq("id", trainer.id)
+        .select("metadata")
+        .single();
 
       if (error) throw error;
+      // Their ID, certificates and photo go with them.
+      void removePrivateFiles(TRAINER_DOCUMENTS_BUCKET, trainerFilePaths(deleted.metadata));
 
       toast.success(t("trainers.deleteSuccess", `تم حذف المدرب ${trainer.name} بنجاح!`));
       onSuccess?.();

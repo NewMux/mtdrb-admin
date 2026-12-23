@@ -8,8 +8,8 @@ interface Subscription {
   id: string;
   member_id: string;
   status: string;
-  plan_type: string;
-  created_at: string;
+  plan_type: string | null;
+  created_at: string | null;
   expires_at?: string;
   trial_end?: string;
   /** While status is "past_due": access continues until this time. */
@@ -173,8 +173,8 @@ export function SubscriptionProvider({
           status: subData.status,
           plan_type: subData.plan_tier,
           created_at: subData.created_at,
-          expires_at: subData.current_period_end,
-          trial_end: subData.trial_end,
+          expires_at: subData.current_period_end ?? undefined,
+          trial_end: subData.trial_end ?? undefined,
           grace_until: subData.grace_until ?? undefined,
         });
       } else {

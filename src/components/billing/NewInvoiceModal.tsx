@@ -32,6 +32,8 @@ import { useRTL } from "../../hooks/useRTL";
 import { INVOICE_PAYMENT_METHODS, INVOICE_TYPES, newInvoiceNumber } from "../../utils/invoiceFields";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { buildTaxBreakdown, taxRateToApply } from "../../config/gymConfig";
+import { StoredFileLinks } from "../ui/StoredFileLinks";
+import type { Json } from "../../types/supabase";
 import { computeLineTotals, computeInvoiceTotals, getCurrencyDecimals } from "../../utils/invoiceMath";
 
 // Smart suggestions for line items
@@ -285,12 +287,8 @@ export function NewInvoiceModal({
         .eq("member_id", clientId)
         .order("issue_date", { ascending: false })
         .limit(1)
-        .single();
-      // PGRST116 = no row found, expected for a client with no prior
-      // invoices - not a failure worth surfacing.
-      if (lastInvoiceError && lastInvoiceError.code !== "PGRST116") {
-        throw lastInvoiceError;
-      }
+        .maybeSingle();
+      if (lastInvoiceError) throw lastInvoiceError;
 
       const { data: outstandingInvoices, error: outstandingError } = await supabase
         .from("invoices")
@@ -400,23 +398,29 @@ export function NewInvoiceModal({
       return;
     }
 
+    if (!invoiceData.due_date) {
+      toast.error(i18n.t("toasts.pickDueDate"));
+      setActiveSection("details");
+      return;
+    }
+
     setIsSaving(true);
     try {
       const existingMetadata = (editingInvoice?.metadata as Record<string, unknown>) || {};
       const invoicePayload = {
         type: invoiceData.type,
-        status: saveAsDraft ? "draft" : invoiceData.status,
+        status: saveAsDraft ? ("draft" as const) : invoiceData.status,
         member_id: selectedClient.id,
         issue_date: invoiceData.issue_date,
-        due_date: invoiceData.due_date || null,
-        payment_method: invoiceData.payment_method || null,
+        due_date: invoiceData.due_date,
+        payment_method: INVOICE_PAYMENT_METHODS.find((method) => method === invoiceData.payment_method) ?? null,
         paid_amount: invoiceData.paid_amount,
         currency: invoiceData.currency,
         amount: subtotal,
         vat_total,
-        tax_breakdown: taxLines,
+        tax_breakdown: taxLines as unknown as Json,
         total,
-        line_items: items,
+        line_items: items as unknown as Json,
         tenant_id: tenantId,
         metadata: {
           ...existingMetadata,
@@ -432,7 +436,7 @@ export function NewInvoiceModal({
         const { data, error } = await supabase
           .from("invoices")
           .update(invoicePayload)
-          .eq("id", editingInvoice.id);
+          .eq("id", editingInvoice.id ?? "");
         result = { data, error };
       } else {
         const { data, error } = await supabase
@@ -544,6 +548,14 @@ export function NewInvoiceModal({
           ))}
         </div>
       </div>
+
+      {typeof editingInvoice?.metadata?.invoice_url === "string" && editingInvoice.metadata.invoice_url !== "" && (
+        <StoredFileLinks
+          bucket="invoice-files"
+          files={[{ path: editingInvoice.metadata.invoice_url, label: t("billing.attachedFile") }]}
+          className="mb-6"
+        />
+      )}
 
       {/* Main Content */}
       <fieldset disabled={readOnly} className="min-w-0 space-y-6" dir={isRTL ? "rtl" : "ltr"}>

@@ -28,6 +28,8 @@ import { SmartButton } from "../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
 import { INVOICE_PAYMENT_METHODS, INVOICE_TYPES, newInvoiceNumber } from "../../utils/invoiceFields";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, removePrivateFiles } from "../../utils/storage";
+import type { Json } from "../../types/supabase";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { buildTaxBreakdown, taxRateToApply } from "../../config/gymConfig";
 import { splitVat, getCurrencyDecimals } from "../../utils/invoiceMath";
@@ -200,18 +202,12 @@ export function AddInvoiceModal({
     const file = files?.[0];
     if (!file) return;
 
-    const validTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/gif",
-      "application/pdf",
-    ];
-    if (!validTypes.includes(file.type)) {
+    if (!ATTACHMENT_TYPES.includes(file.type)) {
       toast.error(i18n.t("toasts.badFileType"));
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > ATTACHMENT_MAX_BYTES) {
       toast.error(i18n.t("toasts.fileTooBig"));
       return;
     }
@@ -276,9 +272,9 @@ export function AddInvoiceModal({
     }
 
     setIsSubmitting(true);
+    let invoiceUrl: string | null = null;
     try {
       // Upload file if selected
-      let invoiceUrl = null;
       if (selectedFile) {
         const safeFileName = selectedFile.name
           .replace(/[^a-zA-Z0-9._-]/g, "_")
@@ -309,12 +305,12 @@ export function AddInvoiceModal({
         amount: net,
         total: gross,
         type: data.category as InvoiceType,
-        payment_method: data.payment_method,
+        payment_method: data.payment_method as (typeof INVOICE_PAYMENT_METHODS)[number],
         status: data.status as InvoiceStatus,
         tenant_id: authTenantId,
         currency: currency,
         vat_total: vat,
-        tax_breakdown: buildTaxBreakdown(gymConfig, vat, rateUsed, currency),
+        tax_breakdown: buildTaxBreakdown(gymConfig, vat, rateUsed, currency) as unknown as Json,
         metadata: {
           invoice_number: newInvoiceNumber(data.date),
           title: data.title,
@@ -340,6 +336,7 @@ export function AddInvoiceModal({
       onClose();
     } catch (error) {
       console.error("Error saving invoice:", error);
+      if (invoiceUrl) void removePrivateFiles("invoice-files", [invoiceUrl]);
       toast.error(i18n.t("toasts.invoiceSaveFailed"));
     } finally {
       setIsSubmitting(false);
@@ -603,7 +600,7 @@ export function AddInvoiceModal({
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*,.pdf"
+                        accept={ATTACHMENT_ACCEPT}
                         onChange={handleFileChange}
                         className="hidden"
                       />

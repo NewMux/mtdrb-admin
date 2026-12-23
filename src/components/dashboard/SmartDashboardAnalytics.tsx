@@ -104,7 +104,7 @@ export default function SmartDashboardAnalytics({
           .from("memberships")
           .select("tenant_id")
           .eq("user_id", user.id)
-          .single();
+          .maybeSingle();
         tenantId = membershipData?.tenant_id;
       }
 

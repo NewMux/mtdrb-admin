@@ -25,20 +25,16 @@ export interface Class {
   id: string;
   tenant_id: string;
   name: string;
-  type: string;
+  /** Older callers; a class keeps its type in `metadata.type` and its place in `room`. */
+  type?: string;
   start_time: string;
   end_time: string;
-  location: string;
-  trainer: string;
+  location?: string;
   trainer_id?: string;
   capacity: number;
-  price?: number;
-  recurrence_rule?: string;
-  color?: string;
-  description?: string;
-  attachment_url?: string;
-  reminders?: string;
-  created_at: string;
+  price?: number | null;
+  description?: string | null;
+  created_at: string | null;
   status?: string;
   room?: string | null;
   /** Places taken (booked, checked in or completed); the database keeps it. */
@@ -80,7 +76,8 @@ export type ExpenseCategory =
   | "Office Supplies"
   | "Other";
 
-export type ExpenseStatus = "pending" | "paid" | "approved" | "rejected";
+// The values the `expenses_status_check` CHECK constraint accepts.
+export type ExpenseStatus = "pending" | "approved" | "rejected" | "cancelled";
 
 export type RecurringFrequency = "weekly" | "monthly" | "quarterly" | "yearly";
 

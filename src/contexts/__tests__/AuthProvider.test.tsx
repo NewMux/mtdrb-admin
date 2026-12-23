@@ -4,7 +4,7 @@ import { render, act, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 
-type AuthCallback = (event: string, session: { user: User } | null) => Promise<void>;
+type AuthCallback = (event: string, session: { user: User } | null) => void;
 const h = vi.hoisted(() => ({
   callback: null as null | AuthCallback,
   current: null as User | null,
@@ -63,6 +63,12 @@ vi.mock("../../supabaseClient", () => {
 import { AuthProvider } from "../AuthProvider";
 import { useAuth } from "../auth-context";
 
+/** Sends the listener an event and lets the work it queued finish. */
+async function emit(event: string, session: { user: User } | null) {
+  h.callback!(event, session);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 const seen: { users: Array<User | null>; path: string; search: string; go: (to: string) => void } = {
   users: [],
   path: "",
@@ -107,7 +113,7 @@ describe("AuthProvider session events", () => {
     await mount("/dashboard/members");
     // Paid user who never finished onboarding: the first SIGNED_IN routes them there.
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     expect(seen.path).toBe("/onboarding");
 
@@ -118,7 +124,7 @@ describe("AuthProvider session events", () => {
     });
     await waitFor(() => expect(seen.path).toBe("/dashboard"));
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     expect(seen.path).toBe("/dashboard");
   });
@@ -127,7 +133,7 @@ describe("AuthProvider session events", () => {
     window.history.replaceState(null, "", "/onboarding?step=team"); // the live address is what is checked
     await mount("/onboarding?step=team");
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     window.history.replaceState(null, "", "/");
     expect(seen.path).toBe("/onboarding");
@@ -142,7 +148,7 @@ describe("AuthProvider session events", () => {
     h.settings = settings;
     await mount("/dashboard/members");
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     expect(seen.path).toBe("/dashboard/members");
   });
@@ -150,24 +156,34 @@ describe("AuthProvider session events", () => {
   it("keeps the same user object when an identical session is re-emitted", async () => {
     await mount("/dashboard/members");
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     const first = seen.users.at(-1);
     expect(first?.id).toBe("u1");
 
     await act(async () => {
-      await h.callback!("TOKEN_REFRESHED", { user: makeUser() }); // new object, same user
+      await emit("TOKEN_REFRESHED", { user: makeUser() }); // new object, same user
     });
     expect(seen.users.at(-1)).toBe(first);
+  });
+
+  // supabase-js waits for its listeners while it starts up, and every query waits for
+  // supabase-js: a listener that waited for a query froze the page for seconds.
+  it("answers the session listener at once, before any query", async () => {
+    await mount("/dashboard/members");
+    expect(h.callback!("SIGNED_IN", { user: makeUser() })).toBeUndefined();
+    await act(async () => {
+      await emit("TOKEN_REFRESHED", { user: makeUser() });
+    });
   });
 
   it("does adopt a changed user (profile update)", async () => {
     await mount("/dashboard/members");
     await act(async () => {
-      await h.callback!("SIGNED_IN", { user: makeUser() });
+      await emit("SIGNED_IN", { user: makeUser() });
     });
     await act(async () => {
-      await h.callback!("USER_UPDATED", { user: makeUser({ updated_at: "2026-10-22T11:00:00Z", email: "new@b.dev" }) });
+      await emit("USER_UPDATED", { user: makeUser({ updated_at: "2026-10-22T11:00:00Z", email: "new@b.dev" }) });
     });
     expect(seen.users.at(-1)?.email).toBe("new@b.dev");
   });

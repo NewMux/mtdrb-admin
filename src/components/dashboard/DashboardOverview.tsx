@@ -242,7 +242,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         .from("gym_settings")
         .select("currency, metadata")
         .eq("tenant_id", tenantId)
-        .single();
+        .maybeSingle();
 
       const settingsCurrency = settings?.currency || gymConfig.currency;
       setCurrency(settingsCurrency);

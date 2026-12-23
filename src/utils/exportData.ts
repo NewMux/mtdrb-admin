@@ -17,6 +17,9 @@ const escapeXml = (value: unknown): string =>
 const sanitizeDownloadName = (filename: string): string =>
   filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "export";
 
+/** Every column any row has, in the order they first appear: rows of different kinds share one file. */
+export const exportColumns = (data: Record<string, unknown>[]): string[] => [...new Set(data.flatMap((row) => Object.keys(row)))];
+
 export const exportJSON = (data: unknown, filename: string) => {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json",
@@ -37,7 +40,7 @@ export const exportCSV = <T extends Record<string, unknown>>(
 ) => {
   if (!data.length) return;
 
-  const headers = Object.keys(data[0]);
+  const headers = exportColumns(data);
   const csvContent = [
     headers.join(","),
     ...data.map((row) =>
@@ -50,7 +53,8 @@ export const exportCSV = <T extends Record<string, unknown>>(
     ),
   ].join("\n");
 
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  // The mark at the start is what makes Excel read Arabic names as UTF-8.
+  const blob = new Blob(["\uFEFF", csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -117,7 +121,7 @@ export const exportExcel = <T extends Record<string, unknown>>(
 ) => {
   if (!data.length) return;
 
-  const headers = Object.keys(data[0]);
+  const headers = exportColumns(data);
   const safeSheetName = sheetName
     .replace(/[\\/:?*]/g, "_")
     .replace(/\[/g, "_")

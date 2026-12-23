@@ -614,7 +614,7 @@ export default function FinancialInsightsDashboard({
           .from("gym_settings")
           .select("currency")
           .eq("tenant_id", tenantId)
-          .single(),
+          .maybeSingle(),
         supabase
           .from("branches")
           .select("id, name")

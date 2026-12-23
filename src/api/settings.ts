@@ -5,21 +5,16 @@ import {
   DEFAULT_TIMEZONE,
   DEFAULT_VAT_RATE,
 } from "../config/runtimeConfig";
+import type { Database } from "../types/supabase";
 
 // The real `gym_settings` table only has these columns (verified directly
 // against the Supabase schema). Anything that isn't one of these - gym name,
 // profile fields, security policy, etc. - has no column to land in and must
 // go through `metadata` (jsonb) or a different table/API entirely.
-export interface GymSettings {
-  id?: string;
-  tenant_id: string;
-  currency?: string;
-  vat_enabled?: boolean;
-  vat_rate?: number;
-  created_at?: string;
-  updated_at?: string;
-  metadata?: Record<string, unknown>;
-}
+type GymSettingsTable = Database["public"]["Tables"]["gym_settings"];
+/** What can be written: everything but the business has a default. */
+export type GymSettings = Pick<GymSettingsTable["Insert"], "tenant_id"> &
+  Partial<Pick<GymSettingsTable["Row"], "id" | "currency" | "vat_enabled" | "vat_rate" | "created_at" | "updated_at" | "metadata">>;
 
 export interface SettingsResponse {
   data: GymSettings | null;
@@ -49,11 +44,9 @@ export const fetchGymSettings = async (
       .from("gym_settings")
       .select("*")
       .eq("tenant_id", tenantId)
-      .single();
+      .maybeSingle();
 
-    if (error && error.code !== "PGRST116") {
-      throw error;
-    }
+    if (error) throw error;
 
     return { data, error: null };
   } catch (error) {
@@ -68,7 +61,7 @@ export const fetchGymSettings = async (
  * Save or update gym settings
  */
 export const saveGymSettings = async (
-  settings: Partial<GymSettings>,
+  settings: GymSettings,
 ): Promise<SettingsResponse> => {
   try {
     const payload = {
@@ -270,7 +263,7 @@ export const saveGymSettingsWithValidation = async (
     }
 
     // Save settings
-    const { data, error } = await saveGymSettings(settings);
+    const { data, error } = await saveGymSettings(settings as GymSettings);
 
     if (error) {
       return {

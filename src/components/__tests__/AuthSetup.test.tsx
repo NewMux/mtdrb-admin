@@ -14,7 +14,7 @@ vi.mock("../../supabaseClient", () => {
     q.eq = () => q;
     q.limit = () => Promise.resolve({ error: null });
     q.single = () => Promise.resolve(result());
-    q.maybeSingle = () => Promise.resolve({ data: rows[table] ?? null, error: null });
+    q.maybeSingle = () => Promise.resolve(table === "memberships" ? result() : { data: rows[table] ?? null, error: null });
     return q;
   };
   return {
@@ -42,7 +42,7 @@ vi.mock("../../supabaseClient", () => {
 
 import AuthSetup from "../AuthSetup";
 
-const NO_MEMBERSHIP = { data: null, error: { code: "PGRST116", message: "no rows" } };
+const NO_MEMBERSHIP = { data: null, error: null };
 const HAS_MEMBERSHIP = { data: { id: "m1", tenant_id: "t1", role: "admin" }, error: null };
 
 function renderAt() {

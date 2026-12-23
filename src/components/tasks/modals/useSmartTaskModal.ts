@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import i18n from "../../../i18n";
 import { supabase } from "../../../supabaseClient";
+import { removePrivateFiles } from "../../../utils/storage";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { Database } from "../../../types/supabase";
 import type { TaskRow } from "../../../utils/tasks";
@@ -30,9 +31,28 @@ export interface Task {
   dueDate?: string | null;
   completedAt?: string | null;
   tags: string[];
+  /** What was said and attached when it was completed. */
+  completion?: TaskCompletion;
+}
+
+export interface TaskCompletion {
+  comment: string;
+  outcome: string;
+  attachments: string[];
 }
 
 type TaskUpdate = Database["public"]["Tables"]["tasks"]["Update"];
+
+function completionOf(metadata: Record<string, unknown> | null): TaskCompletion | undefined {
+  const saved = metadata?.completion as Partial<TaskCompletion> | null | undefined;
+  if (!saved || typeof saved !== "object") return undefined;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    comment: text(saved.comment),
+    outcome: text(saved.outcome),
+    attachments: Array.isArray(saved.attachments) ? saved.attachments.filter((path): path is string => typeof path === "string") : [],
+  };
+}
 
 const rowToTask = (row: TaskRow): Task => ({
   id: row.id,
@@ -48,6 +68,7 @@ const rowToTask = (row: TaskRow): Task => ({
   dueDate: row.due_date?.slice(0, 10),
   completedAt: row.completed_at,
   tags: row.tags || [],
+  completion: completionOf(row.metadata),
 });
 
 /** Reads one task (when given its id) and writes tasks, telling the person how it went. */
@@ -122,22 +143,35 @@ export const useSmartTaskModal = ({ taskId }: { taskId?: string } = {}) => {
   };
 
   /** Archiving keeps the task as cancelled; its status can be changed back by editing it. */
-  const deleteTask = async (id: string, archive: boolean) =>
-    write(
-      () => archive ? supabase.from("tasks").update({ status: "cancelled" }).eq("id", id) : supabase.from("tasks").delete().eq("id", id),
-      archive ? "toasts.taskArchived" : "toasts.taskDeleted",
+  const deleteTask = async (id: string, archive: boolean) => {
+    if (archive) {
+      return write(() => supabase.from("tasks").update({ status: "cancelled" }).eq("id", id), "toasts.taskArchived", "toasts.taskSaveFailed");
+    }
+    // What was attached to it goes with it.
+    return write(
+      async () => {
+        const { data, error } = await supabase.from("tasks").delete().eq("id", id).select("metadata").single();
+        if (!error) void removePrivateFiles("task-attachments", completionOf(data.metadata)?.attachments ?? []);
+        return { error };
+      },
+      "toasts.taskDeleted",
       "toasts.taskSaveFailed",
     );
+  };
 
-  const completeTask = async (id: string, completion: { comment: string; outcome: string; attachments: string[] }) => {
+  const completeTask = async (id: string, completion: TaskCompletion) => {
     const completedAt = new Date().toISOString();
-    const { data } = await supabase.from("tasks").select("metadata").eq("id", id).single();
-    const metadata = {
-      ...((data?.metadata as Record<string, unknown> | null) ?? {}),
-      completion: { ...completion, comment: completion.comment || undefined, completedAt },
-    };
     return write(
-      () => supabase.from("tasks").update({ status: "completed", completed_at: completedAt, metadata } as TaskUpdate).eq("id", id),
+      async () => {
+        // Written back with what is kept there now, so nothing of it is lost.
+        const { data, error } = await supabase.from("tasks").select("metadata").eq("id", id).single();
+        if (error) return { error };
+        const metadata = {
+          ...data.metadata,
+          completion: { ...completion, comment: completion.comment || undefined, completedAt },
+        };
+        return supabase.from("tasks").update({ status: "completed", completed_at: completedAt, metadata }).eq("id", id).select("id").single();
+      },
       "toasts.taskCompleted",
       "toasts.taskSaveFailed",
     );

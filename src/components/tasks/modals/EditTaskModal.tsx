@@ -10,6 +10,7 @@ import {
 } from "react-icons/fi";
 import { SmartTaskModal } from "./SmartTaskModal";
 import { useSmartTaskModal, type Task } from "./useSmartTaskModal";
+import { StoredFileLinks } from "../../ui/StoredFileLinks";
 import { personName, type TeamPerson } from "../../../api/team";
 import { isTaskOverdue } from "../../../utils/tasks";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
@@ -325,6 +326,22 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
               </select>
             </div>
           </div>
+
+          {/* How it was completed, with the files added then */}
+          {task.completion && (
+            <div className="border border-gray-200 rounded-lg p-4 text-start dark:border-gray-700">
+              <h3 className="text-sm font-medium text-gray-900 dark:text-white">{t("tasks.editForm.completion")}</h3>
+              {task.completion.outcome && (
+                <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                  {t(`tasks.completeForm.outcomes.${task.completion.outcome}`, { defaultValue: task.completion.outcome })}
+                </p>
+              )}
+              {task.completion.comment && (
+                <p className="mt-1 whitespace-pre-line text-sm text-gray-600 dark:text-gray-400">{task.completion.comment}</p>
+              )}
+              <StoredFileLinks bucket="task-attachments" files={task.completion.attachments.map((path) => ({ path }))} className="mt-3" />
+            </div>
+          )}
 
           {/* Task History */}
           <div className="border border-gray-200 rounded-lg p-4 dark:border-gray-700">

@@ -20,6 +20,8 @@ import {
 import {
   Expense,
   ExpenseCategory,
+  ExpenseStatus,
+  RecurringFrequency,
 } from "../../types";
 import { useAuth } from "../../contexts/AuthContext";
 import { UnifiedModal } from "../ui/UnifiedModal";
@@ -30,6 +32,8 @@ import { toLocalDateString } from "../../utils/analyticsRange";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { taxRateToApply } from "../../config/gymConfig";
 import { getCurrencyDecimals, roundMoney } from "../../utils/invoiceMath";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, removePrivateFiles } from "../../utils/storage";
+import { StoredFileLinks } from "../ui/StoredFileLinks";
 
 interface AddExpenseModalProps {
   isOpen: boolean;
@@ -206,18 +210,12 @@ export function AddExpenseModal({
     const file = files?.[0];
     if (!file) return;
 
-    const validTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/gif",
-      "application/pdf",
-    ];
-    if (!validTypes.includes(file.type)) {
+    if (!ATTACHMENT_TYPES.includes(file.type)) {
       toast.error(i18n.t("toasts.badFileType"));
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > ATTACHMENT_MAX_BYTES) {
       toast.error(i18n.t("toasts.fileTooBig"));
       return;
     }
@@ -281,6 +279,7 @@ export function AddExpenseModal({
     }
 
     setIsSubmitting(true);
+    let uploaded: string | null = null;
     try {
       // Upload file if selected, otherwise keep whatever receipt was already there
       let receiptUrl = editingExpense?.receipt_url || null;
@@ -300,6 +299,7 @@ export function AddExpenseModal({
         // Store only the object path. The bucket is private; callers must
         // request a short-lived signed URL when they need to view the file.
         receiptUrl = fileName;
+        uploaded = fileName;
       }
 
       const expensePayload = {
@@ -309,11 +309,12 @@ export function AddExpenseModal({
         category: data.category,
         payment_method: data.payment_method,
         vendor: data.vendor || null,
-        description: data.description || null,
+        // The database repeats the title when there is none.
+        description: data.description || "",
         receipt_url: receiptUrl,
-        status: data.status,
+        status: data.status as ExpenseStatus,
         recurring: data.recurring,
-        recurring_frequency: data.recurring ? data.recurring_frequency : null,
+        recurring_frequency: data.recurring ? (data.recurring_frequency as RecurringFrequency) : null,
         tenant_id: authTenantId,
         country_code: gymConfig.country || null,
         vat_amount: calculateVatAmount(),
@@ -334,12 +335,15 @@ export function AddExpenseModal({
       if (error) {
         throw error;
       }
+      // A new receipt replaces the old one.
+      if (uploaded && editingExpense?.receipt_url) void removePrivateFiles("expense-receipts", [editingExpense.receipt_url]);
 
       // The page shows the (translated) confirmation.
       onExpenseAdded();
       onClose();
     } catch (error) {
       console.error("Error saving expense:", error);
+      if (uploaded) void removePrivateFiles("expense-receipts", [uploaded]);
       toast.error(i18n.t("toasts.expenseSaveFailed"));
     } finally {
       setIsSubmitting(false);
@@ -406,6 +410,12 @@ export function AddExpenseModal({
         dir={isRTL ? "rtl" : "ltr"}
         onKeyDown={handleKeyDown}
       >
+        {/* Outside the fieldset: it can be opened while the form is only being read. */}
+        <StoredFileLinks
+          bucket="expense-receipts"
+          files={editingExpense?.receipt_url ? [{ path: editingExpense.receipt_url, label: t("billing.attachedFile") }] : []}
+        />
+
         <fieldset disabled={readOnly} className="min-w-0 space-y-8">
         {/* Expense Details Section */}
         <section className="space-y-6">
@@ -608,7 +618,7 @@ export function AddExpenseModal({
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*,.pdf"
+                        accept={ATTACHMENT_ACCEPT}
                         onChange={handleFileChange}
                         className="hidden"
                       />

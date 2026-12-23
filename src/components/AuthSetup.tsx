@@ -203,9 +203,9 @@ const AuthSetup = ({ children }: AuthSetupProps) => {
             .from("memberships")
             .select("id, tenant_id, role")
             .eq("user_id", user.id)
-            .single();
+            .maybeSingle();
 
-        if (membershipError && membershipError.code !== "PGRST116") {
+        if (membershipError) {
           console.error("Error checking membership:", membershipError);
           throw new Error(
             "Unable to verify your membership. Please try again.",

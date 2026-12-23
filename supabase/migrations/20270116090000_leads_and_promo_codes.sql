@@ -159,7 +159,8 @@ DECLARE
   v_today date := public.attendance_local_date(v_tenant, now());
   v_first text := btrim(COALESCE(p_first_name, ''));
   v_last text := btrim(COALESCE(p_last_name, ''));
-  v_phone text := NULLIF(btrim(COALESCE(p_phone, '')), '');
+  -- Typed on an Arabic keyboard: the call and WhatsApp links need 0 to 9.
+  v_phone text := NULLIF(btrim(translate(COALESCE(p_phone, ''), '٠١٢٣٤٥٦٧٨٩', '0123456789')), '');
   v_email text := NULLIF(lower(btrim(COALESCE(p_email, ''))), '');
   v_note text := NULLIF(btrim(COALESCE(p_note, '')), '');
   v_id uuid;

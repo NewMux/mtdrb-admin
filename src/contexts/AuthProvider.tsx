@@ -1,6 +1,6 @@
 import i18n from "../i18n";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { User, AuthError } from "@supabase/supabase-js";
+import type { AuthChangeEvent, AuthError, Session, User } from "@supabase/supabase-js";
 import { api } from "../api/client";
 import { useNavigate, useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -79,6 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const remember = useCallback((sessionUser: User | null, metadata: UserMetadata | null) => {
     accountCheck.current = sessionUser && metadata ? { at: Date.now(), user: sessionUser, metadata } : null;
   }, []);
+  // The sign-in changes still being handled: each one waits for those before it.
+  const authEvents = useRef<Promise<void>>(Promise.resolve());
   // The auth listener is subscribed once; it reads the page it is on from here.
   const pathnameRef = useRef(location.pathname);
   useEffect(() => {
@@ -138,6 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       membership = membershipData;
     } catch (err) {
       console.error("Error querying membership in handleUserMetadata:", err);
+      // Unanswered is not "no business": keep what this account last told us, so a dropped
+      // connection doesn't take the dashboard away from somebody in the middle of using it.
+      const last = accountCheck.current;
+      if (last && last.user.id === user.id) return last.metadata;
     }
 
     if (!membership?.tenant_id || !isValidRole(membership.role)) {
@@ -426,9 +432,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const handleAuthEvent = async (event: AuthChangeEvent, session: Session | null) => {
       const sessionUser = session?.user ?? null;
 
       setUser((current) => (sameAuthUser(current, sessionUser) ? current : sessionUser));
@@ -510,6 +514,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           break;
       }
+    };
+
+    // The listener itself must return at once. supabase-js waits for it while it is still
+    // starting up (or holds its session lock), and every query waits for supabase-js: a
+    // query awaited in here froze the page until the 8-second timeouts gave up. The work
+    // runs right after, one event at a time and in the order they came.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setTimeout(() => {
+        authEvents.current = authEvents.current
+          .then(() => handleAuthEvent(event, session))
+          .catch((err) => console.error("Error handling a sign-in change:", err));
+      }, 0);
     });
 
     return () => {

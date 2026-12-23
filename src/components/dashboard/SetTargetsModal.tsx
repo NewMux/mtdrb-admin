@@ -87,16 +87,17 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
     setLoading(true);
     try {
       // Fetch current settings
-      const { data: currentSettings } = await supabase
+      const { data: currentSettings, error: readError } = await supabase
         .from("gym_settings")
         .select("metadata, currency")
         .eq("tenant_id", tenantId)
-        .single();
+        .maybeSingle();
+      // Saving without what is there would wipe the booking rules, opening set-up and the rest.
+      if (readError) throw readError;
 
-      // Handle case where settings don't exist yet
-      const metadata = (currentSettings?.metadata as Record<string, unknown>) || {};
+      // No row is a gym that has not saved any settings yet.
       const updatedMetadata = {
-        ...metadata,
+        ...currentSettings?.metadata,
         dashboardTargets: targets,
       };
 

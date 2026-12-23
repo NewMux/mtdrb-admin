@@ -4,66 +4,33 @@ import {
   FiEdit2,
   FiTrash2,
   FiEye,
-  FiStar,
+  FiCalendar,
 } from "react-icons/fi";
 import { useRTL } from "../../hooks/useRTL";
 import { useTranslation } from "react-i18next";
+import { TRAINER_STATUS_COLORS, TRAINER_STATUS_KEYS, isExperienceLevel, type TrainerUI } from "../../utils/trainerRow";
+import { TrainerRating } from "./TrainerRating";
 
-interface Trainer {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  specialty: string;
-  rating: number;
-  status: "active" | "inactive" | "busy" | "available";
-  classes: number;
-  experience: string;
-  avatar: string;
-}
 
 interface TrainerTableProps {
-  trainers?: Trainer[];
-  onEdit?: (trainer: Trainer) => void;
-  onDelete?: (trainer: Trainer) => void;
-  onView?: (trainer: Trainer) => void;
-  onAssign?: (trainer: Trainer) => void;
-  onMessage?: (trainer: Trainer) => void;
-  onSchedule?: (trainer: Trainer) => void;
-  searchTerm?: string;
-  filters?: {
-    specialty?: string;
-    status?: string;
-    gender?: string;
-    rating?: string;
-  };
-  onSelectTrainer?: (trainerId: string) => void;
+  trainers?: TrainerUI[];
+  onView: (trainer: TrainerUI) => void;
+  /** Left out for whoever may not do it. */
+  onAssign?: (trainer: TrainerUI) => void;
+  onEdit?: (trainer: TrainerUI) => void;
+  onDelete?: (trainer: TrainerUI) => void;
 }
 
 const TrainerTable: React.FC<TrainerTableProps> = ({
   trainers = [],
+  onView,
+  onAssign,
   onEdit,
   onDelete,
-  onView,
 }) => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "active":
-        return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400";
-      case "available":
-        return "bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-400";
-      case "busy":
-        return "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400";
-      case "inactive":
-        return "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300";
-      default:
-        return "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300";
-    }
-  };
 
   const getSpecialtyColor = (specialty: string) => {
     switch (specialty) {
@@ -80,21 +47,6 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
       default:
         return "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300";
     }
-  };
-
-  const renderStars = (rating: number) => {
-    return Array.from({ length: 5 }, (_, i) => (
-      <FiStar
-        key={i}
-        className={`w-4 h-4 ${
-          i < Math.floor(rating)
-            ? "text-yellow-400 fill-current"
-            : i < rating
-              ? "text-yellow-400 fill-current opacity-50"
-              : "text-gray-300 dark:text-gray-600"
-        }`}
-      />
-    ));
   };
 
   // Ensure trainers is always an array
@@ -155,8 +107,8 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
             >
               <td className="px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gray-400 flex items-center justify-center flex-shrink-0">
-                    <span className="text-white font-medium text-sm">
+                  <div className="w-10 h-10 rounded-full bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200 flex items-center justify-center flex-shrink-0">
+                    <span className="font-medium text-sm">
                       {trainer.avatar}
                     </span>
                   </div>
@@ -165,7 +117,7 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
                       {trainer.name}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {trainer.experience} {t("trainers.experience", "خبرة")}
+                      {isExperienceLevel(trainer.experience) ? t(`trainers.addForm.experience.${trainer.experience}`) : trainer.experience}
                     </div>
                   </div>
                 </div>
@@ -183,33 +135,25 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
               </td>
 
               <td className="px-6 py-4 text-start">
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getSpecialtyColor(trainer.specialty)}`}
-                >
-                  {trainer.specialty}
-                </span>
+                {trainer.specialty && (
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getSpecialtyColor(trainer.specialty)}`}
+                  >
+                    {trainer.specialty}
+                  </span>
+                )}
               </td>
 
               <td className="px-6 py-4 text-start">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    {renderStars(trainer.rating)}
-                  </div>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
-                    {trainer.rating}
-                  </span>
-                </div>
+                <TrainerRating rating={trainer.rating} />
               </td>
 
               <td className="px-6 py-4 text-start">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(trainer.status)}`}
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${TRAINER_STATUS_COLORS[trainer.status]}`}
                   >
-                    {trainer.status === "active" ? t("trainers.active", "نشط") :
-                     trainer.status === "available" ? t("trainers.available", "متاح") :
-                     trainer.status === "busy" ? t("trainers.busy", "مشغول") :
-                     trainer.status.charAt(0).toUpperCase() + trainer.status.slice(1)}
+                    {t(TRAINER_STATUS_KEYS[trainer.status])}
                   </span>
                   <span className="text-xs text-gray-500 dark:text-gray-400">
                     {trainer.classes} {t("trainers.classes", "حصص")}
@@ -220,45 +164,59 @@ const TrainerTable: React.FC<TrainerTableProps> = ({
               <td className="px-6 py-4 text-start">
                 <div
                   className={`flex items-center justify-start gap-2 transition-opacity duration-200 ${
-                    hoveredRow === trainer.id ? "opacity-100" : "opacity-40"
+                    hoveredRow === trainer.id ? "opacity-100" : "opacity-60 focus-within:opacity-100"
                   }`}
                 >
                   <button
                     type="button"
                     className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                    title={t("common.view", "عرض")}
+                    title={t("common.view")}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      onView?.(trainer);
+                      onView(trainer);
                     }}
                   >
                     <FiEye size={16} />
                   </button>
-                  <button
-                    type="button"
-                    className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                    title={t("common.edit", "تعديل")}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onEdit?.(trainer);
-                    }}
-                  >
-                    <FiEdit2 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-red-900/30 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-                    title={t("common.delete", "حذف")}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onDelete?.(trainer);
-                    }}
-                  >
-                    <FiTrash2 size={16} />
-                  </button>
+                  {onAssign && (
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      title={t("trainers.assignClasses.title")}
+                      onClick={() => onAssign(trainer)}
+                    >
+                      <FiCalendar size={16} />
+                    </button>
+                  )}
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                      title={t("common.edit")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onEdit(trainer);
+                      }}
+                    >
+                      <FiEdit2 size={16} />
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-red-900/30 transition-colors duration-200 text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                      title={t("common.delete")}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onDelete(trainer);
+                      }}
+                    >
+                      <FiTrash2 size={16} />
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>

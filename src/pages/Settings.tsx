@@ -50,7 +50,7 @@ const Settings: React.FC = () => {
   const { isDark, toggleTheme } = useTheme();
   const { user, tenantId, userMetadata } = useAuth();
   const { isRTL } = useRTL();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
@@ -110,13 +110,13 @@ const Settings: React.FC = () => {
 
       setSubscriptionInfo({
         tier: subData?.plan_tier || "Free",
-        startDate: subData?.created_at,
+        startDate: subData?.created_at ?? undefined,
         // past_due is a live subscription whose renewal payment failed: still
         // the gym's plan (it can fix the card or cancel), shown as "Payment failed".
         isPaid: subData?.status === "active" || subData?.status === "trialing" || subData?.status === "past_due",
         status: subData?.status,
-        trialEnd: subData?.trial_end,
-        currentPeriodEnd: subData?.current_period_end,
+        trialEnd: subData?.trial_end ?? undefined,
+        currentPeriodEnd: subData?.current_period_end ?? undefined,
         cancelAt: subData?.cancel_at ?? undefined,
         paymentProvider: subData?.payment_provider ?? undefined,
         amount: typeof subData?.amount === "number" ? subData.amount : undefined,
@@ -193,7 +193,7 @@ const Settings: React.FC = () => {
     if (!file) return;
 
     // Validate file type
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) {
       showError(t("settings.invalidFileType"), t("settings.invalidFileTypeDesc"));
       return;
     }
@@ -302,11 +302,12 @@ const Settings: React.FC = () => {
 
   const [showLoginHistoryModal, setShowLoginHistoryModal] = useState(false);
   const [loginHistory, setLoginHistory] = useState<
-    { id: string; created_at: string; description: string }[]
+    { id: string; created_at: string | null; description: string }[]
   >([]);
   const [loadingLoginHistory, setLoadingLoginHistory] = useState(false);
 
   const handleViewLoginHistory = async () => {
+    if (!tenantId || !user) return;
     setShowLoginHistoryModal(true);
     setLoadingLoginHistory(true);
     try {
@@ -315,12 +316,15 @@ const Settings: React.FC = () => {
         .select("id, created_at, description")
         .eq("tenant_id", tenantId)
         .eq("type", "login")
-        .eq("user_id", user?.id)
+        // Login.tsx records who signed in by their address: activities has no user id column.
+        .eq("user", user.email || user.id)
         .order("created_at", { ascending: false })
         .limit(10);
-      if (!error && data) {
-        setLoginHistory(data);
-      }
+      if (error) throw error;
+      setLoginHistory(data);
+    } catch (error) {
+      console.error("Error loading sign-ins:", error);
+      setLoginHistory([]);
     } finally {
       setLoadingLoginHistory(false);
     }
@@ -618,7 +622,7 @@ const Settings: React.FC = () => {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={handleFileChange}
                         className="hidden"
                       />
@@ -1072,7 +1076,7 @@ const Settings: React.FC = () => {
                   {entry.description}
                 </span>
                 <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {new Date(entry.created_at).toLocaleString()}
+                  {entry.created_at ? new Date(entry.created_at).toLocaleString(i18n.language) : ""}
                 </span>
               </div>
             ))

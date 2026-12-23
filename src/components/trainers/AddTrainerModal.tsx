@@ -14,6 +14,12 @@ import { AppleInput, AppleSelect, AppleTextarea } from "../AppleStyleModal";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import toast from "react-hot-toast";
+import { removePrivateFiles } from "../../utils/storage";
+import {
+  TRAINER_DOCUMENTS_BUCKET,
+  TRAINER_DOCUMENT_MAX_BYTES,
+  TRAINER_DOCUMENT_TYPES,
+} from "../../utils/trainerFiles";
 
 interface Props {
   isOpen: boolean;
@@ -53,6 +59,12 @@ interface FileUpload {
   name: string;
   type: "profile" | "certifications" | "national_id";
 }
+
+const UPLOAD_FOLDERS: Record<FileUpload["type"], string> = {
+  profile: "profile-images",
+  certifications: "certifications",
+  national_id: "national-ids",
+};
 
 const initialFormData: TrainerFormData = {
   first_name: "",
@@ -174,8 +186,19 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
     type: FileUpload["type"],
   ) => {
     const files = Array.from(e.target.files || []);
+    // So the same file can be picked again after it was removed.
+    e.target.value = "";
 
     files.forEach((file) => {
+      const allowed = type === "certifications" ? TRAINER_DOCUMENT_TYPES : TRAINER_DOCUMENT_TYPES.slice(0, type === "profile" ? 2 : 3);
+      if (!allowed.includes(file.type)) {
+        toast.error(i18n.t("toasts.badDocumentType"));
+        return;
+      }
+      if (file.size > TRAINER_DOCUMENT_MAX_BYTES) {
+        toast.error(i18n.t("toasts.fileTooBig"));
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         const preview = e.target?.result as string;
@@ -186,7 +209,8 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
           type,
         };
 
-        setFileUploads((prev) => [...prev, fileUpload]);
+        // One photo and one ID: picking another replaces it. Certificates add up.
+        setFileUploads((prev) => [...(type === "certifications" ? prev : prev.filter((f) => f.type !== type)), fileUpload]);
       };
       reader.readAsDataURL(file);
     });
@@ -227,7 +251,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
     // interpolated directly into the storage path.
     const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
     const { data, error } = await supabase.storage
-      .from("trainer-documents")
+      .from(TRAINER_DOCUMENTS_BUCKET)
       .upload(`documents/${tenantId}/${path}/${Date.now()}-${safeFileName}`, file);
 
     if (error) throw error;
@@ -242,96 +266,57 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
       return;
     }
 
+    if (!tenantId) {
+      toast.error(i18n.t("toasts.noTenantSignIn"));
+      return;
+    }
+
     setLoading(true);
     setSubmitError(null);
+    const uploads: { type: FileUpload["type"]; path: string }[] = [];
 
     try {
-      // Upload files
-      const uploadPromises = fileUploads.map(async (fileUpload) => {
-        const path =
-          fileUpload.type === "profile"
-            ? "profile-images"
-            : fileUpload.type === "certifications"
-              ? "certifications"
-              : "national-ids";
-        const url = await uploadFile(fileUpload.file, path);
-        return { type: fileUpload.type, url };
-      });
+      for (const { file, type } of fileUploads) {
+        uploads.push({ type, path: await uploadFile(file, UPLOAD_FOLDERS[type]) });
+      }
+      const pathOf = (type: FileUpload["type"]) => uploads.find((u) => u.type === type)?.path ?? null;
 
-      const uploadResults = await Promise.all(uploadPromises);
-      const certifications = uploadResults
-        .filter((r) => r.type === "certifications")
-        .map((r) => ({
-          url: r.url,
-          verified: false,
-          uploaded_at: new Date().toISOString(),
-        }));
-      const nationalIdUrl = uploadResults.find(
-        (r) => r.type === "national_id",
-      )?.url;
-
-      // The trainers table only has first_name/last_name/email/phone/status/
-      // specialties/rating/hourly_rate/bio/profile_image_url/metadata - map the
-      // rest of this form's fields (gender, dob, address, etc.) into metadata
-      // instead of spreading formData directly, which doesn't match the schema.
+      // "No longer with us" has no value of its own in the table: it is kept in the label.
       const dbStatus =
-        formData.status === "active" ||
-        formData.status === "inactive" ||
-        formData.status === "on_leave"
+        formData.status === "active" || formData.status === "inactive" || formData.status === "on_leave"
           ? formData.status
-          : "inactive"; // "terminated" has no DB column equivalent
+          : "inactive";
 
-      const trainerData = {
-        first_name: formData.first_name,
-        last_name: formData.last_name,
-        email: formData.email,
-        phone: formData.phone || undefined,
+      // What the table has no column for goes into `metadata`.
+      const { error: trainerError } = await supabase.from("trainers").insert({
+        tenant_id: tenantId,
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim() || null,
         status: dbStatus,
-        specialties: formData.specialty ? [formData.specialty] : [],
+        specialties: formData.specialty.trim() ? [formData.specialty.trim()] : [],
         hourly_rate: parseFloat(formData.hourly_rate) || 0,
-        bio: formData.bio || undefined,
-        profile_image_url: uploadResults.find((r) => r.type === "profile")?.url,
         metadata: {
           gender: formData.gender || null,
           date_of_birth: formData.date_of_birth || null,
           address: formData.address || null,
           experience_level: formData.experience_level || null,
           education: formData.education || null,
+          certificates: formData.certifications || null,
+          bio: formData.bio || null,
           notes: formData.notes || null,
           availability: formData.availability,
-          certifications,
-          national_id_url: nationalIdUrl || null,
+          photo_path: pathOf("profile"),
+          certifications: uploads
+            .filter((u) => u.type === "certifications")
+            .map((u) => ({ url: u.path, verified: false, uploaded_at: new Date().toISOString() })),
+          national_id_url: pathOf("national_id"),
           status_label: formData.status,
         },
-      };
-
-      // Insert trainer data
-      const { data: trainer, error: trainerError } = await supabase
-        .from("trainers")
-        .insert([trainerData])
-        .select()
-        .single();
+      });
 
       if (trainerError) throw trainerError;
-
-      // Create trainer documents entry for national ID
-      const nationalIdUpload = uploadResults.find(
-        (r) => r.type === "national_id",
-      );
-      if (nationalIdUpload) {
-        const { error: docError } = await supabase
-          .from("trainer_documents")
-          .insert([
-            {
-              trainer_id: trainer.id,
-              document_type: "national_id",
-              file_url: nationalIdUpload.url,
-              status: "pending_verification",
-            },
-          ]);
-
-        if (docError) throw docError;
-      }
 
       toast.success(i18n.t("toasts.trainerAdded"));
       onSuccess?.();
@@ -342,8 +327,10 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
       setFileUploads([]);
       setErrors({});
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      setSubmitError(message);
+      console.error("Error adding a trainer:", err);
+      // Nothing points at them: the trainer was not saved.
+      void removePrivateFiles(TRAINER_DOCUMENTS_BUCKET, uploads.map((u) => u.path));
+      setSubmitError(i18n.t("toasts.trainerAddFailed"));
       toast.error(i18n.t("toasts.trainerAddFailed"));
     } finally {
       setLoading(false);
@@ -511,7 +498,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
               name="hourly_rate"
               type="number"
               min="0"
-              step="0.01"
+              step="any"
               value={formData.hourly_rate}
               onChange={handleInputChange}
               required
@@ -586,6 +573,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                   <div className="flex items-center gap-2">
                     <input
                       type="time"
+                      aria-label={t("trainers.addForm.dayFrom", { day: t(`classes.form.days.${day.name.toLowerCase()}`) })}
                       value={day.start_time}
                       onChange={(e) =>
                         handleAvailabilityChange(index, "start_time", e.target.value)
@@ -595,6 +583,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                     <span className="text-gray-500 dark:text-gray-400">{t("common.to")}</span>
                     <input
                       type="time"
+                      aria-label={t("trainers.addForm.dayTo", { day: t(`classes.form.days.${day.name.toLowerCase()}`) })}
                       value={day.end_time}
                       onChange={(e) =>
                         handleAvailabilityChange(index, "end_time", e.target.value)
@@ -619,22 +608,22 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
           {/* Profile Image Upload */}
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
+              <p className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
                 {t("trainers.addForm.profileImage")}
-              </label>
-              <div className="flex items-center gap-4">
+              </p>
+              <div className="relative flex flex-wrap items-center gap-4">
                 <input
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png"
                   onChange={(e) => handleFileUpload(e, "profile")}
-                  className="hidden"
+                  className="peer sr-only"
                   id="profile-upload"
                 />
                 <label
                   htmlFor="profile-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
                 >
-                  <FiImage className="h-4 w-4 mr-2" />
+                  <FiImage className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadImage")}
                 </label>
                 {getFileUploadsByType("profile").map((upload, index) => (
@@ -663,23 +652,23 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
 
             {/* Certifications Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
+              <p className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
                 {t("trainers.addForm.certifications")}
-              </label>
-              <div className="flex items-center gap-4">
+              </p>
+              <div className="relative flex flex-wrap items-center gap-4">
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                   multiple
                   onChange={(e) => handleFileUpload(e, "certifications")}
-                  className="hidden"
+                  className="peer sr-only"
                   id="certifications-upload"
                 />
                 <label
                   htmlFor="certifications-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
                 >
-                  <FiFile className="h-4 w-4 mr-2" />
+                  <FiFile className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadCertifications")}
                 </label>
                 {getFileUploadsByType("certifications").map((upload, index) => (
@@ -708,22 +697,22 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
 
             {/* National ID Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
+              <p className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
                 {t("members.nationalId")}
-              </label>
-              <div className="flex items-center gap-4">
+              </p>
+              <div className="relative flex flex-wrap items-center gap-4">
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
                   onChange={(e) => handleFileUpload(e, "national_id")}
-                  className="hidden"
+                  className="peer sr-only"
                   id="national-id-upload"
                 />
                 <label
                   htmlFor="national-id-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
                 >
-                  <FiShield className="h-4 w-4 mr-2" />
+                  <FiShield className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadNationalId")}
                 </label>
                 {getFileUploadsByType("national_id").map((upload, index) => (

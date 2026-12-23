@@ -17,6 +17,7 @@ import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { formatDay } from "../../members/goalFormat";
 import { useAuth } from "../../../contexts/AuthContext";
 import { supabase } from "../../../supabaseClient";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES } from "../../../utils/storage";
 
 interface CompleteTaskModalProps {
   open: boolean;
@@ -46,7 +47,12 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setUploadedFiles((prev) => [...prev, ...files]);
+    e.target.value = "";
+    const right = files.filter((file) => ATTACHMENT_TYPES.includes(file.type));
+    const kept = right.filter((file) => file.size <= ATTACHMENT_MAX_BYTES);
+    if (right.length < files.length) toast.error(i18n.t("toasts.badFileType"));
+    else if (kept.length < files.length) toast.error(i18n.t("toasts.fileTooBig"));
+    setUploadedFiles((prev) => [...prev, ...kept]);
   };
 
   const removeFile = (index: number) => {
@@ -221,6 +227,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             <input
               type="file"
               multiple
+              accept={ATTACHMENT_ACCEPT}
               onChange={handleFileUpload}
               className="peer sr-only"
               id="file-upload"
@@ -231,6 +238,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             >
               {t("tasks.completeForm.chooseFiles")}
             </label>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("billing.supportedFormats")}</p>
           </div>
 
           {/* Uploaded Files */}

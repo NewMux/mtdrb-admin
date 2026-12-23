@@ -1,6 +1,3 @@
-// Base Components
-export { SmartTrainerModal } from "./SmartTrainerModal";
-export { useSmartTrainerModal } from "./useSmartTrainerModal";
 
 // Core Trainer Modals
 export { AddTrainerModal } from "../AddTrainerModal";

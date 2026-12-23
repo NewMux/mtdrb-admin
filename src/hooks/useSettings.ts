@@ -115,10 +115,6 @@ export const useSettings = () => {
   const settingsRef = useRef(settings);
   const sectionChangesRef = useRef(sectionChanges);
   const hasChangesRef = useRef(hasChanges);
-  // Metadata as last loaded from the DB, so a general/security save doesn't
-  // clobber other namespaced keys already living there (e.g. dashboardTargets,
-  // set by the Dashboard's target editor).
-  const rawMetadataRef = useRef<Record<string, unknown>>({});
 
   // Convert API data to local format. Profile fields come from the auth
   // user object (see Fix 2), not from gym_settings - there's no profiles
@@ -170,7 +166,7 @@ export const useSettings = () => {
   const localToApiFormat = useCallback(
     (
       localData: SettingsData,
-      existingMetadata: Record<string, unknown> = {},
+      existingMetadata: Record<string, unknown>,
     ): Partial<GymSettings> => {
       // Currency, tax, country and timezone belong to the gym configuration
       // (config/gymConfig.ts, saved from Settings > Business & tax). They are
@@ -221,7 +217,6 @@ export const useSettings = () => {
       }
 
       if (apiSettings) {
-        rawMetadataRef.current = apiSettings.metadata || {};
         const localSettings = apiToLocalFormat(apiSettings);
         settingsRef.current = localSettings;
         setSettings(localSettings);
@@ -322,10 +317,8 @@ export const useSettings = () => {
           setHasChanges(otherChanges);
           setErrors({});
           showSuccess(
-            "Profile settings saved successfully",
-            emailChangeRequested
-              ? "Check your new email address to confirm the change."
-              : "Your changes have been applied.",
+            i18n.t("toasts.profileSaved"),
+            i18n.t(emailChangeRequested ? "toasts.confirmNewEmail" : "toasts.changesApplied"),
           );
           return;
         }
@@ -351,11 +344,9 @@ export const useSettings = () => {
 
         // Merge into what is stored now: Business & tax (or another tab) may
         // have written other namespaces since this page loaded.
-        const { data: latest } = await fetchGymSettings(tenantId || "");
-        const apiData = localToApiFormat(
-          settingsToSave,
-          latest?.metadata ?? rawMetadataRef.current,
-        );
+        const { data: latest, error: readError } = await fetchGymSettings(tenantId);
+        if (readError) throw readError;
+        const apiData = localToApiFormat(settingsToSave, latest?.metadata ?? {});
         const { success, error, data } =
           await saveGymSettingsWithValidation(apiData);
 
@@ -365,7 +356,6 @@ export const useSettings = () => {
         }
 
         if (data) {
-          rawMetadataRef.current = data.metadata || {};
           const localSettings = apiToLocalFormat(data);
           setOriginalSettings(localSettings);
 
@@ -409,12 +399,7 @@ export const useSettings = () => {
           }
 
           setErrors({});
-          showSuccess(
-            section
-              ? `${section.charAt(0).toUpperCase() + section.slice(1)} settings saved successfully`
-              : "Settings saved successfully",
-            "Your changes have been applied.",
-          );
+          showSuccess(i18n.t("toasts.settingsSaved"), i18n.t("toasts.changesApplied"));
         }
       } catch (error) {
         console.error("Error saving settings:", error);

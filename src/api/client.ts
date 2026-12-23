@@ -1,19 +1,9 @@
 import { supabase } from "../supabaseClient";
 import type { ApiResponse, Branch } from "../types";
+import type { Database } from "../types/supabase";
 
-/** Raw `branches` row as it actually exists in the database. */
-interface BranchRow {
-  id: string;
-  tenant_id: string;
-  name: string;
-  address?: string | null;
-  phone?: string | null;
-  email?: string | null;
-  is_active: boolean;
-  metadata?: Record<string, unknown> | null;
-  created_at?: string;
-  updated_at?: string;
-}
+type BranchTable = Database["public"]["Tables"]["branches"];
+type BranchRow = BranchTable["Row"];
 
 function fromBranchRow(row: BranchRow): Branch {
   const metadata = row.metadata || {};
@@ -24,20 +14,17 @@ function fromBranchRow(row: BranchRow): Branch {
     address: row.address ?? undefined,
     phone: row.phone ?? undefined,
     email: row.email ?? undefined,
-    is_active: row.is_active,
+    is_active: row.is_active ?? true,
     manager_name: metadata.manager_name as string | undefined,
     business_hours: metadata.business_hours as Branch["business_hours"],
-    created_at: row.created_at,
-    updated_at: row.updated_at,
+    created_at: row.created_at ?? undefined,
+    updated_at: row.updated_at ?? undefined,
   };
 }
 
-function toBranchRow(
-  data: Partial<Branch>,
-  existingMetadata: Record<string, unknown> = {},
-): Record<string, unknown> {
+function toBranchRow<T extends Partial<Branch>>(data: T, existingMetadata: Record<string, unknown> = {}) {
   const { manager_name, business_hours, ...rest } = data;
-  const row: Record<string, unknown> = { ...rest };
+  const row: Omit<T, "manager_name" | "business_hours"> & { metadata?: Record<string, unknown> } = { ...rest };
   if (manager_name !== undefined || business_hours !== undefined) {
     row.metadata = {
       ...existingMetadata,
@@ -95,14 +82,16 @@ export const api = {
       return { ...result, data: result.data ? fromBranchRow(result.data) : null };
     },
     update: async (id: string, data: Partial<Branch>): Promise<ApiResponse<Branch>> => {
-      const { data: existingRow } = await supabase
+      const { data: existingRow, error: readError } = await supabase
         .from("branches")
         .select("metadata")
         .eq("id", id)
         .single();
+      // Writing without it would drop the opening hours and manager kept in there.
+      if (readError) return { data: null, error: readError };
       const result = await supabase
         .from("branches")
-        .update(toBranchRow(data, (existingRow?.metadata as Record<string, unknown>) || {}))
+        .update(toBranchRow(data, existingRow.metadata || {}))
         .eq("id", id)
         .select()
         .single();

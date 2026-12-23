@@ -657,7 +657,7 @@ AS $$
 DECLARE
   v_en text := btrim(COALESCE(p_message_en, ''));
   v_ar text := btrim(COALESCE(p_message_ar, ''));
-  v_starts timestamptz := COALESCE(p_starts_at, now());
+  v_starts timestamptz := COALESCE(p_starts_at, (SELECT a.starts_at FROM public.platform_announcements AS a WHERE a.id = p_id), now());
   v_id uuid;
 BEGIN
   PERFORM public.require_platform_admin();

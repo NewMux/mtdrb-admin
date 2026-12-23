@@ -229,7 +229,7 @@ export async function createPlansFromTemplates(
       price,
       duration: PLAN_TEMPLATES.find((template) => template.id === id)!.days,
       features: [],
-      status: "active",
+      status: "active" as const,
     })),
   );
   if (error) throw problem(error);

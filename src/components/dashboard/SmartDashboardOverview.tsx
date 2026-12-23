@@ -235,11 +235,11 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
       const ninetyDaysAgo = new Date();
       ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
       const retainedMembers = (allMembers.data || []).filter(m => {
-        const joinDate = new Date(m.join_date || m.created_at);
+        const joinDate = new Date(m.join_date || m.created_at || 0);
         return joinDate <= ninetyDaysAgo && m.status === "active";
       }).length;
       const totalOldMembers = (allMembers.data || []).filter(m => {
-        const joinDate = new Date(m.join_date || m.created_at);
+        const joinDate = new Date(m.join_date || m.created_at || 0);
         return joinDate <= ninetyDaysAgo;
       }).length;
       const retentionRate = totalOldMembers > 0 ? (retainedMembers / totalOldMembers) * 100 : 0;
@@ -249,10 +249,8 @@ export const SmartDashboardOverview: React.FC<SmartDashboardOverviewProps> = ({
         .from("gym_settings")
         .select("currency, metadata")
         .eq("tenant_id", tenantId)
-        .single();
-      // PGRST116 = no row found, which is a legitimate "not configured
-      // yet" state here, not a failure worth surfacing.
-      if (settingsError && settingsError.code !== "PGRST116") throw settingsError;
+        .maybeSingle();
+      if (settingsError) throw settingsError;
 
       const currency = settings?.currency || gymConfig.currency;
       const currencySymbol = currency || "";

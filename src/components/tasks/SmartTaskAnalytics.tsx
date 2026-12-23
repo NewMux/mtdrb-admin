@@ -6,30 +6,8 @@ import { useGymConfig } from "../../contexts/gym-config-context";
 import { useBusinessKind } from "../../hooks/useBusinessKind";
 import { taskAnalytics, type TaskRow } from "../../utils/tasks";
 import { dayToDate, formatDay, formatNumber } from "../members/goalFormat";
+import { CARD, CountBars, HEADING } from "../analytics/AnalyticsParts";
 import { StatStrip } from "../ui/StatStrip";
-
-const CARD = "rounded-xl bg-gray-50 p-6 text-start dark:bg-gray-800";
-const HEADING = "mb-4 text-base font-semibold text-gray-900 dark:text-white";
-
-/** One labelled bar per row, with its count written out. */
-const CountBars = ({ rows }: { rows: Array<{ label: string; count: number }> }) => {
-  const most = Math.max(1, ...rows.map((r) => r.count));
-  return (
-    <ul className="space-y-3">
-      {rows.map((r) => (
-        <li key={r.label}>
-          <div className="mb-1 flex justify-between text-sm">
-            <span className="text-gray-700 dark:text-gray-300">{r.label}</span>
-            <span className="font-medium tabular-nums text-gray-900 dark:text-white">{r.count}</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/10" aria-hidden="true">
-            <div className="h-2 rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${(r.count / most) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-};
 
 /** The Tasks screen's analytics tab: everything here is counted from the tasks themselves (utils/tasks.ts). */
 export default function SmartTaskAnalytics({ tasks, team }: { tasks: TaskRow[]; team: TeamPerson[] }) {

@@ -18,16 +18,17 @@ import {
 import { toast } from "react-hot-toast";
 import { useRTL } from "../hooks/useRTL";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import { useAuth } from "../contexts/AuthContext";
 import TrainerTable from "../components/trainers/TrainerTable";
 import TabFallback from "../components/ui/TabFallback";
 // Charts load when the analytics tab is first opened.
-const TrainerPerformanceDashboard = React.lazy(() => import("../components/trainers/TrainerPerformanceDashboard"));
+const ClassActivityReport = React.lazy(() => import("../components/analytics/ClassActivityReport"));
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { supabase } from "../supabaseClient";
-import { classesByTrainer, trainerRowToUI, type TrainerRow } from "../utils/trainerRow";
+import { classesByTrainer, trainerRowToUI, type TrainerRow, type TrainerUI } from "../utils/trainerRow";
 import { fetchAllRows, pagedResult } from "../utils/fetchAllRows";
-import { exportCSV } from "../utils/exportData";
 
 // Import all modals
 import {
@@ -42,18 +43,6 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
 import Can from "../components/auth/Can";
 
-interface Trainer {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  specialty: string;
-  rating: number;
-  status: "active" | "inactive" | "busy" | "available";
-  classes: number;
-  experience: string;
-  avatar: string;
-}
 
 type ModalType =
   | "add"
@@ -67,15 +56,17 @@ type ModalType =
 const Trainers: React.FC = () => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = React.useState("dashboard");
   const [searchTerm, setSearchTerm] = React.useState("");
   const [selectedFilter, setSelectedFilter] = React.useState("all");
   const [advanced, setAdvanced] = React.useState({ specialty: "", experience: "", rating: "", status: "" });
   const [activeModal, setActiveModal] = React.useState<ModalType>(null);
-  const [selectedTrainer, setSelectedTrainer] = React.useState<Trainer | null>(
+  const [selectedTrainer, setSelectedTrainer] = React.useState<TrainerUI | null>(
     null,
   );
-  const [trainers, setTrainers] = React.useState<Trainer[]>([]);
+  const [trainers, setTrainers] = React.useState<TrainerUI[]>([]);
   const [refreshKey, setRefreshKey] = React.useState(0);
   const [showAdvancedFilters, setShowAdvancedFilters] = React.useState(false);
 
@@ -170,7 +161,7 @@ const Trainers: React.FC = () => {
     },
   ];
 
-  const handleOpenModal = (type: ModalType, trainer?: Trainer) => {
+  const handleOpenModal = (type: ModalType, trainer?: TrainerUI) => {
     setActiveModal(type);
     if (trainer) {
       setSelectedTrainer(trainer);
@@ -183,7 +174,7 @@ const Trainers: React.FC = () => {
   };
 
   const handleModalSuccess = () => {
-    toast.success(t("common.success"));
+    // The window itself has said what it did.
     handleCloseModal();
     setRefreshKey((prev) => prev + 1);
   };
@@ -193,53 +184,20 @@ const Trainers: React.FC = () => {
     handleOpenModal("add");
   };
 
-  const handleEditTrainer = (trainer: Trainer) => {
+  const handleEditTrainer = (trainer: TrainerUI) => {
     handleOpenModal("edit", trainer);
   };
 
-  const handleDeleteTrainer = (trainer: Trainer) => {
+  const handleDeleteTrainer = (trainer: TrainerUI) => {
     handleOpenModal("delete", trainer);
   };
 
-  const handleViewTrainer = (trainer: Trainer) => {
+  const handleViewTrainer = (trainer: TrainerUI) => {
     handleOpenModal("view", trainer);
   };
 
-  const handleAssignTrainer = (trainer: Trainer) => {
+  const handleAssignTrainer = (trainer: TrainerUI) => {
     handleOpenModal("assign", trainer);
-  };
-
-  const handleMessageTrainer = (trainer: Trainer) => {
-    handleOpenModal("view", trainer);
-  };
-
-  const handleScheduleTrainer = (trainer: Trainer) => {
-    handleOpenModal("assign", trainer);
-  };
-
-  const handleExport = async () => {
-    try {
-      if (trainers.length === 0) {
-        toast.error(t("trainers.exportFailed"));
-        return;
-      }
-      exportCSV(
-        trainers.map((trainer) => ({
-          name: trainer.name,
-          email: trainer.email,
-          phone: trainer.phone,
-          specialty: trainer.specialty,
-          rating: trainer.rating,
-          status: trainer.status,
-          classes: trainer.classes,
-          experience: trainer.experience,
-        })),
-        "trainers",
-      );
-      toast.success(t("trainers.exportSuccessful"));
-    } catch (error) {
-      toast.error(t("trainers.exportFailed"));
-    }
   };
 
   const handleRefresh = () => {
@@ -254,11 +212,9 @@ const Trainers: React.FC = () => {
   const activeTrainersCount = safeTrainers.filter(
     (trainer) => trainer.status === "active" || trainer.status === "available",
   ).length;
-  const averageRating =
-    safeTrainers.length > 0
-      ? safeTrainers.reduce((sum, trainer) => sum + (trainer.rating || 0), 0) /
-        safeTrainers.length
-      : 0;
+  // Of the trainers somebody rated: one nobody has is not a zero.
+  const ratings = safeTrainers.flatMap((trainer) => (trainer.rating === null ? [] : [trainer.rating]));
+  const averageRating = ratings.length > 0 ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
   const activePercentage =
     safeTrainers.length > 0
       ? Math.round((activeTrainersCount / safeTrainers.length) * 100)
@@ -274,8 +230,8 @@ const Trainers: React.FC = () => {
     },
     {
       name: t("trainers.averageRating"),
-      value: averageRating.toFixed(1),
-      change: `${safeTrainers.length} ${t("trainers.trainerList")}`,
+      value: averageRating === null ? "–" : averageRating.toFixed(1),
+      change: averageRating === null ? t("trainers.notRated") : t("trainers.ratedCount", { count: ratings.length }),
       icon: FiStar,
       color: "bg-yellow-500",
     },
@@ -287,7 +243,7 @@ const Trainers: React.FC = () => {
       color: "bg-green-500",
     },
     {
-      name: t("trainers.availableHours"),
+      name: t("trainers.availableTrainers"),
       value: `${activePercentage}%`,
       change: `${activeTrainersCount}/${safeTrainers.length} ${t("trainers.available")}`,
       icon: FiTrendingUp,
@@ -320,12 +276,10 @@ const Trainers: React.FC = () => {
               </div>
               <TrainerTable
                 trainers={visibleTrainers}
-                onEdit={handleEditTrainer}
-                onDelete={handleDeleteTrainer}
                 onView={handleViewTrainer}
-                onAssign={handleAssignTrainer}
-                onMessage={handleMessageTrainer}
-                onSchedule={handleScheduleTrainer}
+                onAssign={can("classes.manage") ? handleAssignTrainer : undefined}
+                onEdit={can("trainers.manage") ? handleEditTrainer : undefined}
+                onDelete={can("trainers.manage") ? handleDeleteTrainer : undefined}
               />
             </div>
           </div>
@@ -336,7 +290,7 @@ const Trainers: React.FC = () => {
         return (
           <div className="space-y-6">
             <React.Suspense fallback={<TabFallback />}>
-              <TrainerPerformanceDashboard refreshKey={refreshKey} />
+              <ClassActivityReport view="trainers" refreshKey={refreshKey} />
             </React.Suspense>
           </div>
         );
@@ -356,7 +310,7 @@ const Trainers: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={handleExport}
+                    onClick={() => handleOpenModal("export")}
                     className="btn btn-secondary"
                   >
                     <FiDownload className="w-4 h-4" />
@@ -383,12 +337,10 @@ const Trainers: React.FC = () => {
 
               <TrainerTable
                 trainers={visibleTrainers}
-                onEdit={handleEditTrainer}
-                onDelete={handleDeleteTrainer}
                 onView={handleViewTrainer}
-                onAssign={handleAssignTrainer}
-                onMessage={handleMessageTrainer}
-                onSchedule={handleScheduleTrainer}
+                onAssign={can("classes.manage") ? handleAssignTrainer : undefined}
+                onEdit={can("trainers.manage") ? handleEditTrainer : undefined}
+                onDelete={can("trainers.manage") ? handleDeleteTrainer : undefined}
               />
             </div>
           </div>
@@ -410,7 +362,7 @@ const Trainers: React.FC = () => {
         actions={
           <>
             <button
-              onClick={() => handleTabChange("list")}
+              onClick={() => navigate("/dashboard/classes")}
               className="btn btn-secondary"
             >
               <FiTarget className="w-4 h-4" />
@@ -541,7 +493,6 @@ const Trainers: React.FC = () => {
             isOpen={activeModal === "view"}
             onClose={handleCloseModal}
             trainer={selectedTrainer}
-            onSuccess={handleModalSuccess}
             onEdit={() => handleOpenModal("edit", selectedTrainer)}
           />
         )}
@@ -560,6 +511,7 @@ const Trainers: React.FC = () => {
             isOpen={activeModal === "export"}
             onClose={handleCloseModal}
             onSuccess={handleModalSuccess}
+            isPro={canUseAnalytics}
           />
         )}
       </AnimatePresence>

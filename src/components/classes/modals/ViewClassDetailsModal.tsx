@@ -164,6 +164,7 @@ const ViewClassDetailsModal: React.FC<ViewClassDetailsModalProps> = ({
 
       const trendMap = new Map<string, number>();
       (bookingRows || []).forEach((b) => {
+        if (!b.created_at) return;
         const day = toLocalDateString(new Date(b.created_at));
         trendMap.set(day, (trendMap.get(day) || 0) + 1);
       });

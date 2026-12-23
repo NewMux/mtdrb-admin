@@ -110,13 +110,10 @@ export const supabase = (
           detectSessionInUrl: true,
           autoRefreshToken: true,
         },
+        // Only headers that suit every request. A Content-Type here went out with file
+        // uploads too, so storage could not read a single one of them.
         global: {
-          headers: {
-            "x-application-name": "mtdrb-admin",
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Prefer": "return=representation",
-          },
+          headers: { "x-application-name": "mtdrb-admin" },
         },
       })
 ) as ReturnType<typeof createClient<Database>>;

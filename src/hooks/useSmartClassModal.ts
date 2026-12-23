@@ -100,7 +100,7 @@ export const useSmartClassModal = ({ classId }: { classId?: string }) => {
       setClassData({
         id: row.id,
         name: row.name,
-        type: row.metadata?.type || "",
+        type: typeof row.metadata?.type === "string" ? row.metadata.type : "",
         trainer_name: row.trainers ? `${row.trainers.first_name || ""} ${row.trainers.last_name || ""}`.trim() : "",
         start_time: formatInTimeZone(row.start_time, timezone, "HH:mm"),
         end_time: formatInTimeZone(row.end_time, timezone, "HH:mm"),
@@ -109,15 +109,15 @@ export const useSmartClassModal = ({ classId }: { classId?: string }) => {
         enrolled_count: bookingCount || 0,
         waitlist_count: waitlistCount || 0,
         status: row.status,
-        created_at: row.created_at,
-        updated_at: row.updated_at || row.created_at,
+        created_at: row.created_at ?? "",
+        updated_at: row.updated_at ?? row.created_at ?? "",
         description: row.description || "",
         location: row.room || "",
         room_id: row.room || "",
         trainer_id: row.trainer_id,
         price: row.price ?? undefined,
-        cost: row.metadata?.cost || 0,
-        color: row.metadata?.color,
+        cost: Number(row.metadata?.cost) || 0,
+        color: typeof row.metadata?.color === "string" ? row.metadata.color : undefined,
         metadata: row.metadata || {},
       });
     } catch (error) {
@@ -228,7 +228,7 @@ export const useSmartClassModal = ({ classId }: { classId?: string }) => {
             tenant_id: tenantId,
             ...columns,
             ...session,
-            status: "scheduled",
+            status: "scheduled" as const,
             metadata: { type: details.type, color: "#0071E3", recurrence_rule: recurrence, ...series },
           })),
         );

@@ -280,6 +280,7 @@ SELECT public.platform_save_announcement(NULL, 'everyone', 'warning', 'For all',
 SELECT public.platform_save_announcement(NULL, 'customers', 'info', 'Later', 'لاحقا', now() + interval '1 day');
 SELECT test.ok(jsonb_array_length(public.platform_list_announcements()) = 3, 'three are kept');
 SELECT test.ok(public.my_announcements() = '[]'::jsonb, 'the owner sees none');
+SELECT test.expect_err($$SELECT public.platform_save_announcement((SELECT (a ->> 'id')::uuid FROM jsonb_array_elements(public.platform_list_announcements()) AS a WHERE a ->> 'message_en' = 'Later'), 'customers', 'info', 'Later', 'لاحقا', NULL, now() + interval '2 hours')$$, '22023', 'end after it starts', 'nor before the start it already has');
 SELECT test.become('00000000-0000-0000-0000-0000000000b1', 'aal1', NULL);
 SELECT test.ok(jsonb_array_length(public.my_announcements()) = 2 AND public.my_announcements() #>> '{0,message_en}' = 'For all', 'a gym sees both, the warning first');
 SELECT test.ok(NOT (public.my_announcements() -> 0) ? 'created_by', 'and not who wrote it');

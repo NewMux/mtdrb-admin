@@ -2,7 +2,7 @@ import i18n from "../i18n";
 import { supabase } from "../supabaseClient";
 import { fetchAllRows } from "../utils/fetchAllRows";
 import { toast } from "react-hot-toast";
-import { Class } from "../types";
+import type { Class } from "../types";
 
 export const getAllClasses = async (): Promise<Class[]> => {
   try {

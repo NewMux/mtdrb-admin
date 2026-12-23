@@ -179,11 +179,11 @@ const BusinessOverview: React.FC = () => {
 
       // Calculate churn rate (members who left in last month)
       const churnedMembers = (allMembers.data || []).filter(m => {
-        const created = new Date(m.created_at);
+        const created = new Date(m.created_at ?? 0);
         return created < previousMonthStart && (m.status === "inactive" || m.membership_status === "expired");
       }).length;
       const totalMembersAtStart = (allMembers.data || []).filter(m => {
-        const created = new Date(m.created_at);
+        const created = new Date(m.created_at ?? 0);
         return created < previousMonthStart;
       }).length;
       const churnRate = totalMembersAtStart > 0 ? (churnedMembers / totalMembersAtStart) * 100 : 0;
@@ -193,9 +193,8 @@ const BusinessOverview: React.FC = () => {
         .from("gym_settings")
         .select("currency")
         .eq("tenant_id", tenantId)
-        .single();
-      // PGRST116 = no row found, a legitimate "not configured yet" state.
-      if (settingsError && settingsError.code !== "PGRST116") throw settingsError;
+        .maybeSingle();
+      if (settingsError) throw settingsError;
 
       const currency = settings?.currency || gymConfig.currency;
       const currencySymbol = currency || "";

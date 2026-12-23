@@ -1,67 +1,148 @@
 import i18n from "../../../i18n";
 import React, { useState, useEffect } from "react";
-import {
-  FiDownload,
-  FiFilter,
-  FiCalendar,
-} from "react-icons/fi";
+import { FiFilter, FiCalendar } from "react-icons/fi";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { exportCSV, exportExcel, exportJSON } from "../../../utils/exportData";
+import { fetchAllRows } from "../../../utils/fetchAllRows";
+import { endOfDay, parseLocalDate, toLocalDateString } from "../../../utils/analyticsRange";
+import { invoiceNumber } from "../../../utils/invoiceFields";
+import { resolveInvoiceGrossAmount } from "../../../utils/invoiceMath";
 import { toast } from "react-hot-toast";
 import ColorfulModalUI from "../../ui/ColorfulModalUI";
-import { useSmartBillingModal } from "./useSmartBillingModal";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../../hooks/useRTL";
-import type { Database } from "../../../types/supabase";
+import { useGymConfig } from "../../../contexts/gym-config-context";
 
 interface ExportBillingDataModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-type MemberJoin = Pick<
-  Database["public"]["Tables"]["members"]["Row"],
-  "id" | "first_name" | "last_name" | "email"
->;
+type DataType = "invoices" | "expenses" | "vat" | "payments";
 
-// `invoice_number` isn't part of the generated invoices Row type, but the
-// live table has this column and the query below selects `*`.
-type InvoiceWithMember = Database["public"]["Tables"]["invoices"]["Row"] & {
-  invoice_number?: string;
-  member: MemberJoin | null;
-};
-
-type ExpenseRow = Database["public"]["Tables"]["expenses"]["Row"];
-
-// This query selects vat_rate/vat_amount, neither of which is present on the
-// generated invoices Row type (which only models vat_total) - describing the
-// exact shape the query returns rather than forcing a mismatched Pick<>.
-interface VatInvoiceRow {
-  id: string;
-  amount: number | null;
-  created_at: string | null;
-  vat_rate?: number | null;
-  vat_amount?: number | null;
+/** Which rows: days as the date fields give them, "" for no limit. */
+interface ExportFilter {
+  from: string;
+  to: string;
+  memberId: string;
+  /** The gym's: an expense does not keep one of its own. */
+  currency: string;
 }
 
-// This query selects invoice_number/paid_at, neither of which is present on
-// the generated invoices Row type (which only models paid_date).
-interface PaymentInvoiceRow {
-  id: string;
-  invoice_number?: string;
-  amount: number | null;
-  status: string | null;
-  paid_at?: string | null;
-  payment_method?: string | null;
-  created_at: string | null;
-  member: MemberJoin | null;
-}
-
-// The exported rows differ per data type but are always a flat map of
-// column-label -> primitive value, matching what exportCSV/exportExcel/
-// exportJSON expect.
+// A flat map of column label to value, as exportCSV/exportExcel/exportJSON expect.
 type ExportRow = Record<string, string | number>;
+
+const dayOf = (instant: string | null): string => (instant ? toLocalDateString(new Date(instant)) : "");
+const personOf = (member: { first_name: string | null; last_name: string | null } | null): string =>
+  `${member?.first_name ?? ""} ${member?.last_name ?? ""}`.trim();
+
+async function readInvoices(tenantId: string, { from, to, memberId }: ExportFilter) {
+  return fetchAllRows((first, last) => {
+    let query = supabase
+      .from("invoices")
+      .select("*, member:members(first_name, last_name, email)")
+      .eq("tenant_id", tenantId)
+      .order("created_at", { ascending: false })
+      .order("id");
+    if (from) query = query.gte("created_at", parseLocalDate(from).toISOString());
+    // The whole last day, not its first moment.
+    if (to) query = query.lte("created_at", endOfDay(parseLocalDate(to)).toISOString());
+    if (memberId) query = query.eq("member_id", memberId);
+    return query.range(first, last);
+  });
+}
+
+async function invoiceRows(tenantId: string, filter: ExportFilter): Promise<ExportRow[]> {
+  return (await readInvoices(tenantId, filter)).map((inv) => ({
+    Type: "Invoice",
+    "Invoice Number": invoiceNumber(inv),
+    "Member Name": personOf(inv.member),
+    "Member Email": inv.member?.email ?? "",
+    Amount: resolveInvoiceGrossAmount(inv),
+    Currency: inv.currency,
+    Status: inv.status,
+    "Due Date": inv.due_date,
+    Date: dayOf(inv.created_at),
+  }));
+}
+
+async function vatRows(tenantId: string, filter: ExportFilter): Promise<ExportRow[]> {
+  // What the VAT screen counts (SmartVatDashboard.tsx): invoices that were paid.
+  const invoices = (await readInvoices(tenantId, filter)).filter((inv) => inv.status === "paid");
+  return invoices.map((inv) => {
+    const gross = resolveInvoiceGrossAmount(inv);
+    const vat = Number(inv.vat_total ?? 0);
+    const net = gross - vat;
+    return {
+      Type: "VAT",
+      "Invoice Number": invoiceNumber(inv),
+      Subtotal: Math.round(net * 1000) / 1000,
+      "VAT Rate": net > 0 ? Math.round((vat / net) * 10_000) / 100 : 0,
+      "VAT Amount": vat,
+      "Total Amount": gross,
+      Currency: inv.currency,
+      Date: dayOf(inv.created_at),
+    };
+  });
+}
+
+async function paymentRows(tenantId: string, { from, to, memberId }: ExportFilter): Promise<ExportRow[]> {
+  const payments = await fetchAllRows((first, last) => {
+    let query = supabase
+      .from("invoices")
+      .select("*, member:members(first_name, last_name, email)")
+      .eq("tenant_id", tenantId)
+      .eq("status", "paid")
+      .order("paid_date", { ascending: false })
+      .order("id");
+    if (from) query = query.gte("paid_date", from);
+    if (to) query = query.lte("paid_date", to);
+    if (memberId) query = query.eq("member_id", memberId);
+    return query.range(first, last);
+  });
+  return payments.map((inv) => ({
+    Type: "Payment",
+    "Invoice Number": invoiceNumber(inv),
+    "Member Name": personOf(inv.member),
+    Amount: resolveInvoiceGrossAmount(inv),
+    Currency: inv.currency,
+    "Payment Method": inv.payment_method ?? "",
+    "Paid At": inv.paid_date ?? "",
+  }));
+}
+
+async function expenseRows(tenantId: string, { from, to, currency }: ExportFilter): Promise<ExportRow[]> {
+  const expenses = await fetchAllRows((first, last) => {
+    let query = supabase
+      .from("expenses")
+      .select("*")
+      .eq("tenant_id", tenantId)
+      .order("date", { ascending: false })
+      .order("id");
+    if (from) query = query.gte("date", from);
+    if (to) query = query.lte("date", to);
+    return query.range(first, last);
+  });
+  return expenses.map((exp) => ({
+    Type: "Expense",
+    Category: exp.category || "Other",
+    Description: exp.description || exp.title || "",
+    Amount: Number(exp.amount ?? 0),
+    "VAT Amount": Number(exp.vat_amount ?? 0),
+    Currency: currency,
+    Status: exp.status ?? "",
+    "Payment Method": exp.payment_method ?? "",
+    Date: exp.date ?? "",
+  }));
+}
+
+const ROWS_OF: Record<DataType, (tenantId: string, filter: ExportFilter) => Promise<ExportRow[]>> = {
+  invoices: invoiceRows,
+  expenses: expenseRows,
+  vat: vatRows,
+  payments: paymentRows,
+};
 
 const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
   open,
@@ -70,51 +151,54 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
   const { t } = useTranslation();
   const { isRTL } = useRTL();
   const { tenantId } = useAuth();
+  const { config } = useGymConfig();
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedMember, setSelectedMember] = useState("");
   const [memberOptions, setMemberOptions] = useState<{ id: string; name: string }[]>([]);
   const [exportFormat, setExportFormat] = useState("csv");
-  const [dataTypes, setDataTypes] = useState(["invoices", "expenses"]);
+  const [dataTypes, setDataTypes] = useState<DataType[]>(["invoices", "expenses"]);
   const [isLoading, setIsLoading] = useState(false);
-
-  useSmartBillingModal({});
 
   useEffect(() => {
     if (!open || !tenantId) return;
-    supabase
-      .from("members")
-      .select("id, first_name, last_name")
-      .eq("tenant_id", tenantId)
-      .order("first_name", { ascending: true })
-      .then(({ data }) => {
-        setMemberOptions(
-          (data || []).map((m) => ({
-            id: m.id,
-            name: `${m.first_name || ""} ${m.last_name || ""}`.trim() || "Unknown",
-          })),
-        );
-      });
+    let current = true;
+    fetchAllRows((from, to) =>
+      supabase
+        .from("members")
+        .select("id, first_name, last_name")
+        .eq("tenant_id", tenantId)
+        .order("first_name", { ascending: true })
+        .order("id")
+        .range(from, to),
+    )
+      .then((rows) => {
+        if (current) setMemberOptions(rows.map((m) => ({ id: m.id, name: personOf(m) })));
+      })
+      .catch((error: unknown) => console.error("Error loading members for the export:", error));
+    return () => {
+      current = false;
+    };
   }, [open, tenantId]);
 
   const exportFormats = [
-    { id: "csv", name: "CSV", description: t("billing.csvDesc", "قيم مفصولة بفواصل") },
-    { id: "excel", name: "Excel", description: t("billing.excelDesc", "صيغة مايكروسوفت إكسل") },
-    { id: "json", name: "JSON", description: t("billing.jsonDesc", "صيغة بيانات برمجية منظمة") },
+    { id: "csv", name: "CSV", description: t("billing.csvDesc") },
+    { id: "excel", name: "Excel", description: t("billing.excelDesc") },
+    { id: "json", name: "JSON", description: t("billing.jsonDesc") },
   ];
 
-  const dataTypeOptions = [
-    { id: "invoices", name: t("billing.invoices", "الفواتير"), description: t("billing.allInvoiceData", "جميع سجلات الفواتير") },
-    { id: "expenses", name: t("billing.expenses", "المصروفات"), description: t("billing.allExpenseRecords", "جميع سجلات المصروفات") },
+  const dataTypeOptions: { id: DataType; name: string; description: string }[] = [
+    { id: "invoices", name: t("billing.invoices"), description: t("billing.allInvoiceData") },
+    { id: "expenses", name: t("billing.expenses"), description: t("billing.allExpenseRecords") },
     {
       id: "vat",
-      name: t("billing.vatData", "بيانات القيمة المضافة"),
-      description: t("billing.vatReportsDesc", "حسابات وتقارير الضريبة"),
+      name: t("billing.vatData"),
+      description: t("billing.vatReportsDesc"),
     },
-    { id: "payments", name: t("billing.payments", "المدفوعات"), description: t("billing.paymentTransactions", "معاملات الدفع") },
+    { id: "payments", name: t("billing.payments"), description: t("billing.paymentTransactions") },
   ];
 
-  const handleDataTypeToggle = (typeId: string) => {
+  const handleDataTypeToggle = (typeId: DataType) => {
     setDataTypes((prev) =>
       prev.includes(typeId)
         ? prev.filter((id) => id !== typeId)
@@ -127,224 +211,32 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
       toast.error(i18n.t("toasts.noTenant"));
       return;
     }
-
     if (dataTypes.length === 0) {
       toast.error(i18n.t("toasts.pickDataType"));
       return;
     }
 
     setIsLoading(true);
-
     try {
-      const exportData: ExportRow[] = [];
-
-      // Build date filter
-      const dateFilter: { gte?: string; lte?: string } = {};
-      if (startDate) {
-        dateFilter.gte = startDate;
-      }
-      if (endDate) {
-        dateFilter.lte = endDate;
-      }
-
-      // Fetch invoices if selected
-      if (dataTypes.includes("invoices")) {
-        let invoiceQuery = supabase
-          .from("invoices")
-          .select(
-            `
-            *,
-            member:members(id, first_name, last_name, email)
-          `,
-          )
-          .eq("tenant_id", tenantId);
-
-        if (startDate) {
-          invoiceQuery = invoiceQuery.gte("created_at", startDate);
-        }
-        if (endDate) {
-          invoiceQuery = invoiceQuery.lte("created_at", endDate);
-        }
-        if (selectedMember) {
-          invoiceQuery = invoiceQuery.eq("member_id", selectedMember);
-        }
-
-        const { data: invoices, error: invoicesError } = await invoiceQuery.order(
-          "created_at",
-          { ascending: false },
-        );
-
-        if (invoicesError) throw invoicesError;
-
-        const invoiceData = ((invoices as InvoiceWithMember[] | null) || []).map((inv) => ({
-          Type: "Invoice",
-          "Invoice Number": inv.invoice_number || inv.id,
-          "Member Name": inv.member
-            ? `${inv.member.first_name || ""} ${inv.member.last_name || ""}`.trim()
-            : "N/A",
-          "Member Email": inv.member?.email || "N/A",
-          Amount: inv.amount || 0,
-          Status: inv.status || "pending",
-          "Due Date": inv.due_date
-            ? new Date(inv.due_date).toLocaleDateString()
-            : "N/A",
-          "Created At": inv.created_at
-            ? new Date(inv.created_at).toLocaleDateString()
-            : "N/A",
-        }));
-
-        exportData.push(...invoiceData);
-      }
-
-      // Fetch expenses if selected
-      if (dataTypes.includes("expenses")) {
-        let expenseQuery = supabase
-          .from("expenses")
-          .select("*")
-          .eq("tenant_id", tenantId);
-
-        if (startDate) {
-          expenseQuery = expenseQuery.gte("date", startDate);
-        }
-        if (endDate) {
-          expenseQuery = expenseQuery.lte("date", endDate);
-        }
-
-        const { data: expenses, error: expensesError } = await expenseQuery.order(
-          "date",
-          { ascending: false },
-        );
-
-        if (expensesError) throw expensesError;
-
-        const expenseData = ((expenses as ExpenseRow[] | null) || []).map((exp) => ({
-          Type: "Expense",
-          Category: exp.category || "Other",
-          Description: exp.description || "",
-          Amount: exp.amount || 0,
-          "Payment Method": exp.payment_method || "N/A",
-          Date: exp.date ? new Date(exp.date).toLocaleDateString() : "N/A",
-          "Created At": exp.created_at
-            ? new Date(exp.created_at).toLocaleDateString()
-            : "N/A",
-        }));
-
-        exportData.push(...expenseData);
-      }
-
-      // Fetch VAT data if selected
-      if (dataTypes.includes("vat")) {
-        // VAT data is typically calculated from invoices
-        let vatQuery = supabase
-          .from("invoices")
-          .select("id, amount, created_at, vat_rate, vat_amount")
-          .eq("tenant_id", tenantId);
-
-        if (startDate) {
-          vatQuery = vatQuery.gte("created_at", startDate);
-        }
-        if (endDate) {
-          vatQuery = vatQuery.lte("created_at", endDate);
-        }
-
-        const { data: vatData, error: vatError } = await vatQuery.order(
-          "created_at",
-          { ascending: false },
-        );
-
-        if (vatError) throw vatError;
-
-        const vatExportData = ((vatData as VatInvoiceRow[] | null) || []).map((vat) => ({
-          Type: "VAT",
-          "Invoice ID": vat.id,
-          "Subtotal": (vat.amount || 0) - (vat.vat_amount || 0),
-          "VAT Rate": vat.vat_rate || 0,
-          "VAT Amount": vat.vat_amount || 0,
-          "Total Amount": vat.amount || 0,
-          Date: vat.created_at
-            ? new Date(vat.created_at).toLocaleDateString()
-            : "N/A",
-        }));
-
-        exportData.push(...vatExportData);
-      }
-
-      // Fetch payments if selected
-      if (dataTypes.includes("payments")) {
-        let paymentQuery = supabase
-          .from("invoices")
-          .select(
-            `
-            id,
-            invoice_number,
-            amount,
-            status,
-            paid_at,
-            payment_method,
-            created_at,
-            member:members(id, first_name, last_name, email)
-          `,
-          )
-          .eq("tenant_id", tenantId)
-          .eq("status", "paid");
-
-        if (startDate) {
-          paymentQuery = paymentQuery.gte("paid_at", startDate);
-        }
-        if (endDate) {
-          paymentQuery = paymentQuery.lte("paid_at", endDate);
-        }
-
-        const { data: payments, error: paymentsError } = await paymentQuery.order(
-          "paid_at",
-          { ascending: false },
-        );
-
-        if (paymentsError) throw paymentsError;
-
-        const paymentData = ((payments as unknown as PaymentInvoiceRow[] | null) || []).map((pay) => ({
-          Type: "Payment",
-          "Invoice Number": pay.invoice_number || pay.id,
-          "Member Name": pay.member
-            ? `${pay.member.first_name || ""} ${pay.member.last_name || ""}`.trim()
-            : "N/A",
-          Amount: pay.amount || 0,
-          "Payment Method": pay.payment_method || "N/A",
-          "Paid At": pay.paid_at
-            ? new Date(pay.paid_at).toLocaleDateString()
-            : "N/A",
-        }));
-
-        exportData.push(...paymentData);
-      }
-
+      const filter = { from: startDate, to: endDate, memberId: selectedMember, currency: config.currency };
+      const parts = await Promise.all(dataTypes.map((type) => ROWS_OF[type](tenantId, filter)));
+      const exportData = parts.flat();
       if (exportData.length === 0) {
         toast.error(i18n.t("toasts.noDataForFilters"));
-        setIsLoading(false);
         return;
       }
 
-      const filename = `billing-export-${new Date().toISOString().split("T")[0]}`;
-
-      // Export based on format
-      if (exportFormat === "csv") {
-        exportCSV(exportData, filename);
-      } else if (exportFormat === "excel") {
-        await exportExcel(exportData, filename, "Billing Data");
-      } else if (exportFormat === "json") {
-        exportJSON(exportData, filename);
-      }
+      const filename = `billing-export-${toLocalDateString(new Date())}`;
+      if (exportFormat === "csv") exportCSV(exportData, filename);
+      else if (exportFormat === "excel") exportExcel(exportData, filename, "Billing Data");
+      else exportJSON(exportData, filename);
 
       toast.success(i18n.t("toasts.billingExported"));
-      setIsLoading(false);
       onClose();
     } catch (error) {
       console.error("Export failed:", error);
-      toast.error(
-        i18n.t("toasts.exportFailed", {
-          message: error instanceof Error ? error.message : i18n.t("toasts.unknownError"),
-        }),
-      );
+      toast.error(i18n.t("toasts.exportFailed", { message: i18n.t("common.tryAgain") }));
+    } finally {
       setIsLoading(false);
     }
   };
@@ -353,9 +245,11 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
     <ColorfulModalUI
       open={open}
       onClose={onClose}
-      onAction={handleExportData}
-      title={t("billing.exportBillingData", "تصدير البيانات المالية")}
-      subtitle={t("billing.exportBillingSubtitle", "تصدير واستخراج سجلات الفواتير والمصروفات حسب النطاق")}
+      onAction={() => void handleExportData()}
+      actionLabel={t("billing.exportData")}
+      actionDisabled={isLoading || dataTypes.length === 0}
+      title={t("billing.exportBillingData")}
+      subtitle={t("billing.exportBillingSubtitle")}
     >
       <div className="flex flex-col h-full" dir={isRTL ? "rtl" : "ltr"}>
         {/* Content */}
@@ -364,28 +258,32 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
           <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 text-start">
             <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <FiCalendar className="w-4 h-4 flex-shrink-0" />
-              <span>{t("billing.dateRange", "نطاق التاريخ")}</span>
+              <span>{t("billing.dateRange")}</span>
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t("billing.startDate", "تاريخ البدء")}
+                <label htmlFor="billing-export-from" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {t("billing.startDate")}
                 </label>
                 <input
+                  id="billing-export-from"
                   type="date"
                   value={startDate}
+                  max={endDate || undefined}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t("billing.endDate", "تاريخ الانتهاء")}
+                <label htmlFor="billing-export-to" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {t("billing.endDate")}
                 </label>
                 <input
+                  id="billing-export-to"
                   type="date"
                   value={endDate}
+                  min={startDate || undefined}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
@@ -398,23 +296,24 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
           <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 text-start">
             <h3 className="font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
               <FiFilter className="w-4 h-4 flex-shrink-0" />
-              <span>{t("billing.filters", "التصفية")}</span>
+              <span>{t("billing.filters")}</span>
             </h3>
             <div className="grid grid-cols-1 gap-4">
               <div className="max-w-sm">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t("billing.member", "العضو")}
+                <label htmlFor="billing-export-member" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {t("billing.member")}
                 </label>
                 <select
+                  id="billing-export-member"
                   value={selectedMember}
                   onChange={(e) => setSelectedMember(e.target.value)}
                   className="w-full ps-3 pe-9 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
                 >
-                  <option value="">{t("billing.allMembers", "جميع الأعضاء")}</option>
+                  <option value="">{t("billing.allMembers")}</option>
                   {memberOptions.map((member) => (
                     <option key={member.id} value={member.id}>
-                      {member.name}
+                      {member.name || "—"}
                     </option>
                   ))}
                 </select>
@@ -425,43 +324,29 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
           {/* Data Types */}
           <div className="text-start">
             <h3 className="font-medium text-gray-900 dark:text-white mb-4">
-              {t("billing.dataTypesToExport", "نوع البيانات للتصدير")}
+              {t("billing.dataTypesToExport")}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {dataTypeOptions.map((type) => (
-                <div
+                <label
                   key={type.id}
-                  onClick={() => handleDataTypeToggle(type.id)}
-                  className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                  className={`flex cursor-pointer items-center gap-3 p-4 border-2 rounded-lg text-start transition-all ${
                     dataTypes.includes(type.id)
                       ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                       : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex-shrink-0 ${
-                        dataTypes.includes(type.id)
-                          ? "border-blue-500 bg-blue-500"
-                          : "border-gray-300 dark:border-gray-600"
-                      }`}
-                    >
-                      {dataTypes.includes(type.id) && (
-                        <div className="w-full h-full rounded-full bg-white flex items-center justify-center">
-                          <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 text-start">
-                      <h4 className="font-medium text-gray-900 dark:text-white">
-                        {type.name}
-                      </h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {type.description}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                  <input
+                    type="checkbox"
+                    checked={dataTypes.includes(type.id)}
+                    onChange={() => handleDataTypeToggle(type.id)}
+                    className="h-5 w-5 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="flex-1">
+                    <span className="block font-medium text-gray-900 dark:text-white">{type.name}</span>
+                    <span className="block text-sm text-gray-600 dark:text-gray-400">{type.description}</span>
+                  </span>
+                </label>
               ))}
             </div>
           </div>
@@ -469,12 +354,14 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
           {/* Export Format */}
           <div className="text-start">
             <h3 className="font-medium text-gray-900 dark:text-white mb-4">
-              {t("billing.exportFormat", "صيغة التصدير")}
+              {t("billing.exportFormat")}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {exportFormats.map((format) => (
-                <div
+                <button
                   key={format.id}
+                  type="button"
+                  aria-pressed={exportFormat === format.id}
                   onClick={() => setExportFormat(format.id)}
                   className={`p-4 border-2 rounded-lg cursor-pointer transition-all text-start ${
                     exportFormat === format.id
@@ -482,13 +369,9 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                       : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
                   }`}
                 >
-                  <h4 className="font-medium text-gray-900 dark:text-white">
-                    {format.name}
-                  </h4>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    {format.description}
-                  </p>
-                </div>
+                  <span className="block font-medium text-gray-900 dark:text-white">{format.name}</span>
+                  <span className="block text-sm text-gray-600 dark:text-gray-400">{format.description}</span>
+                </button>
               ))}
             </div>
           </div>
@@ -496,48 +379,24 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
           {/* Export Summary */}
           <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-start">
             <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-3">
-              {t("billing.exportSummary", "ملخص التصدير")}
+              {t("billing.exportSummary")}
             </h4>
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <span className="text-blue-700 dark:text-blue-300">
-                  {t("billing.dataTypes", "أنواع البيانات:")}
+                  {t("billing.dataTypes")}
                 </span>
-                <span className="font-medium">{dataTypes.length} {t("billing.selected", "محددة")}</span>
+                <span className="font-medium">{dataTypes.length} {t("billing.selected")}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-blue-700 dark:text-blue-300">
-                  {t("billing.format", "الصيغة:")}
+                  {t("billing.format")}
                 </span>
                 <span className="font-medium">
                   {exportFormats.find((f) => f.id === exportFormat)?.name}
                 </span>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between p-6 border-t border-gray-200 dark:border-gray-700 gap-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer"
-          >
-            {t("common.cancel", "إلغاء")}
-          </button>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleExportData}
-              disabled={isLoading || dataTypes.length === 0}
-              className="px-5 py-2.5 bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white rounded-lg transition-colors flex items-center gap-2 font-medium cursor-pointer"
-            >
-              {isLoading ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <FiDownload className="w-4 h-4 flex-shrink-0" />
-              )}
-              <span>{t("billing.exportData", "تصدير البيانات")}</span>
-            </button>
           </div>
         </div>
       </div>

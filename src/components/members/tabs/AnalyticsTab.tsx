@@ -656,7 +656,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           .from("memberships")
           .select("tenant_id")
           .eq("user_id", user.id)
-          .single();
+          .maybeSingle();
         tenantId = membershipData?.tenant_id;
       }
 
@@ -736,7 +736,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
       // Calculate overview metrics
       const activeMembers = allMembers.filter(
-        (m) => m.status === "active" || m.status === "Active"
+        (m) => m.status === "active"
       ).length;
 
       const newThisPeriod = newMembers.length;
@@ -852,7 +852,7 @@ const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         // Active members at end of month
         const activeAtMonthEnd = allMembers.filter((m) => {
           const joinDate = m.join_date ? dayjs(m.join_date) : dayjs(m.created_at);
-          return joinDate.isBefore(monthEnd) && (m.status === "active" || m.status === "Active");
+          return joinDate.isBefore(monthEnd) && m.status === "active";
         }).length;
 
         // Churned in month

@@ -135,6 +135,7 @@ SELECT test.ok((SELECT i ->> 'first_name' = 'Sara' AND i ->> 'email' = 'sara@mai
                 FROM jsonb_array_elements(public.lead_list() -> 'items') AS i WHERE i -> 'id' = test.v('sara')), 'a lead is kept as written, tidied');
 SELECT test.ok((SELECT string_agg(i ->> 'first_name', ',' ORDER BY n) FROM jsonb_array_elements(public.lead_list() -> 'items') WITH ORDINALITY AS x(i, n)) = 'Lina,Sara,Omar', 'whoever is due first, then the ones with no day');
 SELECT test.ok(public.lead_list() -> 'counts' = '{"new": 3, "contacted": 0, "trial": 0, "due": 1}'::jsonb, 'how many are where');
+SELECT test.ok((SELECT i ->> 'phone' = '36002222' FROM jsonb_array_elements(public.lead_list() -> 'items') AS i WHERE i -> 'id' = test.v('omar')), 'a phone typed in Arabic digits can be called');
 SELECT test.ok(public.leads_waiting() = 2, 'waiting: Lina is due, Omar is new; Sara has a day to come');
 SELECT test.expect_hint($q$SELECT public.lead_save(NULL, ' ', '', '+97336003333', NULL, 'phone')$q$, 'lead_name', 'a lead has a name');
 SELECT test.expect_hint($q$SELECT public.lead_save(NULL, 'A', '', NULL, NULL, 'phone')$q$, 'lead_contact', 'and some way to reach them');

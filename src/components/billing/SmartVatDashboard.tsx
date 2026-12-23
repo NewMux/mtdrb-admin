@@ -42,7 +42,7 @@ interface InvoiceSummary {
   total?: number | string | null;
   vat_total?: number | string | null;
   status?: string | null;
-  created_at: string;
+  created_at: string | null;
   metadata?: Record<string, unknown> | null;
   tax_breakdown?: unknown;
 }
@@ -258,7 +258,7 @@ export default function SmartVatDashboard({
         const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59);
 
         const monthInvoices = invoiceList.filter(inv => {
-          const invDate = new Date(inv.created_at);
+          const invDate = new Date(inv.created_at ?? 0);
           return invDate >= monthStart && invDate <= monthEnd && (inv.status === "paid" || inv.status === "completed");
         });
 
