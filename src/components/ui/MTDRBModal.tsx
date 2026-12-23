@@ -207,7 +207,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     <div className={`${MODAL_STYLES.form.field} ${className}`}>
       <label className={MODAL_STYLES.form.label}>
         {label}
-        {required && <span className="text-red-500 ms-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 ms-1">*</span>}
       </label>
       {children}
       {error && (

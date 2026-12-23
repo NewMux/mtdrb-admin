@@ -107,7 +107,7 @@ export default function ChangeRoleModal({ isOpen, onClose, onDone, tenant, user 
 
         <div>
           <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea
             id={`${id}-reason`}

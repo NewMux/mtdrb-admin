@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
-  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, quotePromo, requestChange,
-  requestFreeze, shareLog, unlinkMembership, withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalClass, type PortalMembership,
+  bookClass, cancelBooking, claimInvite, fetchBusinessGoals, fetchClasses, fetchDay, fetchOverview, joinWaitlist, leaveWaitlist, membershipRequests, membershipStanding,
+  quotePromo, requestChange, requestFreeze, shareLog, unlinkMembership, withdrawRequest, type BusinessGoal, type MembershipRequestKind, type PortalClass, type PortalMembership,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { addDays } from "../../api/memberLifecycle";
@@ -228,8 +228,6 @@ function CancelBooking({ bookingId, name, freeUntil, className, busy, run, onDon
   );
 }
 
-const MEMBERSHIP_STATUSES = ["active", "trial", "expired", "suspended", "inactive"];
-
 function MembershipCard({ membership: m, goal, shared, busy, run }: {
   membership: PortalMembership; goal: BusinessGoal | null; shared: boolean | null; busy: boolean; run: Run;
 }) {
@@ -239,9 +237,10 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
   const [panel, setPanel] = useState<"classes" | "disconnect" | MembershipRequestKind | null>(null);
   const toggle = (next: typeof panel) => setPanel((p) => (p === next ? null : next));
   const due = m.amountDue > 0 ? formatMoney(m.amountDue, m.currency, format.language) : null;
+  const standing = membershipStanding(m);
   const facts = [
     // A frozen or cancelled membership says so in its own words below.
-    m.freeze?.active || m.cancelAt ? null : MEMBERSHIP_STATUSES.includes(m.membershipStatus) ? t(`portal.memberships.statuses.${m.membershipStatus}`) : null,
+    standing === "frozen" || (m.cancelAt && standing === "active") ? null : t(`portal.memberships.statuses.${standing}`),
     m.planName,
     m.expiryDate ? (m.daysLeft !== null && m.daysLeft < 0 ? t("portal.memberships.ended", { date: format.day(m.expiryDate) }) : t("portal.memberships.until", { date: format.day(m.expiryDate) })) : null,
     m.trainerName ? t("portal.memberships.coach", { name: m.trainerName }) : null,
@@ -272,14 +271,13 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
           <button type="button" className={m.canBook ? primaryButton : secondaryButton} aria-expanded={panel === "classes"} onClick={() => toggle("classes")}>
             {m.kind === "trainer" ? t("portal.classes.browseSessions") : t("portal.classes.browse")}
           </button>
-          {(["renew", "freeze", "cancel"] as const).map((kind) =>
-            m.pendingRequests.includes(kind) || (kind === "freeze" && (m.freeze || m.cancelAt)) || (kind === "cancel" && m.cancelAt) ? null : (
-              <button key={kind} type="button" className={secondaryButton} aria-expanded={panel === kind} onClick={() => toggle(kind)}>
-                {t(`portal.requests.ask.${kind}`)}
-              </button>
-            ),
-          )}
+          {membershipRequests(m).map((kind) => (
+            <button key={kind} type="button" className={secondaryButton} aria-expanded={panel === kind} onClick={() => toggle(kind)}>
+              {t(`portal.requests.ask.${kind}`)}
+            </button>
+          ))}
         </div>
+        {!m.tenantActive && <p className={noteClass}>{t("portal.memberships.unavailable", { business: m.business })}</p>}
 
         {panel === "classes" && <ClassList membership={m} busy={busy} run={run} />}
         {(panel === "renew" || panel === "freeze" || panel === "cancel") && (

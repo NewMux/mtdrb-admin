@@ -98,7 +98,7 @@ export default function SignInHelpModal({ user, onClose, onDone }: SignInHelpMod
               for example because they wrote to you from it.
             </p>
             <label htmlFor={`${id}-reason`} className={panelLabel}>
-              Reason (saved in the audit log)
+              Reason (saved in the activity log)
             </label>
             <textarea
               id={`${id}-reason`}

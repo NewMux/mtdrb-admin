@@ -1,4 +1,4 @@
-import { planNameOf } from "../../utils/memberDetails";
+import { genderKey, planNameOf } from "../../utils/memberDetails";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiDownload } from "react-icons/fi";
@@ -125,10 +125,7 @@ export default function ClassActivityReport({ view, refreshKey = 0 }: { view: "c
       trainers: classStatsBy(inPeriod, data.bookings, now, (c) => c.trainer_id ?? ""),
       parts: (["morning", "afternoon", "evening"] as const).map((key) => ({ key, count: parts.find((p) => p.key === key)?.count ?? 0 })),
       plans: count((b) => planNameOf(b.members ?? {})).slice(0, 6),
-      genders: count((b) => {
-        const gender = String((b.members?.metadata as { gender?: string } | null)?.gender ?? "").toLowerCase();
-        return gender === "male" || gender === "female" ? gender : "other";
-      }),
+      genders: count((b) => genderKey(b.members?.metadata)),
     };
   }, [data, trainer, type, timeZone, by]);
 

@@ -29,7 +29,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ms-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 ms-1">*</span>}
       </label>
       <div className="relative">
         <input id={fieldId}
@@ -96,7 +96,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ms-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 ms-1">*</span>}
       </label>
       <div className="relative">
         <select id={fieldId}
@@ -164,7 +164,7 @@ export const TextAreaField: React.FC<TextAreaFieldProps> = ({
     <div className="space-y-2">
       <label htmlFor={fieldId} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
         {label}
-        {required && <span className="text-red-500 ms-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 ms-1">*</span>}
       </label>
       <textarea id={fieldId}
         name={name}

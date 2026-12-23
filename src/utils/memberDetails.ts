@@ -26,6 +26,8 @@ const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(tex
 export function genderOf(value: unknown): Gender | null {
   return GENDERS.find((g) => g.toLowerCase() === text(value).toLowerCase()) ?? null;
 }
+/** The key a chart counts someone under (`classes.genders`): nobody is "other" because nobody asked. */
+export const genderKey = (metadata: unknown) => (genderOf((metadata as { gender?: unknown } | null)?.gender)?.toLowerCase() ?? "notSaid") as "male" | "female" | "other" | "notSaid";
 /** "Back Pain" and "back_pain" are the same condition. */
 const conditionOf = (value: string): string => {
   const key = value.toLowerCase().replace(/[\s-]+/g, "_");

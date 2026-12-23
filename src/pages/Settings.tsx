@@ -436,7 +436,7 @@ const Settings: React.FC = () => {
                       {getFieldError("general", "gymName") && (
                         <p
                           id="gym-name-error"
-                          className="text-red-500 text-xs mt-1"
+                          className="text-red-600 dark:text-red-400 text-xs mt-1"
                         >
                           {getFieldError("general", "gymName")}
                         </p>
@@ -600,7 +600,7 @@ const Settings: React.FC = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label htmlFor="first-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.firstName")} <span className="text-red-500">*</span>
+                        {t("settings.firstName")} <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="first-name"
@@ -623,7 +623,7 @@ const Settings: React.FC = () => {
                       {getFieldError("profile", "firstName") && (
                         <p
                           id="first-name-error"
-                          className="text-red-500 text-xs mt-1"
+                          className="text-red-600 dark:text-red-400 text-xs mt-1"
                         >
                           {getFieldError("profile", "firstName")}
                         </p>
@@ -631,7 +631,7 @@ const Settings: React.FC = () => {
                     </div>
                     <div>
                       <label htmlFor="last-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.lastName")} <span className="text-red-500">*</span>
+                        {t("settings.lastName")} <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="last-name"
@@ -654,7 +654,7 @@ const Settings: React.FC = () => {
                       {getFieldError("profile", "lastName") && (
                         <p
                           id="last-name-error"
-                          className="text-red-500 text-xs mt-1"
+                          className="text-red-600 dark:text-red-400 text-xs mt-1"
                         >
                           {getFieldError("profile", "lastName")}
                         </p>
@@ -662,7 +662,7 @@ const Settings: React.FC = () => {
                     </div>
                     <div>
                       <label htmlFor="email" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.emailAddress")} <span className="text-red-500">*</span>
+                        {t("settings.emailAddress")} <span className="text-red-600 dark:text-red-400">*</span>
                       </label>
                       <input
                         id="email"
@@ -681,7 +681,7 @@ const Settings: React.FC = () => {
                       {getFieldError("profile", "email") && (
                         <p
                           id="email-error"
-                          className="text-red-500 text-xs mt-1"
+                          className="text-red-600 dark:text-red-400 text-xs mt-1"
                         >
                           {getFieldError("profile", "email")}
                         </p>
@@ -785,7 +785,7 @@ const Settings: React.FC = () => {
                       {getFieldError("security", "passwordExpiry") && (
                         <p
                           id="password-expiry-error"
-                          className="text-red-500 text-xs"
+                          className="text-red-600 dark:text-red-400 text-xs"
                         >
                           {getFieldError("security", "passwordExpiry")}
                         </p>
@@ -830,7 +830,7 @@ const Settings: React.FC = () => {
                       {getFieldError("security", "sessionTimeout") && (
                         <p
                           id="session-timeout-error"
-                          className="text-red-500 text-xs"
+                          className="text-red-600 dark:text-red-400 text-xs"
                         >
                           {getFieldError("security", "sessionTimeout")}
                         </p>

@@ -79,7 +79,7 @@ export default function RevokeAccessModal({ isOpen, onClose, onDone, tenant }: R
         </p>
         <div>
           <label htmlFor="revoke-reason" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea
             id="revoke-reason"

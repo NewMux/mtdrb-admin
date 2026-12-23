@@ -143,6 +143,14 @@ export const AppleStyleModal: React.FC<AppleStyleModalProps> = ({
   );
 };
 
+/** What is wrong with a field: read out when it appears, and again with the field. */
+const FieldError: React.FC<{ id: string; children?: string }> = ({ id, children }) =>
+  children ? (
+    <p id={id} role="alert" className="text-xs text-red-600 dark:text-red-400 text-start">
+      {children}
+    </p>
+  ) : null;
+
 // Apple-style form components
 export const AppleInput = React.forwardRef<
   HTMLInputElement,
@@ -155,15 +163,17 @@ export const AppleInput = React.forwardRef<
 >(({ label, error, className = "", required = false, id, ...props }, ref) => {
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
+  const errorId = `${fieldId}-error`;
   return (
     <div className="space-y-1.5 text-start">
       <label htmlFor={fieldId} className="block text-sm text-gray-700 dark:text-gray-300 text-start">
         {label}
-        {required && <span className="text-red-500 mx-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 mx-1">*</span>}
       </label>
       <input
         id={fieldId}
         ref={ref}
+        {...(error ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
         className={`
           w-full px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm
@@ -175,7 +185,7 @@ export const AppleInput = React.forwardRef<
         `}
         {...props}
       />
-      {error && <p className="text-xs text-red-500 text-start">{error}</p>}
+      <FieldError id={errorId}>{error}</FieldError>
     </div>
   );
 });
@@ -204,15 +214,17 @@ export const AppleSelect = React.forwardRef<
 }, ref) => {
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
+  const errorId = `${fieldId}-error`;
   return (
     <div className="space-y-1.5 text-start">
       <label htmlFor={fieldId} className="block text-sm text-gray-700 dark:text-gray-300 text-start">
         {label}
-        {required && <span className="text-red-500 mx-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 mx-1">*</span>}
       </label>
       <select
         id={fieldId}
         ref={ref}
+        {...(error ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
         className={`
           w-full ps-2.5 pe-9 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm
@@ -225,7 +237,7 @@ export const AppleSelect = React.forwardRef<
       >
         {children}
       </select>
-      {error && <p className="text-xs text-red-500 text-start">{error}</p>}
+      <FieldError id={errorId}>{error}</FieldError>
     </div>
   );
 });
@@ -243,15 +255,17 @@ export const AppleTextarea = React.forwardRef<
 >(({ label, error, className = "", required = false, id, ...props }, ref) => {
   const generatedId = React.useId();
   const fieldId = id ?? generatedId;
+  const errorId = `${fieldId}-error`;
   return (
     <div className="space-y-1.5 text-start">
       <label htmlFor={fieldId} className="block text-sm text-gray-700 dark:text-gray-300 text-start">
         {label}
-        {required && <span className="text-red-500 mx-1">*</span>}
+        {required && <span className="text-red-600 dark:text-red-400 mx-1">*</span>}
       </label>
       <textarea
         id={fieldId}
         ref={ref}
+        {...(error ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
         className={`
           w-full px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm resize-y
@@ -263,7 +277,7 @@ export const AppleTextarea = React.forwardRef<
         `}
         {...props}
       />
-      {error && <p className="text-xs text-red-500 text-start">{error}</p>}
+      <FieldError id={errorId}>{error}</FieldError>
     </div>
   );
 });

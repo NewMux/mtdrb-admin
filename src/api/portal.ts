@@ -679,7 +679,11 @@ export interface PortalMembership {
   business: string;
   kind: BusinessKind;
   currency: string;
+  /** The member's own status; `membershipStatus` is the plan's (a trial, say). */
+  status: string;
   membershipStatus: string;
+  /** The business has a plan and isn't suspended, so it can answer. */
+  tenantActive: boolean;
   planId: string | null;
   planName: string | null;
   expiryDate: string | null;
@@ -698,6 +702,26 @@ export interface PortalMembership {
   strikes: number;
   /** Booking is paused until then. */
   blockedUntil: string | null;
+}
+
+export type MembershipStanding = "active" | "trial" | "expired" | "frozen" | "pending" | "notStarted" | "inactive";
+
+/** Where a membership stands today, by its dates rather than by the words on the record. The app's `membershipBadge` says the same. */
+export function membershipStanding(m: PortalMembership): MembershipStanding {
+  if (m.freeze?.active) return "frozen";
+  if (m.status !== "active") return m.status === "pending" ? "pending" : "inactive";
+  if (m.daysLeft !== null && m.daysLeft < 0) return "expired";
+  if (!m.canBook) return "notStarted";
+  return m.membershipStatus === "trial" ? "trial" : "active";
+}
+
+/** What there is to ask for: nothing twice, and a freeze or a cancellation only of a membership that is running. */
+export function membershipRequests(m: PortalMembership): MembershipRequestKind[] {
+  if (!m.tenantActive) return [];
+  const standing = membershipStanding(m);
+  const running = standing !== "pending" && standing !== "inactive" && !m.cancelAt;
+  const open: Record<MembershipRequestKind, boolean> = { renew: true, freeze: m.canBook && running && !m.freeze, cancel: running && standing !== "expired" };
+  return (["renew", "freeze", "cancel"] as const).filter((kind) => open[kind] && !m.pendingRequests.includes(kind));
 }
 
 export interface PortalBooking {
@@ -784,7 +808,9 @@ export function parseOverview(v: unknown): PortalOverview {
       business: str(m.tenant_name) ?? "",
       kind: kindOf(m.tenant_kind),
       currency: str(m.currency) ?? "BHD",
-      membershipStatus: str(m.membership_status) ?? str(m.status) ?? "",
+      status: str(m.status) ?? "",
+      membershipStatus: str(m.membership_status) ?? "",
+      tenantActive: m.tenant_active !== false,
       planId: str(m.plan_id),
       planName: str(m.plan_name),
       expiryDate: str(m.expiry_date),

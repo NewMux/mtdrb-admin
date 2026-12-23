@@ -1,4 +1,4 @@
-import { planNameOf } from "./memberDetails";
+import { genderKey, planNameOf } from "./memberDetails";
 import { isMemberActive, shiftDay, wasMemberActiveOn, type MemberActivityRow } from "./memberActivity";
 
 // Who a business's members are: the Analytics tab of the members page.
@@ -29,17 +29,14 @@ const countBy = <T, K extends string>(rows: readonly T[], keyOf: (row: T) => K) 
 export function memberProfile(members: readonly ProfiledMember[], today: string, months: readonly string[]) {
   const active = members.filter((m) => isMemberActive(m, today));
   const monthAgo = shiftDay(today, -30);
-  const details = (m: ProfiledMember) => (m.metadata ?? {}) as { gender?: string; date_of_birth?: string; age?: number };
+  const details = (m: ProfiledMember) => (m.metadata ?? {}) as { date_of_birth?: string; age?: number };
   const ages = active.flatMap((m) => ageOn(today, details(m)) ?? []);
   return {
     active: active.length,
     joined: members.filter((m) => m.join_date > monthAgo && m.join_date <= today).length,
     /** The plan ran out in the last 30 days and they are not back. */
     ended: members.filter((m) => m.expiry_date && m.expiry_date >= monthAgo && m.expiry_date < today && !isMemberActive(m, today)).length,
-    genders: countBy(active, (m) => {
-      const gender = (details(m).gender ?? "").toLowerCase();
-      return gender === "male" || gender === "female" ? gender : "other";
-    }),
+    genders: countBy(active, (m) => genderKey(m.metadata)),
     ages: AGES.map((key) => ({ key, count: ages.filter((age) => groupOf(age) === key).length })),
     noAge: active.length - ages.length,
     plans: countBy(active, planNameOf),

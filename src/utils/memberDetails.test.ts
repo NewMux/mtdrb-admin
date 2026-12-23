@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planNameOf, readMemberDetails, splitName, writeMemberDetails } from "./memberDetails";
+import { genderKey, planNameOf, readMemberDetails, splitName, writeMemberDetails } from "./memberDetails";
 
 describe("a member's details", () => {
   it("never guesses what nobody said", () => {
@@ -30,6 +30,7 @@ describe("a member's details", () => {
 
   it("does not call having no plan a plan", () => {
     expect(planNameOf({ membership_type: "Standard" })).toBe("");
+    expect(planNameOf({ membership_type: "New" })).toBe("");
     expect(planNameOf({ membership_type: "personal_training", plan_id: null })).toBe("");
     expect(planNameOf({ membership_type: "Standard", plan_id: "p1" })).toBe("Standard");
     expect(planNameOf({ membership_type: "Gold" })).toBe("Gold");
@@ -38,5 +39,9 @@ describe("a member's details", () => {
   it("keeps every part of a name", () => {
     expect(splitName("  Sara  Al Hassan ")).toEqual({ first_name: "Sara", last_name: "Al Hassan" });
     expect(splitName("Sara")).toEqual({ first_name: "Sara", last_name: "" });
+  });
+
+  it("counts somebody whose gender nobody recorded as that, not as other", () => {
+    expect([{ gender: "female" }, { gender: "Other" }, { gender: "" }, {}, null].map(genderKey)).toEqual(["female", "other", "notSaid", "notSaid", "notSaid"]);
   });
 });

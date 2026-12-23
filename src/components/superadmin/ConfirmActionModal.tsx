@@ -32,7 +32,7 @@ const inputClass =
 
 /**
  * One confirmation dialog for every console action that changes or removes
- * something. It always asks for a reason (saved in the audit log) and, for
+ * something. It always asks for a reason (saved in the activity log) and, for
  * destructive actions, a typed confirmation. The database re-checks both, so
  * this only helps the owner act deliberately.
  */
@@ -131,7 +131,7 @@ export default function ConfirmActionModal({
 
         <div>
           <label htmlFor={`${id}-reason`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea
             id={`${id}-reason`}

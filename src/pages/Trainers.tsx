@@ -5,15 +5,11 @@ import {
   FiSearch,
   FiFilter,
   FiUser,
-  FiStar,
   FiBarChart2,
   FiSettings,
   FiDownload,
   FiRefreshCw,
-  FiClock,
   FiTarget,
-  FiUsers,
-  FiTrendingUp,
 } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { useRTL } from "../hooks/useRTL";
@@ -218,29 +214,21 @@ const Trainers: React.FC = () => {
       name: t("trainers.totalTrainers"),
       value: String(safeTrainers.length),
       change: `${activeTrainersCount} ${t("trainers.active")}`,
-      icon: FiUsers,
-      color: "bg-blue-500",
     },
     {
       name: t("trainers.averageRating"),
       value: averageRating === null ? "–" : averageRating.toFixed(1),
       change: averageRating === null ? t("trainers.notRated") : t("trainers.ratedCount", { count: ratings.length }),
-      icon: FiStar,
-      color: "bg-yellow-500",
     },
     {
       name: t("trainers.classesThisWeek"),
       value: String(classesThisWeek),
-      change: t("dashboard.thisWeek"),
-      icon: FiClock,
-      color: "bg-green-500",
+      change: "",
     },
     {
       name: t("trainers.addForm.statuses.onLeave"),
       value: String(onLeaveCount),
       change: "",
-      icon: FiTrendingUp,
-      color: "bg-purple-500",
     },
   ];
 

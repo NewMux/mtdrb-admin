@@ -145,7 +145,7 @@ export default function EditBusinessModal({ business, onClose, onDone }: EditBus
         </div>
         <div>
           <label htmlFor={`${id}-reason`} className={panelLabel}>
-            Reason (saved in the audit log)
+            Reason (saved in the activity log)
           </label>
           <textarea id={`${id}-reason`} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={`${panelInput} mt-1`} />
         </div>

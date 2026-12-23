@@ -5,7 +5,7 @@ vi.mock("../supabaseClient", () => ({ supabase: { rpc: (...args: unknown[]) => r
 
 import {
   EMPTY_PROFILE, PortalError, fetchDay, fetchProgress, fetchTracking, levelFor, logWeight, parsePlan, parseWeek, portalErrorKey, previewGoal, quotePromo, requestChange,
-  saveProfile, setGoal, cancelBooking, joinWaitlist, parseOverview, requestFreeze, fetchClasses,
+  saveProfile, setGoal, cancelBooking, joinWaitlist, parseOverview, membershipRequests, membershipStanding, requestFreeze, fetchClasses,
 } from "./portal";
 
 const answer = (data: unknown) => rpc.mockResolvedValueOnce({ data, error: null });
@@ -111,6 +111,25 @@ describe("writing through the portal functions", () => {
 });
 
 describe("booking, the waitlist and a freeze", () => {
+  it("says where a membership stands by its dates, and offers only what can be answered", () => {
+    const today = { member_id: "m1", tenant_name: "Gym", status: "active", membership_status: "active", can_book: true, days_left: 12 };
+    const of = (over: object) => {
+      const [m] = parseOverview({ memberships: [{ ...today, ...over }] }).memberships;
+      return [membershipStanding(m), membershipRequests(m).join(" ")];
+    };
+    expect(of({})).toEqual(["active", "renew freeze cancel"]);
+    expect(of({ membership_status: "trial" })).toEqual(["trial", "renew freeze cancel"]);
+    expect(of({ pending_requests: ["renew"] })).toEqual(["active", "freeze cancel"]);
+    // The record still says active, but the plan has run out.
+    expect(of({ can_book: false, days_left: -2 })).toEqual(["expired", "renew"]);
+    expect(of({ can_book: false, days_left: null })).toEqual(["notStarted", "renew cancel"]);
+    expect(of({ status: "pending", membership_status: "inactive", can_book: false, days_left: null })).toEqual(["pending", "renew"]);
+    expect(of({ status: "inactive", can_book: false })).toEqual(["inactive", "renew"]);
+    expect(of({ status: "suspended", can_book: false, freeze: { from: "2026-12-01", until: "2027-01-05", active: true } })).toEqual(["frozen", "renew cancel"]);
+    expect(of({ cancel_at: "2027-01-01" })).toEqual(["active", "renew"]);
+    expect(of({ tenant_active: false })[1]).toBe("");
+  });
+
   it("reads a frozen, leaving or paused membership and the place in the queue", () => {
     const o = parseOverview({
       memberships: [{
