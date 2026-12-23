@@ -3,3 +3,9 @@ export const showDay = (day: string, language: string, dateStyle: "full" | "medi
   const date = new Date(`${day.slice(0, 10)}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(language, { dateStyle, timeZone: "UTC" }).format(date);
 };
+
+/** When something happened, in words, on the business's clock. */
+export const showInstant = (instant: string | number, language: string, timeZone: string, timeStyle?: "short"): string => {
+  const date = new Date(instant);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle, timeZone }).format(date);
+};

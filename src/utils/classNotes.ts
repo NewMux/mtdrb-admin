@@ -14,6 +14,8 @@ export const EQUIPMENT_KEYS: Record<string, string> = {
 };
 /** Why a class was cancelled, in `metadata.cancellation_reason`; anything else was typed in. */
 export const CANCEL_REASONS = ["trainer-unavailable", "low-attendance", "facility-issue", "schedule-conflict", "weather", "maintenance"];
+/** What a class can be (`metadata.type`). */
+export const CLASS_TYPES = ["yoga", "pilates", "hiit", "strength", "cardio", "spinning", "zumba", "boxing", "martial-arts", "dance"];
 export const CLASS_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 export type ClassLevel = (typeof CLASS_LEVELS)[number];
 

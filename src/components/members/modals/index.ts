@@ -1,5 +1,4 @@
-export { default as AddMemberModal } from "./AddMemberModal";
-export { default as EditMemberModal } from "./EditMemberModal";
+export { default as MemberFormModal } from "./MemberFormModal";
 export { default as DeleteMemberModal } from "./DeleteMemberModal";
 export { default as CancelMembershipModal } from "./CancelMembershipModal";
 export { default as FreezeMemberModal } from "./FreezeMemberModal";

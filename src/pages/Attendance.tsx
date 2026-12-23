@@ -12,11 +12,13 @@ import { useTranslation } from "react-i18next";
 import { useRTL } from "../hooks/useRTL";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
+import { useGymConfig } from "../contexts/gym-config-context";
+import { visitsToday } from "../utils/liveActivity";
+import { showInstant } from "../utils/showDay";
 import { useToast } from "../hooks/useToast";
 import {
   buildMemberName,
   fetchAttendanceSnapshot,
-  getAttendanceMetrics,
   recordAttendanceEvent,
   type AttendanceEventView,
   type AttendanceMethod,
@@ -50,17 +52,12 @@ const statusLabel = (status: string) => {
   return status || "Unknown";
 };
 
-const formatEventTime = (value: string, locale: string) =>
-  new Date(value).toLocaleString(locale === "ar" ? "ar-SA" : "en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
 const Attendance: React.FC = () => {
   usePageThemeContext();
   const { isRTL } = useRTL();
   const { t, i18n } = useTranslation();
   const { tenantId, userMetadata } = useAuth();
+  const { timezone } = useGymConfig().config;
   const { showSuccess, showError } = useToast();
   const [snapshot, setSnapshot] = React.useState<AttendanceSnapshot | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -77,7 +74,7 @@ const Attendance: React.FC = () => {
     else setRefreshing(true);
 
     try {
-      const nextSnapshot = await fetchAttendanceSnapshot(tenantId);
+      const nextSnapshot = await fetchAttendanceSnapshot(tenantId, timezone);
       setSnapshot(nextSnapshot);
       setSelectedBranchId((current) => current || nextSnapshot.branches[0]?.id || "");
     } catch (error) {
@@ -89,7 +86,7 @@ const Attendance: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [showError, t, tenantId]);
+  }, [showError, t, tenantId, timezone]);
 
   React.useEffect(() => {
     void loadSnapshot();
@@ -131,10 +128,8 @@ const Attendance: React.FC = () => {
         .slice(0, 8),
     [selectedMemberId, snapshot?.events],
   );
-  const metrics = React.useMemo(
-    () => getAttendanceMetrics(snapshot?.events ?? []),
-    [snapshot?.events],
-  );
+  const visits = snapshot?.todaysVisits ?? [];
+  const today = visitsToday(visits);
 
   const selectMember = (memberId: string) => {
     setSelectedMemberId(memberId);
@@ -228,9 +223,9 @@ const Attendance: React.FC = () => {
 
       <StatStrip
         items={[
-          { label: t("attendance.eventsToday", "Events today"), value: metrics.eventsToday },
-          { label: t("attendance.uniqueMembers", "Members checked in"), value: metrics.uniqueMembersToday },
-          { label: t("attendance.currentlyInGym", "Currently in gym"), value: metrics.currentlyInGym },
+          { label: t("attendance.eventsToday", "Events today"), value: visits.length },
+          { label: t("attendance.uniqueMembers", "Members checked in"), value: today.members },
+          { label: t("attendance.currentlyInGym", "Currently in gym"), value: today.inside },
           {
             label: t("attendance.activeDevices", "Active check-in points"),
             value: snapshot?.devices.filter((device) => device.status === "active").length ?? 0,
@@ -419,7 +414,7 @@ const Attendance: React.FC = () => {
                     <p className="text-sm font-semibold text-gray-900 dark:text-white">{event.direction === "check_in" ? t("attendance.checkIn", "Check in") : t("attendance.checkOut", "Check out")}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">{event.branch_name} · {eventMethodLabel(event)}</p>
                   </div>
-                  <time className="text-xs text-gray-500 dark:text-gray-400">{formatEventTime(event.occurred_at, i18n.language)}</time>
+                  <time className="text-xs text-gray-500 dark:text-gray-400">{showInstant(event.occurred_at, i18n.language, timezone, "short")}</time>
                 </div>
               ))}
             </div>
@@ -465,7 +460,7 @@ const Attendance: React.FC = () => {
                       </span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{formatEventTime(event.occurred_at, i18n.language)}</td>
+                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{showInstant(event.occurred_at, i18n.language, timezone, "short")}</td>
                 </tr>
               ))}
             </tbody>

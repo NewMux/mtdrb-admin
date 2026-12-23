@@ -4,6 +4,7 @@ import { m as motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { exportCSV } from "../utils/exportData";
 import { toZonedDateString } from "../utils/periodBoundaries";
+import { classStatusNow } from "../utils/liveActivity";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { supabase } from "../supabaseClient";
 import { Class } from "../types";
@@ -66,8 +67,10 @@ export default function SmartClassManagement() {
     startTime?: string;
   };
   const isUpcoming = (c: ClassRow) => new Date(c.start_time ?? c.startTime ?? "") > new Date();
-  const isPopular = (c: ClassRow) => (c.current_bookings ?? 0) > 10;
-  const isUnderbooked = (c: ClassRow) => (c.current_bookings ?? 0) < 5;
+  // The database keeps the count of places taken (booked, checked in or completed).
+  const shareTaken = (c: ClassRow) => (c.capacity > 0 ? (c.current_bookings ?? 0) / c.capacity : 0);
+  const isPopular = (c: ClassRow) => c.status !== "cancelled" && shareTaken(c) >= 0.8;
+  const isUnderbooked = (c: ClassRow) => c.status !== "cancelled" && isUpcoming(c) && shareTaken(c) < 0.5;
 
   // Core State
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -100,12 +103,12 @@ export default function SmartClassManagement() {
     advancedFilters,
   );
 
-  const sum = (pick: (c: ClassRow) => number | null | undefined) => classes.reduce((total, c) => total + (pick(c) ?? 0), 0);
+  const running = classes.filter((c) => c.status !== "cancelled");
+  const sum = (pick: (c: ClassRow) => number | null | undefined) => running.reduce((total, c) => total + (pick(c) ?? 0), 0);
   const classStats = [
     { label: t("classes.totalClasses"), value: classes.length },
-    { label: t("classes.upcoming"), value: classes.filter((c) => isUpcoming(c) && c.status !== "cancelled").length },
+    { label: t("classes.upcoming"), value: running.filter(isUpcoming).length },
     { label: t("classes.totalCapacity"), value: sum((c) => c.capacity) },
-    // The database keeps this count (booked, checked in or completed).
     { label: t("classes.bookedSpots"), value: sum((c) => c.current_bookings) },
   ];
 
@@ -194,7 +197,7 @@ export default function SmartClassManagement() {
       return false;
     }
     if (appliedAdvancedFilters.status && classItem.status !== appliedAdvancedFilters.status) return false;
-    const taken = classItem.capacity > 0 ? (classItem.current_bookings ?? 0) / classItem.capacity : 0;
+    const taken = shareTaken(classItem);
     if (appliedAdvancedFilters.spots === "underbooked" && taken >= 0.5) return false;
     if (appliedAdvancedFilters.spots === "full" && taken < 1) return false;
     if (appliedAdvancedFilters.spots === "available" && taken >= 1) return false;
@@ -265,16 +268,10 @@ export default function SmartClassManagement() {
     setSelectedClass(null);
   };
 
-  // The form says itself what it saved.
+  // Each window says itself what it saved.
   const handleClassSaved = () => {
     closeModal();
     fetchAllClasses();
-  };
-
-  const handleClassModalSuccess = () => {
-    closeModal();
-    fetchAllClasses();
-    toast.success(i18n.t("toasts.classOpDone"));
   };
 
   const handleRefresh = () => {
@@ -287,19 +284,25 @@ export default function SmartClassManagement() {
       toast.error(t("classes.nothingToExport"));
       return;
     }
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: gymConfig.timezone, hour: "2-digit", minute: "2-digit" });
+    const local = (iso: string) => `${toZonedDateString(new Date(iso), gymConfig.timezone)} ${time.format(new Date(iso))}`;
     exportCSV(
-      classes.map((c) => ({
-        name: c.name,
-        type: c.metadata?.type ?? "",
-        start_time: c.start_time,
-        end_time: c.end_time,
-        location: c.room ?? "",
-        trainer: `${c.trainers?.first_name ?? ""} ${c.trainers?.last_name ?? ""}`.trim(),
-        capacity: c.capacity,
-        booked: c.current_bookings ?? 0,
-        price: c.price ?? "",
-      })),
-      "classes",
+      classes.map((c) => {
+        const type = c.metadata?.type ?? "";
+        return {
+          [t("exports.columns.class")]: c.name,
+          [t("classes.detailsView.typeLabel")]: i18n.exists(`classes.form.types.${type}`) ? t(`classes.form.types.${type}`) : type,
+          [t("exports.columns.status")]: t(`classes.form.statuses.${classStatusNow(c, new Date())}`),
+          [t("classes.form.startTime")]: local(c.start_time),
+          [t("classes.form.endTime")]: local(c.end_time),
+          [t("classes.detailsView.locationLabel")]: c.room ?? "",
+          [t("classes.trainer")]: `${c.trainers?.first_name ?? ""} ${c.trainers?.last_name ?? ""}`.trim(),
+          [t("classes.capacity")]: c.capacity,
+          [t("exports.columns.booked")]: c.current_bookings ?? 0,
+          [t("classes.detailsView.priceLabel")]: c.price ?? "",
+        };
+      }),
+      `classes-${toZonedDateString(new Date(), gymConfig.timezone)}`,
     );
     toast.success(t("classes.exportCompleted"));
   };
@@ -542,7 +545,7 @@ export default function SmartClassManagement() {
         )}
 
         {(activeModal === "delete" || activeModal === "cancel") && selectedClass && (
-          <EndClassModal mode={activeModal} isOpen onClose={closeModal} classId={selectedClass.id} onSuccess={handleClassModalSuccess} />
+          <EndClassModal mode={activeModal} isOpen onClose={closeModal} classId={selectedClass.id} onSuccess={handleClassSaved} />
         )}
 
         {(activeModal === "view" || activeModal === "roster") && selectedClass && (
@@ -561,7 +564,7 @@ export default function SmartClassManagement() {
             isOpen={activeModal === "assign"}
             onClose={closeModal}
             classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
+            onSuccess={handleClassSaved}
           />
         )}
 
@@ -578,7 +581,7 @@ export default function SmartClassManagement() {
             isOpen={activeModal === "settings"}
             onClose={closeModal}
             classId={selectedClass.id}
-            onSuccess={handleClassModalSuccess}
+            onSuccess={handleClassSaved}
           />
         )}
       </AnimatePresence>

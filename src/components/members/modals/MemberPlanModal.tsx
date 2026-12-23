@@ -18,6 +18,8 @@ import {
 import { fetchPromoCodeWaiting, PROMO_ERRORS, type PromoQuote } from "../../../api/promoCodes";
 import { formatMoney } from "../../../utils/formatMoney";
 import { getCurrencyDecimals } from "../../../utils/invoiceMath";
+import { formatDay } from "../goalFormat";
+import { toZonedDateString } from "../../../utils/periodBoundaries";
 import PromoCodeField from "../../plans/PromoCodeField";
 
 interface MemberPlanModalProps {
@@ -26,11 +28,6 @@ interface MemberPlanModalProps {
   member: { id: string; name: string; planEnd?: string | null };
   onDone: (result: PlanAssignment) => void;
 }
-
-const todayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 /** Put a member on a plan, or renew them on it. The dates are worked out by the database. */
 export default function MemberPlanModal({ isOpen, onClose, member, onDone }: MemberPlanModalProps) {
@@ -53,7 +50,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
   // What the customer sent with their request from the app: the plan and the code.
   const [sent, setSent] = React.useState<{ code: string; planId: string | null } | null>(null);
 
-  const stillPaid = Boolean(member.planEnd) && (member.planEnd as string).slice(0, 10) >= todayKey();
+  const stillPaid = Boolean(member.planEnd) && (member.planEnd as string).slice(0, 10) >= toZonedDateString(new Date(), config.timezone);
   const [continueFromEnd, setContinueFromEnd] = React.useState(stillPaid);
 
   React.useEffect(() => {
@@ -123,7 +120,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
         promoCode: amount > 0 ? promo : null,
       });
       toast.success(
-        t("membershipPlans.applied", { name: member.name, plan: result.planName, date: result.expiryDate }),
+        t("membershipPlans.applied", { name: member.name, plan: result.planName, date: formatDay(result.expiryDate, i18n.language) }),
       );
       onDone(result);
     } catch (e) {
@@ -162,7 +159,7 @@ export default function MemberPlanModal({ isOpen, onClose, member, onDone }: Mem
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-gray-600 dark:text-gray-400 text-start">
           {member.planEnd
-            ? t("membershipPlans.currentEnd", { date: member.planEnd.slice(0, 10) })
+            ? t("membershipPlans.currentEnd", { date: formatDay(member.planEnd, i18n.language) })
             : t("membershipPlans.noCurrentEnd")}
         </p>
 

@@ -49,7 +49,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
   if (!member) return null;
 
   const memberName = member.name || t("members.member");
-  const membershipType = member.membership_type || t("members.profileView.standard");
+  const membershipType = member.membership_type || t("membershipPlans.noPlan");
   const expiry = member.planEnd || null;
   const periodEnd = paidUntil(expiry, config.timezone, new Date());
 

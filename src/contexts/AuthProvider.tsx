@@ -578,7 +578,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // know when the password was last changed.
   useEffect(() => {
     if (!passwordExpiryDays || !user || IS_MOCK_MODE) return;
-    if (location.pathname.startsWith("/dashboard/settings")) return;
+    if (/^\/dashboard\/(settings|profile)/.test(location.pathname)) return;
 
     const changedAt = user.user_metadata?.password_changed_at as
       | string
@@ -587,23 +587,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const ageDays = (Date.now() - new Date(changedAt).getTime()) / 86_400_000;
     if (ageDays >= passwordExpiryDays) {
-      // Settings (where Change Password lives) is admin-gated, so only
-      // force the redirect for admins - anyone else would just bounce back
-      // via PermissionGuard's fallback into a redirect loop. Non-admins
-      // still get the warning; there's no self-serve password change for
-      // them yet, a separate pre-existing gap.
-      if (userMetadata?.role === "admin") {
-        toast.error(
-          i18n.t("toasts.passwordExpiredAdmin"),
-        );
-        navigate("/dashboard/settings", { replace: true });
-      } else {
-        toast.error(
-          i18n.t("toasts.passwordExpiredStaff"),
-        );
-      }
+      toast.error(i18n.t("toasts.passwordExpired"));
+      navigate("/dashboard/profile?password=change", { replace: true });
     }
-  }, [passwordExpiryDays, user, userMetadata, location.pathname, navigate]);
+  }, [passwordExpiryDays, user, location.pathname, navigate]);
 
   // Track user activity and force sign-out once idle past the configured
   // timeout. Pure client-side (no server session TTL change) - the same

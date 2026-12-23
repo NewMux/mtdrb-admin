@@ -11,6 +11,8 @@
 --      member's status when a plan runs out: member_can_book_on() is the rule.
 --   6. Cancelling a class in MTDRB Go left its bookings as they were, and the class just
 --      went missing from the bookings of the people coming to it.
+--   7. A business has its name in two places. Changed on the website it changed only there,
+--      and changed in MTDRB Go only for customers: now each change reaches both.
 
 BEGIN;
 
@@ -342,5 +344,40 @@ BEGIN
   );
 END;
 $function$;
+
+-- 7. The name in Settings (gym_settings.metadata.general.gym_name) is the one the dashboard
+-- and invoices show; tenants.name is the one customers, MTDRB Go and the owner see.
+CREATE FUNCTION public.business_name_follows()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE
+  v_name text;
+BEGIN
+  IF TG_TABLE_NAME = 'tenants' THEN
+    IF NEW.name IS DISTINCT FROM OLD.name THEN
+      UPDATE public.gym_settings
+      SET metadata = jsonb_set(metadata, '{general,gym_name}', to_jsonb(NEW.name))
+      WHERE tenant_id = NEW.id AND metadata -> 'general' ? 'gym_name' AND metadata #>> '{general,gym_name}' IS DISTINCT FROM NEW.name;
+    END IF;
+  ELSE
+    v_name := btrim(NEW.metadata #>> '{general,gym_name}');
+    IF v_name <> '' AND (TG_OP = 'INSERT' OR NEW.metadata #>> '{general,gym_name}' IS DISTINCT FROM OLD.metadata #>> '{general,gym_name}') THEN
+      UPDATE public.tenants SET name = v_name WHERE id = NEW.tenant_id AND name IS DISTINCT FROM v_name;
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.business_name_follows() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER gym_settings_business_name AFTER INSERT OR UPDATE OF metadata ON public.gym_settings
+  FOR EACH ROW EXECUTE FUNCTION public.business_name_follows();
+CREATE TRIGGER tenants_business_name AFTER UPDATE OF name ON public.tenants
+  FOR EACH ROW EXECUTE FUNCTION public.business_name_follows();
+
+-- The two that differ now: the one its admin typed in Settings.
+UPDATE public.tenants AS t
+SET name = btrim(gs.metadata #>> '{general,gym_name}')
+FROM public.gym_settings AS gs
+WHERE gs.tenant_id = t.id AND btrim(gs.metadata #>> '{general,gym_name}') <> '' AND btrim(gs.metadata #>> '{general,gym_name}') IS DISTINCT FROM t.name;
 
 COMMIT;

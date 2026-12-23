@@ -189,7 +189,19 @@ UPDATE public.classes SET status = 'cancelled' WHERE id = '55555555-0000-0000-00
 SELECT test.become('00000000-0000-0000-0000-0000000000b1');
 SELECT test.ok(jsonb_array_length(public.portal_overview() -> 'cancelled') = 0, 'nobody else sees it');
 
+-- ==========================================================================
+-- 7. One name for a business
+-- ==========================================================================
+SELECT test.become('00000000-0000-0000-0000-0000000000a1');
+UPDATE public.gym_settings SET metadata = jsonb_set(COALESCE(metadata, '{}'), '{general}', '{"gym_name": " New Name ", "country": "BH"}') WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT test.ok((SELECT name FROM public.tenants WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') = 'New Name', 'renamed on the website: customers see it');
+UPDATE public.tenants SET name = 'From The App' WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT test.ok((SELECT metadata -> 'general' FROM public.gym_settings WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') = '{"gym_name": "From The App", "country": "BH"}', 'renamed in the app: the website shows it, and the rest stays');
+UPDATE public.gym_settings SET metadata = metadata #- '{general,gym_name}' WHERE tenant_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+SELECT test.ok((SELECT name FROM public.tenants WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') = 'From The App', 'no name in Settings leaves the business its own');
+
 RESET ROLE;
+SELECT test.ok(NOT has_function_privilege('authenticated', 'public.business_name_follows()', 'EXECUTE'), 'nor is the name trigger');
 SELECT test.ok(NOT has_function_privilege('authenticated', 'public.classes_bookings_follow()', 'EXECUTE'), 'the bookings trigger is nobody''s to call');
 SELECT test.ok(NOT has_function_privilege('anon', 'public.invoices_paid_day()', 'EXECUTE') AND NOT has_function_privilege('authenticated', 'public.invoices_paid_day()', 'EXECUTE')
                AND NOT has_function_privilege('authenticated', 'public.marketplace_currency_follows()', 'EXECUTE'), 'the trigger functions are nobody''s to call');

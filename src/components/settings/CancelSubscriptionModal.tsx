@@ -1,3 +1,5 @@
+import { showInstant } from "../../utils/showDay";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import React, { useState } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import {
@@ -60,6 +62,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
   onSuccess,
 }) => {
   const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const { isRTL } = useRTL();
   const { tenantId } = useAuth();
   
@@ -143,7 +146,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {subscriptionStart 
-                ? t("settings.memberSince", { date: new Date(subscriptionStart).toLocaleDateString(i18n.language) })
+                ? t("settings.memberSince", { date: new Date(subscriptionStart).toLocaleDateString(i18n.language, { dateStyle: "medium" }) })
                 : t("settings.activeSubscription", "Active subscription")}
             </p>
           </div>
@@ -307,7 +310,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
                 ? t(
                     "settings.accessUntilDate",
                     "You keep full access until {{date}} and won't be billed again.",
-                    { date: new Date(accessUntil).toLocaleDateString() },
+                    { date: showInstant(accessUntil, i18n.language, timezone) },
                   )
                 : t("settings.accessUntil", "Your access will continue until the end of your current billing period.")}
             </p>

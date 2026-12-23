@@ -4,6 +4,7 @@
 // The dates, the class places given back and the history are all the database's work, in
 // one step: these functions ask for it and read the answer.
 
+import { planNameOf } from "../utils/memberDetails";
 import { supabase } from "../supabaseClient";
 import { toZonedDateString } from "../utils/periodBoundaries";
 
@@ -212,7 +213,7 @@ export interface LifecycleMember {
 export async function fetchLifecycleMember(memberId: string): Promise<LifecycleMember> {
   const { data, error } = await supabase
     .from("members")
-    .select("id, first_name, last_name, email, membership_type, expiry_date, cancel_at, freeze_from, freeze_until")
+    .select("id, first_name, last_name, email, plan_id, membership_type, expiry_date, cancel_at, freeze_from, freeze_until")
     .eq("id", memberId)
     .maybeSingle();
   if (error || !data) throw new LifecycleError("failed", error?.message ?? "Member not found");
@@ -220,7 +221,7 @@ export async function fetchLifecycleMember(memberId: string): Promise<LifecycleM
     id: data.id,
     name: [data.first_name, data.last_name].filter(Boolean).join(" ") || data.email,
     email: data.email,
-    membership_type: data.membership_type,
+    membership_type: planNameOf(data),
     planEnd: data.expiry_date ?? null,
     endsOn: data.cancel_at ?? undefined,
     freeze: data.freeze_from && data.freeze_until ? { from: data.freeze_from, until: data.freeze_until } : undefined,

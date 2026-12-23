@@ -137,9 +137,6 @@ export const createDefaultSettings = async (
         security: {
           password_expiry: 90,
           session_timeout: 30,
-          min_password_length: 8,
-          require_special_chars: true,
-          lockout_threshold: 5,
         },
       },
     };

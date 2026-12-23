@@ -235,7 +235,8 @@ SELECT test.ok(test.build() = 0, 'and the same invoice is never chased twice');
 UPDATE public.gym_settings SET metadata = jsonb_set(metadata, '{general,gym_name}', '"Alpha Riyadh"') WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
 SELECT test.ok(public.automation_business('aaaaaaaa-0000-0000-0000-000000000001') = 'Alpha Riyadh', 'the business goes by the name in its settings');
 UPDATE public.gym_settings SET metadata = metadata #- '{general,gym_name}' WHERE tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001';
-SELECT test.ok(public.automation_business('aaaaaaaa-0000-0000-0000-000000000001') = 'Alpha Gym', 'or the one it signed up with');
+SELECT test.ok(public.automation_business('aaaaaaaa-0000-0000-0000-000000000001') = 'Alpha Riyadh', 'or the one customers see, which is the same (business_name_follows)');
+UPDATE public.tenants SET name = 'Alpha Gym' WHERE id = 'aaaaaaaa-0000-0000-0000-000000000001';
 SELECT test.ok(public.automation_date_text('2027-01-05', 'en') = '5 January 2027' AND public.automation_date_text('2027-01-05', 'ar') = '5 يناير 2027', 'dates in both languages');
 SELECT test.ok(public.automation_days_text(1, 'en') = '1 day' AND public.automation_days_text(5, 'en') = '5 days' AND public.automation_days_text(1, 'ar') = 'يوم واحد'
   AND public.automation_days_text(2, 'ar') = 'يومين' AND public.automation_days_text(7, 'ar') = '7 أيام' AND public.automation_days_text(14, 'ar') = '14 يومًا', 'days in both languages');

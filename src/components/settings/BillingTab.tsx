@@ -86,7 +86,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
   const isTrainer = businessKind === "trainer";
   const { t, i18n } = useTranslation();
   const locale = i18n.language || "en";
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale);
+  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { dateStyle: "medium" });
 
   const selfService = info.paymentProvider === "paddle";
   // Billed and managed by Apple: nothing on this screen can change it.

@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { FiArrowLeft, FiCheckCircle, FiXCircle, FiMaximize } from "react-icons/fi";
 import { supabase } from "../supabaseClient";
 import { useAuth } from "../contexts/auth-context";
+import { useGymConfig } from "../contexts/gym-config-context";
 import { useRTL } from "../hooks/useRTL";
-import { toLocalDateString } from "../utils/analyticsRange";
+import { toZonedDateString } from "../utils/periodBoundaries";
 import {
   daysUntil,
   detectCredentialType,
@@ -28,6 +29,7 @@ export default function Kiosk() {
   const { t } = useTranslation();
   const { isRTL } = useRTL();
   const { tenantId } = useAuth();
+  const { timezone } = useGymConfig().config;
   const inputRef = React.useRef<HTMLInputElement>(null);
   const clearTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -87,7 +89,7 @@ export default function Kiosk() {
     }
   };
 
-  const days = result?.allowed ? daysUntil(result.memberExpiry, toLocalDateString(new Date())) : null;
+  const days = result?.allowed ? daysUntil(result.memberExpiry, toZonedDateString(new Date(), timezone)) : null;
 
   return (
     <div className="min-h-[80vh] space-y-6" dir={isRTL ? "rtl" : "ltr"} onClick={focusInput}>

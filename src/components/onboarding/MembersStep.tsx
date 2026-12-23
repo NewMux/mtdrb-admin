@@ -34,9 +34,8 @@ export default function MembersStep({ tenantId, onContinue }: StepProps) {
       </StepData>
       {importing && (
         <ImportMembersModal
-          isOpen
           onClose={() => setImporting(false)}
-          onSuccess={async () => {
+          onImported={() => {
             setImporting(false);
             refresh();
           }}

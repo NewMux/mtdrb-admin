@@ -19,15 +19,11 @@ describe("memberStanding", () => {
 });
 
 describe("toTableMember", () => {
-  it("carries what the profile shows and the edit form would otherwise clear", () => {
-    const row = toTableMember({
-      id: "m1", first_name: "Sara", last_name: "Hassan", email: "s@x.dev", status: "active", trainer_id: "tr1", join_date: "2026-01-01",
-      metadata: { address: "Road 12, Block 3", staff_notes: "Call first", injuries: ["knee"], medical_conditions: ["asthma"], health_conditions: ["asthma", "back_pain"] },
-    } as unknown as MemberRow);
-    expect(row).toMatchObject({
-      address: "Road 12, Block 3", staffNotes: "Call first", injuries: ["knee"], health_conditions: ["asthma", "back_pain"], assignedTrainerId: "tr1",
-    });
-    expect(toTableMember({ id: "m2", first_name: "A", last_name: "", email: "a@x.dev", metadata: null } as unknown as MemberRow).address).toBeUndefined();
+  it("carries the details the profile and the form show, and invents none", () => {
+    const row = { id: "m1", first_name: "Sara", last_name: "Hassan", email: "s@x.dev", status: "active", plan_id: null, membership_type: "Standard" };
+    const kept = toTableMember({ ...row, metadata: { address: "Road 12, Block 3", date_of_birth: "1990-05-01", tags: ["VIP", 4] } } as unknown as MemberRow);
+    expect(kept).toMatchObject({ name: "Sara Hassan", tags: ["VIP"], membership_type: "", details: { address: "Road 12, Block 3", dateOfBirth: "1990-05-01", gender: null } });
+    expect(toTableMember({ ...row, metadata: null } as unknown as MemberRow)).toMatchObject({ tags: [], phone: "", details: { address: "" } });
   });
 });
 

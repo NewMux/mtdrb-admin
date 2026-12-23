@@ -1,3 +1,4 @@
+import { planNameOf } from "./memberDetails";
 import type { AnalyticsRange } from "./analyticsRange";
 import { classPeriodStats, zonedDayHour, type ActivityBooking, type ActivityClass } from "./classStats";
 import { daysOf, isPaid, issuedIn, paidDay, paidIn, revenueOf } from "./invoiceDays";
@@ -17,6 +18,7 @@ export interface AnalyticsMember {
   email: string;
   status: string;
   membership_status: string | null;
+  plan_id?: string | null;
   membership_type: string | null;
   join_date: string;
   expiry_date: string | null;
@@ -173,7 +175,7 @@ export function businessAnalytics(input: {
       .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
       .slice(0, LISTED),
     months: revenueByMonth(invoices, monthsShown(range.end, timeZone)),
-    byPlan: sumBy((i) => memberById.get(i.member_id)?.membership_type?.trim() ?? ""),
+    byPlan: sumBy((i) => planNameOf(memberById.get(i.member_id) ?? {})),
     byMethod: sumBy((i) => i.payment_method ?? ""),
     byType: sumBy((i) => i.type ?? "other"),
     products: [...products]

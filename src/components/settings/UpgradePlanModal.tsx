@@ -1,3 +1,5 @@
+import { showInstant } from "../../utils/showDay";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import * as React from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -22,6 +24,7 @@ interface UpgradePlanModalProps {
  */
 const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({ isOpen, onClose, onDone }) => {
   const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const { userMetadata } = useAuth();
   const isAdmin = userMetadata?.role === "admin";
 
@@ -115,7 +118,7 @@ const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({ isOpen, onClose, on
                   <p>
                     {preview.nextBilledAt
                       ? t("upgradePlan.renewal", {
-                          date: new Date(preview.nextBilledAt).toLocaleDateString(),
+                          date: showInstant(preview.nextBilledAt, i18n.language, timezone),
                           amount: formatMoney(preview.recurring.amount, preview.recurring.currency, locale),
                         })
                       : t("upgradePlan.renewalNoDate", { amount: formatMoney(preview.recurring.amount, preview.recurring.currency, locale) })}

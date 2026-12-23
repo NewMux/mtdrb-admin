@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import { FiSave } from "react-icons/fi";
 import { useAuth } from "../contexts/AuthContext";
+import ChangePasswordModal from "../components/auth/ChangePasswordModal";
 import { AppleInput } from "../components/AppleStyleModal";
 import { supabase } from "../supabaseClient";
 import type { TourOutletContext } from "../components/ProductTour";
@@ -25,6 +26,10 @@ export default function Profile() {
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ?password=change is where an expired password sends people (AuthProvider.tsx).
+  const [params, setParams] = useSearchParams();
+  const changingPassword = params.get("password") === "change";
+  const showPassword = (open: boolean) => setParams(open ? { password: "change" } : {}, { replace: true });
 
   useEffect(() => {
     const meta = user?.user_metadata ?? {};
@@ -119,6 +124,15 @@ export default function Profile() {
           </button>
         </div>
       </form>
+
+      <section aria-labelledby="profile-password" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <div className="text-start">
+          <h2 id="profile-password" className="text-base font-semibold text-gray-900 dark:text-white">{t("auth.password")}</h2>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("settings.changePasswordDesc")}</p>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={() => showPassword(true)}>{t("settings.changePassword")}</button>
+      </section>
+      {changingPassword && <ChangePasswordModal onClose={() => showPassword(false)} />}
 
       {outlet && (
         <section

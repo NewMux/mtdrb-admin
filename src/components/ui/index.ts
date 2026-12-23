@@ -16,4 +16,3 @@ export { default as ColorfulModalUI } from './ColorfulModalUI';
 export { default as FilterButton } from './FilterButton';
 export { default as SkeletonScreens, DashboardSkeleton, MembersListSkeleton, ClassesScheduleSkeleton, ReportsSkeleton, TrainersSkeleton, CardSkeleton, TableSkeleton, FormSkeleton, ListSkeleton } from './SkeletonScreens';
 export { default as TabsNav } from './TabsNav';
-export { default as Toast } from './Toast';

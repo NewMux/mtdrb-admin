@@ -1,8 +1,10 @@
+import { planNameOf } from "./memberDetails";
 import { isMemberActive, shiftDay, wasMemberActiveOn, type MemberActivityRow } from "./memberActivity";
 
 // Who a business's members are: the Analytics tab of the members page.
 
 export interface ProfiledMember extends MemberActivityRow {
+  plan_id?: string | null;
   membership_type: string | null;
   metadata: unknown;
 }
@@ -40,7 +42,7 @@ export function memberProfile(members: readonly ProfiledMember[], today: string,
     }),
     ages: AGES.map((key) => ({ key, count: ages.filter((age) => groupOf(age) === key).length })),
     noAge: active.length - ages.length,
-    plans: countBy(active, (m) => m.membership_type?.trim() ?? ""),
+    plans: countBy(active, planNameOf),
     /** Members on the last day of each month; today for this one. */
     growth: months.map((month) => {
       const next = `${month}-01` > today ? today : shiftDay(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 1)).toISOString().slice(0, 10), -1);

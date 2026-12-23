@@ -1,3 +1,5 @@
+import { showInstant } from "../../utils/showDay";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -35,7 +37,8 @@ const inputClass =
 // Check-in points: entry and exit readers, turnstile controllers, gateways. Each one
 // gets its own secret key, which is shown ONCE when it is created.
 export default function DevicesPanel({ tenantId, devices, branches, isAdmin, onChanged }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const [name, setName] = React.useState("");
   const [deviceType, setDeviceType] = React.useState<DeviceType>("terminal");
   const [direction, setDirection] = React.useState<DeviceDirection>("check_in");
@@ -136,7 +139,7 @@ export default function DevicesPanel({ tenantId, devices, branches, isAdmin, onC
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{t(`accessControl.directions.${device.direction}`)}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{t(`accessControl.statuses.${device.status}`)}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">
-                    {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : t("accessControl.never")}
+                    {device.last_seen_at ? showInstant(device.last_seen_at, i18n.language, timezone, "short") : t("accessControl.never")}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs text-gray-600 dark:text-gray-400" dir="ltr">
                     {device.key_hint ? `${device.key_hint}…` : t("accessControl.noKey")}

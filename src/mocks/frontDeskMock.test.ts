@@ -4,6 +4,7 @@ import { DEMO_CLASSES, DEMO_MEMBERS } from "./demoData";
 import { fetchMemberActivity, fetchMemberAttention } from "../api/memberActivity";
 import { bookMember, fetchRoster, setBookingStatus } from "../api/classRoster";
 import { fetchMemberPage } from "../api/memberList";
+import { toZonedDateString } from "../utils/periodBoundaries";
 
 // The demo backend answers the roster and activity calls by the database's rules.
 const client = vi.hoisted(() => ({ current: null as unknown }));
@@ -18,7 +19,7 @@ client.current = createMockSupabaseClient();
 const id = (firstName: string) => DEMO_MEMBERS.find((m) => m.first_name === firstName)?.id ?? "";
 const BOXING = DEMO_CLASSES[6].id;
 const list = (segment: "at_risk" | "no_visit" | "lapsed" | "regulars", days?: number) =>
-  fetchMemberPage({ tenantId: DEMO_MEMBERS[0].tenant_id, page: 1, pageSize: 50, search: "", filter: "all", newSince: { date: "", iso: "" }, segment, days });
+  fetchMemberPage({ tenantId: DEMO_MEMBERS[0].tenant_id, page: 1, pageSize: 50, search: "", filter: "all", today: toZonedDateString(new Date(), "Asia/Riyadh"), monthStart: "", segment, days });
 
 describe("member activity in the demo", () => {
   it("flags the members who went quiet, and not the one who always comes", async () => {

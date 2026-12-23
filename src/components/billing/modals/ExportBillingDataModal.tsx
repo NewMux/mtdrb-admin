@@ -5,7 +5,7 @@ import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { exportCSV, exportExcel, exportJSON } from "../../../utils/exportData";
 import { fetchAllRows } from "../../../utils/fetchAllRows";
-import { toLocalDateString } from "../../../utils/analyticsRange";
+import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { issuedDay, paidDay } from "../../../utils/invoiceDays";
 import { invoiceNumber } from "../../../utils/invoiceFields";
 import { resolveInvoiceGrossAmount } from "../../../utils/invoiceMath";
@@ -215,7 +215,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
         return;
       }
 
-      const filename = `billing-export-${toLocalDateString(new Date())}`;
+      const filename = `billing-export-${toZonedDateString(new Date(), config.timezone)}`;
       if (exportFormat === "csv") exportCSV(exportData, filename);
       else if (exportFormat === "excel") await exportExcel(exportData, filename, "Billing Data");
       else exportJSON(exportData, filename);

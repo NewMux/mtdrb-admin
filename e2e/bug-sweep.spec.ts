@@ -205,7 +205,7 @@ test.describe("members", () => {
       mimeType: "text/csv",
       buffer: Buffer.from('Name,Address,Email,Phone\n"Comma, Carla","Road 12, Block 3",carla@example.com,+97336002222\nNo Email,Road 1,,\n'),
     });
-    await expect(dialog).toContainText("Line 3: the name or email is missing");
+    await expect(dialog).toContainText("Line 3: the name is missing, or there is no email or phone");
     await expectNoAxe(page);
     await dialog.getByRole("button", { name: /import/i }).last().click();
     await expect(dialog).toBeHidden();

@@ -16,6 +16,7 @@ import { Class } from "../../types";
 import { classStatusNow } from "../../utils/liveActivity";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
+import { useGymConfig } from "../../contexts/gym-config-context";
 
 import { SmartButton, EmptyState } from "../ui/DesignSystem";
 
@@ -51,6 +52,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
   onSettings,
 }) => {
   const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const { isRTL } = useRTL();
   const [hoveredRow, setHoveredRow] = React.useState<string | null>(null);
   const [sortField, setSortField] = React.useState<keyof ClassRow>(
@@ -177,19 +179,8 @@ const ClassTable: React.FC<ClassTableProps> = ({
     );
   }
 
-  const formatClassTime = (timeStr: string) => {
-    if (!timeStr) return "";
-    try {
-      const d = new Date(timeStr);
-      if (isNaN(d.getTime())) return timeStr;
-      return d.toLocaleTimeString(isRTL ? "ar-SA" : "en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch (e) {
-      return timeStr;
-    }
-  };
+  const clock = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: timezone });
+  const dayName = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short", timeZone: timezone });
 
   const getTrainerName = (item: ClassRow) =>
     `${item.trainers?.first_name ?? ""} ${item.trainers?.last_name ?? ""}`.trim() || t("classes.noTrainer");
@@ -325,10 +316,10 @@ const ClassTable: React.FC<ClassTableProps> = ({
                     <div className="flex items-center gap-2">
                       <FiClock className="w-4 h-4 text-gray-500 dark:text-gray-400 flex-shrink-0" />
                       <span className="whitespace-nowrap text-sm text-gray-900 dark:text-white font-medium">
-                        {formatClassTime(classItem.start_time)}
+                        {clock.format(new Date(classItem.start_time))}
                         {/* The same class runs every week: the time alone does not say which. */}
                         <span className="block text-xs font-normal text-gray-600 dark:text-gray-300">
-                          {new Date(classItem.start_time).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "short" })}
+                          {dayName.format(new Date(classItem.start_time))}
                         </span>
                       </span>
                     </div>
@@ -391,7 +382,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                       {t("classes.roster.open")}
                     </button>
                   <div
-                    className={`flex items-center justify-start gap-1 transition-opacity duration-200 focus-within:opacity-100 ${
+                    className={`flex items-center justify-start gap-1 transition-opacity duration-200 focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
                       hoveredRow === classItem.id ? "opacity-100" : "opacity-0"
                     }`}
                   >

@@ -17,6 +17,7 @@ import {
   type MemberProgress,
 } from "../../api/memberGoals";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBusinessToday } from "../../hooks/useBusinessToday";
 import {
   STATUS_STYLES,
   describeError,
@@ -28,7 +29,6 @@ import {
   primaryButton,
   secondaryButton,
   shiftDay,
-  todayIso,
 } from "./goalFormat";
 
 // The chart library is only loaded for a member with weigh-ins to draw.
@@ -275,6 +275,7 @@ function GoalForm({
   onSave: (input: Parameters<typeof saveMemberGoal>[1]) => void;
 }) {
   const { t } = useTranslation();
+  const today = useBusinessToday();
   const id = React.useId();
   const [goalType, setGoalType] = React.useState<MemberGoalType>(goal?.goalType ?? "lose_weight");
   const [start, setStart] = React.useState(goal?.startWeightKg?.toString() ?? latestWeight?.toString() ?? "");
@@ -287,7 +288,7 @@ function GoalForm({
   const changingType = goal !== null && goal.goalType !== goalType;
   // A new date is from tomorrow; a date already set may have passed, and saving
   // the rest of the goal must not be blocked by it.
-  const tomorrow = shiftDay(todayIso(), 1);
+  const tomorrow = shiftDay(today, 1);
   const minDate = goal?.targetDate && goal.targetDate < tomorrow ? goal.targetDate : tomorrow;
 
   return (
@@ -412,10 +413,11 @@ function Measurements({
   onDelete: (row: MemberMeasurement) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const today = useBusinessToday();
   const lang = i18n.language;
   const id = React.useId();
   const [open, setOpen] = React.useState(false);
-  const [day, setDay] = React.useState(todayIso());
+  const [day, setDay] = React.useState(today);
   const [weight, setWeight] = React.useState("");
   const [fat, setFat] = React.useState("");
   const [muscle, setMuscle] = React.useState("");
@@ -444,7 +446,7 @@ function Measurements({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t("memberGoals.measurements.title")}</h4>
         {canManage && !open && (
-          <button type="button" className={secondaryButton} onClick={() => openOn(todayIso())}>
+          <button type="button" className={secondaryButton} onClick={() => openOn(today)}>
             {t("memberGoals.measurements.add")}
           </button>
         )}
@@ -469,7 +471,7 @@ function Measurements({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <div>
               <label htmlFor={`${id}-day`} className={labelClass}>{t("memberGoals.measurements.date")}</label>
-              <input id={`${id}-day`} className={inputClass} type="date" max={todayIso()} value={day} onChange={(e) => openOn(e.target.value, true)} required />
+              <input id={`${id}-day`} className={inputClass} type="date" max={today} value={day} onChange={(e) => openOn(e.target.value, true)} required />
             </div>
             <div>
               <label htmlFor={`${id}-weight`} className={labelClass}>{t("memberGoals.measurements.weight")}</label>

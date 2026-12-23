@@ -1,3 +1,4 @@
+import { planNameOf } from "./memberDetails";
 import { countsAsExpense, invoiceStatusOn, type StoredExpense } from "./billingFilters";
 import { isPaid, issuedIn, paidIn, revenueOf, type DayRange } from "./invoiceDays";
 import { resolveInvoiceGrossAmount } from "./invoiceMath";
@@ -9,6 +10,7 @@ import { isMemberActive, shiftDay, type MemberActivityRow } from "./memberActivi
 
 export interface PayingMember extends MemberActivityRow {
   id: string;
+  plan_id?: string | null;
   membership_type: string | null;
   assigned_branch_id: string | null;
 }
@@ -46,7 +48,7 @@ export function financialFigures(input: {
 }) {
   const { days, today, filters = {} } = input;
   const memberById = new Map(input.members.map((m) => [m.id, m]));
-  const members = input.members.filter((m) => (!filters.branch || m.assigned_branch_id === filters.branch) && (!filters.plan || m.membership_type === filters.plan));
+  const members = input.members.filter((m) => (!filters.branch || m.assigned_branch_id === filters.branch) && (!filters.plan || planNameOf(m) === filters.plan));
   const chosen = new Set(members.map((m) => m.id));
   const narrowed = Boolean(filters.branch || filters.plan);
   const invoices = input.invoices.filter((i) => (!narrowed || chosen.has(i.member_id)) && (!filters.method || i.payment_method === filters.method));
@@ -94,7 +96,7 @@ export function financialFigures(input: {
     left: paidBy((m) => !isMemberActive(m, today)),
     byBranch: share(paid, (i) => memberById.get(i.member_id)?.assigned_branch_id ?? "", resolveInvoiceGrossAmount),
     byMethod: share(paid, (i) => i.payment_method ?? "", resolveInvoiceGrossAmount),
-    byPlan: share(paid, (i) => memberById.get(i.member_id)?.membership_type?.trim() ?? "", resolveInvoiceGrossAmount),
+    byPlan: share(paid, (i) => planNameOf(memberById.get(i.member_id) ?? {}), resolveInvoiceGrossAmount),
   };
 }
 export type FinancialFigures = ReturnType<typeof financialFigures>;

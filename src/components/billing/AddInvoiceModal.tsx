@@ -33,7 +33,8 @@ import type { Json } from "../../types/supabase";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { buildTaxBreakdown, taxRateToApply } from "../../config/gymConfig";
 import { splitVat, getCurrencyDecimals } from "../../utils/invoiceMath";
-import { toLocalDateString } from "../../utils/analyticsRange";
+import { shiftDay } from "../../utils/memberActivity";
+import { toZonedDateString } from "../../utils/periodBoundaries";
 
 interface AddInvoiceModalProps {
   isOpen: boolean;
@@ -132,7 +133,7 @@ export function AddInvoiceModal({
     defaultValues: {
       title: "",
       amount: 0,
-      date: toLocalDateString(new Date()),
+      date: toZonedDateString(new Date(), gymConfig.timezone),
       category: "other",
       payment_method: "card",
       member_id: "",
@@ -174,7 +175,7 @@ export function AddInvoiceModal({
         title: editingInvoice.title || "",
         amount: typeof editingInvoice.amount === 'number' ? editingInvoice.amount : (typeof editingInvoice.total === 'number' ? editingInvoice.total : 0),
         date:
-          editingInvoice.issue_date || toLocalDateString(new Date()),
+          editingInvoice.issue_date || toZonedDateString(new Date(), gymConfig.timezone),
         category: editingInvoice.type || "other",
         payment_method: editingInvoice.payment_method || "card",
         member_id: editingInvoice.member?.id || "",
@@ -186,7 +187,7 @@ export function AddInvoiceModal({
         public_notes: "",
       });
     }
-  }, [editingInvoice, isOpen, reset, defaultVatRate]);
+  }, [editingInvoice, isOpen, reset, defaultVatRate, gymConfig.timezone]);
 
   // A new invoice starts from the gym's own tax settings, which may finish
   // loading after the modal first renders.
@@ -294,14 +295,11 @@ export function AddInvoiceModal({
       }
 
       const { net, vat, gross, rate: rateUsed } = calculateVatSplit();
-      const issueDate = new Date(data.date);
-      const dueDate = new Date(issueDate);
-      dueDate.setDate(dueDate.getDate() + 7);
 
       const invoicePayload = {
         member_id: data.member_id,
         issue_date: data.date,
-        due_date: dueDate.toISOString().split("T")[0],
+        due_date: shiftDay(data.date, 7),
         amount: net,
         total: gross,
         type: data.category as InvoiceType,

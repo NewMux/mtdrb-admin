@@ -1,3 +1,4 @@
+import { planNameOf } from "../../utils/memberDetails";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -87,7 +88,7 @@ export default function FinancialInsights({ refreshKey }: { refreshKey: number }
     const days = calendarPeriod(period, data.today);
     const filters = { branch, plan, method };
     const figures = financialFigures({ ...data, days, filters });
-    const theirs = new Set(data.members.filter((m) => (!branch || m.assigned_branch_id === branch) && (!plan || m.membership_type === plan)).map((m) => m.id));
+    const theirs = new Set(data.members.filter((m) => (!branch || m.assigned_branch_id === branch) && (!plan || planNameOf(m) === plan)).map((m) => m.id));
     const chosen = data.invoices.filter((i) => (!(branch || plan) || theirs.has(i.member_id)) && (!method || i.payment_method === method));
     return { figures, months: revenueByMonth(chosen, lastMonths(days.to < data.today ? days.to : data.today, 6)) };
   }, [data, period, branch, plan, method]);
@@ -97,7 +98,7 @@ export default function FinancialInsights({ refreshKey }: { refreshKey: number }
   const number = (value: number) => formatNumber(value, lang, 0);
   const percent = (value: number) => `${formatNumber(value, lang, 1)}%`;
   const methodName = (key: string) => (key ? t(`billing.paymentMethods.${key}`) : t("analytics.report.noMethod"));
-  const plans = [...new Set((data?.members ?? []).flatMap((m) => m.membership_type?.trim() || []))].sort((a, b) => a.localeCompare(b, lang));
+  const plans = [...new Set((data?.members ?? []).flatMap((m) => planNameOf(m) || []))].sort((a, b) => a.localeCompare(b, lang));
   const branches = data?.branches ?? [];
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? t("billing.finance.noBranch");
 

@@ -4,6 +4,7 @@
 // enforces its capacity, and answers with the roster as it is afterwards. When a place
 // comes free the database gives it to the next person waiting; this file never decides that.
 
+import { planNameOf } from "../utils/memberDetails";
 import { supabase } from "../supabaseClient";
 import { parseBookingRules, type BookingRules } from "../utils/bookingRules";
 import { memberSearchClauses } from "./memberList";
@@ -180,7 +181,7 @@ export const PICKER_LIMIT = 8;
 export async function searchMembers(tenantId: string, term: string, today: string): Promise<MemberOption[]> {
   let query = supabase
     .from("members")
-    .select("id, first_name, last_name, phone, status, membership_status, membership_type, expiry_date, freeze_from, freeze_until")
+    .select("id, first_name, last_name, phone, status, membership_status, plan_id, membership_type, expiry_date, freeze_from, freeze_until")
     .eq("tenant_id", tenantId);
   for (const clause of memberSearchClauses(term)) query = query.or(clause);
   const { data, error } = await query
@@ -193,7 +194,7 @@ export async function searchMembers(tenantId: string, term: string, today: strin
     id: m.id,
     name: `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim(),
     phone: m.phone ?? "",
-    plan: m.membership_type ?? "",
+    plan: planNameOf(m),
     warning: memberWarning(m, today),
   }));
 }

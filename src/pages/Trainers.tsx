@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSubscription } from "../contexts/SubscriptionContext";
 import { useAuth } from "../contexts/AuthContext";
+import { useGymConfig } from "../contexts/gym-config-context";
 import TrainerTable from "../components/trainers/TrainerTable";
 import TabFallback from "../components/ui/TabFallback";
 // Charts load when the analytics tab is first opened.
@@ -29,6 +30,7 @@ import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { supabase } from "../supabaseClient";
 import { classesByTrainer, trainerRowToUI, type TrainerRow, type TrainerUI } from "../utils/trainerRow";
 import { fetchAllRows, pagedResult } from "../utils/fetchAllRows";
+import { weekBoundary } from "../utils/periodBoundaries";
 
 // Import all modals
 import {
@@ -57,6 +59,7 @@ const Trainers: React.FC = () => {
   const { isRTL } = useRTL();
   const { t } = useTranslation();
   const { can } = useAuth();
+  const { timezone } = useGymConfig().config;
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = React.useState("dashboard");
   const [searchTerm, setSearchTerm] = React.useState("");
@@ -93,25 +96,20 @@ const Trainers: React.FC = () => {
   // Fetch real class counts for this week (RLS scopes this to the current tenant)
   React.useEffect(() => {
     const loadClassesThisWeek = async () => {
-      const now = new Date();
-      const startOfWeek = new Date(now);
-      startOfWeek.setDate(now.getDate() - now.getDay());
-      startOfWeek.setHours(0, 0, 0, 0);
-      const endOfWeek = new Date(startOfWeek);
-      endOfWeek.setDate(startOfWeek.getDate() + 7);
-
+      const week = weekBoundary(new Date(), timezone);
       const { count, error } = await supabase
         .from("classes")
         .select("*", { count: "exact", head: true })
-        .gte("start_time", startOfWeek.toISOString())
-        .lt("start_time", endOfWeek.toISOString());
+        .neq("status", "cancelled")
+        .gte("start_time", week.startISO)
+        .lt("start_time", week.endExclusiveISO);
 
       if (!error) {
         setClassesThisWeek(count || 0);
       }
     };
     loadClassesThisWeek();
-  }, [refreshKey]);
+  }, [refreshKey, timezone]);
 
   // Ensure trainers is always an array
   const safeTrainers = React.useMemo(() => {

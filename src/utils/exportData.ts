@@ -1,6 +1,6 @@
 const FORMULA_PREFIX = /^[=+\-@]/;
 
-const sanitizeSpreadsheetValue = (value: unknown): string | number | boolean => {
+export const sanitizeSpreadsheetValue = (value: unknown): string | number | boolean => {
   if (typeof value === "number" || typeof value === "boolean") return value;
   const text = String(value ?? "");
   return FORMULA_PREFIX.test(text) ? `'${text}` : text;

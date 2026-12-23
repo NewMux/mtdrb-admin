@@ -1,3 +1,4 @@
+import { showInstant } from "../../../utils/showDay";
 import * as React from "react";
 import { m as motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -94,7 +95,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
     { value: "urgent", color: "text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-900/20" },
   ];
 
-  const formatDate = (value: string) => new Date(value).toLocaleDateString(i18n.language);
+  const formatDate = (value: string) => showInstant(value, i18n.language, config.timezone);
 
   const today = toZonedDateString(new Date(), config.timezone);
   const yesterday = toZonedDateString(new Date(Date.now() - 24 * 60 * 60 * 1000), config.timezone);

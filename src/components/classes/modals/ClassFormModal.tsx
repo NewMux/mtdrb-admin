@@ -10,6 +10,7 @@ import { useSmartClassModal, type ClassConflict } from "../../../hooks/useSmartC
 import { RECURRENCES, seriesDays, sessionTimes, WEEKDAYS, weekdayOf, type Recurrence, type Weekday } from "../../../utils/classSeries";
 import { getCurrencyDecimals } from "../../../utils/invoiceMath";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
+import { CLASS_TYPES } from "../../../utils/classNotes";
 import { dayToDate } from "../../members/goalFormat";
 
 interface ClassFormModalProps {
@@ -19,9 +20,10 @@ interface ClassFormModalProps {
   /** The class to change ("edit"), or to copy into a new series ("series"). */
   classId?: string;
   mode: "add" | "edit" | "series";
+  /** Where on the calendar a new class was started: its day, and its time ("HH:mm") if one was picked. */
+  at?: { date: string; start: string };
 }
 
-const TYPES = ["yoga", "pilates", "hiit", "strength", "cardio", "spinning", "zumba", "boxing", "martial-arts", "dance"];
 // The week as the pickers show it, Monday first.
 const PICKER_DAYS: Weekday[] = [...WEEKDAYS.slice(1), WEEKDAYS[0]];
 const PREVIEW_ROWS = 10;
@@ -32,12 +34,13 @@ const EMPTY = {
   recurrence: "none" as Recurrence | "none", until: "", weekdays: [] as Weekday[], max: "",
 };
 type Form = typeof EMPTY;
+const hourLater = (time: string) => (time && time < "23:00" ? `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}${time.slice(2)}` : "");
 
 /**
  * One form for a class: a new one (that may repeat), a change to one, or a series made
  * from one. Times are the gym's own, whatever the time zone of the computer.
  */
-const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSuccess, classId, mode }) => {
+const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSuccess, classId, mode, at }) => {
   const { t, i18n } = useTranslation();
   const { config } = useGymConfig();
   const { isTrainer } = useBusinessKind();
@@ -46,7 +49,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
   // Making a series creates new classes: the class it starts from is only read.
   const { saveClasses: createClasses, loading: creating } = useSmartClassModal({});
 
-  const [form, setForm] = useState<Form>({ ...EMPTY, recurrence: mode === "series" ? "weekly" : "none" });
+  const [form, setForm] = useState<Form>({ ...EMPTY, recurrence: mode === "series" ? "weekly" : "none", ...(at ? { ...at, end: hourLater(at.start) } : {}) });
   const [conflicts, setConflicts] = useState<ClassConflict[]>([]);
   const [newRoom, setNewRoom] = useState<{ name: string; capacity: string } | null>(null);
   const [addingRoom, setAddingRoom] = useState(false);
@@ -182,8 +185,8 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
               <AppleSelect label={t("classes.form.type")} value={form.type} onChange={(e) => set({ type: e.target.value })} required>
                 <option value="">{t("classes.form.selectType")}</option>
                 {/* A type set in the class's settings, where it is typed in, is kept. */}
-                {form.type && !TYPES.includes(form.type) && <option value={form.type}>{form.type}</option>}
-                {TYPES.map((type) => <option key={type} value={type}>{t(`classes.form.types.${type}`)}</option>)}
+                {form.type && !CLASS_TYPES.includes(form.type) && <option value={form.type}>{form.type}</option>}
+                {CLASS_TYPES.map((type) => <option key={type} value={type}>{t(`classes.form.types.${type}`)}</option>)}
               </AppleSelect>
             </div>
             <AppleTextarea label={t("classes.form.description")} value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder={t("classes.form.descriptionPlaceholder")} rows={3} />

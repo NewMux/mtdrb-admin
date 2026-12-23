@@ -1,3 +1,4 @@
+import { useGymConfig } from "../../../contexts/gym-config-context";
 import i18n from "../../../i18n";
 import * as React from "react";
 import {
@@ -42,6 +43,7 @@ export default function AssignClassesModal({
 }: AssignClassesModalProps) {
   const { tenantId: authTenantId } = useAuth();
   const { t, i18n: lang } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const [classes, setClasses] = React.useState<ClassAssignment[]>([]);
   const [fetching, setFetching] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -89,8 +91,9 @@ export default function AssignClassesModal({
               time: start.toLocaleTimeString(lang.language, {
                 hour: "2-digit",
                 minute: "2-digit",
+                timeZone: timezone,
               }),
-              day: start.toLocaleDateString(lang.language, { weekday: "short", day: "numeric", month: "short" }),
+              day: start.toLocaleDateString(lang.language, { weekday: "short", day: "numeric", month: "short", timeZone: timezone }),
               capacity: c.capacity,
               minutes: Math.max(0, (new Date(c.end_time).getTime() - start.getTime()) / 60_000),
               assigned: c.trainer_id === trainer.id,
@@ -109,7 +112,7 @@ export default function AssignClassesModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, trainer.id, authTenantId, lang.language]);
+  }, [isOpen, trainer.id, authTenantId, lang.language, timezone]);
 
   React.useEffect(() => {
     // Newly-selectable classes start unselected -- already-assigned classes

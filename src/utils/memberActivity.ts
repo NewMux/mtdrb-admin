@@ -11,7 +11,7 @@ export interface MemberActivityRow {
   freeze_from?: string | null;
   freeze_until?: string | null;
 }
-export const MEMBER_ACTIVITY_COLUMNS = "id, status, membership_status, join_date, expiry_date, freeze_from, freeze_until";
+export const MEMBER_ACTIVITY_COLUMNS = "id, plan_id, status, membership_status, join_date, expiry_date, freeze_from, freeze_until";
 
 /** Where a members row stands on a day of the business's calendar. */
 export const standingOf = (m: Omit<MemberActivityRow, "join_date">, day: string) =>

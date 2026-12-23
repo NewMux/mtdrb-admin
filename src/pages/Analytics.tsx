@@ -102,7 +102,7 @@ export default function Analytics() {
             supabase
               .from("members")
               .select(
-                "id, first_name, last_name, email, status, membership_status, membership_type, join_date, expiry_date, freeze_from, freeze_until, assigned_branch_id",
+                "id, plan_id, first_name, last_name, email, status, membership_status, membership_type, join_date, expiry_date, freeze_from, freeze_until, assigned_branch_id",
               )
               .eq("tenant_id", tenantId)
               .order("id", { ascending: true })

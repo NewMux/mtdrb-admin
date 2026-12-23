@@ -3,6 +3,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "./useToast";
 import i18n from "../i18n";
 import {
+  fetchBusinessName,
   fetchGymSettings,
   getGymSettings,
   saveGymSettingsWithValidation,
@@ -29,9 +30,6 @@ interface GeneralMetadata {
 interface SecurityMetadata {
   password_expiry?: number;
   session_timeout?: number;
-  min_password_length?: number;
-  require_special_chars?: boolean;
-  lockout_threshold?: number;
 }
 
 export interface SettingsData {
@@ -52,9 +50,6 @@ export interface SettingsData {
   security: {
     passwordExpiry: number;
     sessionTimeout: number;
-    minPasswordLength: number;
-    requireSpecialChars: boolean;
-    lockoutThreshold: number;
   };
   gymOperations: {
     vatEnabled: boolean;
@@ -88,9 +83,6 @@ export const useSettings = () => {
     security: {
       passwordExpiry: 90,
       sessionTimeout: 30,
-      minPasswordLength: 8,
-      requireSpecialChars: true,
-      lockoutThreshold: 5,
     },
     gymOperations: {
       vatEnabled: DEFAULT_VAT_RATE > 0,
@@ -147,9 +139,6 @@ export const useSettings = () => {
         security: {
           passwordExpiry: securityMeta.password_expiry || 90,
           sessionTimeout: securityMeta.session_timeout || 30,
-          minPasswordLength: securityMeta.min_password_length || 8,
-          requireSpecialChars: securityMeta.require_special_chars !== false,
-          lockoutThreshold: securityMeta.lockout_threshold || 5,
         },
         gymOperations: {
           vatEnabled: apiData.vat_enabled === true,
@@ -186,12 +175,11 @@ export const useSettings = () => {
             language: localData.general.language,
             dark_mode: localData.general.darkMode,
           },
+          // Only what the screen shows: the rest of the password rules stay as they are.
           security: {
+            ...(existingMetadata.security as Record<string, unknown> | undefined),
             password_expiry: localData.security.passwordExpiry,
             session_timeout: localData.security.sessionTimeout,
-            min_password_length: localData.security.minPasswordLength,
-            require_special_chars: localData.security.requireSpecialChars,
-            lockout_threshold: localData.security.lockoutThreshold,
           },
         },
       };
@@ -218,6 +206,8 @@ export const useSettings = () => {
 
       if (apiSettings) {
         const localSettings = apiToLocalFormat(apiSettings);
+        // Before anything is saved here, the business goes by the name it signed up with.
+        localSettings.general.gymName ||= await fetchBusinessName(tenantId);
         settingsRef.current = localSettings;
         setSettings(localSettings);
         setOriginalSettings(localSettings);
@@ -241,7 +231,8 @@ export const useSettings = () => {
         data: {
           full_name: fullName,
           phone: localData.profile.phone,
-          avatar_url: localData.profile.profilePicture,
+          // null, not undefined: a removed photo has to be sent to be removed.
+          avatar_url: localData.profile.profilePicture ?? null,
         },
       });
 
@@ -467,22 +458,22 @@ export const useSettings = () => {
       // If section is specified, only validate that section
       if (section === "general" || !section) {
         if (!currentSettings.general.gymName.trim()) {
-          newErrors["general.gymName"] = "Gym name is required";
+          newErrors["general.gymName"] = i18n.t("settings.errors.gymName");
         }
       }
 
       if (section === "profile" || !section) {
         if (!currentSettings.profile.firstName.trim()) {
-          newErrors["profile.firstName"] = "First name is required";
+          newErrors["profile.firstName"] = i18n.t("settings.errors.firstName");
         }
         if (!currentSettings.profile.lastName.trim()) {
-          newErrors["profile.lastName"] = "Last name is required";
+          newErrors["profile.lastName"] = i18n.t("settings.errors.lastName");
         }
         if (
           !currentSettings.profile.email ||
           !/\S+@\S+\.\S+/.test(currentSettings.profile.email)
         ) {
-          newErrors["profile.email"] = "Valid email is required";
+          newErrors["profile.email"] = i18n.t("settings.errors.email");
         }
       }
 
@@ -492,21 +483,14 @@ export const useSettings = () => {
           currentSettings.security.passwordExpiry > 365
         ) {
           newErrors["security.passwordExpiry"] =
-            "Password expiry must be between 30 and 365 days";
+            i18n.t("settings.errors.range", { from: 30, to: 365 });
         }
         if (
           currentSettings.security.sessionTimeout < 5 ||
           currentSettings.security.sessionTimeout > 120
         ) {
           newErrors["security.sessionTimeout"] =
-            "Session timeout must be between 5 and 120 minutes";
-        }
-        if (
-          currentSettings.security.minPasswordLength < 6 ||
-          currentSettings.security.minPasswordLength > 20
-        ) {
-          newErrors["security.minPasswordLength"] =
-            "Minimum password length must be between 6 and 20 characters";
+            i18n.t("settings.errors.range", { from: 5, to: 120 });
         }
       }
 
@@ -562,10 +546,7 @@ export const useSettings = () => {
             setHasChanges(otherChanges);
             return updated;
           });
-          showSuccess(
-            `${section.charAt(0).toUpperCase() + section.slice(1)} settings reset`,
-            "Changes for this section have been discarded.",
-          );
+          showSuccess(i18n.t("toasts.settingsReset"), i18n.t("toasts.changesDiscarded"));
         } else {
           settingsRef.current = originalSettings;
           setSettings(originalSettings);

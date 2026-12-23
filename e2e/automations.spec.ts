@@ -99,8 +99,6 @@ test.describe("follow-ups", () => {
     await row.getByRole("button", { name: "Edit Member" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/Send them reminders/).uncheck();
-    const age = dialog.getByPlaceholder("Enter age");
-    if (!(await age.inputValue())) await age.fill("30");
     await dialog.getByRole("button", { name: "Update Member" }).click();
     await expect(dialog).toBeHidden();
     await openPage(page, "/dashboard/follow-ups");

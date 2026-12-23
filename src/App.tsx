@@ -15,6 +15,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { PageThemeProvider } from "./contexts/PageThemeContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Toaster } from "react-hot-toast";
+import i18n from "./i18n";
 import { errorHandler } from "./services/errorHandler";
 import { ErrorContext } from "./services/errorHandler";
 
@@ -161,7 +162,7 @@ const App = () => {
                     <Suspense
                       fallback={
                         <div className="min-h-screen flex items-center justify-center bg-white text-slate-600">
-                          Loading MTDRB…
+                          {i18n.t("common.loading")}
                         </div>
                       }
                     >

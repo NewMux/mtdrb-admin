@@ -8,28 +8,24 @@ import {
   FiDownload,
   FiUsers,
   FiUserPlus,
-  FiActivity,
   FiBarChart2,
   FiInbox,
   FiUpload,
-  FiStar,
-  FiClock,
 } from "react-icons/fi";
 import SmartMemberTable from "../components/members/SmartMemberTable";
 import { useRTL } from "../hooks/useRTL";
 import { useTranslation } from "react-i18next";
 import { useSubscription } from "../contexts/SubscriptionContext";
 
-import ToastContainer from "../components/ui/Toast";
-import { useToast } from "../hooks/useToast";
+import { showError, showSuccess } from "../hooks/useToast";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { exportCSV } from "../utils/exportData";
+import { memberFileRows } from "../utils/importedMember";
 
 // Import modal components
 import {
-  AddMemberModal,
-  EditMemberModal,
+  MemberFormModal,
   DeleteMemberModal,
   CancelMembershipModal,
   FreezeMemberModal,
@@ -37,69 +33,34 @@ import {
   ImportMembersModal,
   AssignTrainerModal,
 } from "../components/members/modals";
-import { assignMemberPlan } from "../api/membershipPlans";
-import { ownerTrainerId } from "../api/trainerBusiness";
-import { useBusinessKind } from "../hooks/useBusinessKind";
 import type { LayoutContext } from "../components/Layout";
 import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 
 // Import hooks
 // Removed mock members - using real data from Supabase
 import { supabase } from "../supabaseClient";
-import { useSmartMemberModal } from "../hooks/useSmartMemberModal";
 import TabFallback from "../components/ui/TabFallback";
 // The charts (and the charting library) are fetched when the analytics tab is first opened.
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
 const CancellationReasons = React.lazy(() => import("../components/members/CancellationReasons"));
 const RequestsTab = React.lazy(() => import("../components/members/tabs/RequestsTab"));
 import { usePermissions } from "../hooks/usePermissions";
-import { type Member } from "../types/member";
-import type { Database, Json } from "../types/supabase";
 import { PageHeader } from "../components/ui/PageHeader";
+import { formatNumber } from "../components/members/goalFormat";
 import { StatStrip } from "../components/ui/StatStrip";
-import { fetchAllMembersForExport, fetchMemberCounts, fetchMemberPage, fetchRecentMembers, type MemberFilter } from "../api/memberList";
-import type { MemberRow, TableMember } from "../utils/memberTableRow";
+import { fetchAllMembersForExport, fetchMemberCounts, fetchMemberPage, fetchRecentMembers, type MemberCounts, type MemberFilter } from "../api/memberList";
+import type { TableMember } from "../utils/memberTableRow";
 import { shiftDay } from "../utils/memberActivity";
 import { monthBoundary, toZonedDateString } from "../utils/periodBoundaries";
-import { toLocalDateString } from "../utils/analyticsRange";
 import { useGymConfig } from "../contexts/gym-config-context";
 import Can from "../components/auth/Can";
-import { fetchMemberProgress, saveMeasurement, saveMemberGoal } from "../api/memberGoals";
-import { describeError } from "../components/members/goalFormat";
 import { fetchMemberActivity, isMemberSegment, segmentDays, SEGMENT_DAYS, type MemberActivity, type MemberSegment } from "../api/memberActivity";
 import MemberFilterPanel, { type MemberFilterChoice } from "../components/members/MemberFilterPanel";
-import { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
+import { MEMBER_GOAL_TYPES, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
 
-// Raw "members" table row as returned by Supabase (select("*"))
+/** The window that is open over the page, and whom it is about. */
+type OpenWindow = { kind: "add" | "import" } | { kind: "edit" | "delete" | "cancel" | "view" | "trainer" | "freeze" | "plan"; member: TableMember };
 
-// Payload shape built for inserting a new row into the "members" table
-interface NewMemberPayload {
-  tenant_id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string | null;
-  status: string;
-  membership_type: string;
-  membership_status: string;
-  join_date: string;
-  expiry_date: string | null;
-  trainer_id: string | null;
-  reminders_ok?: boolean;
-  metadata: Record<string, unknown>;
-}
-
-interface StatCard {
-  name: string;
-  value: string;
-  change: string;
-  icon: React.ComponentType<{ className?: string }>;
-  color: string;
-}
-
-// Removed mock member conversion - using real data from Supabase
-
-// "New this month" = joined within the last month.
 /** The days the counts and filters go by, on the business's calendar. */
 const calendarDays = (timezone: string) => {
   const today = toZonedDateString(new Date(), timezone);
@@ -112,7 +73,7 @@ const Members: React.FC = () => {
   const timezone = gymConfig.timezone;
   usePageThemeContext();
   const { isRTL } = useRTL();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // The top bar's search arrives as ?search=…: open the list with it.
   const [searchParams, setSearchParams] = useSearchParams();
   const searchFromUrl = searchParams.get("search");
@@ -172,48 +133,8 @@ const Members: React.FC = () => {
   const [goalFilter, setGoalFilter] = React.useState<MemberGoalType | "">(goalFromUrl ?? "");
   const [loading, setLoading] = React.useState(true);
   const [listFailed, setListFailed] = React.useState(false);
-  const { isTrainer } = useBusinessKind();
-  const [stats, setStats] = React.useState({
-    total: 0,
-    active: 0,
-    inactive: 0,
-    newThisMonth: 0,
-  });
-  const [memberStats, setMemberStats] = React.useState<StatCard[]>([]);
-
-  // Update initial memberStats when language changes
-  React.useEffect(() => {
-    setMemberStats([
-      {
-        name: t("members.totalMembers"),
-        value: stats.total.toString(),
-        change: t("common.loading"),
-        icon: FiUsers,
-        color: "bg-blue-500",
-      },
-      {
-        name: t("members.activeMembers"),
-        value: stats.active.toString(),
-        change: t("common.loading"),
-        icon: FiActivity,
-        color: "bg-green-500",
-      },
-      {
-        name: t("members.averageRating"),
-        value: "0.0",
-        change: t("common.loading"),
-        icon: FiStar,
-        color: "bg-yellow-500",
-      },
-      {
-        name: t("members.monthlyCheckins"),
-        value: "0",
-        change: t("common.loading"),
-        icon: FiClock,
-        color: "bg-purple-500",
-      },
-    ]);
-  }, [t, stats.total, stats.active]);
+  // Null while they load. Check-ins are this month's, and last month's to compare with.
+  const [stats, setStats] = React.useState<(MemberCounts & { checkIns: number; previousCheckIns: number }) | null>(null);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
   const [itemsPerPage, setItemsPerPage] = React.useState(10);
@@ -286,71 +207,14 @@ const Members: React.FC = () => {
             .gte("occurred_at", period.startISO)
             .lt("occurred_at", period.endExclusiveISO);
 
-        const [counts, trainersResult, currentCheckIns, previousCheckIns] = await Promise.all([
+        const [counts, currentCheckIns, previousCheckIns] = await Promise.all([
           // Compare with where the gym stood at the END of last month (join/expiry
           // dates), not with the members who JOINED last month, a much smaller group.
           fetchMemberCounts({ tenantId, ...calendarDays(timezone) }),
-          supabase.from("trainers").select("rating").eq("tenant_id", tenantId).not("rating", "is", null),
           checkInsIn(currentMonth),
           checkInsIn(previousMonth),
         ]);
-        if (cancelled) return;
-
-        const trainers = trainersResult.data;
-        const avgRating = trainers && trainers.length > 0
-          ? trainers.reduce((sum, t) => sum + Number(t.rating || 0), 0) / trainers.length
-          : 0;
-        // Ratings are stored as a single current value per trainer, so there is no
-        // last-month figure to compare with.
-
-        const totalChange = counts.total - counts.previousTotal;
-        const activeChange = counts.active - counts.previousActive;
-        setStats({
-          total: counts.total,
-          active: counts.active,
-          inactive: counts.inactive,
-          newThisMonth: counts.newThisMonth,
-        });
-
-        const currentCheckInsCount = currentCheckIns.count ?? 0;
-        const previousCheckInsCount = previousCheckIns.count ?? 0;
-        // No check-ins last month means there is nothing to compare, not "+0%".
-        const checkInsChange = previousCheckInsCount > 0
-          ? ((currentCheckInsCount - previousCheckInsCount) / previousCheckInsCount) * 100
-          : null;
-
-        setMemberStats([
-          {
-            name: t("members.totalMembers"),
-            value: counts.total.toString(),
-            change: totalChange >= 0 ? `+${totalChange} ${t("members.fromLastMonth")}` : `${totalChange} ${t("members.fromLastMonth")}`,
-            icon: FiUsers,
-            color: "bg-blue-500",
-          },
-          {
-            name: t("members.activeMembers"),
-            value: counts.active.toString(),
-            change: activeChange >= 0 ? `+${activeChange} ${t("members.fromLastMonth")}` : `${activeChange} ${t("members.fromLastMonth")}`,
-            icon: FiActivity,
-            color: "bg-green-500",
-          },
-          {
-            name: t("members.averageRating"),
-            value: avgRating > 0 ? avgRating.toFixed(1) : t("dashboard.notAvailable"),
-            change: avgRating > 0 ? t("members.acrossAllTrainers") : t("members.noRatingData"),
-            icon: FiStar,
-            color: "bg-yellow-500",
-          },
-          {
-            name: t("members.monthlyCheckins"),
-            value: currentCheckInsCount.toLocaleString(),
-            change: checkInsChange === null
-              ? t("dashboard.noComparison")
-              : checkInsChange >= 0 ? `+${checkInsChange.toFixed(1)}% ${t("members.fromLastMonth")}` : `${checkInsChange.toFixed(1)}% ${t("members.fromLastMonth")}`,
-            icon: FiClock,
-            color: "bg-purple-500",
-          },
-        ]);
+        if (!cancelled) setStats({ ...counts, checkIns: currentCheckIns.count ?? 0, previousCheckIns: previousCheckIns.count ?? 0 });
       } catch (error) {
         console.error("Error fetching member stats:", error);
       }
@@ -359,7 +223,7 @@ const Members: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, tenantId, t, timezone]);
+  }, [refreshKey, tenantId, timezone]);
 
   // The table: one page, with the search and filter applied in the database.
   React.useEffect(() => {
@@ -435,12 +299,6 @@ const Members: React.FC = () => {
     return () => clearTimeout(id);
   }, [searchTerm, search]);
 
-  // A row the user can act on: from the table page or the dashboard's recent list.
-  const findLoadedMember = React.useCallback(
-    (id: string) => members.find((m) => m.id === id) ?? recentMembers.find((m) => m.id === id),
-    [members, recentMembers],
-  );
-
   const updateSearch = React.useCallback((term: string) => setSearchTerm(term), []);
   // One box for both kinds of list: a status ("active"), or an activity list with its
   // days ("list:no_visit:30").
@@ -463,49 +321,16 @@ const Members: React.FC = () => {
   }, []);
   const goToPage = React.useCallback((page: number) => setCurrentPage(page), []);
 
-  // Pagination handlers
-  const handlePageChange = React.useCallback(
-    (page: number) => {
-      goToPage(page);
-    },
-    [goToPage],
-  );
+  const [open, setOpen] = React.useState<OpenWindow | null>(null);
+  const close = () => setOpen(null);
+  const act = (kind: Exclude<OpenWindow["kind"], "add" | "import">) => (member: TableMember) => setOpen({ kind, member });
+  const refresh = () => setRefreshKey((prev) => prev + 1);
 
-  const handleItemsPerPageChange = React.useCallback(
-    (newItemsPerPage: number) => {
-      updateItemsPerPage(newItemsPerPage);
-    },
-    [updateItemsPerPage],
-  );
-
-  const {
-    modalState,
-    modalData,
-    isLoading: modalLoading,
-    openAddMemberModal,
-    openEditMemberModal,
-    openDeleteMemberModal,
-    openCancelMembershipModal,
-    openViewProfileModal,
-    openImportMembersModal,
-    openAssignTrainerModal,
-    handleAddMemberSuccess,
-    handleEditMemberSuccess,
-    handleDeleteMemberSuccess,
-    handleCancelMembershipSuccess,
-    handleImportMembersSuccess,
-    handleAssignTrainerSuccess,
-    closeModal,
-    setModalLoading,
-  } = useSmartMemberModal();
-
-  // Toast system
-  const { toasts, removeToast, showSuccess, showError } = useToast();
 
   // Export members function
   const handleExportMembers = React.useCallback(async () => {
     if (!tenantId) {
-      showError(t("common.error"), t("toasts.noTenantSignIn"));
+      showError(t("toasts.noTenantSignIn"));
       return;
     }
 
@@ -513,40 +338,16 @@ const Members: React.FC = () => {
       // Every member, page by page: one request is cut off at 1,000 rows.
       const allMembers = await fetchAllMembersForExport(tenantId);
 
-      const exportData = allMembers.map((member: MemberRow) => ({
-        "First Name": member.first_name || "",
-        "Last Name": member.last_name || "",
-        Name: `${member.first_name || ""} ${member.last_name || ""}`.trim(),
-        Email: member.email || "",
-        Phone: member.phone || "",
-        Status: member.status || "active",
-        "Membership Type": member.membership_type || "Standard",
-        "Membership Status": member.membership_status || "active",
-        "Join Date": member.join_date
-          ? new Date(member.join_date).toLocaleDateString()
-          : "N/A",
-        "Expiry Date": member.expiry_date
-          ? new Date(member.expiry_date).toLocaleDateString()
-          : "N/A",
-        "Created At": member.created_at
-          ? new Date(member.created_at).toLocaleDateString()
-          : "N/A",
-      }));
-
-      const filename = `members-export-${toLocalDateString(new Date())}`;
-      exportCSV(exportData, filename);
-      showSuccess(t("members.exportSuccessful"), t("members.membersDataExported"));
+      exportCSV(memberFileRows(allMembers, i18n.language === "ar" ? "ar" : "en"), `members-${toZonedDateString(new Date(), timezone)}`);
+      showSuccess(t("members.membersDataExported"));
     } catch (error) {
       console.error("Export failed:", error);
-      showError(
-        t("members.exportFailed"),
-        `${t("members.failedToExport")}: ${error instanceof Error ? error.message : t("common.unknown")}`,
-      );
+      showError(t("members.failedToExport"));
     }
-  }, [tenantId, showSuccess, showError, t]);
+  }, [tenantId, timezone, t, i18n.language]);
 
   // Permission checks
-  const { canCreate } = usePermissions();
+  const { canCreate, canEdit } = usePermissions();
   const { canUseAnalytics } = useSubscription();
 
   const allTabs = [
@@ -558,10 +359,10 @@ const Members: React.FC = () => {
   const tabs = allTabs.filter((tab) => tab.id !== "analytics" || canUseAnalytics);
 
   const filters = [
-    { id: "all", name: t("members.allMembers"), count: stats.total },
-    { id: "active", name: t("members.active"), count: stats.active },
-    { id: "inactive", name: t("members.inactive"), count: stats.inactive },
-    { id: "new", name: t("members.newThisMonth"), count: stats.newThisMonth },
+    { id: "all", name: t("members.allMembers"), count: stats?.total },
+    { id: "active", name: t("members.active"), count: stats?.active },
+    { id: "inactive", name: t("members.inactive"), count: stats?.inactive },
+    { id: "new", name: t("members.newThisMonth"), count: stats?.newThisMonth },
   ];
 
   const segmentLabel = (list: MemberSegment, forDays: number | null) =>
@@ -584,369 +385,54 @@ const Members: React.FC = () => {
     setCurrentPage(1);
   };
 
-  // Enhanced member action handlers
-  const handleEditMember = React.useCallback(
-    (member: { id: string }) => {
-      try {
-        const originalMember = findLoadedMember(member.id);
-        if (originalMember) {
-          openEditMemberModal(originalMember);
-        }
-      } catch (error) {
-        showError(t("common.error"), t("toasts.memberOpenFailed"));
-      }
-    },
-    [openEditMemberModal, showError, findLoadedMember, t],
-  );
+  const deleteMember = async (member: TableMember) => {
+    // The row coming back is the proof: a refused delete is not an error, only nothing deleted.
+    const { error } = await supabase.from("members").delete().eq("id", member.id).select("id").single();
+    if (error) {
+      console.error("Failed to delete member:", error);
+      showError(t("toasts.memberDeleteFailed"));
+      return;
+    }
+    close();
+    refresh();
+    showSuccess(t("toasts.memberDeleted", { name: member.name }));
+  };
 
-  const handleDeleteMember = React.useCallback(
-    (member: { id: string }) => {
-      try {
-        const originalMember = findLoadedMember(member.id);
-        if (originalMember) {
-          openDeleteMemberModal(originalMember);
-        }
-      } catch (error) {
-        showError(t("common.error"), t("toasts.memberOpenFailed"));
-      }
-    },
-    [openDeleteMemberModal, showError, findLoadedMember, t],
-  );
+  /** An empty trainer id takes the trainer off. */
+  const assignTrainer = async (member: TableMember, trainerId: string) => {
+    const { error } = await supabase.from("members").update({ trainer_id: trainerId || null }).eq("id", member.id).select("id").single();
+    if (error) {
+      console.error("Failed to assign trainer:", error);
+      showError(t("toasts.trainerAssignFailed"));
+      return;
+    }
+    close();
+    refresh();
+    showSuccess(t(trainerId ? "toasts.trainerAssigned" : "toasts.trainerUnassigned", { name: member.name }));
+  };
 
-  const handleViewMember = React.useCallback(
-    (member: { id: string }) => {
-      try {
-        const originalMember = findLoadedMember(member.id);
-        if (originalMember) {
-          openViewProfileModal(originalMember);
-        }
-      } catch (error) {
-        showError(t("common.error"), t("toasts.memberOpenFailed"));
-      }
-    },
-    [openViewProfileModal, showError, findLoadedMember, t],
-  );
-
-  const handleAssignTrainer = React.useCallback(
-    (member: { id: string }) => {
-      try {
-        const originalMember = findLoadedMember(member.id);
-        if (originalMember) {
-          openAssignTrainerModal(originalMember);
-        }
-      } catch (error) {
-        showError(t("common.error"), t("toasts.memberOpenFailed"));
-      }
-    },
-    [openAssignTrainerModal, showError, findLoadedMember, t],
-  );
-
-  const [planMember, setPlanMember] = React.useState<{ id: string; name: string; planEnd: string } | null>(null);
-  const handleChangePlan = React.useCallback(
-    (member: { id: string; name: string; planEnd: string }) => setPlanMember(member),
-    [],
-  );
-
-  const [freezing, setFreezing] = React.useState<TableMember | null>(null);
-  const handleCancelMembership = React.useCallback(
-    (member: { id: string }) => {
-      try {
-        const originalMember = findLoadedMember(member.id);
-        if (originalMember) {
-          openCancelMembershipModal(originalMember);
-        }
-      } catch (error) {
-        showError(t("common.error"), t("toasts.memberOpenFailed"));
-      }
-    },
-    [openCancelMembershipModal, showError, findLoadedMember, t],
-  );
-
-  // Handle adding a new member
-  const handleAddMember = React.useCallback(
-    async (memberData: Omit<Member, "id">) => {
-      if (!tenantId) {
-        showError(t("common.error"), t("toasts.noTenantSignIn"));
-        return;
-      }
-
-      try {
-        setModalLoading(true);
-
-        // Split name into first_name and last_name
-        const nameParts = (memberData.name || "").trim().split(" ");
-        const firstName = nameParts[0] || "";
-        const lastName = nameParts.slice(1).join(" ") || "";
-
-        // Prepare the member data for database insertion
-        const memberPayload: NewMemberPayload = {
-          tenant_id: tenantId,
-          first_name: firstName,
-          last_name: lastName,
-          email: memberData.email || "",
-          phone: memberData.phone || null,
-          status: memberData.status || "active",
-          membership_type: memberData.membership_type || memberData.membershipType || "Standard",
-          membership_status: memberData.membership_status || "active",
-          join_date: memberData.start_date || memberData.join_date || toLocalDateString(new Date()),
-          expiry_date: memberData.end_date || memberData.expiry_date || null,
-          // A trainer's client is coached by the trainer, as in MTDRB Go.
-          trainer_id:
-            memberData.assigned_trainer_id ||
-            memberData.trainer_id ||
-            (isTrainer ? await ownerTrainerId(tenantId) : null),
-          reminders_ok: memberData.reminders_ok ?? true,
-          metadata: {
-            gender: memberData.gender || "Other",
-            fitness_level: memberData.fitness_level || "Beginner",
-            address: memberData.address || null,
-            medical_conditions: memberData.medical_conditions || [],
-            injuries: memberData.injuries || [],
-            health_conditions: memberData.health_conditions || [],
-            date_of_birth: memberData.date_of_birth || null,
-            national_id: memberData.national_id || null,
-            emergency_contact: memberData.emergency_contact || null,
-            language: memberData.language || "English",
-            membership_price: memberData.membership_price || 0,
-            weight: memberData.weight || null,
-            target_weight: memberData.target_weight || null,
-            height: memberData.height || null,
-            consent_signed: memberData.consent_signed || false,
-            previous_gym_experience: memberData.previous_gym_experience || false,
-            preferred_workout_times: memberData.preferred_workout_times || [],
-            staff_notes: memberData.staff_notes || null,
-            medical_notes: memberData.medical_notes || null,
-            notes: memberData.notes || null,
-            add_ons: memberData.add_ons || [],
-            tags: memberData.tags || [],
-          },
-        };
-
-        // Insert the member into Supabase
-        const { data, error } = await supabase
-          .from("members")
-          .insert(memberPayload as Database["public"]["Tables"]["members"]["Insert"])
-          .select()
-          .single();
-
-        if (error) {
-          throw error;
-        }
-
-        // Put the new member on the chosen plan: the database sets the expiry
-        // date from the plan's length in the gym's own calendar.
-        let planError: string | null = null;
-        if (memberData.plan_id && data?.id) {
-          try {
-            await assignMemberPlan(data.id, memberData.plan_id, {
-              price: memberData.plan_price ?? null,
-              invoice: memberData.plan_invoice ?? true,
-              paymentMethod: memberData.plan_payment_method ?? "cash",
-            });
-          } catch (planFailure) {
-            planError = planFailure instanceof Error ? planFailure.message : "unknown error";
-          }
-        }
-
-        // The intake goal becomes the member's first goal, starting from the weight
-        // given (also kept as the first weigh-in, so the progress chart has a start).
-        let goalError: string | null = null;
-        if (data?.id && (memberData.goal_type || memberData.weight)) {
-          try {
-            if (memberData.weight) {
-              await saveMeasurement(data.id, { day: toLocalDateString(new Date()), weightKg: memberData.weight });
-            }
-            if (memberData.goal_type) {
-              await saveMemberGoal(data.id, {
-                goalType: memberData.goal_type,
-                startWeightKg: memberData.weight ?? null,
-                targetWeightKg: WEIGHT_GOALS.includes(memberData.goal_type) ? memberData.target_weight ?? null : null,
-                targetDate: memberData.goal_target_date ?? null,
-                weeklySessionsTarget: memberData.workout_frequency_goal ?? null,
-              });
-            }
-          } catch (goalFailure) {
-            goalError = describeError(goalFailure, t);
-          }
-        }
-
-        // Success - refresh members list and show toast
-        setRefreshKey((prev) => prev + 1);
-        // Both can fail, and each needs its own fix, so neither hides the other.
-        if (goalError) {
-          showError(t("toasts.goalNotSavedTitle"), t("toasts.goalNotSaved", { message: goalError }));
-        }
-        if (planError) {
-          showError(t("toasts.planNotAppliedTitle"), t("membershipPlans.planAddedFailed", { message: planError }));
-        }
-        if (!goalError && !planError) {
-          showSuccess(t("common.success"), t("toasts.memberAdded", { name: `${firstName} ${lastName}`.trim() }));
-        }
-        handleAddMemberSuccess();
-      } catch (error: unknown) {
-        console.error("Failed to add member:", error);
-        const message = error instanceof Error ? error.message : undefined;
-        showError(t("common.error"), message || t("toasts.memberAddFailed"));
-      } finally {
-        setModalLoading(false);
-      }
-    },
-    [tenantId, isTrainer, setModalLoading, showSuccess, showError, handleAddMemberSuccess, t],
-  );
-
-  // Handle saving an edited member (persists EditMemberModal's form data)
-  const handleSaveEditedMember = React.useCallback(
-    async (memberId: string, memberData: Partial<Member>) => {
-      try {
-        setModalLoading(true);
-
-        // Fetch current metadata so we only overwrite the fields this form edits
-        const { data: existing, error: fetchError } = await supabase
-          .from("members")
-          .select("metadata")
-          .eq("id", memberId)
-          .single();
-
-        if (fetchError) throw fetchError;
-
-        const existingMetadata = (existing?.metadata as Record<string, Json>) || {};
-
-        const nameParts = (memberData.name || "").trim().split(" ");
-        const firstName = nameParts[0] || "";
-        const lastName = nameParts.slice(1).join(" ") || "";
-
-        const updatedMetadata: Record<string, Json> = {
-          ...existingMetadata,
-          gender: memberData.gender ?? existingMetadata.gender ?? null,
-          injuries: (memberData.injuries as Json | undefined) ?? existingMetadata.injuries ?? null,
-          address: memberData.address ?? existingMetadata.address ?? null,
-          date_of_birth: memberData.date_of_birth !== undefined ? memberData.date_of_birth : existingMetadata.date_of_birth ?? null,
-          language: memberData.language ?? existingMetadata.language ?? "English",
-          staff_notes: memberData.staffNotes ?? existingMetadata.staff_notes ?? null,
-          age: memberData.age ?? existingMetadata.age ?? null,
-        };
-
-        const updatePayload: Database["public"]["Tables"]["members"]["Update"] = {
-          first_name: firstName || undefined,
-          last_name: lastName,
-          email: memberData.email || undefined,
-          phone: memberData.phone || undefined,
-          metadata: updatedMetadata,
-          ...(memberData.reminders_ok === undefined ? {} : { reminders_ok: memberData.reminders_ok }),
-        };
-
-        const { error } = await supabase
-          .from("members")
-          .update(updatePayload)
-          .eq("id", memberId);
-
-        if (error) throw error;
-
-        // A goal picked here starts a new goal; its details live in the profile.
-        // One already set since this list loaded is left alone, so its target and notes stay.
-        let goalError: string | null = null;
-        if (isMemberGoalType(memberData.fitnessGoal)) {
-          try {
-            const current = (await fetchMemberProgress(memberId)).goal?.goalType;
-            if (current !== memberData.fitnessGoal) await saveMemberGoal(memberId, { goalType: memberData.fitnessGoal });
-          } catch (goalFailure) {
-            goalError = describeError(goalFailure, t);
-          }
-        }
-
-        setRefreshKey((prev) => prev + 1);
-        if (goalError) showError(t("toasts.goalNotSavedTitle"), t("toasts.goalNotSaved", { message: goalError }));
-        else showSuccess(t("common.success"), t("toasts.memberUpdated"));
-        handleEditMemberSuccess();
-      } catch (error: unknown) {
-        console.error("Failed to update member:", error);
-        const message = error instanceof Error ? error.message : undefined;
-        showError(t("common.error"), message || t("toasts.memberUpdateFailed"));
-      } finally {
-        setModalLoading(false);
-      }
-    },
-    [setModalLoading, showSuccess, showError, handleEditMemberSuccess, t],
-  );
-
-  // Handle confirming a member deletion
-  const handleConfirmDeleteMember = React.useCallback(
-    async (member: Member) => {
-      if (!member.id) return;
-
-      try {
-        setModalLoading(true);
-
-        const { error } = await supabase
-          .from("members")
-          .delete()
-          .eq("id", member.id);
-
-        if (error) throw error;
-
-        setRefreshKey((prev) => prev + 1);
-        showSuccess(t("common.success"), t("toasts.memberDeleted", { name: member.name || t("toasts.memberFallbackName") }));
-        handleDeleteMemberSuccess();
-      } catch (error: unknown) {
-        console.error("Failed to delete member:", error);
-        const message = error instanceof Error ? error.message : undefined;
-        showError(t("common.error"), message || t("toasts.memberDeleteFailed"));
-      } finally {
-        setModalLoading(false);
-      }
-    },
-    [setModalLoading, showSuccess, showError, handleDeleteMemberSuccess, t],
-  );
-
-  // Handle saving a trainer assignment (or removal, when trainerId is "") for a member
-  const handleSaveAssignTrainer = React.useCallback(
-    async (member: Member, trainerId: string) => {
-      if (!member.id) return;
-
-      try {
-        setModalLoading(true);
-
-        const { error } = await supabase
-          .from("members")
-          .update({ trainer_id: trainerId || null })
-          .eq("id", member.id);
-
-        if (error) throw error;
-
-        setRefreshKey((prev) => prev + 1);
-        showSuccess(
-          t("common.success"),
-          trainerId
-            ? t("toasts.trainerAssigned", { name: member.name || t("toasts.memberFallbackName") })
-            : t("toasts.trainerUnassigned", { name: member.name || t("toasts.memberFallbackName") }),
-        );
-        handleAssignTrainerSuccess();
-      } catch (error: unknown) {
-        console.error("Failed to assign trainer:", error);
-        const message = error instanceof Error ? error.message : undefined;
-        showError(t("common.error"), message || t("toasts.trainerAssignFailed"));
-      } finally {
-        setModalLoading(false);
-      }
-    },
-    [setModalLoading, showSuccess, showError, handleAssignTrainerSuccess, t],
-  );
+  const change = (now: number, before: number) => `${now >= before ? "+" : ""}${formatNumber(now - before, i18n.language, 0)} ${t("members.fromLastMonth")}`;
+  const summary = [
+    { label: t("members.totalMembers"), value: stats?.total, detail: stats && change(stats.total, stats.previousTotal) },
+    { label: t("members.activeMembers"), value: stats?.active, detail: stats && change(stats.active, stats.previousActive) },
+    { label: t("members.newThisMonth"), value: stats?.newThisMonth },
+    // No check-ins last month means there is nothing to compare, not "+0%".
+    { label: t("members.monthlyCheckins"), value: stats?.checkIns, detail: stats && (stats.previousCheckIns ? change(stats.checkIns, stats.previousCheckIns) : t("dashboard.noComparison")) },
+  ].map((item) => ({ label: item.label, value: item.value === undefined ? "–" : formatNumber(item.value, i18n.language, 0), detail: stats ? item.detail || undefined : t("common.loading") }));
 
   const renderActiveTab = () => {
     switch (activeTab) {
       case "requests":
         return (
           <React.Suspense fallback={<TabFallback />}>
-            <RequestsTab onMembersChanged={() => setRefreshKey((prev) => prev + 1)} />
+            <RequestsTab onMembersChanged={refresh} />
           </React.Suspense>
         );
       case "dashboard":
         return (
           <div className="space-y-6">
             {/* Summary */}
-            <StatStrip
-              items={memberStats.map((stat) => ({ label: stat.name, value: stat.value, detail: stat.change }))}
-            />
+            <StatStrip items={summary} />
 
             {/* Member List Section */}
             <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
@@ -964,13 +450,12 @@ const Members: React.FC = () => {
               <SmartMemberTable
                 members={recentMembers}
                 activity={activity}
-                onEdit={handleEditMember}
-                onDelete={handleDeleteMember}
-                onCancelMembership={handleCancelMembership}
-                onFreeze={setFreezing}
-                onChangePlan={handleChangePlan}
-                onView={handleViewMember}
-                onAssignTrainer={handleAssignTrainer}
+                onEdit={act("edit")}
+                onDelete={act("delete")}
+                onCancelMembership={act("cancel")}
+                onFreeze={act("freeze")}
+                onChangePlan={act("plan")}
+                onView={act("view")}
                 loading={loading}
               />
             </div>
@@ -1007,7 +492,7 @@ const Members: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-3">
                   <Can permission="members.manage">
                     <button
-                      onClick={() => openImportMembersModal()}
+                      onClick={() => setOpen({ kind: "import" })}
                       className="btn btn-secondary"
                     >
                       <FiUpload className="w-4 h-4" />
@@ -1023,7 +508,7 @@ const Members: React.FC = () => {
                   </button>
                   {canCreate && (
                     <button
-                      onClick={() => openAddMemberModal()}
+                      onClick={() => setOpen({ kind: "add" })}
                       className="btn btn-primary"
                     >
                       <FiPlus className="w-4 h-4" />
@@ -1049,20 +534,19 @@ const Members: React.FC = () => {
                 members={members}
                 activity={activity}
                 filtered={isFiltered || listFailed}
-                onEdit={handleEditMember}
-                onDelete={handleDeleteMember}
-                onCancelMembership={handleCancelMembership}
-                onFreeze={setFreezing}
-                onChangePlan={handleChangePlan}
-                onView={handleViewMember}
-                onAssignTrainer={handleAssignTrainer}
+                onEdit={act("edit")}
+                onDelete={act("delete")}
+                onCancelMembership={act("cancel")}
+                onFreeze={act("freeze")}
+                onChangePlan={act("plan")}
+                onView={act("view")}
                 loading={loading}
                 currentPage={currentPage}
                 totalPages={totalPages}
                 totalItems={totalMembers}
                 itemsPerPage={itemsPerPage}
-                onPageChange={handlePageChange}
-                onItemsPerPageChange={handleItemsPerPageChange}
+                onPageChange={goToPage}
+                onItemsPerPageChange={updateItemsPerPage}
               />
             </div>
           </div>
@@ -1083,7 +567,7 @@ const Members: React.FC = () => {
           <>
             {canCreate && (
               <button
-                onClick={() => openAddMemberModal()}
+                onClick={() => setOpen({ kind: "add" })}
                 className="btn btn-primary"
               >
                 <FiPlus className="w-4 h-4" />
@@ -1121,7 +605,7 @@ const Members: React.FC = () => {
             >
               {filters.map((filter) => (
                 <option key={filter.id} value={filter.id}>
-                  {filter.name} ({filter.count})
+                  {filter.count === undefined ? filter.name : `${filter.name} (${filter.count})`}
                 </option>
               ))}
               {maySeeActivity && (
@@ -1207,100 +691,75 @@ const Members: React.FC = () => {
         </motion.div>
       </AnimatePresence>
 
-      {/* Modals */}
-      <AnimatePresence>
-        {modalState.addMember && (
-          <AddMemberModal
-            isOpen={modalState.addMember}
-            onClose={() => closeModal("addMember")}
-            onSuccess={handleAddMember}
-            loading={modalLoading}
-          />
-        )}
-
-        {modalState.editMember && modalData.selectedMember && (
-          <EditMemberModal
-            isOpen={modalState.editMember}
-            onClose={() => closeModal("editMember")}
-            member={modalData.selectedMember}
-            onSuccess={handleSaveEditedMember}
-          />
-        )}
-
-        {modalState.deleteMember && modalData.selectedMember && (
-          <DeleteMemberModal
-            isOpen={modalState.deleteMember}
-            onClose={() => closeModal("deleteMember")}
-            member={modalData.selectedMember}
-            onSuccess={handleConfirmDeleteMember}
-          />
-        )}
-
-        {modalState.cancelMembership && modalData.selectedMember && (
-          <CancelMembershipModal
-            isOpen={modalState.cancelMembership}
-            onClose={() => closeModal("cancelMembership")}
-            member={modalData.selectedMember}
-            onSuccess={async () => {
-              handleCancelMembershipSuccess();
-              setRefreshKey(prev => prev + 1);
-            }}
-          />
-        )}
-
-        {modalState.viewProfile && modalData.selectedMember && (
-          <ViewMemberProfileModal
-            isOpen={modalState.viewProfile}
-            onClose={() => {
-              closeModal("viewProfile");
-              if (!memberChanged.current) return;
-              memberChanged.current = false;
-              setRefreshKey((prev) => prev + 1);
-            }}
-            onMemberChanged={() => {
-              memberChanged.current = true;
-            }}
-            member={modalData.selectedMember}
-          />
-        )}
-
-        {modalState.importMembers && (
-          <ImportMembersModal
-            isOpen={modalState.importMembers}
-            onClose={() => closeModal("importMembers")}
-            onSuccess={async () => { handleImportMembersSuccess(); }}
-          />
-        )}
-
-        {modalState.assignTrainer && modalData.selectedMember && (
-          <AssignTrainerModal
-            isOpen={modalState.assignTrainer}
-            onClose={() => closeModal("assignTrainer")}
-            member={modalData.selectedMember}
-            onSuccess={handleSaveAssignTrainer}
-          />
-        )}
-      </AnimatePresence>
-
-      {freezing && (
-        <FreezeMemberModal
-          member={freezing}
-          onClose={() => setFreezing(null)}
-          onDone={() => {
-            setFreezing(null);
-            setRefreshKey((prev) => prev + 1);
+      {(open?.kind === "add" || open?.kind === "edit") && (
+        <MemberFormModal
+          member={open.kind === "edit" ? open.member : undefined}
+          onClose={close}
+          onSaved={(name, problems) => {
+            for (const p of problems) showError(p.title, p.message);
+            if (!problems.length) showSuccess(open.kind === "edit" ? t("toasts.memberUpdated") : t("toasts.memberAdded", { name }));
+            close();
+            refresh();
           }}
         />
       )}
-
-      {planMember && (
+      {open?.kind === "import" && (
+        <ImportMembersModal
+          onClose={close}
+          onImported={(count) => {
+            showSuccess(t("toasts.membersImported", { count }));
+            close();
+            refresh();
+          }}
+        />
+      )}
+      {open?.kind === "view" && (
+        <ViewMemberProfileModal
+          member={open.member}
+          onClose={() => {
+            close();
+            if (!memberChanged.current) return;
+            memberChanged.current = false;
+            refresh();
+          }}
+          onEdit={canEdit ? () => setOpen({ kind: "edit", member: open.member }) : undefined}
+          onAssignTrainer={canEdit ? () => setOpen({ kind: "trainer", member: open.member }) : undefined}
+          onMemberChanged={() => {
+            memberChanged.current = true;
+          }}
+        />
+      )}
+      {open?.kind === "delete" && <DeleteMemberModal member={open.member} onClose={close} onConfirm={deleteMember} />}
+      {open?.kind === "trainer" && <AssignTrainerModal isOpen member={open.member} onClose={close} onSuccess={assignTrainer} />}
+      {open?.kind === "cancel" && (
+        <CancelMembershipModal
+          isOpen
+          member={open.member}
+          onClose={close}
+          onSuccess={() => {
+            close();
+            refresh();
+          }}
+        />
+      )}
+      {open?.kind === "freeze" && (
+        <FreezeMemberModal
+          member={open.member}
+          onClose={close}
+          onDone={() => {
+            close();
+            refresh();
+          }}
+        />
+      )}
+      {open?.kind === "plan" && (
         <MemberPlanModal
           isOpen
-          member={planMember}
-          onClose={() => setPlanMember(null)}
+          member={open.member}
+          onClose={close}
           onDone={() => {
-            setPlanMember(null);
-            setRefreshKey((prev) => prev + 1);
+            close();
+            refresh();
           }}
         />
       )}
@@ -1313,8 +772,6 @@ const Members: React.FC = () => {
         onApply={applyFilters}
       />
 
-      {/* Toast Container */}
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 };

@@ -1,6 +1,5 @@
 import type { Database } from "../types/supabase";
-import type { Member } from "../types/member";
-import { toLocalDateString } from "./analyticsRange";
+import { planNameOf, readMemberDetails, type MemberDetails } from "./memberDetails";
 import { isMemberGoalType, type MemberGoalType } from "./memberGoalTypes";
 
 /** The member's active goal from the embedded member_main_goals rows. (The old intake keys in metadata are no longer read.) */
@@ -14,39 +13,20 @@ export type MemberRow = Database["public"]["Tables"]["members"]["Row"] & {
   member_main_goals?: Array<{ goal_type?: string | null; status?: string | null }> | null;
 };
 
-// Shape of the application-specific data stored in members.metadata (jsonb)
-export interface MemberRowMetadata {
-  gender?: string;
-  age?: number;
-  membership_price?: number | string;
-  tags?: string[];
-  membership_type?: string;
-  address?: string | null;
-  date_of_birth?: string | null;
-  language?: string | null;
-  emergency_contact?: string | null;
-  injuries?: string[] | null;
-  staff_notes?: string | null;
-  notes?: string | null;
-  health_conditions?: string[] | null;
-  medical_conditions?: string[] | null;
-}
-
-const texts = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v !== "") : [];
-
-// The shape the members table renders.
-export type TableMember = Member & {
+/** The shape the members table, the profile and the member form use. */
+export interface TableMember {
   id: string;
   name: string;
+  email: string;
   phone: string;
-  age?: number;
-  gender: "Male" | "Female" | "Other";
   joinDate: string;
   /** "" = no expiry date recorded. */
   planEnd: string;
   status: "active" | "inactive" | "suspended" | "expired" | "trial";
-  membershipPrice?: number;
+  membership_status: string | null;
+  plan_id: string | null;
+  /** The plan's name; "" for somebody on none. */
+  membership_type: string;
   tags: string[];
   assignedTrainerId?: string;
   /** The last day of a membership cancelled at the end of its period; gone once it is renewed. */
@@ -55,59 +35,35 @@ export type TableMember = Member & {
   freeze?: { from: string; until: string };
   /** The active goal's type (member_main_goals), e.g. "lose_weight". */
   fitnessGoal?: MemberGoalType;
-};
+  reminders_ok: boolean;
+  reminders_off_by: string | null;
+  details: MemberDetails;
+}
+
+const STATUSES = ["active", "inactive", "suspended", "expired", "trial"] as const;
 
 /** A members row as the table shows it. Missing data stays missing: nothing is invented. */
 export function toTableMember(m: MemberRow): TableMember {
-  const metadata = (m.metadata as MemberRowMetadata | null | undefined) ?? {};
-  const rawStatus = String(m.status);
-  const status: TableMember["status"] =
-    rawStatus === "active"
-      ? "active"
-      : rawStatus === "inactive"
-        ? "inactive"
-        : rawStatus === "suspended"
-          ? "suspended"
-          : rawStatus === "trial"
-            ? "trial"
-            : rawStatus === "expired"
-              ? "expired"
-              : "inactive";
+  const tags = (m.metadata as { tags?: unknown } | null | undefined)?.tags;
   return {
     id: m.id,
     name: `${m.first_name || ""} ${m.last_name || ""}`.trim() || m.email,
     email: m.email,
     phone: m.phone || "",
-    age: metadata.age,
-    gender: (["Male", "Female", "Other"].includes(metadata.gender ?? "")
-      ? metadata.gender
-      : "Other") as "Male" | "Female" | "Other",
-    joinDate:
-      m.join_date ||
-      (m.created_at ? toLocalDateString(new Date(m.created_at)) : "") ||
-      toLocalDateString(new Date()),
-    planEnd: m.expiry_date || "", // "" = no expiry date recorded
-    status,
-    membershipPrice: parseFloat(String(metadata.membership_price ?? "")) || undefined,
-    tags: metadata.tags || [],
+    joinDate: m.join_date,
+    planEnd: m.expiry_date || "",
+    status: STATUSES.find((s) => s === m.status) ?? "inactive",
+    membership_status: m.membership_status,
+    plan_id: m.plan_id,
+    membership_type: planNameOf(m),
+    tags: Array.isArray(tags) ? tags.filter((v): v is string => typeof v === "string" && v !== "") : [],
     assignedTrainerId: m.trainer_id || undefined,
     endsOn: m.cancel_at ?? undefined,
     freeze: m.freeze_from && m.freeze_until ? { from: m.freeze_from, until: m.freeze_until } : undefined,
-    // For the profile and the edit form, which start from this row: anything missing here
-    // looks unset there, and saving the form would then clear what was on record.
-    address: metadata.address || undefined,
-    date_of_birth: metadata.date_of_birth || undefined,
-    language: metadata.language === "Arabic" || metadata.language === "English" ? metadata.language : undefined,
+    fitnessGoal: activeGoalType(m),
     reminders_ok: m.reminders_ok ?? true,
     reminders_off_by: m.reminders_off_by ?? null,
-    emergency_contact: metadata.emergency_contact || undefined,
-    injuries: texts(metadata.injuries),
-    staffNotes: metadata.staff_notes || undefined,
-    notes: metadata.notes || undefined,
-    health_conditions: [...new Set([...texts(metadata.health_conditions), ...texts(metadata.medical_conditions)])],
-    fitnessGoal: activeGoalType(m),
-    membership_type: m.membership_type || metadata.membership_type,
-    membership_status: m.membership_status as Member["membership_status"],
+    details: readMemberDetails(m.metadata),
   };
 }
 

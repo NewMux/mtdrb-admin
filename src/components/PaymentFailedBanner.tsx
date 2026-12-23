@@ -1,3 +1,5 @@
+import { showInstant } from "../utils/showDay";
+import { useGymConfig } from "../contexts/gym-config-context";
 import * as React from "react";
 import { FiAlertTriangle } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
@@ -10,7 +12,8 @@ import { useSubscription } from "../contexts/SubscriptionContext";
  * period has passed, when the gym is sent to /subscribe instead.
  */
 export const PaymentFailedBanner: React.FC<{ now?: Date }> = ({ now = new Date() }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const { subscription } = useSubscription();
 
   if (subscription?.status !== "past_due" || !subscription.grace_until) return null;
@@ -27,7 +30,7 @@ export const PaymentFailedBanner: React.FC<{ now?: Date }> = ({ now = new Date()
         {t(
           "settings.paymentFailedBanner",
           "We couldn't collect your latest subscription payment. Update your payment method before {{date}} to keep access. Check your email for the link from our payment provider.",
-          { date: new Date(until).toLocaleDateString() },
+          { date: showInstant(until, i18n.language, timezone) },
         )}
       </p>
     </div>

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { fetchTodaysVisits } from "../../api/attendance";
 import { supabase } from "../../supabaseClient";
 import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { useRTL } from "../../hooks/useRTL";
 import { fetchAllRows } from "../../utils/fetchAllRows";
-import { classesNow, visitsToday, type ScheduledClass, type VisitEvent } from "../../utils/liveActivity";
+import { classesNow, visitsToday, type ScheduledClass } from "../../utils/liveActivity";
 import { dayBoundary } from "../../utils/periodBoundaries";
 import { StatStrip } from "../ui/StatStrip";
 
@@ -42,17 +43,7 @@ export const LiveKPITracker: React.FC<LiveKPITrackerProps> = ({ refreshKey }) =>
     const day = dayBoundary(now, 0, config.timezone);
     try {
       const [events, classes] = await Promise.all([
-        fetchAllRows<VisitEvent>((from, to) =>
-          supabase
-            .from("attendance_events")
-            .select("member_id, direction, occurred_at")
-            .eq("tenant_id", tenantId)
-            .eq("status", "accepted")
-            .gte("occurred_at", day.startISO)
-            .lt("occurred_at", day.endExclusiveISO)
-            .order("id", { ascending: true })
-            .range(from, to),
-        ),
+        fetchTodaysVisits(tenantId, config.timezone),
         fetchAllRows<ScheduledClass>((from, to) =>
           supabase
             .from("classes")

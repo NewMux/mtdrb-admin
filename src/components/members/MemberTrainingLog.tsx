@@ -11,6 +11,7 @@ import {
   type WorkoutSet,
 } from "../../api/memberGoals";
 import { useAuth } from "../../contexts/AuthContext";
+import { useBusinessToday } from "../../hooks/useBusinessToday";
 import {
   STATUS_STYLES,
   describeError,
@@ -22,7 +23,6 @@ import {
   primaryButton,
   secondaryButton,
   shiftDay,
-  todayIso,
 } from "./goalFormat";
 
 // The member's training log (member_fitness): sessions the business logged, which
@@ -35,6 +35,7 @@ const RANGES = [7, 30, 90] as const;
 
 export default function MemberTrainingLog({ memberId }: { memberId: string }) {
   const { t, i18n } = useTranslation();
+  const today = useBusinessToday();
   const { can } = useAuth();
   const canManage = can("members.manage");
   const [range, setRange] = React.useState<(typeof RANGES)[number]>(30);
@@ -48,16 +49,15 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
   const request = React.useRef(0);
   const load = React.useCallback(async () => {
     const mine = ++request.current;
-    const to = todayIso();
     try {
-      const next = await fetchMemberFitness(memberId, shiftDay(to, -(range - 1)), to);
+      const next = await fetchMemberFitness(memberId, shiftDay(today, -(range - 1)), today);
       if (mine !== request.current) return;
       setData(next);
       setFailed(false);
     } catch {
       if (mine === request.current) setFailed(true);
     }
-  }, [memberId, range]);
+  }, [memberId, range, today]);
 
   React.useEffect(() => {
     void load();
@@ -272,8 +272,9 @@ function SessionForm({
   onSave: (input: Parameters<typeof saveMemberWorkout>[1]) => void;
 }) {
   const { t } = useTranslation();
+  const today = useBusinessToday();
   const id = React.useId();
-  const [day, setDay] = React.useState(workout?.day ?? todayIso());
+  const [day, setDay] = React.useState(workout?.day ?? today);
   const [title, setTitle] = React.useState(workout?.title ?? "");
   const [minutes, setMinutes] = React.useState(workout?.durationMin?.toString() ?? "");
   const [notes, setNotes] = React.useState(workout?.notes ?? "");
@@ -305,7 +306,7 @@ function SessionForm({
         </div>
         <div>
           <label htmlFor={`${id}-day`} className={labelClass}>{t("memberGoals.log.day")}</label>
-          <input id={`${id}-day`} className={inputClass} type="date" max={todayIso()} value={day} onChange={(e) => setDay(e.target.value)} required />
+          <input id={`${id}-day`} className={inputClass} type="date" max={today} value={day} onChange={(e) => setDay(e.target.value)} required />
         </div>
         <div>
           <label htmlFor={`${id}-min`} className={labelClass}>{t("memberGoals.log.minutes")}</label>

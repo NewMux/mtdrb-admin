@@ -129,8 +129,9 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
 export async function fetchRecentMembers(tenantId: string, limit = 5): Promise<TableMember[]> {
   const { data, error } = await supabase
     .from("members")
-    .select("*")
+    .select("*, member_main_goals(goal_type, status)")
     .eq("tenant_id", tenantId)
+    .eq("member_main_goals.status", "active")
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
     .limit(limit);
@@ -180,8 +181,9 @@ export async function fetchAllMembersForExport(tenantId: string): Promise<Member
   return fetchAllRows((from, to) =>
     supabase
       .from("members")
-      .select("*")
+      .select("*, member_main_goals(goal_type, status)")
       .eq("tenant_id", tenantId)
+      .eq("member_main_goals.status", "active")
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .range(from, to),

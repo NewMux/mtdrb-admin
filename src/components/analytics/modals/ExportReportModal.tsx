@@ -1,3 +1,4 @@
+import { planNameOf } from "../../../utils/memberDetails";
 import { useTranslation } from "react-i18next";
 import { fetchClassActivity } from "../../../api/classActivity";
 import { fetchPeriodInvoices } from "../../../api/periodInvoices";
@@ -59,7 +60,7 @@ export default function ExportReportModal({ open, onClose }: { open: boolean; on
             [t("exports.columns.name")]: `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim() || m.email,
             [t("exports.columns.email")]: m.email,
             [t("exports.columns.status")]: t(`members.${standingOf(m, today)}`),
-            [t("exports.columns.plan")]: m.membership_type,
+            [t("exports.columns.plan")]: planNameOf(m),
             [t("exports.columns.joined")]: m.join_date,
             [t("exports.columns.ends")]: m.expiry_date,
             [t("exports.columns.booked")]: stats.places,

@@ -4,6 +4,7 @@ import { fetchAllRows } from "../utils/fetchAllRows";
 
 export interface ActivityMember {
   status: string | null;
+  plan_id?: string | null;
   membership_type: string | null;
   metadata: unknown;
 }
@@ -31,7 +32,7 @@ export async function fetchClassActivity(tenantId: string, from: Date, to: Date)
     fetchAllRows<ActivityBookingRow>((a, b) =>
       supabase
         .from("class_bookings")
-        .select("class_id, member_id, status, members(status, membership_type, metadata), classes!inner(start_time)")
+        .select("class_id, member_id, status, members(status, plan_id, membership_type, metadata), classes!inner(start_time)")
         .eq("tenant_id", tenantId)
         .gte("classes.start_time", start)
         .lt("classes.start_time", end)

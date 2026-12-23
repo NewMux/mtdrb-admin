@@ -49,7 +49,6 @@ interface SmartMemberTableProps {
   /** Put the member on a plan, or renew them. */
   onChangePlan?: (member: Member) => void;
   onView: (member: Member) => void;
-  onAssignTrainer?: (member: Member) => void;
   loading?: boolean;
   /** Shown instead of "Get started" when a search or filter found nobody. */
   filtered?: boolean;
@@ -394,7 +393,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                             {member.name}
                           </div>
                           <div className="text-sm text-gray-500 dark:text-gray-400">
-                            {member.phone}
+                            {member.phone || member.email}
                           </div>
                           {isMemberGoalType(member.fitnessGoal) && (
                             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300" data-testid="member-goal">

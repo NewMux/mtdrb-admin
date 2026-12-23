@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+
 export interface PasswordPolicy {
   minLength: number;
   requireSpecialChars: boolean;
@@ -20,10 +22,10 @@ export function validatePassword(
   policy: PasswordPolicy,
 ): string | null {
   if (password.length < policy.minLength) {
-    return `Password must be at least ${policy.minLength} characters`;
+    return i18n.t("auth.passwordTooShort", { count: policy.minLength });
   }
   if (policy.requireSpecialChars && !SPECIAL_CHARS_PATTERN.test(password)) {
-    return "Password must include at least one special character";
+    return i18n.t("auth.passwordNeedsSpecial");
   }
   return null;
 }

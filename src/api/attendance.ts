@@ -1,6 +1,8 @@
 import { supabase } from "../supabaseClient";
 import type { Database, Json } from "../types/supabase";
-import { toLocalDateString } from "../utils/analyticsRange";
+import { fetchAllRows, pagedResult } from "../utils/fetchAllRows";
+import type { VisitEvent } from "../utils/liveActivity";
+import { dayBoundary } from "../utils/periodBoundaries";
 
 export type AttendanceEvent = Database["public"]["Tables"]["attendance_events"]["Row"];
 export type AttendanceDevice = Database["public"]["Tables"]["attendance_devices"]["Row"];
@@ -39,6 +41,8 @@ export interface RecordAttendanceResult {
 
 export interface AttendanceSnapshot {
   events: AttendanceEventView[];
+  /** All of today's, for the counts; `events` is only the latest of them. */
+  todaysVisits: VisitEvent[];
   members: MemberRow[];
   branches: BranchRow[];
   devices: AttendanceDevice[];
@@ -61,21 +65,21 @@ const buildMemberName = (member?: Pick<MemberRow, "first_name" | "last_name" | "
  */
 export async function fetchAttendanceSnapshot(
   tenantId: string,
-  limit = 50,
+  timezone: string,
 ): Promise<AttendanceSnapshot> {
-  const [eventsResponse, membersResponse, branchesResponse, devicesResponse, connectorsResponse] =
+  const [eventsResponse, membersResponse, branchesResponse, devicesResponse, connectorsResponse, todaysVisits] =
     await Promise.all([
       supabase
         .from("attendance_events")
         .select("*")
         .eq("tenant_id", tenantId)
         .order("occurred_at", { ascending: false })
-        .limit(limit),
-      supabase
-        .from("members")
-        .select("*")
-        .eq("tenant_id", tenantId)
-        .order("first_name", { ascending: true }),
+        .limit(50),
+      pagedResult(() =>
+        fetchAllRows<MemberRow>((from, to) =>
+          supabase.from("members").select("*").eq("tenant_id", tenantId).order("first_name", { ascending: true }).order("id", { ascending: true }).range(from, to),
+        ),
+      ),
       supabase
         .from("branches")
         .select("*")
@@ -91,6 +95,7 @@ export async function fetchAttendanceSnapshot(
         .select("*")
         .eq("tenant_id", tenantId)
         .order("created_at", { ascending: false }),
+      fetchTodaysVisits(tenantId, timezone),
     ]);
 
   const responseErrors = [
@@ -105,7 +110,7 @@ export async function fetchAttendanceSnapshot(
     throw new Error(responseErrors.map(getErrorMessage).join("; "));
   }
 
-  const members = (membersResponse.data ?? []) as MemberRow[];
+  const members = membersResponse.data ?? [];
   const branches = (branchesResponse.data ?? []) as BranchRow[];
   const devices = (devicesResponse.data ?? []) as AttendanceDevice[];
   const connectors = (connectorsResponse.data ?? []) as AttendanceConnector[];
@@ -119,7 +124,7 @@ export async function fetchAttendanceSnapshot(
     branch_name: branchById.get(event.branch_id ?? "")?.name ?? "Unassigned branch",
   }));
 
-  return { events, members, branches, devices, connectors };
+  return { events, todaysVisits, members, branches, devices, connectors };
 }
 
 /**
@@ -197,36 +202,20 @@ export async function fetchMemberAttendanceHistory(
   return (data ?? []) as AttendanceEvent[];
 }
 
-export function getAttendanceMetrics(allEvents: AttendanceEvent[]) {
-  // Only accepted events mean someone is (or was) in the gym: a refused scan at the
-  // door and a double tap are recorded for the log but never counted.
-  const events = allEvents.filter((event) => (event.status ?? "accepted") === "accepted");
-  // "Today" is the local calendar day. Comparing UTC date strings reset these
-  // counters at 03:00 Bahrain time instead of midnight.
-  const today = toLocalDateString(new Date());
-  const todayEvents = events.filter((event) => toLocalDateString(new Date(event.occurred_at)) === today);
-  const checkIns = todayEvents.filter((event) => event.direction === "check_in");
-  const checkOuts = todayEvents.filter((event) => event.direction === "check_out");
-  const uniqueMembersToday = new Set(checkIns.map((event) => event.member_id));
-  const latestEventByMember = new Map<string, AttendanceEvent>();
-
-  for (const event of events) {
-    if (!latestEventByMember.has(event.member_id)) {
-      latestEventByMember.set(event.member_id, event);
-    }
-  }
-
-  const currentlyInGym = [...latestEventByMember.values()].filter(
-    (event) => event.direction === "check_in",
-  ).length;
-
-  return {
-    eventsToday: todayEvents.length,
-    checkInsToday: checkIns.length,
-    checkOutsToday: checkOuts.length,
-    uniqueMembersToday: uniqueMembersToday.size,
-    currentlyInGym,
-  };
+/** Today's accepted check-ins and check-outs, on the business's own clock. */
+export function fetchTodaysVisits(tenantId: string, timezone: string): Promise<VisitEvent[]> {
+  const day = dayBoundary(new Date(), 0, timezone);
+  return fetchAllRows<VisitEvent>((from, to) =>
+    supabase
+      .from("attendance_events")
+      .select("member_id, direction, occurred_at")
+      .eq("tenant_id", tenantId)
+      .eq("status", "accepted")
+      .gte("occurred_at", day.startISO)
+      .lt("occurred_at", day.endExclusiveISO)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 export { buildMemberName };

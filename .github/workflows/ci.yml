@@ -70,6 +70,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: scripts/run-sql-tests.sh
+      # The types the website is checked against must match the schema just built.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/gen-db-types.mjs --check
 
   # Clicks through the app in a real browser against the built-in demo backend (no
   # database or accounts needed): the main flows, an accessibility scan (axe, WCAG 2.2

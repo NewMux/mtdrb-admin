@@ -1,3 +1,5 @@
+import { showInstant } from "../../utils/showDay";
+import { useGymConfig } from "../../contexts/gym-config-context";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
@@ -24,7 +26,8 @@ const inputClass =
 // or the user id their fingerprint/face terminal knows them by. QR tokens and card
 // numbers are stored hashed, so a QR code is shown once, when it is made.
 export default function CredentialsPanel({ members }: { members: MemberOption[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const [query, setQuery] = React.useState("");
   const [memberId, setMemberId] = React.useState("");
   const [credentials, setCredentials] = React.useState<MemberCredential[]>([]);
@@ -184,7 +187,7 @@ export default function CredentialsPanel({ members }: { members: MemberOption[] 
                 <span className="text-gray-800 dark:text-gray-200">
                   {t(`accessControl.credentialTypes.${c.identity_type}`)}
                   <span className="ms-2 text-xs text-gray-500 dark:text-gray-400">{statusLabel(c)}</span>
-                  {c.last_used_at && <span className="ms-2 text-xs text-gray-500 dark:text-gray-400">{new Date(c.last_used_at).toLocaleDateString()}</span>}
+                  {c.last_used_at && <span className="ms-2 text-xs text-gray-500 dark:text-gray-400">{showInstant(c.last_used_at, i18n.language, timezone)}</span>}
                 </span>
                 {c.status === "active" && (
                   <button type="button" disabled={busy} onClick={() => void run(() => revokeCredential(c.id))} className="text-xs text-red-600 dark:text-red-400 hover:underline">

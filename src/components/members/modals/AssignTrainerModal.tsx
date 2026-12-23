@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { supabase } from "../../../supabaseClient";
-import type { Member } from "../../../types/member";
+import type { TableMember } from "../../../utils/memberTableRow";
 import { activeFilters } from "../../../utils/memberActivity";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { SmartButton } from "../../ui/DesignSystem";
@@ -13,9 +13,9 @@ import TrainerChoice, { type TrainerOption } from "../../trainers/TrainerChoice"
 interface AssignTrainerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  member: Member;
+  member: TableMember;
   /** An empty trainer id takes the trainer off. */
-  onSuccess: (member: Member, trainerId: string) => Promise<void>;
+  onSuccess: (member: TableMember, trainerId: string) => Promise<void>;
 }
 type Slot = { day_of_week: number | null; start_time: string | null; end_time: string | null };
 
@@ -39,7 +39,7 @@ export default function AssignTrainerModal({ isOpen, onClose, member, onSuccess 
   const { timezone } = useGymConfig().config;
   const [options, setOptions] = useState<TrainerOption[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [selected, setSelected] = useState(member.trainer_id ?? "");
+  const [selected, setSelected] = useState(member.assignedTrainerId ?? "");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function AssignTrainerModal({ isOpen, onClose, member, onSuccess 
       maxWidth="lg"
       footer={
         <>
-          {member.trainer_id && (
+          {member.assignedTrainerId && (
             <SmartButton variant="danger" onClick={() => void save("")} disabled={saving} className="me-auto">
               {t("members.assignTrainerForm.remove")}
             </SmartButton>
@@ -109,7 +109,7 @@ export default function AssignTrainerModal({ isOpen, onClose, member, onSuccess 
           <SmartButton variant="secondary" onClick={onClose} disabled={saving}>
             {t("common.cancel")}
           </SmartButton>
-          <SmartButton variant="primary" onClick={() => void save(selected)} loading={saving} disabled={!selected || selected === member.trainer_id || saving}>
+          <SmartButton variant="primary" onClick={() => void save(selected)} loading={saving} disabled={!selected || selected === member.assignedTrainerId || saving}>
             {t("classes.assignTrainerForm.title")}
           </SmartButton>
         </>

@@ -1,13 +1,3 @@
-// Re-export Member from member.ts to avoid conflicts
-export type { Member, MemberFormData } from "./member";
-export {
-  MEMBERSHIP_TYPES,
-  PAYMENT_METHODS,
-  PAYMENT_STATUSES,
-  FITNESS_GOALS,
-  COMMON_TAGS,
-} from "./member";
-
 import { UserRole } from "./roles";
 
 export interface User {

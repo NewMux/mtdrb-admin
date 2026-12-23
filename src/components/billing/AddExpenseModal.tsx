@@ -28,7 +28,7 @@ import { UnifiedModal } from "../ui/UnifiedModal";
 import { SmartButton } from "../ui/DesignSystem";
 import { useTranslation } from "react-i18next";
 import { useRTL } from "../../hooks/useRTL";
-import { toLocalDateString } from "../../utils/analyticsRange";
+import { toZonedDateString } from "../../utils/periodBoundaries";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { taxRateToApply } from "../../config/gymConfig";
 import { getCurrencyDecimals, roundMoney } from "../../utils/invoiceMath";
@@ -133,7 +133,7 @@ export function AddExpenseModal({
     defaultValues: {
       title: "",
       amount: 0,
-      date: toLocalDateString(new Date()),
+      date: toZonedDateString(new Date(), gymConfig.timezone),
       category: "Other",
       payment_method: "card",
       vendor: "",
@@ -181,7 +181,7 @@ export function AddExpenseModal({
       reset({
         title: editingExpense.title || "",
         amount: typeof editingExpense.amount === 'number' ? editingExpense.amount : parseFloat(String(editingExpense.amount)) || 0,
-        date: editingExpense.date || toLocalDateString(new Date()),
+        date: editingExpense.date || toZonedDateString(new Date(), gymConfig.timezone),
         category: editingExpense.category || "Other",
         payment_method: editingExpense.payment_method || "card",
         vendor: editingExpense.vendor || "",
@@ -195,7 +195,7 @@ export function AddExpenseModal({
         public_notes: editingExpense.public_notes || "",
       });
     }
-  }, [editingExpense, isOpen, reset, defaultVatRate]);
+  }, [editingExpense, isOpen, reset, defaultVatRate, gymConfig.timezone]);
 
   // A new expense starts from the gym's own tax settings, which may finish
   // loading after the modal first renders.

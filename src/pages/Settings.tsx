@@ -1,3 +1,5 @@
+import { showInstant } from "../utils/showDay";
+import { useGymConfig } from "../contexts/gym-config-context";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -39,7 +41,7 @@ import TeamSettingsTab from "../components/settings/TeamSettingsTab";
 import AutomationsTab from "../components/settings/AutomationsTab";
 import MarketplaceTab from "../components/settings/MarketplaceTab";
 import { resumeSubscription } from "../api/billing";
-import { validatePassword } from "../utils/passwordPolicy";
+import ChangePasswordModal from "../components/auth/ChangePasswordModal";
 import { PageHeader } from "../components/ui/PageHeader";
 
 const Settings: React.FC = () => {
@@ -51,15 +53,12 @@ const Settings: React.FC = () => {
   const { user, tenantId, userMetadata } = useAuth();
   const { isRTL } = useRTL();
   const { t, i18n } = useTranslation();
+  const { timezone } = useGymConfig().config;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  /** A photo that did not load: the initial is shown in its place. */
+  const [photoFailed, setPhotoFailed] = useState<string>();
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
-  const [changingPassword, setChangingPassword] = useState(false);
   const [showCancelSubscriptionModal, setShowCancelSubscriptionModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [subscriptionInfo, setSubscriptionInfo] = useState<SubscriptionInfo>({ tier: "Free", isPaid: false });
@@ -156,7 +155,7 @@ const Settings: React.FC = () => {
       t("settings.cancellationScheduled", "Cancellation scheduled"),
       cancelAt
         ? t("settings.cancellationScheduledDesc", "You keep full access until {{date}}. You won't be billed again.", {
-            date: new Date(cancelAt).toLocaleDateString(),
+            date: showInstant(cancelAt, i18n.language, timezone),
           })
         : t("settings.cancellationScheduledNoDate", "Your subscription will not renew."),
     );
@@ -235,10 +234,8 @@ const Settings: React.FC = () => {
       // Update settings with profile picture URL
       handleInputChange("profile", "profilePicture", urlData.publicUrl);
 
-      // Save settings immediately
+      // Saved at once; saving says how that went.
       await handleSaveSection("profile");
-
-      showSuccess(t("settings.profilePictureUpdated"), "");
 
       // Reset file input
       if (fileInputRef.current) {
@@ -252,53 +249,6 @@ const Settings: React.FC = () => {
     }
   };
 
-  const handleChangePassword = async () => {
-    if (!passwordData.currentPassword || !passwordData.newPassword) {
-      showError(t("settings.missingFields"), "");
-      return;
-    }
-
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      showError(t("settings.passwordMismatch"), "");
-      return;
-    }
-
-    const passwordError = validatePassword(passwordData.newPassword, {
-      minLength: settings.security.minPasswordLength,
-      requireSpecialChars: settings.security.requireSpecialChars,
-    });
-    if (passwordError) {
-      showError(passwordError, "");
-      return;
-    }
-
-    setChangingPassword(true);
-    try {
-      // Update password using Supabase Auth. password_changed_at backs the
-      // password-expiry check in AuthProvider.tsx.
-      const { error } = await supabase.auth.updateUser({
-        password: passwordData.newPassword,
-        data: { password_changed_at: new Date().toISOString() },
-      });
-
-      if (error) {
-        showError(t("settings.passwordUpdateFailed"), error.message);
-        return;
-      }
-
-      showSuccess(t("settings.passwordUpdated"), "");
-      setShowChangePasswordModal(false);
-      setPasswordData({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-    } catch (error) {
-      showError(t("settings.passwordUpdateFailed"), t("settings.unexpectedError"));
-    } finally {
-      setChangingPassword(false);
-    }
-  };
 
   const [showLoginHistoryModal, setShowLoginHistoryModal] = useState(false);
   const [loginHistory, setLoginHistory] = useState<
@@ -588,21 +538,13 @@ const Settings: React.FC = () => {
                 <div className="space-y-6">
                   {/* Profile Picture */}
                   <div className={`flex items-center ${isRTL ? 'space-x-reverse' : ''} space-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50`}>
-                    {settings.profile.profilePicture ? (
+                    {settings.profile.profilePicture && photoFailed !== settings.profile.profilePicture ? (
                       <div className="w-20 h-20 rounded-full ring-2 ring-white shadow-sm overflow-hidden">
                         <img
                           src={settings.profile.profilePicture}
                           alt={t("settings.profile")}
                           className="w-full h-full object-cover"
-                          onError={(e) => {
-                            // Fallback to initials if image fails to load
-                            const target = e.target as HTMLImageElement;
-                            target.style.display = "none";
-                            const parent = target.parentElement;
-                            if (parent) {
-                              parent.innerHTML = `<span class="text-white font-bold text-xl w-full h-full bg-gray-400 flex items-center justify-center"> </span> ${settings.profile.firstName?.[0]?.toUpperCase() || settings.profile.lastName?.[0]?.toUpperCase() || "A"}`;
-                            }
-                          }}
+                          onError={() => setPhotoFailed(settings.profile.profilePicture)}
                         />
                       </div>
                     ) : (
@@ -643,7 +585,6 @@ const Settings: React.FC = () => {
                             onClick={async () => {
                               handleInputChange("profile", "profilePicture", undefined);
                               await handleSaveSection("profile");
-                              showSuccess(t("settings.profilePictureRemoved"), "");
                             }}
                             icon={<FiX className="w-4 h-4" />}
                           >
@@ -955,100 +896,7 @@ const Settings: React.FC = () => {
         </motion.div>
       </AnimatePresence>
 
-      {/* Change Password Modal */}
-      <SmartModal
-        isOpen={showChangePasswordModal}
-        onClose={() => {
-          setShowChangePasswordModal(false);
-          setPasswordData({
-            currentPassword: "",
-            newPassword: "",
-            confirmPassword: "",
-          });
-        }}
-        title={t("settings.changePasswordModal")}
-        size="md"
-      >
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="current-password" className="form-label">
-              {t("settings.currentPassword")} *
-            </label>
-            <input
-              id="current-password"
-              type="password"
-              value={passwordData.currentPassword}
-              onChange={(e) =>
-                setPasswordData((prev) => ({
-                  ...prev,
-                  currentPassword: e.target.value,
-                }))
-              }
-              className="form-input"
-              placeholder={t("settings.currentPasswordPlaceholder")}
-            />
-          </div>
-          <div>
-            <label htmlFor="new-password" className="form-label">
-              {t("settings.newPassword")} *
-            </label>
-            <input
-              id="new-password"
-              type="password"
-              value={passwordData.newPassword}
-              onChange={(e) =>
-                setPasswordData((prev) => ({
-                  ...prev,
-                  newPassword: e.target.value,
-                }))
-              }
-              className="form-input"
-              placeholder={t("settings.newPasswordPlaceholder")}
-            />
-          </div>
-          <div>
-            <label htmlFor="confirm-password" className="form-label">
-              {t("settings.confirmPassword")} *
-            </label>
-            <input
-              id="confirm-password"
-              type="password"
-              value={passwordData.confirmPassword}
-              onChange={(e) =>
-                setPasswordData((prev) => ({
-                  ...prev,
-                  confirmPassword: e.target.value,
-                }))
-              }
-              className="form-input"
-              placeholder={t("settings.confirmPasswordPlaceholder")}
-            />
-          </div>
-          <div className={`flex items-center ${isRTL ? 'justify-start space-x-reverse' : 'justify-end'} space-x-3 pt-4`}>
-            <SmartButton
-              variant="secondary"
-              onClick={() => {
-                setShowChangePasswordModal(false);
-                setPasswordData({
-                  currentPassword: "",
-                  newPassword: "",
-                  confirmPassword: "",
-                });
-              }}
-            >
-              {t("common.cancel")}
-            </SmartButton>
-            <SmartButton
-              variant="primary"
-              onClick={handleChangePassword}
-              loading={changingPassword}
-              disabled={changingPassword}
-            >
-              {changingPassword ? t("settings.changing") : t("settings.changePassword")}
-            </SmartButton>
-          </div>
-        </div>
-      </SmartModal>
+      {showChangePasswordModal && <ChangePasswordModal onClose={() => setShowChangePasswordModal(false)} />}
 
       {/* Login History Modal */}
       <SmartModal
@@ -1076,7 +924,7 @@ const Settings: React.FC = () => {
                   {entry.description}
                 </span>
                 <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {entry.created_at ? new Date(entry.created_at).toLocaleString(i18n.language) : ""}
+                  {entry.created_at ? showInstant(entry.created_at, i18n.language, timezone, "short") : ""}
                 </span>
               </div>
             ))
