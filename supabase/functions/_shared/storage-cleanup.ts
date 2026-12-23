@@ -1,6 +1,6 @@
-// Removes the files whose rows are gone (storage_cleanup, queued by triggers such
-// as member_photos_cleanup). Run by platform-alerts. A file is taken off the list
-// only once storage has removed it, so a failure is tried again on the next run.
+// Removes the files whose rows are gone (storage_cleanup, queued by a trigger on the
+// row that owned the file). Run by platform-alerts. A file is taken off the list only
+// once storage has removed it, so a failure is tried again on the next run.
 // Kept free of Deno and Supabase imports: the clients are passed in.
 
 export interface CleanupRow {

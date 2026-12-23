@@ -1569,9 +1569,8 @@ the browser's or the phone's, except in a customer's own area.
 Each business's files are under `<folder>/<tenant id>/`; the buckets are listed in
 `supabase/functions/_shared/tenant-storage.ts`.
 
-- `expense-receipts`, `invoice-files`, `task-attachments`, `trainer-documents` and
-  `client-photos` are private: the record keeps the path, and a screen opens a link made for
-  the moment (`openPrivateFile()`, `src/utils/storage.ts`). Papers kept on a trainer need
+- `expense-receipts`, `invoice-files`, `task-attachments` and `trainer-documents` are private:
+  the record keeps the path, and a screen opens a link made for the moment (`openPrivateFile()`, `src/utils/storage.ts`). Papers kept on a trainer need
   `trainers.manage`.
 - `gym-logos`, `profile-pictures` and `marketplace-media` show to anybody who has the address,
   but only the business can list what is in its folder.
@@ -2964,7 +2963,7 @@ Each runs a `coach_ai_*` function (`20270114090000_trainer_ai_tools.sql`):
 | `save_programme_draft` | `coach_ai_programme_draft` | Writes a draft, or replaces one still waiting |
 | `log_client_session` | `coach_ai_session_save` | A session the trainer says a client did; can mark the programme's session done, and correct one from the last week |
 
-- **Never sent:** surnames, email addresses, phone numbers, photos, waivers, the
+- **Never sent:** surnames, email addresses, phone numbers, waivers, the
   questionnaire, notes, weights and measurements, invoices, and what a client logged for
   themselves, even when they share it with the trainer.
 - **Injuries are off** until the trainer turns them on in MTDRB Go (More → AI apps;
@@ -3033,10 +3032,12 @@ the app that use them):
   missed week skips nothing. Sets in the logger gain effort (RPE), a warm-up mark, a note and
   the exercise they were swapped from; apps that don't send them keep working.
 - **`20261228090000_client_file.sql`**: notes, injuries (with movements to avoid), tags, goals,
-  measurements, the seven-question health questionnaire, a waiver worded by the admin, and
-  progress photos in the private `client-photos` bucket. Customers fill in and sign their own.
-  This is health data: say so in the privacy policy, and have the waiver's wording checked
-  by a lawyer.
+  measurements, the seven-question health questionnaire and a waiver worded by the admin.
+  Customers fill in and sign their own. This is health data: say so in the privacy policy, and
+  have the waiver's wording checked by a lawyer. It also had progress photos; MTDRB keeps no
+  pictures of anybody's body, and `20270123090000_no_body_photos.sql` removed them. Their
+  bucket, `client-photos`, is empty and closed to everyone; it can be deleted in Supabase
+  (Storage).
 - **`20261229090000_business_tools.sql`**: repeating invoices, `business_report()`,
   `business_insights()`, links for clients, calendar feeds and signed-in devices.
   - Repeating invoices are made by the `recurring-invoices` pg_cron job (hourly, at :17), as
@@ -3047,8 +3048,7 @@ the app that use them):
 
 Edge Functions: deploy the new `calendar-feed` (the address a calendar app subscribes to is
 `<project URL>/functions/v1/calendar-feed/<token>.ics`), and redeploy `platform-alerts` (it now
-removes files queued in `storage_cleanup`; that needs its cron secret, "Needs you") and
-`delete-account` (it now covers `client-photos`).
+removes files queued in `storage_cleanup`; that needs its cron secret, "Needs you").
 
 Tests: `supabase/tests/programmes.test.sql`, `client_file.test.sql`, `business_tools.test.sql`.
 

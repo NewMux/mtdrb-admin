@@ -62,9 +62,11 @@ $$;
 CREATE FUNCTION test.u(p_k text) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT ('00000000-0000-0000-0000-0000000000' || p_k)::uuid $$;
 CREATE FUNCTION test.id(p_k text) RETURNS uuid LANGUAGE sql AS $$ SELECT v FROM test.ids WHERE k = p_k $$;
 -- What somebody was told, newest last: "kind" or "kind|title|body".
+-- The order they were made in: everything here happens at the same now().
+ALTER TABLE public.app_notices ADD COLUMN test_seq bigserial;
 CREATE FUNCTION test.told(p_user text, p_full boolean DEFAULT false) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
-  SELECT COALESCE(string_agg(CASE WHEN p_full THEN n.kind || '|' || n.title_en || '|' || n.body_en ELSE n.kind END, ',' ORDER BY n.dedupe_key ~ ':[0-9.]+$', n.seq), '')
-  FROM (SELECT x.*, row_number() OVER (ORDER BY x.ctid) AS seq FROM public.app_notices AS x) AS n WHERE n.user_id = test.u(p_user) $$;
+  SELECT COALESCE(string_agg(CASE WHEN p_full THEN n.kind || '|' || n.title_en || '|' || n.body_en ELSE n.kind END, ',' ORDER BY n.dedupe_key ~ ':[0-9.]+$', n.test_seq), '')
+  FROM public.app_notices AS n WHERE n.user_id = test.u(p_user) $$;
 CREATE FUNCTION test.arabic(p_user text) RETURNS text LANGUAGE sql SECURITY DEFINER AS $$
   SELECT string_agg(n.title_ar || '|' || n.body_ar, ',') FROM public.app_notices AS n WHERE n.user_id = test.u(p_user) $$;
 CREATE FUNCTION test.clear() RETURNS void LANGUAGE sql SECURITY DEFINER AS $$ DELETE FROM public.app_notices $$;

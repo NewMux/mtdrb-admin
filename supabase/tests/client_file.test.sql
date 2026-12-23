@@ -1,5 +1,5 @@
 -- Tests for 20261228090000_client_file.sql (notes, injuries, tags, goals,
--- measurements, questionnaire, waiver and progress photos).
+-- measurements, questionnaire and waiver).
 -- Same setup as the other files here (shim + schema + ALL migrations), then
 --   psql -X -v ON_ERROR_STOP=1 -f supabase/tests/client_file.test.sql
 -- Everything runs in one transaction that is rolled back.
@@ -208,25 +208,19 @@ SELECT public.member_intake_save('22222222-0000-0000-0000-0000000000d1', test.ye
 SELECT test.ok((test.f() #>> '{intake,needs_clearance}')::boolean, 'new answers need a new clearance');
 
 -- ==========================================================================
--- 4. Photos
+-- 4. Who may open it, and no photos (20270123090000_no_body_photos.sql)
 -- ==========================================================================
-SELECT test.expect_err($q$SELECT public.member_photo_add('22222222-0000-0000-0000-0000000000d1', current_date, 'front', 'photos/dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-0000-0000-0000-0000000000d1/abcdefgh1.jpg')$q$, '22023', 'Upload', 'a photo is uploaded first');
+SELECT test.ok(NOT test.f() ? 'photos' AND to_regclass('public.member_photos') IS NULL, 'a file holds no photos');
+SELECT test.expect_err($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('client-photos', 'photos/dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-0000-0000-0000-0000000000d1/abcdefgh1.jpg')$q$, '42501', NULL, 'nobody can upload one, the client''s own trainer included');
+SELECT test.expect_err($q$SELECT public.member_file_delete('22222222-0000-0000-0000-0000000000d1', 'photo', gen_random_uuid())$q$, '22023', 'Unknown entry', 'there is none to delete');
+RESET ROLE;
 INSERT INTO storage.objects (bucket_id, name) VALUES ('client-photos', 'photos/dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-0000-0000-0000-0000000000d1/abcdefgh1.jpg');
-INSERT INTO test.ids VALUES ('ph', public.member_photo_add('22222222-0000-0000-0000-0000000000d1', current_date, 'front', 'photos/dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-0000-0000-0000-0000000000d1/abcdefgh1.jpg'));
-SELECT test.expect_err($q$SELECT public.member_photo_add('22222222-0000-0000-0000-0000000000d2', current_date, 'front', 'photos/dddddddd-dddd-4ddd-8ddd-dddddddddddd/22222222-0000-0000-0000-0000000000d1/abcdefgh1.jpg')$q$, '22023', NULL, 'and filed under its own client');
-SELECT test.expect_err($q$INSERT INTO storage.objects (bucket_id, name) VALUES ('client-photos', 'photos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/x/abcdefgh1.jpg')$q$, '42501', NULL, 'nobody uploads into another business');
-SELECT test.become('00000000-0000-0000-0000-0000000000c1');
-SELECT test.ok((SELECT count(*) FROM storage.objects WHERE bucket_id = 'client-photos') = 0, 'the customer cannot list the photos');
-SELECT test.become('00000000-0000-0000-0000-0000000000b1');
-SELECT test.ok((SELECT count(*) FROM storage.objects WHERE bucket_id = 'client-photos') = 0, 'nor can another business');
-SELECT test.become('00000000-0000-0000-0000-0000000000d2');
-SELECT test.ok((SELECT count(*) FROM storage.objects WHERE bucket_id = 'client-photos') = 0, 'nor a role without members.manage');
-SELECT test.expect_err($q$SELECT test.f()$q$, '42501', 'manage members', 'who cannot open the file either');
 SELECT test.become('00000000-0000-0000-0000-0000000000d1');
-SELECT test.ok((SELECT count(*) FROM storage.objects WHERE bucket_id = 'client-photos') = 1, 'the trainer can');
-SELECT public.member_file_delete('22222222-0000-0000-0000-0000000000d1', 'photo', test.id('ph'));
-SELECT test.ok(test.f() -> 'photos' = '[]'::jsonb, 'a photo can be deleted');
-SELECT test.expect_err(format($q$SELECT public.member_file_delete('22222222-0000-0000-0000-0000000000d2', 'goal', %L)$q$, test.id('g')), 'P0002', NULL, 'only through its own client');
+SELECT test.ok((SELECT count(*) FROM storage.objects WHERE bucket_id = 'client-photos') = 0, 'and a file in that bucket opens for nobody');
+SELECT test.become('00000000-0000-0000-0000-0000000000d2');
+SELECT test.expect_err($q$SELECT test.f()$q$, '42501', 'manage members', 'a role without members.manage cannot open the file');
+SELECT test.become('00000000-0000-0000-0000-0000000000d1');
+SELECT test.expect_err(format($q$SELECT public.member_file_delete('22222222-0000-0000-0000-0000000000d2', 'goal', %L)$q$, test.id('g')), 'P0002', NULL, 'an entry goes only through its own client');
 SELECT test.expect_err($q$SELECT * FROM public.member_notes$q$, '42501', NULL, 'the tables are closed');
 SELECT test.expect_err($q$SELECT * FROM public.storage_cleanup$q$, '42501', NULL, 'and the clean-up list');
 SELECT test.become('00000000-0000-0000-0000-0000000000b1');
@@ -236,10 +230,8 @@ SELECT test.expect_err($q$SELECT public.member_note_save('22222222-0000-0000-000
 SELECT test.become_anon();
 SELECT test.expect_err($q$SELECT public.portal_intake()$q$, '42501', NULL, 'signed-out people see nothing');
 RESET ROLE;
-SELECT test.ok((SELECT count(*) FROM public.storage_cleanup WHERE path LIKE '%abcdefgh1.jpg') = 1, 'its file is queued for removal');
-INSERT INTO public.member_photos (tenant_id, member_id, taken_on, pose, path) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', '22222222-0000-0000-0000-0000000000d1', current_date, 'back', 'p2');
 DELETE FROM public.members WHERE id = '22222222-0000-0000-0000-0000000000d1';
-SELECT test.ok((SELECT count(*) FROM public.storage_cleanup WHERE path = 'p2') = 1 AND NOT EXISTS (SELECT 1 FROM public.member_notes), 'deleting a client deletes the file, photos included');
+SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.member_notes) AND NOT EXISTS (SELECT 1 FROM public.member_files WHERE member_id = '22222222-0000-0000-0000-0000000000d1'), 'deleting a client deletes the file');
 
 DO $$ BEGIN RAISE NOTICE 'ALL PASSED: % checks', (SELECT n FROM test.counter); END $$;
 ROLLBACK;

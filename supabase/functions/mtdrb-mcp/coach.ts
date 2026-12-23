@@ -1,8 +1,8 @@
 // A personal trainer's tools in ChatGPT or Claude: their day, their clients, their
 // programmes, and logging a session. Each runs a coach_ai_* database function as the
 // trainer. Those are the only way an AI app reads anything of a business, and they give
-// first names only: never contact details, photos, waivers, private notes, money or what a
-// client logged for themselves; injuries only when the trainer turned them on.
+// first names only: never contact details, waivers, private notes, money or what a client
+// logged for themselves; injuries only when the trainer turned them on.
 //
 // It writes two things: a programme draft, which the trainer checks and saves in MTDRB Go
 // before anyone can be put on it, and a session the trainer says a client did.

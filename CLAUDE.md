@@ -2,6 +2,16 @@
 
 Project-specific conventions for Claude Code sessions working on this repo.
 
+## No AI of ours, and no body photos
+
+The owner's decision, for MTDRB Go and the website alike:
+
+- MTDRB runs no AI model: never add a feature that calls one, or an AI key. People connect
+  their own ChatGPT or Claude (`mtdrb-mcp`, "Trainers, customer portal and marketplace"), and
+  Log by chat reads messages with fixed rules on the phone.
+- Never ask for, take or keep a picture of anybody's body. Progress photos were removed
+  (`20270123090000_no_body_photos.sql`); how somebody is doing is shown in numbers.
+
 ## Billing: the App Store (Paddle is retired)
 
 Everything is sold through Apple in-app purchase in MTDRB Go (`DEPLOYMENT.md`, "Pricing
@@ -455,7 +465,7 @@ trainers, customer app and marketplace"). When touching it:
   needs `NOT public.from_ai_app()`, and an Edge Function that acts for a token's owner with
   the service role needs `isAiAppToken()`. `coach_ai_*` functions start with
   `coach_ai_tenant()` and are the one way in: first names only, never contact details,
-  photos, waivers, notes, weights, money or a client's own log; injuries only when
+  waivers, notes, weights, money or a client's own log; injuries only when
   `gym_settings.ai_share_injuries` is on. An AI app writes programme drafts
   (`programmes.draft`), which nobody can be put on until the trainer saves them, and
   sessions the trainer reports; it never books, messages, charges, assigns or deletes. Keep
@@ -484,11 +494,10 @@ trainers, customer app and marketplace"). When touching it:
   `members.manage`) or `billing_staff_tenant()`. Exercises are stored by their English name
   or as typed. Reading a coach's programme and marking a session done are free; logging its
   sets in one's own log needs the tracker, as ever.
-- The client file (notes, injuries, tags, questionnaire, waiver, photos) is the business's
-  own: customers get only their goals and measurements (`portal_client_progress`) and their
-  own questionnaire and waiver. Never put a note, an injury, a photo, a surname or contact
-  details into a `share_*` page: `share_open()` is callable by `anon`, so everything it
+- The client file (notes, injuries, tags, questionnaire, waiver) is the business's own:
+  customers get only their goals and measurements (`portal_client_progress`) and their own
+  questionnaire and waiver. Never put a note, an injury, a surname or contact details into a
+  `share_*` page: `share_open()` is callable by `anon`, so everything it
   returns is public. A signed waiver keeps the text that was signed.
-- A row that owns a file in `client-photos` queues it in `storage_cleanup` when it goes; the
-  platform-alerts job removes it. A new bucket needs the same, and a line in
-  `_shared/tenant-storage.ts`.
+- A new bucket gets a line in `_shared/tenant-storage.ts`, and a row that owns a file queues it
+  in `storage_cleanup` when it goes; the platform-alerts job removes it from storage.
