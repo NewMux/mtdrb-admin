@@ -58,7 +58,7 @@ export function withDemoAccountMemberships<T extends Record<string, unknown>>(ro
 export function withDemoAccountIntent<T extends { user_metadata?: Record<string, unknown> }>(user: T): T {
   const account = demoAccountWithoutBusiness();
   if (!account) return user;
-  const meta: Record<string, unknown> = { ...(user.user_metadata ?? {}), first_name: "Sara", last_name: "Haddad" };
+  const meta: Record<string, unknown> = { first_name: "Sara", last_name: "Haddad", ...(user.user_metadata ?? {}) };
   delete meta.name;
   if (account === "none") delete meta.intent;
   else meta.intent = account;

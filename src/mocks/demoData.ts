@@ -1382,6 +1382,23 @@ export const DEMO_JOIN_REQUESTS = [
     response_note: "We are full for personal training this month.",
     created_at: d(-9, 10, 5),
   },
+  {
+    // From the gym's own link: a member already, whose email address here is another one.
+    id: "a1000000-0000-0000-0000-000000000003",
+    tenant_id: DEMO_TENANT_ID,
+    user_id: "demo-customer-6",
+    first_name: "Rania",
+    last_name: "Saleh",
+    email: "rania.s@email.demo",
+    phone: "0559009009",
+    plan_id: null,
+    message: null,
+    via: "link",
+    status: "pending",
+    member_id: null,
+    response_note: null,
+    created_at: d(-2, 12, 40),
+  },
 ];
 
 export const DEMO_MEMBERSHIP_REQUESTS = [

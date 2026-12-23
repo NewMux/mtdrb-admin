@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openPage, useAppearance, useDemoAccount, useDemoNewGym, type Lang, type Theme } from "./helpers";
-import { CUSTOMER_PAGES, MAIN_PAGES, PUBLIC_PAGES, SETUP_PAGES } from "./pages";
+import { openPage, useAppearance, useDemoAccount, useDemoNewGym, useSignedIn, type Lang, type Theme } from "./helpers";
+import { CUSTOMER_PAGES, INVITE_PAGES, MAIN_PAGES, PUBLIC_PAGES, SETUP_PAGES } from "./pages";
 
 // Every screen is checked against WCAG 2.2 level AA with axe, in light and dark
 // mode and in English and Arabic. Any finding fails the run, so a new screen or a
@@ -31,6 +31,14 @@ for (const { theme, lang } of COMBOS) {
       test(name, async ({ page }) => {
         await openPage(page, path);
         expect(await page.locator("html").getAttribute("lang")).toBeTruthy();
+        expect(await scan(page)).toEqual([]);
+      });
+    }
+    for (const { path, name } of INVITE_PAGES) {
+      test(name, async ({ page }) => {
+        await useSignedIn(page, false);
+        await openPage(page, path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await scan(page)).toEqual([]);
       });
     }

@@ -238,6 +238,26 @@ function/table near them:
   check on `business_page_days`, `PageSource` (`src/utils/businessPage.ts`) and the card's words.
 - An old address keeps working for ever: never let another business take one.
 
+## Invites and friends
+
+`DEPLOYMENT.md`, "Invites and friends" (`mtdrb.net/j/<code>`). When touching them:
+
+- Every code goes through `invite_open()`, `invite_use()` and `invite_ask()`. `invite_open()` is
+  callable by anyone: it never names a member, and neither does the preview (`api/join.js`).
+- The page connects by itself only for an account that carries the code
+  (`user_metadata.invite_code`). A code found in the browser's storage only brings somebody back
+  to the page, which then asks: the computer may be shared.
+- A business's link connects on a confirmed address that exactly one unconnected member has.
+  Everything else is a request staff answer (`join_request_matches()`, `join_request_accept()`).
+- Free days live in `friend_days`, written only by the `friend_*` functions; never in
+  `app_entitlements` or `platform_tracking_grants`. They are never XP, never sold, and earned by
+  a friend logging anything on a few days, never by a figure they logged. An inviter sees
+  numbers, never who joined.
+- The offer is `friend_offer`, changed only by `platform_friend_offer_save()`: never write its
+  numbers into a text or a test of the screens; they come from `invite_open()` and `my_friends()`.
+- `public/.well-known/apple-app-site-association` and the app's `associatedDomains` list the same
+  paths; a new one needs both.
+
 ## Time zones
 
 A business or customer with no time zone, or one that does not exist, is on `Asia/Riyadh`
@@ -324,9 +344,9 @@ trainers, customer app and marketplace"). When touching it:
   (`tenants_kind_guard`).
 - Customers are auth users with **no** staff membership. They reach data only through the
   `portal_*` / `marketplace_*` SECURITY DEFINER functions, never by a policy on a tenant
-  table. `members.user_id` is set only by `portal_claim_invite()` and
-  `join_request_accept()` (the `members_user_link_guard` trigger enforces it); never let
-  the browser write it.
+  table. `members.user_id` is set only by `portal_claim_invite()`, `join_request_accept()`
+  and `business_connect()` (a business's own link; the `members_user_link_guard` trigger
+  enforces it); never let the browser write it.
 - `marketplace_search()` / `marketplace_profile()` / `marketplace_cities()` are callable by
   `anon`: anything added to their output is public. Never return member, invoice or contact
   data from them. Ratings are stars only (no review text) and their average is published

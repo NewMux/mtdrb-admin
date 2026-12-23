@@ -68,6 +68,17 @@ export const PUBLIC_PAGES: Array<{ path: string; name: string }> = [
   { path: "/oauth/consent?authorization_id=demo", name: "AI app approval" },
 ];
 
+// What an invite opens for somebody who is not signed in (/j/<code>, src/mocks/invitesMock.ts).
+export const INVITE_PAGES: Array<{ path: string; name: string }> = [
+  { path: "/j", name: "An invite: typing the code" },
+  { path: "/j/MEMB-ER22", name: "An invite for one member" },
+  { path: "/j/GYML-NK22", name: "An invite for everyone at a gym" },
+  { path: "/j/FRND-DAYS", name: "An invite from a friend" },
+  { path: "/j/CLUB-RUN2", name: "An invite to a community" },
+  { path: "/j/MEMB-ERUS", name: "An invite that was used" },
+  { path: "/j/NBDY-HERE", name: "An invite nobody made" },
+];
+
 // The customer area. "free" is a customer without personal tracking.
 export const CUSTOMER_PAGES: Array<{ path: string; name: string; account: "customer" | "free" | "new_customer" }> = [
   { path: "/me", name: "My account: home", account: "customer" },

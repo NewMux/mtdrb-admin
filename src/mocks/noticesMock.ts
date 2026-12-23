@@ -34,6 +34,7 @@ const DEMO: Record<Audience, Demo[]> = {
   customers: [
     { id: "c1", kind: "place_free", hoursAgo: 1, title: ["You have a place", "أصبح لك مكان"], body: ["You got a place from the waitlist: Yoga, tomorrow, 18:00.", "حصلت على مكان من قائمة الانتظار: Yoga، غدًا، 18:00."] },
     { id: "c3", kind: "class_soon", hoursAgo: 23, title: ["Your class starts at 18:00", "حصتك تبدأ الساعة 18:00"], body: ["HIIT, Iron House", "HIIT، Iron House"] },
+    { id: "c4", kind: "friend_days", hoursAgo: 25, title: ["You earned 30 days free", "حصلت على 30 يومًا مجانًا"], body: ["A friend you invited is under way. Start your free days whenever you like.", "صديق دعوته بدأ يسجّل نشاطه. ابدأ أيامك المجانية متى شئت."] },
     { id: "c2", kind: "programme", hoursAgo: 26, title: ["New programme", "برنامج جديد"], body: ["Your coach has a programme for you: Strength.", "لديك برنامج من مدربك: Strength."] },
   ],
 };

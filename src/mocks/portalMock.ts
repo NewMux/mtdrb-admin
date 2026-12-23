@@ -567,8 +567,8 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       return null;
 
     case "portal_tracking_status": {
-      const bought = account() !== "free";
-      const friends = !bought && state.friends.until !== null;
+      const friends = state.friends.until !== null && account() !== "customer";
+      const bought = !friends && account() !== "free";
       return {
         unlocked: bought || friends, via: bought || friends ? "purchase" : null, free_access: friends, free_access_until: friends ? state.friends.until : null,
         free_from: friends ? "friends" : null, saved_days: state.friends.saved.reduce((sum, days) => sum + days, 0),

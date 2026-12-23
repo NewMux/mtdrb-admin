@@ -751,7 +751,7 @@ export function createMockSupabaseClient() {
           ...MOCK_USER,
           user_metadata: {
             ...MOCK_USER.user_metadata,
-            ...(meta.invite_code ? { invite_code: meta.invite_code } : {}),
+            ...(meta.invite_code ? { invite_code: meta.invite_code, first_name: meta.first_name, last_name: meta.last_name } : {}),
             paid: false,
             onboarding_completed: false,
           },

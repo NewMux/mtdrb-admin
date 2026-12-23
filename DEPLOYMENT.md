@@ -1439,6 +1439,70 @@ Tests: `supabase/tests/public_pages.test.sql`, `api/_lib/pageHtml.test.js` (agai
 demo's stand-in is `src/mocks/businessPagesMock.ts`: `/go/demo-gym` is the demo gym's own page, and
 what is sent there arrives in its Leads.
 
+## Invites and friends
+
+`20270122090000_invites_and_friends.sql`, `mtdrb.net/j/<code>` (`src/pages/Invite.tsx`,
+`src/components/invite/`, `src/api/invites.ts`), `api/join.js`. One address for every code there
+is, so whoever gets one taps it instead of typing it. On an iPhone it offers the app first;
+everywhere else, an Android phone included, it goes on in the browser.
+
+| Whose code | What opening it does |
+| --- | --- |
+| **A member's own** (their profile → MTDRB Go app; works once, 14 days) | Connects the account to that member |
+| **A business's link for everyone** (Members → *Invite all your members to the app*, the set-up wizard, MTDRB Go) | Connects the account to the member with the same confirmed email address; anybody else asks, and staff choose who they are |
+| **A community's** | Joins it; only in the app, so a browser shows the code |
+| **A friend's** (`/me/account`, MTDRB Go) | Free days of the personal tracker for somebody new |
+
+- **Nobody is connected by accident.** The page says which account is signed in and asks before
+  it does anything. It goes on by itself only for an account that was made for this very invite
+  (`user_metadata.invite_code`); a code left in a shared computer's browser is only a way back.
+  Logins that run a business are told to use a personal account.
+- **Making the account** is on the same page. The confirmation email leads to `/welcome`, which
+  returns to the invite, also on another device. `<production URL>/welcome` has to be in Supabase
+  Auth's Redirect URLs, as before.
+- **Asking.** Somebody whose address no member has leaves a name and a number
+  (`join_requests.via = 'link'`). In Requests, *Is this one of your members?* lists those with the
+  same address, number or name (`join_request_matches()`), and one press connects them
+  (`join_request_accept(…, p_member_id)`), so nobody ends up on the list twice. The same help is
+  there for requests from the marketplace.
+- **The business's link** is on until an admin turns it off, and can be replaced: the old one
+  stops at once, on every poster. It works while the business has an active plan. The card says
+  how many members use the app and has the link, a WhatsApp message, a QR code and a poster.
+- **A friend's invite** gives somebody new free days straight away, without a card. New means an
+  account under 14 days old that runs no business and never bought the tracker, once per person.
+  Whoever sent it earns days when that friend has logged on a few different days. Earned days
+  wait until they are started, and never run while the tracker is open for another reason.
+  They are in `friend_days`: not in `app_entitlements` (what Apple sold), not in
+  `platform_tracking_grants` (what the owner gave), never XP, never for sale. An inviter sees
+  numbers, never who joined.
+- **The owner's side.** Controls → *Friend invites*: how many joined, kept logging and bought the
+  tracker, and the four numbers (free days for the friend, 14; days back for the sender, 30; days
+  the friend must log first, 3; rewards a year, 12). Changing them needs a reason, goes in the
+  history (`set_friend_offer`) and holds from then on. Controls → Switches pauses them. A
+  customer's page says what their free days are, in numbers only.
+- **The job** `friend-rewards` runs every 15 minutes (`friend_rewards_run()`): it gives earned days
+  and tells people two days before free days end.
+- **Counts.** `invite_counts` has how many links were opened and used, by day and kind, and
+  nobody's name or address.
+
+**Link previews.** On Vercel `/j/<code>` goes to `api/join.js`: the same `index.html` with the
+business's or community's name and picture in it. It never says which member an invite is for, an
+invite that was used or closed only says that it is one, and nothing is kept at the edge. A
+friend's invite has its own picture (`public/screens/og-go.jpg`), in both languages.
+
+**Opening the app straight from a link.** `public/.well-known/apple-app-site-association` tells
+iPhones that `/j/…` and `/go/…` belong to MTDRB Go. It takes effect with a build that has the
+associated-domains entitlement (`release-checklist.md` in mtdrb-go, "The full build"). Until then
+the page opens in Safari with an *Open in MTDRB Go* button, and once `VITE_APP_STORE_URL` is set
+Safari shows Apple's own bar for the app.
+
+Going live: apply the migration, then release the website. Nothing has to be set up. If App Review
+ever objects to the free days, pause *Friend invites*: codes and days already given are kept.
+
+Tests: `supabase/tests/invites_and_friends.test.sql`, `api/_lib/inviteHtml.test.js`,
+`src/pages/__tests__/Invite.test.tsx`, `e2e/invites.spec.ts`. The demo's codes are at the top of
+`src/mocks/invitesMock.ts`.
+
 ## Promo codes
 
 `20270116090000_leads_and_promo_codes.sql`, Plans → **Promo codes** (`src/components/plans/`, `src/api/promoCodes.ts`). A
@@ -2161,9 +2225,10 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   dashboard and sees the same data ("Personal trainers on the web" below).
 - **Customer accounts.** A customer is an auth user with no staff membership. They
   are linked to a gym's or trainer's `members` row through `members.user_id`, which
-  only two things can set: `portal_claim_invite()` (a one-time code staff create in
-  the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days)
-  and `join_request_accept()`. Customers never read tables directly; the
+  only three things can set: `portal_claim_invite()` (a one-time code staff create in
+  the member's profile → **MTDRB Go app**; 8 characters, stored hashed, valid 14 days),
+  `join_request_accept()`, and `business_connect()` behind a business's own link
+  ("Invites and friends"). Customers never read tables directly; the
   `portal_*` functions return only their own memberships, bookings, invoices and
   requests, and let them book or cancel classes, join a waitlist, ask to renew /
   freeze / cancel, and unlink.
@@ -2776,10 +2841,10 @@ client, `src/pages/portal/` the screens).
   instead, the profile, the weekly workout goal, and the history of goals.
 - **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
   messages from the gym or coach and the switch for its reminders, invoices to read (never
-  pay), requests to renew, freeze or cancel, the share switch,
-  connecting with a code and disconnecting.
-- **Account** (`/me/account`): personal tracking, *Download my data*, sign out, delete the
-  account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
+  pay), requests to renew, freeze or cancel, the share switch, *Have a code?* (any code there
+  is, "Invites and friends") and disconnecting.
+- **Account** (`/me/account`): personal tracking, *Invite a friend* with the free days saved up,
+  *Download my data*, sign out, delete the account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
   file with the account, profile, goals and their history, the whole log, badges, shares,
   memberships with their bookings, messages, waitlists, visits, invoices, shop purchases and requests, and communities. It
   answers for `auth.uid()` only. It leaves out what a business wrote for itself about the

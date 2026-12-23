@@ -59,7 +59,7 @@ export async function useDemoNewGym(page: Page) {
 }
 
 /** Signs the demo in as an MTDRB Go account instead of the gym's admin (src/mocks/portalMock.ts). */
-export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer" | "trainer_signup") {
+export async function useDemoAccount(page: Page, account: "customer" | "free" | "new_customer" | "no_business" | "trainer_signup") {
   await page.addInitScript((who) => {
     try {
       sessionStorage.setItem("mtdrb.demoAccount", who);
@@ -67,6 +67,25 @@ export async function useDemoAccount(page: Page, account: "customer" | "free" | 
       // storage unavailable: the demo stays the gym's admin
     }
   }, account);
+}
+
+/** Whether somebody is signed in when they arrive. Public pages start signed out, the others signed in; what is done on the page counts from then on. */
+export async function useSignedIn(page: Page, signedIn: boolean) {
+  await page.addInitScript((value) => {
+    try {
+      if (!sessionStorage.getItem("mock_logged_in")) sessionStorage.setItem("mock_logged_in", String(value));
+    } catch {
+      // storage unavailable: the demo's own default applies
+    }
+  }, signedIn);
+}
+
+/** Goes to another screen without loading the page again, so what was changed in the demo is still there. */
+export async function goWithin(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState({}, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
 }
 
 /** Starts the browser's calendar clock at a time today, and lets it run. Only `Date` moves: a
