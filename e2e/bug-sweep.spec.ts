@@ -160,7 +160,10 @@ test.describe("classes", () => {
     await expect(dialog.getByText("Classes to create: 3")).toBeVisible();
     await dialog.getByRole("button", { name: /create/i }).last().click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText("Fortnight Flow").first()).toBeVisible();
+    // The full list: "Now and Next" has room for five, and early in the day today's classes fill it.
+    await page.getByRole("tab", { name: "Class Management" }).click();
+    await page.getByPlaceholder(/search classes/i).fill("Fortnight Flow");
+    await expect(page.locator("tbody tr").filter({ hasText: "Fortnight Flow" })).toHaveCount(3);
   });
 });
 
