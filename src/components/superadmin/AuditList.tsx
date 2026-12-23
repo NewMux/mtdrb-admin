@@ -6,6 +6,7 @@ import {
   FiEye,
   FiEyeOff,
   FiFlag,
+  FiGift,
   FiKey,
   FiLock,
   FiMail,
@@ -52,6 +53,7 @@ const ICON = {
   hide_listing: FiEyeOff,
   show_listing: FiEye,
   set_switch: FiToggleLeft,
+  set_friend_offer: FiGift,
   save_announcement: FiSpeaker,
   end_announcement: FiSpeaker,
   update_business: FiEdit3,
@@ -103,6 +105,11 @@ function describe(entry: PlatformAuditEntry): { title: string; detail: string | 
     case "set_switch":
       return {
         title: `Turned ${details.enabled ? "on" : "off"} ${switchLabel(details.key).toLowerCase()}`,
+        detail: details.reason ?? null,
+      };
+    case "set_friend_offer":
+      return {
+        title: `Changed the friend offer: ${details.friend_days} days for the friend, ${details.reward_days} back after ${details.needed_days} days logged, ${details.yearly_rewards} times a year`,
         detail: details.reason ?? null,
       };
     case "save_announcement":

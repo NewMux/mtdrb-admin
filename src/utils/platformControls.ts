@@ -1,6 +1,6 @@
 // Wording and small rules for the owner console's Moderation and Controls pages.
 
-import type { AnnouncementAudience, ListingState, SwitchKey } from "../types/platformAdmin";
+import type { AnnouncementAudience, ListingState, PlatformFriendOffer, SwitchKey } from "../types/platformAdmin";
 
 export interface SwitchInfo {
   key: SwitchKey;
@@ -50,7 +50,35 @@ export const SWITCHES: SwitchInfo[] = [
     label: "Public pages",
     whenOff: "Nobody can open a gym’s or trainer’s page on the web, or ask to join from one. Their addresses are kept.",
   },
+  {
+    key: "friend_invites",
+    label: "Friend invites",
+    whenOff: "Nobody can join with a friend’s link, and nobody earns free days. Links and days already given are kept.",
+  },
 ];
+
+/** The numbers of the friend offer, with the limits platform_friend_offer_save() keeps. */
+export type FriendOfferNumbers = Pick<PlatformFriendOffer, "friend_days" | "reward_days" | "needed_days" | "yearly_rewards">;
+export interface FriendOfferField {
+  key: keyof FriendOfferNumbers;
+  label: string;
+  hint: string;
+  min: number;
+  max: number;
+}
+export const FRIEND_OFFER_FIELDS: FriendOfferField[] = [
+  { key: "friend_days", label: "Free days for the friend", hint: "From the day they join.", min: 1, max: 60 },
+  { key: "reward_days", label: "Days back for the sender", hint: "0 gives them none.", min: 0, max: 60 },
+  { key: "needed_days", label: "Days the friend must log", hint: "Before the sender gets theirs.", min: 1, max: 14 },
+  { key: "yearly_rewards", label: "Rewards a year, at most", hint: "For one person.", min: 1, max: 50 },
+];
+
+export const friendOfferProblem = (field: FriendOfferField, value: number): string | null =>
+  Number.isInteger(value) && value >= field.min && value <= field.max ? null : `A number from ${field.min} to ${field.max}.`;
+
+/** What would change, a line each: "Free days for the friend: 14 → 7". */
+export const friendOfferChanges = (from: FriendOfferNumbers, to: FriendOfferNumbers): string[] =>
+  FRIEND_OFFER_FIELDS.filter((f) => from[f.key] !== to[f.key]).map((f) => `${f.label}: ${from[f.key]} → ${Number.isNaN(to[f.key]) ? "?" : to[f.key]}`);
 
 export function switchLabel(key: string | undefined): string {
   return SWITCHES.find((s) => s.key === key)?.label ?? key ?? "a switch";

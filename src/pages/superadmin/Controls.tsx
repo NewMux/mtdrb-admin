@@ -1,5 +1,6 @@
 import React from "react";
 import AnnouncementsPanel from "../../components/superadmin/AnnouncementsPanel";
+import FriendOfferPanel from "../../components/superadmin/FriendOfferPanel";
 import OwnersPanel from "../../components/superadmin/OwnersPanel";
 import RemindersPanel from "../../components/superadmin/RemindersPanel";
 import SwitchesPanel from "../../components/superadmin/SwitchesPanel";
@@ -15,6 +16,7 @@ export default function Controls() {
         </p>
       </div>
       <SwitchesPanel />
+      <FriendOfferPanel />
       <RemindersPanel />
       <AnnouncementsPanel />
       <OwnersPanel />

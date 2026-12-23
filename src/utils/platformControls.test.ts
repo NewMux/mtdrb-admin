@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoToLocal, localToIso, reportAge, switchLabel } from "./platformControls";
+import { FRIEND_OFFER_FIELDS, friendOfferChanges, friendOfferProblem, isoToLocal, localToIso, reportAge, switchLabel } from "./platformControls";
 
 const now = Date.parse("2026-12-22T12:00:00Z");
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
@@ -20,6 +20,22 @@ describe("the date fields", () => {
     expect(localToIso("")).toBeNull();
     expect(localToIso("not a date")).toBeNull();
     expect(isoToLocal(null)).toBe("");
+  });
+});
+
+describe("the friend offer", () => {
+  const now14 = { friend_days: 14, reward_days: 30, needed_days: 3, yearly_rewards: 12 };
+  it("keeps the database's limits", () => {
+    const field = (key: string) => FRIEND_OFFER_FIELDS.find((f) => f.key === key)!;
+    expect(friendOfferProblem(field("reward_days"), 0)).toBeNull();
+    expect(friendOfferProblem(field("friend_days"), 0)).toBe("A number from 1 to 60.");
+    expect(friendOfferProblem(field("needed_days"), 15)).toBe("A number from 1 to 14.");
+    expect(friendOfferProblem(field("yearly_rewards"), 2.5)).toBe("A number from 1 to 50.");
+    expect(friendOfferProblem(field("friend_days"), NaN)).toBe("A number from 1 to 60.");
+  });
+  it("says only what changes", () => {
+    expect(friendOfferChanges(now14, now14)).toEqual([]);
+    expect(friendOfferChanges(now14, { ...now14, friend_days: 7, reward_days: 0 })).toEqual(["Free days for the friend: 14 → 7", "Days back for the sender: 30 → 0"]);
   });
 });
 

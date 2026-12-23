@@ -205,6 +205,7 @@ interface MockCustomer {
   free: { until: string | null; given_at: string } | null;
   links: Array<{ tenant_id: string; name: string; kind: "gym" | "trainer"; member_status: string }>;
   communities: { owner: number; admin: number; member: number };
+  friends?: { until: string | null; saved_days: number; came_from_friend: boolean; invited: number; earned: number };
 }
 
 const tracker = (boughtDaysAgo: number, endsInDays: number, sandbox = false) => ({
@@ -218,7 +219,7 @@ const monthlyTracker = (boughtDaysAgo: number, endsInDays: number) => ({
 const customers: MockCustomer[] = [
   {
     user_id: "demo-c-1", email: "noora.k@mail.example", created_at: ago(120), last_sign_in_at: ago(0), mfa: 0,
-    purchase: tracker(100, 265), free: null,
+    purchase: tracker(100, 265), free: null, friends: { until: null, saved_days: 30, came_from_friend: false, invited: 3, earned: 2 },
     links: [{ tenant_id: "demo-t-8", name: "Al Noor Fitness", kind: "gym", member_status: "active" }],
     communities: { owner: 1, admin: 0, member: 2 },
   },
@@ -1510,7 +1511,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
             banned: banned(c),
             tracking: {
               state, expires_at: c.purchase?.expires_at ?? null, cancel_at: c.purchase?.cancel_at ?? null, free_until: c.free?.until ?? null,
-              free_active: c.free ? c.free.until === null || Date.parse(c.free.until) > Date.now() : null,
+              free_active: c.free ? c.free.until === null || Date.parse(c.free.until) > Date.now() : null, friend_until: c.friends?.until ?? null,
             },
             links: c.links.length,
           })),
@@ -1535,6 +1536,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
             free_access: c.free
               ? { until: c.free.until, active: c.free.until === null || Date.parse(c.free.until) > Date.now(), given_at: c.free.given_at }
               : null,
+            friends: c.friends ?? { until: null, saved_days: 0, came_from_friend: false, invited: 0, earned: 0 },
           },
           links: c.links,
           communities: c.communities,

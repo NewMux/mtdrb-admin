@@ -66,6 +66,7 @@ export default function CustomerDetail() {
   const email = customer.email ?? "No email";
   const purchase = tracking.purchase;
   const free = tracking.free_access;
+  const friends = tracking.friends;
   // A live App Store purchase (real or test) can't be overridden from here.
   const appStoreLive = tracking.state === "subscribed" || tracking.state === "trial" || tracking.state === "test";
   const hasFree = Boolean(free?.active);
@@ -179,6 +180,18 @@ export default function CustomerDetail() {
               </>
             )}
             {!purchase && !free && <Row label="Bought">Never</Row>}
+            {friends?.until && (
+              <Row label="Free days from friends until">{formatDate(friends.until)} ({formatRelativeDays(friends.until)})</Row>
+            )}
+            {friends && friends.saved_days > 0 && <Row label="Free days saved">{count(friends.saved_days, "day", "days")}</Row>}
+            {friends && (friends.came_from_friend || friends.invited > 0) && (
+              <Row label="Friend invites">
+                {[
+                  friends.came_from_friend && "Joined from a friend’s link",
+                  friends.invited > 0 && `${count(friends.invited, "friend", "friends")} joined from theirs, ${friends.earned} rewarded`,
+                ].filter(Boolean).join(". ")}
+              </Row>
+            )}
           </dl>
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
             Their own food and workout log, Log by chat and AI apps. Reading, correcting and deleting what they already

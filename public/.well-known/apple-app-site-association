@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["J898WS8X6R.com.app.trainercoachios"],
+        "components": [
+          { "/": "/j/?*", "comment": "An invite: a member's, a business's, a community's or a friend's" },
+          { "/": "/go/?*", "comment": "A gym's or trainer's own page" }
+        ]
+      }
+    ]
+  }
+}

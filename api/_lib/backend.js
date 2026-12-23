@@ -6,6 +6,9 @@ export const siteAddress = () => `https://${process.env.VERCEL_PROJECT_PRODUCTIO
 
 export const photosAddress = () => `${process.env.VITE_SUPABASE_URL}/storage/v1/object/public/marketplace-media`;
 
+/** MTDRB Go's number in the App Store, from the address the website links to; null before it is there. */
+export const appStoreId = () => /\/id(\d{6,12})\b/.exec(process.env.VITE_APP_STORE_URL ?? "")?.[1] ?? null;
+
 /** Calls a database function as a visitor. */
 export async function askDatabase(name, args = {}) {
   const res = await fetch(`${process.env.VITE_SUPABASE_URL}/rest/v1/rpc/${name}`, {

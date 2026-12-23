@@ -41,6 +41,11 @@ describe("pageHtml", () => {
     expect(JSON.parse(json)).toEqual(page);
   });
 
+  it("offers the app in Safari once it is in the App Store", () => {
+    expect(metaOf(pageHtml(shell, page, where), "apple-itunes-app")).toBeUndefined();
+    expect(metaOf(pageHtml(shell, page, { ...where, appId: "6740000000" }), "apple-itunes-app")).toBe("app-id=6740000000, app-argument=mtdrbgo://go/alpha");
+  });
+
   it("treats what a business wrote as text, whatever it is", () => {
     const nasty = { ...page, name: `</title><script>alert(1)</script> $& "A" & 'B'`, headline: "$1 a day </script><!-- \u2028", bio: "x" };
     const html = pageHtml(shell, nasty, where);
@@ -154,6 +159,7 @@ it("reaches the functions before the rule that sends everything to the website",
   const sources = config.rewrites.map((r) => r.source);
   expect(sources.at(-1)).toBe("/(.*)");
   expect(config.rewrites.find((r) => r.source === "/go/:handle").destination).toBe("/api/go?handle=:handle");
+  expect(config.rewrites.find((r) => r.source === "/j/:code").destination).toBe("/api/join?code=:code");
   expect(config.rewrites.find((r) => r.source === "/sitemap.xml").destination).toBe("/api/sitemap");
-  expect(config.functions["api/go.js"].includeFiles).toBe("dist/index.html");
+  for (const file of ["api/go.js", "api/join.js"]) expect(config.functions[file].includeFiles).toBe("dist/index.html");
 });

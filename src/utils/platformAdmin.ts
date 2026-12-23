@@ -380,6 +380,7 @@ export function trackingDetail(tracking: {
   cancel_at?: string | null;
   free_until: string | null;
   free_active?: boolean | null;
+  friend_until?: string | null;
 }): string {
   switch (tracking.state) {
     case "subscribed":
@@ -389,6 +390,8 @@ export function trackingDetail(tracking: {
       if (tracking.state === "trial" && tracking.expires_at) return `First payment ${formatDate(tracking.expires_at)}`;
       return tracking.expires_at ? `Renews ${formatDate(tracking.expires_at)}` : "—";
     case "free":
+      // The owner's own gift comes first; without one, the free days are from friends.
+      if (!tracking.free_active && tracking.friend_until) return `Friend days until ${formatDate(tracking.friend_until)}`;
       return tracking.free_until ? `Until ${formatDate(tracking.free_until)}` : "No end date";
     case "lapsed":
       return tracking.expires_at ? `Ended ${formatDate(tracking.expires_at)}` : tracking.free_until ? `Ended ${formatDate(tracking.free_until)}` : "Ended";

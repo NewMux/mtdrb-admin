@@ -1,5 +1,6 @@
 import { supabase } from "../supabaseClient";
 import { parsePlatformAdminStatus } from "../utils/platformAdmin";
+import type { FriendOfferNumbers } from "../utils/platformControls";
 import type {
   CommunityFilter,
   GrantAccessParams,
@@ -17,6 +18,7 @@ import type {
   PlatformBusinessSettings,
   PlatformCommunityList,
   PlatformFeatureUse,
+  PlatformFriendOffer,
   PlatformGrowth,
   PlatformGymsByCountry,
   PlatformListingList,
@@ -467,6 +469,19 @@ export async function fetchRemindersSummary(): Promise<PlatformRemindersSummary>
   return expectObject<PlatformRemindersSummary>(
     await call("platform_reminders_summary"), "reminders", ["businesses", "emailed_7d", "in_app_7d", "by_hand_7d", "waiting_email", "failed_7d"],
   );
+}
+
+/** What inviting a friend gives, and how many people it brought. */
+export async function fetchFriendOffer(): Promise<PlatformFriendOffer> {
+  return expectObject<PlatformFriendOffer>(
+    await call("platform_friend_offer"), "friend offer", ["friend_days", "reward_days", "needed_days", "yearly_rewards", "joined", "joined_30", "active", "bought", "running", "saved_days"],
+  );
+}
+
+export async function saveFriendOffer(offer: FriendOfferNumbers, reason: string): Promise<void> {
+  await call("platform_friend_offer_save", {
+    p_friend_days: offer.friend_days, p_reward_days: offer.reward_days, p_needed_days: offer.needed_days, p_yearly_rewards: offer.yearly_rewards, p_reason: reason.trim(),
+  });
 }
 
 export async function setSwitch(key: SwitchKey, enabled: boolean, reason: string): Promise<void> {

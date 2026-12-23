@@ -465,6 +465,10 @@ describe("customers", () => {
     expect(trackingDetail({ ...base, state: "subscribed", expires_at: "2027-03-01T00:00:00Z", cancel_at: "2027-03-01T00:00:00Z" })).toMatch(/^Ends /);
     expect(trackingDetail({ ...base, state: "free", free_until: "2027-01-12T00:00:00Z", free_active: true })).toMatch(/^Until /);
     expect(trackingDetail({ ...base, state: "free", free_active: true })).toBe("No end date");
+    expect(trackingDetail({ ...base, state: "free", friend_until: "2027-01-12T00:00:00Z" })).toMatch(/^Friend days until /);
+    // An old gift that ended says nothing about the days running now; one that still runs does.
+    expect(trackingDetail({ ...base, state: "free", free_until: "2026-10-01T00:00:00Z", free_active: false, friend_until: "2027-01-12T00:00:00Z" })).toMatch(/^Friend days until /);
+    expect(trackingDetail({ ...base, state: "free", free_active: true, friend_until: "2027-01-12T00:00:00Z" })).toBe("No end date");
     expect(trackingDetail({ ...base, state: "lapsed", expires_at: "2026-10-24T00:00:00Z" })).toMatch(/^Ended /);
     expect(trackingDetail({ ...base, state: "none" })).toBe("—");
   });

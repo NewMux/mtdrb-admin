@@ -47,6 +47,11 @@ export function customerNoticeLink({ kind }: NoticeTarget): string | null {
       return "/me/memberships";
     case "free_tracking":
       return "/me/log";
+    // Inviting friends: the link, who joined and the free days are all on one card.
+    case "friend_joined":
+    case "friend_days":
+    case "free_days_ending":
+      return "/me/account";
     default:
       return null;
   }

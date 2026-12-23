@@ -4,10 +4,12 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "functions": {
-    "api/go.js": { "includeFiles": "dist/index.html" }
+    "api/go.js": { "includeFiles": "dist/index.html" },
+    "api/join.js": { "includeFiles": "dist/index.html" }
   },
   "rewrites": [
     { "source": "/go/:handle", "destination": "/api/go?handle=:handle" },
+    { "source": "/j/:code", "destination": "/api/join?code=:code" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     {
       "source": "/(.*)",
@@ -15,6 +17,10 @@
     }
   ],
   "headers": [
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+    },
     {
       "source": "/(.*)",
       "headers": [

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { customerNoticeLink, staffNoticeLink } from "./noticeLinks";
 
-// The kinds the database can send, read from the migration that lists them.
-const sql = readFileSync("supabase/migrations/20270120090000_phone_notifications.sql", "utf8");
+// The kinds the database can send, read from the newest migration that lists them all.
+const sql = readFileSync("supabase/migrations/20270122090000_invites_and_friends.sql", "utf8");
 const kinds = [...sql.matchAll(/^\s+\('([a-z_]+)', '(customer|business)', '[a-z]+', \d/gm)].map(([, kind, side]) => ({ kind: kind!, side: side! }));
 
 describe("where a notice leads", () => {

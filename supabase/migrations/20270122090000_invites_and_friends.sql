@@ -1092,6 +1092,108 @@ AS $function$
     AND NOT EXISTS (SELECT 1 FROM public.platform_admins AS pa WHERE pa.user_id = u.id);
 $function$;
 
+-- As before; the list says when free days from a friend end too.
+CREATE OR REPLACE FUNCTION public.platform_list_customers(p_search text DEFAULT NULL::text, p_filter text DEFAULT 'all'::text, p_sort text DEFAULT 'created_desc'::text, p_limit integer DEFAULT 25, p_offset integer DEFAULT 0)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+ SET statement_timeout TO '5s'
+AS $function$
+DECLARE
+  v_search text := NULLIF(lower(btrim(COALESCE(p_search, ''))), '');
+  v_filter text := COALESCE(p_filter, 'all');
+  v_sort text := COALESCE(p_sort, 'created_desc');
+  v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 25), 1), 100);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
+  v_result jsonb;
+BEGIN
+  PERFORM public.require_platform_admin();
+
+  IF v_search IS NOT NULL AND length(v_search) > 100 THEN
+    RAISE EXCEPTION 'Search text is too long' USING ERRCODE = '22023';
+  END IF;
+  IF v_filter NOT IN ('all', 'subscribed', 'trial', 'free', 'test', 'lapsed', 'none', 'banned') THEN
+    RAISE EXCEPTION 'Unknown filter' USING ERRCODE = '22023';
+  END IF;
+  IF v_sort NOT IN ('created_desc', 'created_asc', 'email_asc', 'last_sign_in_desc') THEN
+    RAISE EXCEPTION 'Unknown sort' USING ERRCODE = '22023';
+  END IF;
+
+  WITH c AS (
+    SELECT * FROM public.platform_customer_facts()
+  ),
+  f AS (
+    SELECT c.*
+    FROM c
+    WHERE (v_search IS NULL OR strpos(lower(COALESCE(c.email, '')), v_search) > 0)
+      AND (
+        v_filter = 'all'
+        OR (v_filter = 'banned' AND c.banned_until > now())
+        OR c.tracking_state = v_filter
+      )
+  ),
+  ranked AS (
+    SELECT
+      f.*,
+      row_number() OVER (
+        ORDER BY
+          CASE WHEN v_sort = 'created_desc' THEN f.created_at END DESC NULLS LAST,
+          CASE WHEN v_sort = 'created_asc' THEN f.created_at END ASC NULLS LAST,
+          CASE WHEN v_sort = 'email_asc' THEN lower(f.email) END ASC NULLS LAST,
+          CASE WHEN v_sort = 'last_sign_in_desc' THEN f.last_sign_in_at END DESC NULLS LAST,
+          f.user_id
+      ) AS ord
+    FROM f
+  ),
+  page AS (
+    SELECT * FROM ranked ORDER BY ord LIMIT v_limit OFFSET v_offset
+  )
+  SELECT jsonb_build_object(
+    'total', (SELECT count(*) FROM f),
+    -- Every customer, whatever the search, for the filter chips.
+    'counts', (
+      SELECT jsonb_build_object(
+        'all', count(*),
+        'subscribed', count(*) FILTER (WHERE c.tracking_state = 'subscribed'),
+        'trial', count(*) FILTER (WHERE c.tracking_state = 'trial'),
+        'free', count(*) FILTER (WHERE c.tracking_state = 'free'),
+        'test', count(*) FILTER (WHERE c.tracking_state = 'test'),
+        'lapsed', count(*) FILTER (WHERE c.tracking_state = 'lapsed'),
+        'none', count(*) FILTER (WHERE c.tracking_state = 'none'),
+        'banned', count(*) FILTER (WHERE c.banned_until > now())
+      )
+      FROM c
+    ),
+    'rows', COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'user_id', p.user_id,
+          'email', p.email,
+          'created_at', p.created_at,
+          'last_sign_in_at', p.last_sign_in_at,
+          'banned', COALESCE(p.banned_until > now(), false),
+          'tracking', jsonb_build_object(
+            'state', p.tracking_state,
+            'expires_at', p.purchase_expires_at,
+            'cancel_at', p.purchase_cancel_at,
+            'free_until', p.free_until,
+            'free_active', p.free_active,
+            'friend_until', p.friend_until
+          ),
+          'links', p.links
+        )
+        ORDER BY p.ord
+      )
+      FROM page AS p
+    ), '[]'::jsonb)
+  )
+  INTO v_result;
+
+  RETURN v_result;
+END;
+$function$;
+
 -- As before, with what friends gave them.
 CREATE OR REPLACE FUNCTION public.platform_customer_detail(p_user_id uuid)
  RETURNS jsonb

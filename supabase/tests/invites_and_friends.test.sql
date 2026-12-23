@@ -438,6 +438,10 @@ SELECT test.ok((SELECT v -> 'tracking' -> 'friends' ->> 'invited' = '6' AND v ->
 SELECT test.back();
 SELECT test.ok((SELECT details -> 'before' -> 'friend_days' = '14' AND details ->> 'reason' = 'Ramadan offer' FROM public.platform_audit_log WHERE action = 'set_friend_offer'), 'written down');
 SELECT test.ok((SELECT tracking_state = 'free' AND friend_until IS NOT NULL AND free_active IS NOT TRUE FROM public.platform_customer_facts() WHERE user_id = test.u('f1')), 'free days are free access, not the owner''s gift');
+SELECT test.owner();
+SELECT test.ok((SELECT r -> 'tracking' ->> 'state' = 'free' AND r -> 'tracking' ->> 'friend_until' IS NOT NULL AND r -> 'tracking' ->> 'free_until' IS NULL
+                FROM jsonb_array_elements(public.platform_list_customers(NULL, 'free', 'email_asc', 100, 0) -> 'rows') AS r WHERE r ->> 'user_id' = test.u('f1')::text), 'the list says when they end');
+SELECT test.back();
 SELECT test.become(test.u('f9'));
 SELECT test.ok((SELECT v -> 'days' = '7' FROM public.invite_use(test.v('mine') ->> 'code') AS v), 'the new number holds from now');
 SELECT test.back();

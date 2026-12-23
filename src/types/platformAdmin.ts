@@ -131,6 +131,11 @@ export interface PlatformAuditEntry {
     key?: string;
     /** set_switch */
     enabled?: boolean;
+    /** set_friend_offer */
+    friend_days?: number;
+    reward_days?: number;
+    needed_days?: number;
+    yearly_rewards?: number;
     /** remove_post: how many reports it closed */
     reports?: number;
     /** save_announcement / end_announcement */
@@ -167,6 +172,7 @@ export type PlatformAuditAction =
   | "hide_listing"
   | "show_listing"
   | "set_switch"
+  | "set_friend_offer"
   | "save_announcement"
   | "end_announcement"
   | "update_business"
@@ -343,6 +349,8 @@ export interface PlatformCustomerRow {
     /** When free access ends; null with free_active for no end date. */
     free_until: string | null;
     free_active: boolean | null;
+    /** When free days from inviting friends end. Missing from a database before 20270122090000. */
+    friend_until?: string | null;
   };
   /** How many gyms and coaches they are a member or client of. */
   links: number;
@@ -388,6 +396,8 @@ export interface PlatformCustomerDetail {
       cancel_at: string | null;
     } | null;
     free_access: { until: string | null; active: boolean; given_at: string } | null;
+    /** Numbers only: never who invited whom. Missing from a database before 20270122090000. */
+    friends?: { until: string | null; saved_days: number; came_from_friend: boolean; invited: number; earned: number };
   };
   links: Array<{ tenant_id: string; name: string; kind: BusinessKind; member_status: string | null }>;
   communities: { owner: number; admin: number; member: number };
@@ -868,7 +878,7 @@ export interface PlatformListingList {
   rows: PlatformListing[];
 }
 
-export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications" | "public_pages";
+export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications" | "public_pages" | "friend_invites";
 
 export interface PlatformSwitch {
   key: SwitchKey;
@@ -876,6 +886,27 @@ export interface PlatformSwitch {
   updated_at: string;
   /** False until the owner has ever changed it. */
   changed: boolean;
+}
+
+/** What inviting a friend gives, and how it is doing: counts only. */
+export interface PlatformFriendOffer {
+  /** Free days for a friend who joins. */
+  friend_days: number;
+  /** Free days for whoever sent the link; 0 gives them none. */
+  reward_days: number;
+  /** On how many days the friend has to log something first. */
+  needed_days: number;
+  /** How many of those rewards one person can have in a year. */
+  yearly_rewards: number;
+  updated_at: string;
+  on: boolean;
+  codes: number;
+  joined: number;
+  joined_30: number;
+  active: number;
+  bought: number;
+  running: number;
+  saved_days: number;
 }
 
 /** Automatic reminders across every business: counts only. */

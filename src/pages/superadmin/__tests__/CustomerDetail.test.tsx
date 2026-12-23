@@ -63,6 +63,21 @@ beforeEach(() => {
 });
 
 describe("CustomerDetail", () => {
+  it("shows what friends' invites gave, in numbers only", async () => {
+    api.fetchCustomerDetail.mockResolvedValue(
+      detail({
+        tracking: {
+          state: "free", purchase: null, free_access: null,
+          friends: { until: new Date(Date.now() + 9 * 86_400_000).toISOString(), saved_days: 30, came_from_friend: true, invited: 2, earned: 1 },
+        },
+      }),
+    );
+    open();
+    expect(await screen.findByText("Free days from friends until")).toBeInTheDocument();
+    expect(screen.getByText("30 days")).toBeInTheDocument();
+    expect(screen.getByText("Joined from a friend’s link. 2 friends joined from theirs, 1 rewarded")).toBeInTheDocument();
+  });
+
   it("deletes a customer after their email is typed, warning about Apple's billing", async () => {
     api.deleteUser.mockResolvedValue(undefined);
     api.fetchCustomerDetail.mockResolvedValue(

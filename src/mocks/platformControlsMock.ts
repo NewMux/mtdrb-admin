@@ -39,7 +39,7 @@ const ok = (data: unknown): MockResult => ({ data, error: null });
 
 /** sessionStorage key: { off: SwitchKey[], changed: SwitchKey[], announcements: MockAnnouncement[] } */
 export const DEMO_CONTROLS_KEY = "mtdrb.demoControls";
-const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector", "reminders", "notifications", "public_pages"];
+const SWITCH_KEYS = ["gym_signups", "trainer_signups", "marketplace", "communities", "ai_connector", "reminders", "notifications", "public_pages", "friend_invites"];
 
 interface MockAnnouncement {
   id: string;
@@ -96,6 +96,13 @@ export function mockAppNoticesRpc(name: string, audience: "gyms" | "trainers" | 
 }
 
 // --- The owner's side
+
+let offerNow: { friend_days: number; reward_days: number; needed_days: number; yearly_rewards: number; updated_at: string } | null = null;
+const friendOffer = () => ({
+  ...(offerNow ?? { friend_days: 14, reward_days: 30, needed_days: 3, yearly_rewards: 12, updated_at: back(12 * DAY) }),
+  on: !readControls().off.includes("friend_invites"),
+  codes: 214, joined: 63, joined_30: 41, active: 38, bought: 17, running: 22, saved_days: 480,
+});
 
 interface MockCommunity {
   id: string;
@@ -374,6 +381,24 @@ export function mockPlatformControls(name: string, args: Record<string, unknown>
       });
       deps.logAudit("set_switch", null, { reason: String(args.p_reason).trim(), key, enabled: args.p_enabled });
       return ok(null);
+    }
+
+    case "platform_friend_offer":
+      return ok(friendOffer());
+
+    case "platform_friend_offer_save": {
+      const bad = badReason(args);
+      if (bad) return bad;
+      const within = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+      if (!within(args.p_friend_days, 1, 60) || !within(args.p_reward_days, 0, 60) || !within(args.p_needed_days, 1, 14) || !within(args.p_yearly_rewards, 1, 50)) {
+        return fail("A number is out of range");
+      }
+      const offer = {
+        friend_days: Number(args.p_friend_days), reward_days: Number(args.p_reward_days), needed_days: Number(args.p_needed_days), yearly_rewards: Number(args.p_yearly_rewards),
+      };
+      offerNow = { ...offer, updated_at: new Date().toISOString() };
+      deps.logAudit("set_friend_offer", null, { ...offer, reason: String(args.p_reason).trim() });
+      return ok(friendOffer());
     }
 
     case "platform_list_announcements":

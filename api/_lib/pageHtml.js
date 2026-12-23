@@ -3,36 +3,12 @@
 // and the page's data, so it opens without asking the database again. Pure functions, used by
 // api/go.js and api/sitemap.js; tested in pageHtml.test.js against the real index.html.
 
+import { appBanner, card, escapeHtml, inBody, inHead, languageOf, meta, oneLine, photoAddress, scriptJson, title, withoutOwn } from "./document.js";
+
 const WORDS = {
   en: { gym: "Gym", trainer: "Personal trainer", about: "Prices, classes and how to join.", coach: "Packages, prices and how to start.", gone: "This page isn't here" },
   ar: { gym: "نادٍ رياضي", trainer: "مدرب شخصي", about: "الأسعار والحصص وطريقة الانضمام.", coach: "الباقات والأسعار وكيف تبدأ.", gone: "هذه الصفحة غير موجودة" },
 };
-
-const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-export const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
-
-/** JSON that can sit inside a <script>: nothing in it can end the tag. */
-export const scriptJson = (value) =>
-  JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-
-const oneLine = (text, max) => {
-  const line = String(text ?? "").replace(/\s+/g, " ").trim();
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
-};
-
-// Every replacement goes in through a function: a "$&" in a business's own text is only text.
-function meta(html, kind, name, content) {
-  const tag = new RegExp(`[ \\t]*<meta\\s+${kind}="${name}"\\s+content="[^"]*"\\s*/?>\\n?`);
-  if (content === null) return html.replace(tag, "");
-  const line = `    <meta ${kind}="${name}" content="${escapeHtml(content)}" />\n`;
-  return tag.test(html) ? html.replace(tag, () => line) : html.replace(/[ \t]*<\/head>/, () => `${line}  </head>`);
-}
-const title = (html, text) => html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(text)}</title>`);
-const inHead = (html, line) => html.replace(/[ \t]*<\/head>/, () => `    ${line}\n  </head>`);
-const inBody = (html, block) => html.replace(/[ \t]*<\/body>/, () => `    ${block}\n  </body>`);
-
-/** MTDRB's own description and structured data say nothing about this business. */
-const withoutOwn = (html) => html.replace(/[ \t]*<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/g, "");
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -67,32 +43,23 @@ export function structuredData(page, address, image) {
 
 /**
  * index.html as this business's page. `handle` is the name that was asked for (an old one
- * opens the page too), `site` the website's address and `photos` where the photos are served.
+ * opens the page too), `site` the website's address, `photos` where the photos are served and
+ * `appId` MTDRB Go's number in the App Store, once it has one.
  */
-export function pageHtml(shell, page, { handle, site, photos }) {
-  const words = WORDS[/[\u0600-\u06FF]/.test(`${page.name} ${page.headline ?? ""}`) ? "ar" : "en"];
+export function pageHtml(shell, page, { handle, site, photos, appId = null }) {
+  const words = WORDS[languageOf(`${page.name} ${page.headline ?? ""}`)];
   const address = `${site}/go/${page.handle}`;
-  const heading = oneLine([page.name, words[page.kind === "trainer" ? "trainer" : "gym"], page.city].filter(Boolean).join(" · "), 90);
   const about = oneLine(page.headline || page.bio || words[page.kind === "trainer" ? "coach" : "about"], 200);
-  const photo = page.cover_path || page.logo_path;
-  const image = photo ? `${photos}/${photo.split("/").map(encodeURIComponent).join("/")}` : null;
+  const image = photoAddress(photos, page.cover_path || page.logo_path);
 
-  let html = withoutOwn(shell);
-  html = title(html, heading);
-  html = meta(html, "name", "description", about);
-  html = meta(html, "name", "robots", page.listed ? "index, follow" : "noindex, nofollow");
-  html = meta(html, "property", "og:type", "website");
-  html = meta(html, "property", "og:site_name", "MTDRB");
-  html = meta(html, "property", "og:url", address);
-  html = meta(html, "property", "og:title", heading);
-  html = meta(html, "property", "og:description", about);
-  html = meta(html, "property", "og:image", image);
-  html = meta(html, "property", "og:image:alt", image && page.name);
-  html = meta(html, "name", "twitter:card", image && page.cover_path ? "summary_large_image" : "summary");
-  html = meta(html, "name", "twitter:title", heading);
-  html = meta(html, "name", "twitter:description", about);
-  html = meta(html, "name", "twitter:image", image);
-  html = meta(html, "name", "twitter:image:alt", image && page.name);
+  let html = card(withoutOwn(shell), {
+    heading: oneLine([page.name, words[page.kind === "trainer" ? "trainer" : "gym"], page.city].filter(Boolean).join(" · "), 90),
+    about, address, image,
+    alt: page.name,
+    wide: Boolean(page.cover_path),
+    listed: page.listed,
+  });
+  html = appBanner(html, appId, `go/${page.handle}`);
   html = inHead(html, `<link rel="canonical" href="${escapeHtml(address)}" />`);
   if (page.cover_path) html = inHead(html, `<link rel="preload" as="image" href="${escapeHtml(image)}" />`);
   html = inHead(html, `<script type="application/ld+json">${scriptJson(structuredData(page, address, image))}</script>`);
