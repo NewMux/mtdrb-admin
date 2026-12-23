@@ -14,6 +14,7 @@ import type { User, UserAttributes } from "@supabase/supabase-js";
 import { DEMO_PLANS, DEMO_TABLES, DEMO_TENANT_ID } from "./demoData";
 import { mockDeleteBusiness, mockInviteBusiness, mockPlatformRpc } from "./platformAdminMock";
 import { mockAppNoticesRpc } from "./platformControlsMock";
+import { mockNoticesRpc } from "./noticesMock";
 import { mockInviteStaff, mockRoleRows, mockStaffRpc } from "./staffMock";
 import { mockPosRpc, type MockTables } from "./posMock";
 import { mockAttendanceRpc } from "./attendanceMock";
@@ -648,7 +649,8 @@ export function createMockSupabaseClient() {
         const members = new MockQueryBuilder("members").in("id", mockSegmentIds(args, tables));
         return { select: (columns?: string) => members.select(columns, { count: "exact" }) };
       }
-      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms") ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
+      const audience = isDemoCustomer() ? "customers" : readDemoKind() === "trainer" ? "trainers" : "gyms";
+      return Promise.resolve(mockShareRpc(name, args) ?? mockAppNoticesRpc(name, audience) ?? mockNoticesRpc(name, args, audience) ?? mockPortalRpc(name, args) ?? mockPlatformRpc(name, args) ?? mockMfaRpc(name, args, tables) ?? mockStaffRpc(name, args) ?? mockMembershipRpc(name, args, tables) ?? mockPosRpc(name, args, tables) ?? mockCustomersRpc(name, args, tables) ?? mockAttendanceRpc(name, args, tables) ?? mockMemberGoalsRpc(name, args, tables) ?? mockMemberLifecycleRpc(name, args, tables) ?? mockClassRosterRpc(name, args, tables) ?? mockMemberActivityRpc(name, args, tables) ?? mockAutomationsRpc(name, args, tables) ?? mockLeadsRpc(name, args, tables) ?? mockPromoCodesRpc(name, args, tables) ?? mockRpc(name));
     },
     channel: () => ({
       on: () => ({ subscribe: () => noopSub }),

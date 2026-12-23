@@ -108,3 +108,9 @@ verify_jwt = false
 # like platform-alerts above, with the same x-cron-secret (PLATFORM_ALERTS_CRON_SECRET,
 # compared in constant time; 503 while it isn't set) and no user session.
 verify_jwt = false
+
+[functions.push-send]
+# Sends phone notifications through Expo's push service. Called by the database when
+# something is waiting, like member-automations above: the same x-cron-secret, compared in
+# constant time; 503 while it isn't set; no user session.
+verify_jwt = false

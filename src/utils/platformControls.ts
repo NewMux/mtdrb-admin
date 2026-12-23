@@ -40,6 +40,11 @@ export const SWITCHES: SwitchInfo[] = [
     label: "Automatic reminders",
     whenOff: "No new reminders go out for any business, by email, in the app or onto a Follow-ups list. Their settings are kept.",
   },
+  {
+    key: "notifications",
+    label: "Phone notifications",
+    whenOff: "No phone gets a notification from MTDRB. The bell in the app and on the dashboard still fills, and what is less than a day old goes out when this is on again.",
+  },
 ];
 
 export function switchLabel(key: string | undefined): string {

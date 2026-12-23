@@ -1285,12 +1285,68 @@ the rest wait, then go to Follow-ups after 20 hours.
 **For MTDRB Go.** `portal_inbox(p_limit)` returns `unread`, `messages` (`id`, `kind`,
 `member_id`, `business`, `language`, `title`, `body`, `at`, `read`) and `reminders` (`member_id`,
 `business`, `on`); `portal_inbox_read(p_ids)` marks them read, all of them without an argument;
-`portal_reminders_set(p_member_id, p_on)` is the switch. These are free (no tracking gate). There
-is no push notification: the app shows the inbox when it is opened. Staff in the app can use
+`portal_reminders_set(p_member_id, p_on)` is the switch. These are free (no tracking gate). A
+message in the inbox is also a notice, so it reaches the phone ("Phone notifications"). Staff in the app can use
 `followups_list`, `followups_waiting`, `followup_done` and `followup_undo` as the dashboard does.
 
 Tests: `supabase/tests/automations.test.sql`, `supabase/functions/member-automations/handler.test.ts`,
 `e2e/automations.spec.ts`. The demo's stand-in is `src/mocks/automationsMock.ts` (no email there).
+
+## Phone notifications
+
+`20270120090000_phone_notifications.sql`, the `push-send` Edge Function, the bell on the
+dashboard and at `/me` (`NoticeBell.tsx`, `src/api/myNotices.ts`), and MTDRB Go's
+notifications screen. One list of notices per person (`app_notices`), and the same notices on
+their phone.
+
+- **Raised by the database.** Triggers `notice_from_*` sit where each thing happens, so the
+  app, the website and the AI connector all raise the same one. Nobody is told about their own
+  doing, a booking undone within two minutes takes its notice back, and trouble with a notice
+  is a warning in the log, never a failed booking.
+- **Who.** `notice_kinds()` has each kind's side, the group people can switch off, and the tier
+  and permission it needs. It is asked when the notice is made, when the list is read and
+  before anything is sent, so somebody who leaves or loses a permission stops seeing clients.
+  Customers hear about their bookings, programme, requests, communities and messages; the front
+  desk about enquiries and requests; a coach about their own classes and clients.
+- **What a phone shows.** Whoever is near can read it: a class, a business, a first name and an
+  initial. Never an amount, a weight, an injury, a reason, or what is in somebody's log.
+- **When.** 08:00 to 22:00 where the phone is, unless it is about something within a day. A
+  notice more than a day old is not sent any more, only listed. After three posts in a day, a
+  community's next ones are listed without a buzz.
+- **At most once.** `push_claim()` hands a notice out one time. One that was handed over and
+  never reported counts as unknown after ten minutes and is not sent again.
+- **Switches.** Each person's own (`push_preferences`), and the owner's for everybody
+  (`notifications`, under Controls).
+
+**The job.** pg_cron runs `push_run()` every minute; it calls `push-send` only when a notice or a
+receipt is waiting, at the address and with the secret the alert job already has
+(`platform_alerts_url`, `platform_alerts_cron_secret`), so there is nothing new to configure and
+a copy of the database never buzzes anyone. Once a day it deletes notices over 60 days old,
+phones not seen for 270 days, and pg_cron's own history over 14 days. The function gives Expo 100
+at a time, retries only what Expo says it did not take, and asks for receipts a quarter of an hour
+later to forget phones that no longer have the app. `push_status` has the last run and the last
+thing that stopped everybody's.
+
+**Going live.**
+
+1. `supabase db push`, then `supabase functions deploy push-send`. It answers 503 until
+   `PLATFORM_ALERTS_CRON_SECRET` is set, and nothing calls it until the two Vault secrets are
+   ("Alerts"). The list in the app and on the dashboard works without any of that.
+2. An iPhone needs a push key from Apple. In MTDRB Go's folder: `npx eas-cli credentials`, iOS,
+   production, *Push Notifications: Manage your Apple Push Notifications Key*. Then build with
+   `MTDRB_PUSH=1` (`mtdrb-go/README.md`): without it the app has no push entitlement, which is
+   what lets it build with the signing profile it has now. Its own reminders work either way.
+3. Leave *Enhanced Security for Push Notifications* off at expo.dev, or set
+   `EXPO_ACCESS_TOKEN` as an Edge Function secret.
+
+**Adding a kind.** A line in `notice_kinds()`, a trigger that ends in the same `EXCEPTION` block,
+words in both languages that say nothing private, `src/utils/noticeLinks.ts` and
+`mtdrb-go/lib/notice-routes.ts` (each has a test that reads the kinds from the migration), and a
+case in `supabase/tests/phone_notifications.test.sql`.
+
+Tests: `supabase/tests/phone_notifications.test.sql`, `supabase/functions/push-send/handler.test.ts`,
+`src/components/__tests__/NoticeBell.test.tsx`, `e2e/notifications.spec.ts`. The demo's stand-in is
+`src/mocks/noticesMock.ts`.
 
 ## Leads
 

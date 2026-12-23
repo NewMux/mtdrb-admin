@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { FiLogOut, FiMoon, FiSun } from "react-icons/fi";
 import AnnouncementBanner from "../../components/AnnouncementBanner";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
+import NoticeBell from "../../components/NoticeBell";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { fetchPlan, fetchTracking, type CustomerPlan } from "../../api/portal";
 import { hasSignupBusiness, setupKindFor } from "../../utils/ensureGym";
+import { customerNoticeLink } from "../../utils/noticeLinks";
 import { todayIso } from "../../components/members/goalFormat";
 import { primaryButton } from "../../components/portal/styles";
 import type { PortalContextValue } from "../../components/portal/portalContext";
@@ -112,6 +114,7 @@ export default function PortalLayout() {
           <span className="flex h-14 items-center whitespace-nowrap font-semibold text-gray-900 dark:text-white">MTDRB Go</span>
           <div className="ms-auto flex items-center gap-1">
             <LanguageSwitcher />
+            <NoticeBell linkFor={customerNoticeLink} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} buttonClassName={iconButton} />
             <button type="button" onClick={toggleTheme} aria-label={isDark ? t("portal.nav.light") : t("portal.nav.dark")} className={iconButton}>
               {isDark ? <FiSun className="h-4 w-4" aria-hidden="true" /> : <FiMoon className="h-4 w-4" aria-hidden="true" />}
             </button>

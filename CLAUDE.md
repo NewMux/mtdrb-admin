@@ -191,6 +191,21 @@ function/table near them:
 - The `member-automations` function only sends what `member_automations_claim()` gives it, with
   the row's id as Resend's idempotency key, and answers with counts only.
 
+## Phone notifications
+
+`DEPLOYMENT.md`, "Phone notifications". When touching them:
+
+- `app_notices` is written only by the `notice_from_*` triggers through `notice_add()`, which
+  leaves out whoever did it and anyone who may not see it. Never send a push any other way, and
+  keep each trigger's `EXCEPTION` block: a notice must never stop the booking that raised it.
+- `notice_kinds()` decides who may see a kind, when it is made, listed and sent. A new kind also
+  needs its words in both languages, `src/utils/noticeLinks.ts`, `mtdrb-go/lib/notice-routes.ts`
+  and a case in `supabase/tests/phone_notifications.test.sql`.
+- The words are read off a lock screen: a class, a business, a first name and an initial. Never an
+  amount, a weight, an injury, a reason or anything from a customer's log. Notices are service
+  messages, not adverts.
+- A notice is sent at most once. Never put one back to `queued` unless Expo said it was not taken.
+
 ## Leads and promo codes
 
 `DEPLOYMENT.md`, "Leads" and "Promo codes". When touching them:
