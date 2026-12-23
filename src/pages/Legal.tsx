@@ -122,7 +122,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "شروط الخدمة والأحكام" : "Terms of Service"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 18 ديسمبر 2026" : "Last updated: December 18, 2026"}
+                  {isArabic ? "آخر تحديث: 23 ديسمبر 2026" : "Last updated: December 23, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -155,8 +155,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تُشترى الاشتراكات من تطبيق MTDRB Go وتُفوترها Apple عبر App Store بعملتك المحلية، وتُحصّل Apple الضرائب المطبقة. تُحصَّل الرسوم مقدمًا وتتجدد تلقائيًا ما لم تُلغَ من إعدادات معرّف Apple قبل 24 ساعة على الأقل من نهاية الفترة الحالية."
-                      : "Subscriptions are bought in the MTDRB Go app and billed by Apple through the App Store, in your local currency; Apple calculates and collects applicable taxes. Fees are payable in advance and renew automatically unless cancelled in your Apple ID settings at least 24 hours before the end of the current period."}
+                      ? "تُشترى الاشتراكات من تطبيق MTDRB Go وتُفوترها Apple عبر App Store بعملتك المحلية، وتُحصّل Apple الضرائب المطبقة. تبدأ كل باقة، شهرية كانت أو سنوية، بسبعة أيام مجانية لمن يشترك فيها أول مرة، وتُحصَّل أول دفعة عند انتهائها ما لم تُلغِ قبل ذلك بـ24 ساعة على الأقل. وبعدها تُحصَّل الرسوم مقدمًا وتتجدد تلقائيًا ما لم تُلغَ من إعدادات معرّف Apple قبل 24 ساعة على الأقل من نهاية الفترة الحالية."
+                      : "Subscriptions are bought in the MTDRB Go app and billed by Apple through the App Store, in your local currency; Apple calculates and collects applicable taxes. Each plan, monthly or yearly, starts with 7 free days the first time you subscribe to it; the first payment is taken when they end, unless you cancel at least 24 hours before. After that, fees are payable in advance and renew automatically unless cancelled in your Apple ID settings at least 24 hours before the end of the current period."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -355,7 +355,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الاسترجاع وإلغاء الاشتراكات" : "Refund & Cancellation Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 22 ديسمبر 2026" : "Last updated: December 22, 2026"}
+                  {isArabic ? "آخر تحديث: 23 ديسمبر 2026" : "Last updated: December 23, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -370,8 +370,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يبدأ الاشتراك المدفوع فور إتمام عملية الدفع. يتم تحصيل كامل قيمة الباقة التي اخترتها عند الاشتراك، ويبدأ الوصول إلى مساحة العمل وميزاتها على الفور."
-                      : "A paid subscription begins immediately when you complete checkout. Full payment for your selected plan is charged at signup, and access to your workspace and its features starts right away."}
+                      ? "يبدأ الوصول فور الاشتراك. إذا كانت هذه أول مرة تشترك فيها فأول 7 أيام مجانية، وتحصّل Apple كامل قيمة الباقة التي اخترتها، شهرية أو سنوية، عند انتهائها ما لم تُلغِ قبل ذلك بـ24 ساعة على الأقل. وإن سبق أن استخدمت الأيام المجانية فتُحصَّل القيمة عند الاشتراك."
+                      : "Access starts as soon as you subscribe. If it is your first time, the first 7 days are free and Apple takes the full price of the plan you chose, monthly or yearly, when they end, unless you cancel at least 24 hours before. If you have already used the free days, the price is charged when you subscribe."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -379,8 +379,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "لكل باقة سعر واحد: باقة النادي تشمل كل الفروع والتحليلات، فلا توجد ترقية. وعندما ينتقل المدرب الشخصي بين اشتراك MTDRB Go Pro الشهري والسنوي في التطبيق، تحدد Apple موعد سريان التغيير وتعرضه عليك قبل التأكيد."
-                      : "Each plan has one price: a gym's plan includes every location and analytics, so there is nothing to upgrade. When a personal trainer moves between monthly and yearly MTDRB Go Pro in the app, Apple decides when the change takes effect and shows it to you before you confirm."}
+                      ? "كل باقة شهرية أو سنوية وتشمل كل شيء: باقة النادي تشمل كل الفروع والتحليلات، فلا توجد ترقية. وعندما تنتقل بين الشهري والسنوي، تحدد Apple موعد سريان التغيير وتعرضه عليك قبل التأكيد."
+                      : "Each plan is monthly or yearly and includes everything: a gym's plan covers every location and analytics, so there is nothing to upgrade. When you move between monthly and yearly, Apple decides when the change takes effect and shows it to you before you confirm."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -388,8 +388,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من إعدادات معرّف Apple (أو من MTDRB Go ← الحساب). بعد الإلغاء يظل حسابك نشطًا بكامل الصلاحيات حتى نهاية الفترة المدفوعة."
-                      : "You may cancel your subscription renewal at any time in your Apple ID settings (or from MTDRB Go → Account). After cancelling, your workspace stays active with all its features until the end of the period you have paid for."}
+                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من إعدادات معرّف Apple (أو من MTDRB Go ← الحساب). بعد الإلغاء يظل حسابك نشطًا بكامل الصلاحيات حتى نهاية الفترة المدفوعة أو الأيام المجانية."
+                      : "You may cancel your subscription renewal at any time in your Apple ID settings (or from MTDRB Go → Account). After cancelling, your workspace stays active with all its features until the end of the period you have paid for, or of your free days."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">

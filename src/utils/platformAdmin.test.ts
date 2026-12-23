@@ -6,7 +6,6 @@ import {
   businessKind,
   businessNoun,
   computeGrantUntil,
-  estimateMonthlyRevenue,
   describeAuditEntry,
   formatRelativeDays,
   describeSource,
@@ -439,6 +438,7 @@ describe("renewalLabel", () => {
 
   it("renews an App Store plan, and ends one whose renewal was turned off", () => {
     expect(renewalLabel(sub({ payment_provider: "apple" }), "paid")).toMatch(/^Renews /);
+    expect(renewalLabel(sub({ payment_provider: "apple" }), "trialing")).toMatch(/^First payment /);
     expect(
       renewalLabel(sub({ payment_provider: "apple", cancel_at: "2027-01-03T12:00:00.000Z", ends_at: "2027-01-03T12:00:00.000Z" }), "paid"),
     ).toMatch(/^Ends /);
@@ -456,24 +456,13 @@ describe("renewalLabel", () => {
   });
 });
 
-describe("estimateMonthlyRevenue", () => {
-  const prices = { gymMonthly: 24.99, trainerMonthly: 9.99, trainerYearly: 99.99, trackerYearly: 19.99 };
-  const store = { gym_month: 2, gym_year: 0, trainer_month: 3, trainer_year: 1, payment_issue: 0, turning_off: 0, test: 5 };
-
-  it("adds monthly plans at their price and yearly ones at a twelfth, test purchases aside", () => {
-    // 2 × 24.99 + 3 × 9.99 + 99.99 / 12 + 12 × 19.99 / 12
-    expect(estimateMonthlyRevenue(store, 12, prices)).toBeCloseTo(49.98 + 29.97 + 8.3325 + 19.99, 2);
-  });
-
-  it("is zero with nothing sold", () => {
-    expect(estimateMonthlyRevenue(undefined, 0, prices)).toBe(0);
-  });
-});
-
 describe("customers", () => {
   it("says when a tracker renews, ends or ended", () => {
     const base = { expires_at: null, free_until: null, free_active: null };
     expect(trackingDetail({ ...base, state: "subscribed", expires_at: "2027-03-01T00:00:00Z" })).toMatch(/^Renews /);
+    expect(trackingDetail({ ...base, state: "trial", expires_at: "2027-03-01T00:00:00Z" })).toMatch(/^First payment /);
+    expect(trackingDetail({ ...base, state: "trial", expires_at: "2027-03-01T00:00:00Z", cancel_at: "2027-03-01T00:00:00Z" })).toMatch(/^Ends /);
+    expect(trackingDetail({ ...base, state: "subscribed", expires_at: "2027-03-01T00:00:00Z", cancel_at: "2027-03-01T00:00:00Z" })).toMatch(/^Ends /);
     expect(trackingDetail({ ...base, state: "free", free_until: "2027-01-12T00:00:00Z", free_active: true })).toMatch(/^Until /);
     expect(trackingDetail({ ...base, state: "free", free_active: true })).toBe("No end date");
     expect(trackingDetail({ ...base, state: "lapsed", expires_at: "2026-10-24T00:00:00Z" })).toMatch(/^Ended /);
@@ -482,7 +471,7 @@ describe("customers", () => {
 
   it("labels every tracker state", () => {
     expect(TRACKING_STATE_LABEL).toEqual({
-      subscribed: "Subscribed", test: "Test purchase", free: "Free access", lapsed: "Ended", none: "No tracker",
+      subscribed: "Subscribed", trial: "Free trial", test: "Test purchase", free: "Free access", lapsed: "Ended", none: "No tracker",
     });
   });
 

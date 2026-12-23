@@ -99,7 +99,7 @@ export default function GrantTrackingModal({ isOpen, onClose, onDone, customer, 
         <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
           <p className="font-medium text-gray-900 dark:text-gray-100">Personal tracker, free</p>
           <p className="mt-1">
-            Their own food and workout log, Log by chat and AI apps, exactly as with the yearly subscription. Nothing is
+            Their own food and workout log, Log by chat and AI apps, exactly as with the paid subscription. Nothing is
             charged, and it is not an App Store subscription. Customers normally subscribe in MTDRB Go; use this for
             exceptions, such as a partner or a demo account for App Review. If they subscribe later, their subscription
             comes first.

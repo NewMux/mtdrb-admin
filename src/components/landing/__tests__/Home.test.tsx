@@ -52,11 +52,13 @@ describe("landing page", () => {
     expect(screen.queryByText("home.app_store_soon")).toBeNull();
   });
 
-  it("prices a gym's one plan, a trainer's MTDRB Go Pro and a member's yearly tracker", async () => {
+  it("prices each plan by the month and the year, with the saving and the free days", async () => {
     vi.stubEnv("VITE_GYM_PRICE", "24.99");
-    vi.stubEnv("VITE_TRAINER_PRO_PRICE", "9.99");
-    vi.stubEnv("VITE_TRAINER_PRO_YEARLY_PRICE", "99.99");
-    vi.stubEnv("VITE_TRACKER_PRICE", "19.99");
+    vi.stubEnv("VITE_GYM_YEARLY_PRICE", "249.99");
+    vi.stubEnv("VITE_TRAINER_PRO_PRICE", "12.99");
+    vi.stubEnv("VITE_TRAINER_PRO_YEARLY_PRICE", "129.99");
+    vi.stubEnv("VITE_TRACKER_PRICE", "4.99");
+    vi.stubEnv("VITE_TRACKER_YEARLY_PRICE", "49.99");
     await renderHome();
     // One gym plan, with every location and analytics: no Starter or Pro, no location counts.
     expect(screen.getByText("24.99")).toBeInTheDocument();
@@ -64,10 +66,11 @@ describe("landing page", () => {
     expect(screen.getByText("home.plan_gym_f5")).toBeInTheDocument();
     expect(screen.queryByText("landing.starter")).toBeNull();
     expect(screen.queryByText("landing.pro")).toBeNull();
-    // Trainers pay monthly or yearly; members' tracking is a year.
-    expect(screen.getByText("9.99")).toBeInTheDocument();
-    expect(screen.getByText(/home\.plan_trainer_yearly .*"price":99\.99/)).toBeInTheDocument();
-    expect(screen.getByText(/home\.plan_member_desc .*"price":19\.99/)).toBeInTheDocument();
+    expect(screen.getByText(/home\.plan_yearly .*"price":249\.99.*"percent":16/)).toBeInTheDocument();
+    expect(screen.getByText("12.99")).toBeInTheDocument();
+    expect(screen.getByText(/home\.plan_yearly .*"price":129\.99.*"percent":16/)).toBeInTheDocument();
+    expect(screen.getByText(/home\.plan_member_desc .*"price":4\.99,"yearly":49\.99,"percent":16,"days":7/)).toBeInTheDocument();
+    expect(screen.getAllByText(/home\.plan_trial .*"days":7/)).toHaveLength(2);
     // The Paddle-era add-on pricing is gone.
     expect(screen.queryByText(/perExtraLocation/)).toBeNull();
     // Nothing on the page is bought on the web: the plan buttons start an account.

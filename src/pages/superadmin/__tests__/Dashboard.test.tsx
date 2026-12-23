@@ -28,13 +28,13 @@ import { utcDayAgo, weekStartOf } from "../../../utils/platformMetrics";
 import type { PlatformGrowth, PlatformMoney, PlatformToday, TodayItem } from "../../../types/platformAdmin";
 
 const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
-const snapshot = (daysAgo: number, counts: [number, number, number, number, number]) => {
-  const [gym_month, gym_year, trainer_month, trainer_year, tracker] = counts;
+const snapshot = (daysAgo: number, counts: [number, number, number, number, number, number]) => {
+  const [gym_month, gym_year, trainer_month, trainer_year, tracker_month, tracker] = counts;
   return {
     day: utcDayAgo(daysAgo),
-    gym_month, gym_year, trainer_month, trainer_year, tracker,
+    gym_month, gym_year, trainer_month, trainer_year, tracker_month, tracker,
     paying_businesses: gym_month + gym_year + trainer_month + trainer_year,
-    paying_customers: tracker,
+    paying_customers: tracker_month + tracker,
     active_people_7d: 0,
   };
 };
@@ -42,12 +42,14 @@ const snapshot = (daysAgo: number, counts: [number, number, number, number, numb
 const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
   generated_at: new Date().toISOString(),
   days: 30,
-  plans: { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 },
+  plans: { gym_month: 15, gym_year: 3, trainer_month: 64, trainer_year: 41, tracker_month: 150, tracker: 80 },
   paying: { businesses: 123, customers: 230 },
   past_due: { gym_month: 1, gym_year: 0, trainer_month: 0, trainer_year: 0 },
   turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
-  // MRR 30 days ago: 15 × 24.99 + 56 × 9.99 + 36 × 99.99 / 12 + 200 × 19.99 / 12 = $1,567.43
-  snapshots: [snapshot(35, [15, 0, 56, 36, 200]), snapshot(30, [15, 0, 56, 36, 200]), snapshot(0, [18, 0, 64, 41, 230])],
+  trials: { gym_month: 2, gym_year: 1, trainer_month: 9, trainer_year: 4, tracker_month: 38, tracker: 17 },
+  trials_turning_off: 12,
+  // MRR 30 days ago: 13 × 24.99 + 2 × 249.99 / 12 + 56 × 12.99 + 36 × 129.99 / 12 + 130 × 4.99 + 70 × 49.99 / 12 = $2,424.25
+  snapshots: [snapshot(35, [13, 2, 56, 36, 130, 70]), snapshot(30, [13, 2, 56, 36, 130, 70]), snapshot(0, [15, 3, 64, 41, 150, 80])],
   // By week, for the charts. "MRR this month" doesn't read these: the week
   // holding the window's first day (here the yearly trainer, 29 days ago) also
   // holds days before it.
@@ -56,7 +58,7 @@ const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
     { week_start: weekStartOf(utcDayAgo(29)), plan_key: "trainer_year", gained: 1, came_back: 0, lost: 0 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "trainer_month", gained: 2, came_back: 0, lost: 0 },
     { week_start: weekStartOf(utcDayAgo(3)), plan_key: "gym_month", gained: 0, came_back: 1, lost: 0 },
-    { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker", gained: 0, came_back: 0, lost: 1 },
+    { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker_month", gained: 0, came_back: 0, lost: 1 },
   ],
   // The last 30 days by event time: "MRR this month".
   recent: {
@@ -66,12 +68,13 @@ const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
       gym_year: { gained: 0, came_back: 0, lost: 0 },
       trainer_month: { gained: 2, came_back: 0, lost: 0 },
       trainer_year: { gained: 1, came_back: 0, lost: 0 },
-      tracker: { gained: 0, came_back: 0, lost: 1 },
+      tracker_month: { gained: 0, came_back: 0, lost: 1 },
+      tracker: { gained: 0, came_back: 0, lost: 0 },
     },
   },
   totals: { billed: 2214.6, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 1, refunds_amount: -9.99 },
   by_country: [],
-  coming_up: { renewals: { gym_month: 0, gym_year: 0, trainer_month: 0, trainer_year: 0, tracker: 0 }, free_ending: 0 },
+  coming_up: { renewals: { gym_month: 0, gym_year: 0, trainer_month: 0, trainer_year: 0, tracker_month: 0, tracker: 0 }, free_ending: 0 },
   recent_events: [],
   costs: [],
   ...over,
@@ -136,8 +139,8 @@ const renderPage = () =>
 
 /** A tile (a link) by the label it starts with. */
 const tile = (label: string) => screen.getByText(label, { selector: "p" }).closest("a") as HTMLElement;
-/** Waits for the MRR tile to show the sample's $1,813.95 (the chart's last point shows it too). */
-const mrrShown = () => waitFor(() => expect(tile("MRR")).toHaveTextContent("$1,813.95"));
+/** Waits for the MRR tile to show the sample's $2,794.61 (the chart's last point shows it too). */
+const mrrShown = () => waitFor(() => expect(tile("MRR")).toHaveTextContent("$2,794.61"));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -155,8 +158,8 @@ describe("Dashboard", () => {
     expect(fetchToday).toHaveBeenCalledTimes(1);
 
     expect(tile("MRR")).toHaveAttribute("href", "/superadmin/money");
-    expect(tile("MRR")).toHaveTextContent("+15.7% vs 30 days ago");
-    expect(tile("ARR")).toHaveTextContent("$21,767MRR × 12");
+    expect(tile("MRR")).toHaveTextContent("+15.3% vs 30 days ago");
+    expect(tile("ARR")).toHaveTextContent("$33,535MRR × 12");
     expect(tile("Proceeds, last 30 days")).toHaveTextContent(
       "$1,742.14of $2,214.60 billed, after Apple’s commission and tax",
     );
@@ -169,13 +172,13 @@ describe("Dashboard", () => {
     const card = (await screen.findByRole("heading", { name: "MRR this month" })).closest("section") as HTMLElement;
     await within(card).findByText("New subscriptions");
     const line = (label: string) => within(card).getByText(label).closest("div")?.parentElement as HTMLElement;
-    // recent: 2 × $9.99 + $99.99 / 12 (the yearly trainer 29 days ago, whatever day its week began)
-    expect(line("New subscriptions")).toHaveTextContent("+$28.31");
+    // recent: 2 × $12.99 + $129.99 / 12 (the yearly trainer 29 days ago, whatever day its week began)
+    expect(line("New subscriptions")).toHaveTextContent("+$36.81");
     expect(line("New subscriptions")).toHaveTextContent("3 subscriptions");
     expect(line("Came back")).toHaveTextContent("+$24.99");
-    expect(line("Cancelled or lapsed")).toHaveTextContent("−$1.67");
-    expect(line("Net change")).toHaveTextContent("+$51.63");
-    expect(card).toHaveTextContent("At risk: 5 set not to renew, $63.29 a month");
+    expect(line("Cancelled or lapsed")).toHaveTextContent("−$4.99");
+    expect(line("Net change")).toHaveTextContent("+$56.81");
+    expect(card).toHaveTextContent("At risk: 5 set not to renew, $74.79 a month");
     expect(card).toHaveTextContent("Billing issues: 1, $24.99 a month");
   });
 
@@ -191,6 +194,7 @@ describe("Dashboard", () => {
             gym_year: { gained: 0, came_back: 0, lost: 0 },
             trainer_month: { gained: 0, came_back: 0, lost: 0 },
             trainer_year: { gained: 0, came_back: 0, lost: 0 },
+            tracker_month: { gained: 0, came_back: 0, lost: 0 },
             tracker: { gained: 0, came_back: 0, lost: 0 },
           },
         },
@@ -214,10 +218,10 @@ describe("Dashboard", () => {
 
   it("charts MRR by week, with MRR 30 days ago, now and the change under it", async () => {
     renderPage();
-    const chart = await screen.findByRole("img", { name: /^MRR by week, from \$1,567\.43 .* to \$1,813\.95/ });
+    const chart = await screen.findByRole("img", { name: /^MRR by week, from \$2,424\.25 .* to \$2,794\.61/ });
     const card = chart.closest("section") as HTMLElement;
     const figures = Array.from(card.querySelectorAll("dl > div")).map((d) => d.textContent);
-    expect(figures).toEqual(["30 days ago$1,567.43", "Now$1,813.95", "Change+$246.52 (+15.7%)"]);
+    expect(figures).toEqual(["30 days ago$2,424.25", "Now$2,794.61", "Change+$370.36 (+15.3%)"]);
   });
 
   it("says there is no history yet without snapshots, and still shows MRR", async () => {

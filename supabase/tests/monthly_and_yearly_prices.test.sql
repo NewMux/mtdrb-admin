@@ -195,6 +195,9 @@ SELECT test.ok(test.r('m') -> 'coming_up' -> 'renewals'
                'renewals due: the monthly tracker; not the trials, nor the yearly tracker that was turned off');
 SELECT test.ok(test.r('m') -> 'recent' -> 'by_plan' -> 'tracker_month' = '{"gained": 1, "came_back": 0, "lost": 0}'::jsonb,
                'movements: the trial that was paid is gained; the running one and the lapsed one are nothing');
+SELECT test.ok((SELECT jsonb_object_agg(e ->> 'event_id', e -> 'trial') FROM jsonb_array_elements(test.r('m') -> 'recent_events') AS e)
+               = '{"p-c1-start": true, "p-c1-paid": false, "p-c2-start": true, "p-c5-start": true, "p-c5-lapse": true}'::jsonb,
+               'the activity list knows which events belong to a trial');
 SELECT test.ok((SELECT (c ->> 'tracker_month')::int = 1 AND (c ->> 'tracker')::int = 0
                 FROM jsonb_array_elements(test.r('m') -> 'by_country') AS c WHERE c ->> 'country_code' = 'KW'), 'by country: only who pays');
 SELECT test.ok((SELECT (s ->> 'tracker_month')::int = 1 FROM jsonb_array_elements(test.r('m') -> 'snapshots') AS s), 'the history carries it too');

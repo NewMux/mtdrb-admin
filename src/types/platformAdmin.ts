@@ -247,7 +247,7 @@ export interface PlatformOverview {
   paddle_live?: number;
   /** MTDRB Go accounts with no business (not staff, not the owner). */
   customers?: { accounts: number; new_7d: number; new_30d: number; linked: number };
-  /** Customers' yearly personal tracker subscriptions. */
+  /** Customers' personal tracker subscriptions. */
   tracking?: { active: number; test: number; lapsed: number };
   /** Counts only: never names or report content. */
   communities?: { total: number; open_reports: number; oldest_open_report_at: string | null };
@@ -320,10 +320,10 @@ export interface GrantAccessParams {
 
 /**
  * A customer's personal tracker: a live App Store subscription, a TestFlight or
- * App Review purchase, free access from this console, a year (or free access)
- * that ended, or never.
+ * App Review purchase, free access from this console, one of those that ended, or
+ * never. A subscription's free week is "trial": not paid for yet.
  */
-export type CustomerTrackingState = "subscribed" | "test" | "free" | "lapsed" | "none";
+export type CustomerTrackingState = "subscribed" | "trial" | "test" | "free" | "lapsed" | "none";
 export type CustomerFilter = "all" | CustomerTrackingState | "banned";
 export type CustomerSort = "created_desc" | "created_asc" | "email_asc" | "last_sign_in_desc";
 
@@ -336,8 +336,10 @@ export interface PlatformCustomerRow {
   banned: boolean;
   tracking: {
     state: CustomerTrackingState;
-    /** When the App Store year ends (or ended). */
+    /** When the App Store period (or its free trial) ends or ended. */
     expires_at: string | null;
+    /** When it ends because renewal is off; null while it renews. */
+    cancel_at: string | null;
     /** When free access ends; null with free_active for no end date. */
     free_until: string | null;
     free_active: boolean | null;
@@ -380,6 +382,10 @@ export interface PlatformCustomerDetail {
       sandbox: boolean;
       purchased_at: string | null;
       expires_at: string | null;
+      billing_period: "month" | "year";
+      /** The free trial, or one that ended without a payment. */
+      is_trial: boolean;
+      cancel_at: string | null;
     } | null;
     free_access: { until: string | null; active: boolean; given_at: string } | null;
   };
@@ -412,11 +418,11 @@ export interface InviteBusinessResult {
 // returns counts; every dollar figure built from counts is worked out in the page
 // from the list prices in src/config/runtimeConfig.ts (src/utils/platformMetrics.ts).
 
-/** One App Store plan and billing period. A yearly gym plan isn't sold today. */
-export type PlanKey = "gym_month" | "gym_year" | "trainer_month" | "trainer_year" | "tracker";
+/** One App Store plan and billing period. `tracker` is the yearly personal tracker. */
+export type PlanKey = "gym_month" | "gym_year" | "trainer_month" | "trainer_year" | "tracker_month" | "tracker";
 
 /** The four business plans (everything but the customer's personal tracker). */
-export type BusinessPlanKey = Exclude<PlanKey, "tracker">;
+export type BusinessPlanKey = Exclude<PlanKey, "tracker_month" | "tracker">;
 
 export type PlanCounts = Record<PlanKey, number>;
 export type BusinessPlanCounts = Record<BusinessPlanKey, number>;
@@ -506,6 +512,8 @@ export interface BillingEventSummary {
   proceeds: number | null;
   /** CUSTOMER_SUPPORT on a CANCELLATION is a refund. */
   cancel_reason: string | null;
+  /** It happened in a free trial: nothing was paid. */
+  trial: boolean;
   /** The account's business (through its admin membership), else a customer. */
   who_kind: BusinessKind | "customer";
   /** The business's name; null for a customer (never a customer's name or email). */
@@ -533,6 +541,10 @@ export interface PlatformMoney {
   past_due: BusinessPlanCounts;
   /** Renewal turned off: access ends at the end of the paid period. */
   turning_off: BusinessPlanCounts;
+  /** Live free trials (App Store, not test purchases): no money yet, so in none of the counts above. */
+  trials: PlanCounts;
+  /** Those of them with renewal turned off: they end without a payment. */
+  trials_turning_off: number;
   /** Ascending, from the start of the window (and the row exactly `days` earlier, if any). */
   snapshots: DailySnapshot[];
   /** By week over the window, for the charts. */
@@ -566,7 +578,7 @@ export interface BusinessFunnelSteps {
   confirmed: number;
   /** Added a first member or client. */
   first_member: number;
-  /** Has an App Store subscription (not a test purchase). */
+  /** Has paid for an App Store subscription (not a test purchase, nor a free trial alone). */
   subscribed: number;
 }
 
@@ -577,6 +589,7 @@ export interface CustomerFunnel {
   active_week1: number;
   /** Joined a gym or coach. */
   linked: number;
+  /** Paid for the personal tracker; a free trial alone doesn't count. */
   bought_tracker: number;
 }
 

@@ -66,22 +66,24 @@ const deduction = (n: number) => (n > 0 ? `−${formatMoney(n)}` : n < 0 ? `+${f
 /** "+4", "−3", "0". */
 const signedCount = (n: number) => (n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : "0");
 
-/** Plan colours, as the charts draw them (both gym periods are one band). */
+/** Plan colours, as the charts draw them (both gym periods are one band, and both tracker periods). */
 const PLAN_COLOR: Readonly<Record<PlanKey, string>> = {
   gym_month: "#257de0",
   gym_year: "#257de0",
   trainer_month: "#f47230",
   trainer_year: "#00b894",
+  tracker_month: "#f2a600",
   tracker: "#f2a600",
 };
 
 /** The plan as the activity list names it: "Go Pro yearly · new". */
 const PLAN_SHORT: Readonly<Record<PlanKey, string>> = {
-  gym_month: "MTDRB Gym",
+  gym_month: "MTDRB Gym monthly",
   gym_year: "MTDRB Gym yearly",
   trainer_month: "Go Pro monthly",
   trainer_year: "Go Pro yearly",
-  tracker: "Personal tracker",
+  tracker_month: "Tracker monthly",
+  tracker: "Tracker yearly",
 };
 
 /** The six Gulf countries the app is sold in, named as the owner reads them. */
@@ -160,7 +162,7 @@ function gainLossWeeks(movements: readonly PlanMovement[], days: number): GainLo
 function whatHappened(event: BillingEventSummary): string {
   switch (event.type) {
     case "INITIAL_PURCHASE":
-      return "new";
+      return event.trial ? "free trial started" : "new";
     case "RENEWAL":
       return "renewed";
     case "NON_RENEWING_PURCHASE":
@@ -170,7 +172,7 @@ function whatHappened(event: BillingEventSummary): string {
         case "CUSTOMER_SUPPORT":
           return "refunded";
         case "UNSUBSCRIBE":
-          return "set not to renew";
+          return event.trial ? "free trial, set not to renew" : "set not to renew";
         case "PRICE_INCREASE":
           return "set not to renew (price rise)";
         case "BILLING_ERROR":
@@ -183,7 +185,7 @@ function whatHappened(event: BillingEventSummary): string {
     case "BILLING_ISSUE":
       return "billing issue";
     case "EXPIRATION":
-      return "expired";
+      return event.trial ? "free trial ended" : "expired";
     case "PRODUCT_CHANGE":
       return "changed plan";
     case "REFUND_REVERSED":
@@ -366,6 +368,7 @@ function ComingUp({ money: m }: { money: PlatformMoney }) {
   const renewalValue = round2(PLAN_KEYS.reduce((sum, plan) => sum + (renewals[plan] ?? 0) * PRICES[plan].price, 0));
   const turningOff = sumCounts(m.turning_off);
   const pastDue = sumCounts(m.past_due);
+  const trials = sumCounts(m.trials);
   const figure = (n: number, rest: string) => (
     <>
       <span className="font-semibold">{count(n)}</span>
@@ -375,6 +378,15 @@ function ComingUp({ money: m }: { money: PlatformMoney }) {
   return (
     <div className="divide-y divide-gray-100 dark:divide-gray-700">
       <Line label="Renewals due" hint="At list price for each billing period" value={figure(renewing, formatMoney(renewalValue))} />
+      <Line
+        label="On a free trial"
+        hint={
+          m.trials_turning_off > 0
+            ? `Not in MRR. ${count(m.trials_turning_off)} turned renewal off.`
+            : "Not in MRR until the first payment"
+        }
+        value={figure(trials, `${formatMoney(mrr(m.trials))} a month if paid`)}
+      />
       <Line label="Set not to renew" value={figure(turningOff, `${formatMoney(mrr(m.turning_off))} a month`)} />
       <Line label="Billing issues (grace period)" value={figure(pastDue, `${formatMoney(mrr(m.past_due))} a month`)} />
       <Line
@@ -410,12 +422,10 @@ function ByPlan({ money: m }: { money: PlatformMoney }) {
   const before = snapshotAgo(m.snapshots, m.days);
   const values = mrrByPlan(m.plans);
   const total = mrr(m.plans);
-  // No yearly gym plan is sold: its row shows only if one turns up.
-  const plans = PLAN_KEYS.filter((plan) => plan !== "gym_year" || m.plans.gym_year > 0 || (before?.gym_year ?? 0) > 0);
   const share = (value: number) => (total > 0 ? `${Math.round((value / total) * 100)}%` : "—");
   const change = (plan: PlanKey) => (before ? m.plans[plan] - before[plan] : null);
-  const paying = plans.reduce((sum, plan) => sum + m.plans[plan], 0);
-  const totalChange = before ? plans.reduce((sum, plan) => sum + (change(plan) ?? 0), 0) : null;
+  const paying = PLAN_KEYS.reduce((sum, plan) => sum + m.plans[plan], 0);
+  const totalChange = before ? PLAN_KEYS.reduce((sum, plan) => sum + (change(plan) ?? 0), 0) : null;
   return (
     <div className="relative overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -430,7 +440,7 @@ function ByPlan({ money: m }: { money: PlatformMoney }) {
           </tr>
         </thead>
         <tbody>
-          {plans.map((plan) => (
+          {PLAN_KEYS.map((plan) => (
             <tr key={plan} className={rowBorder}>
               <th scope="row" className={`${bodyCell} whitespace-nowrap text-start font-medium text-gray-900 dark:text-white`}>
                 <span className="inline-flex items-center">
@@ -734,7 +744,7 @@ export default function Money() {
     const costsWindow = round2((costsMonth * days) / 30);
     const profit = round2(m.totals.proceeds - costsWindow);
 
-    const businessMrr = mrr({ ...m.plans, tracker: 0 });
+    const businessMrr = mrr({ ...m.plans, tracker_month: 0, tracker: 0 });
     const perBusiness = m.paying.businesses > 0 ? round2(businessMrr / m.paying.businesses) : null;
 
     const lost = movementTotals(m.movements).lost;

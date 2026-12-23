@@ -544,6 +544,7 @@ BEGIN
           'price', round(x.signed_price, 2),
           'proceeds', round(x.signed_price * (1 - COALESCE(x.tax_percentage, 0) - COALESCE(x.commission_percentage, 0)), 2),
           'cancel_reason', x.cancel_reason,
+          'trial', COALESCE(x.period_type, '') = 'TRIAL',
           'who_kind', COALESCE(x.who_kind, 'customer'),
           'who_name', x.who_name,
           'tenant_id', x.who_tenant_id,

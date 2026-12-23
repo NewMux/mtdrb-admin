@@ -128,6 +128,19 @@ describe("subscription card", () => {
     expect(fetchBillingOverview).not.toHaveBeenCalled();
   });
 
+  it("says an App Store plan is on its free trial, and when the first payment is", () => {
+    show({ tier: "pro", paymentProvider: "apple", status: "trialing" });
+    expect(screen.getByText("Free trial", { selector: "span" })).toBeInTheDocument();
+    expect(screen.getByText("First payment")).toBeInTheDocument();
+    expect(screen.queryByText("Next renewal")).toBeNull();
+  });
+
+  it("says when a free trial that was turned off ends", () => {
+    show({ tier: "pro", paymentProvider: "apple", status: "trialing", cancelAt: "2026-11-24T00:00:00.000Z" });
+    expect(screen.getByText("Ends on")).toBeInTheDocument();
+    expect(screen.queryByText("First payment")).toBeNull();
+  });
+
   it("shows only the plan to someone who is not the admin, and never asks for card details", () => {
     show({}, { isAdmin: false });
     expect(screen.getByText(/only your gym's admin can see billing details/i)).toBeInTheDocument();

@@ -23,7 +23,7 @@ const linksOnCard = (n: number) => (n === 0 ? "No gym or coach" : links(n));
 
 /**
  * MTDRB Go customers: accounts that run no business. Their one plan is the
- * yearly personal tracker; each row says where theirs stands. Account-level facts
+ * personal tracker, monthly or yearly; each row says where theirs stands. Account-level facts
  * only, never their food or workout log.
  */
 export default function Customers() {

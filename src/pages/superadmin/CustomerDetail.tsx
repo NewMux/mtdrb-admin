@@ -67,7 +67,7 @@ export default function CustomerDetail() {
   const purchase = tracking.purchase;
   const free = tracking.free_access;
   // A live App Store purchase (real or test) can't be overridden from here.
-  const appStoreLive = tracking.state === "subscribed" || tracking.state === "test";
+  const appStoreLive = tracking.state === "subscribed" || tracking.state === "trial" || tracking.state === "test";
   const hasFree = Boolean(free?.active);
   const closeDialog = () => setDialog(null);
   const done = () => {
@@ -123,7 +123,9 @@ export default function CustomerDetail() {
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
             {tracking.state === "test"
               ? "This customer has a test purchase of the personal tracker (TestFlight or App Review: no real money). "
-              : "This customer pays for the personal tracker through the App Store. "}
+              : tracking.state === "trial"
+                ? "This customer is on the personal tracker’s free trial, through the App Store. "
+                : "This customer pays for the personal tracker through the App Store. "}
             It can’t be changed here: only they can cancel it, in their Apple ID settings, and refunds go through Apple.
           </p>
         )}
@@ -148,10 +150,13 @@ export default function CustomerDetail() {
             {purchase && (
               <>
                 <Row label="App Store">
-                  {purchase.sandbox ? "Test purchase" : "Yearly subscription"}
+                  {purchase.billing_period === "month" ? "Monthly" : "Yearly"} {purchase.is_trial ? "free trial" : "subscription"}
+                  {purchase.sandbox ? " (test purchase)" : ""}
                   {purchase.status !== "active" ? " (refunded or revoked)" : ""}
                 </Row>
-                <Row label={appStoreLive ? "Renews" : "Ended"}>
+                <Row
+                  label={!appStoreLive ? "Ended" : purchase.cancel_at ? "Ends (renewal is off)" : purchase.is_trial ? "First payment" : "Renews"}
+                >
                   {purchase.expires_at
                     ? `${formatDate(purchase.expires_at)} (${formatRelativeDays(purchase.expires_at)})`
                     : "—"}

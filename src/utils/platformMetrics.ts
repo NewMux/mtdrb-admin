@@ -1,5 +1,7 @@
 import {
   GYM_PLAN_PRICE,
+  GYM_PLAN_YEARLY_PRICE,
+  TRACKER_PRICE,
   TRACKER_YEARLY_PRICE,
   TRAINER_PRO_PRICE,
   TRAINER_PRO_YEARLY_PRICE,
@@ -22,7 +24,7 @@ import type {
  * place. Figures are US dollars before Apple's commission.
  */
 
-export const PLAN_KEYS: readonly PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker"];
+export const PLAN_KEYS: readonly PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker_month", "tracker"];
 export const BUSINESS_PLAN_KEYS: readonly BusinessPlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year"];
 
 export const PLAN_LABEL: Readonly<Record<PlanKey, string>> = {
@@ -30,6 +32,7 @@ export const PLAN_LABEL: Readonly<Record<PlanKey, string>> = {
   gym_year: "MTDRB Gym · yearly",
   trainer_month: "MTDRB Go Pro · monthly",
   trainer_year: "MTDRB Go Pro · yearly",
+  tracker_month: "Personal tracker · monthly",
   tracker: "Personal tracker · yearly",
 };
 
@@ -45,16 +48,13 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/**
- * List price of each plan for its billing period. No yearly gym plan is sold; one
- * that appears is valued as twelve monthly payments, which keeps its monthly value
- * at the monthly price (as estimateMonthlyRevenue counts it).
- */
+/** List price of each plan for its billing period. */
 export const PRICES: Readonly<Record<PlanKey, PlanPrice>> = {
   gym_month: { price: GYM_PLAN_PRICE, period: "month" },
-  gym_year: { price: round2(GYM_PLAN_PRICE * 12), period: "year" },
+  gym_year: { price: GYM_PLAN_YEARLY_PRICE, period: "year" },
   trainer_month: { price: TRAINER_PRO_PRICE, period: "month" },
   trainer_year: { price: TRAINER_PRO_YEARLY_PRICE, period: "year" },
+  tracker_month: { price: TRACKER_PRICE, period: "month" },
   tracker: { price: TRACKER_YEARLY_PRICE, period: "year" },
 };
 

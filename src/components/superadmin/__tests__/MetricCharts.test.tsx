@@ -57,8 +57,8 @@ describe("StackedPlanArea", () => {
       <StackedPlanArea
         ariaLabel="MRR by plan"
         weeks={[
-          { label: "Dec 1", byPlan: { gym_month: 400, gym_year: 0, trainer_month: 600, trainer_year: 300, tracker: 350 } },
-          { label: "Dec 8", byPlan: { gym_month: 449.82, gym_year: 49.98, trainer_month: 639.36, trainer_year: 341.63, tracker: 383.14 } },
+          { label: "Dec 1", byPlan: { gym_month: 400, gym_year: 0, trainer_month: 600, trainer_year: 300, tracker_month: 150, tracker: 200 } },
+          { label: "Dec 8", byPlan: { gym_month: 449.82, gym_year: 49.98, trainer_month: 639.36, trainer_year: 341.63, tracker_month: 183.14, tracker: 200 } },
         ]}
       />,
     );

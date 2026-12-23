@@ -190,14 +190,18 @@ const tenants: MockTenant[] = [
 ];
 
 // MTDRB Go customers: accounts that run no business. Their one plan is the
-// yearly personal tracker (an App Store purchase) or free access from the console.
+// personal tracker (an App Store purchase, monthly or yearly, that starts with a
+// free trial) or free access from the console.
 interface MockCustomer {
   user_id: string;
   email: string;
   created_at: string;
   last_sign_in_at: string | null;
   mfa: number;
-  purchase: { status: string; product_id: string; sandbox: boolean; purchased_at: string; expires_at: string } | null;
+  purchase: {
+    status: string; product_id: string; sandbox: boolean; purchased_at: string; expires_at: string;
+    billing_period: "month" | "year"; is_trial: boolean; cancel_at: string | null;
+  } | null;
   free: { until: string | null; given_at: string } | null;
   links: Array<{ tenant_id: string; name: string; kind: "gym" | "trainer"; member_status: string }>;
   communities: { owner: number; admin: number; member: number };
@@ -205,6 +209,10 @@ interface MockCustomer {
 
 const tracker = (boughtDaysAgo: number, endsInDays: number, sandbox = false) => ({
   status: "active", product_id: "mtdrb_tracking_annual", sandbox, purchased_at: ago(boughtDaysAgo), expires_at: ahead(endsInDays),
+  billing_period: "year" as const, is_trial: false, cancel_at: null as string | null,
+});
+const monthlyTracker = (boughtDaysAgo: number, endsInDays: number) => ({
+  ...tracker(boughtDaysAgo, endsInDays), product_id: "mtdrb_tracking_month", billing_period: "month" as const,
 });
 
 const customers: MockCustomer[] = [
@@ -245,14 +253,24 @@ const customers: MockCustomer[] = [
     user_id: "demo-c-7", email: "sara.m@mail.example", created_at: ago(1), last_sign_in_at: null, mfa: 0,
     purchase: null, free: null, links: [], communities: { owner: 0, admin: 0, member: 0 },
   },
+  {
+    user_id: "demo-c-8", email: "dana.lifts@mail.example", created_at: ago(4), last_sign_in_at: ago(0), mfa: 0,
+    purchase: { ...monthlyTracker(4, 3), is_trial: true }, free: null,
+    links: [], communities: { owner: 0, admin: 0, member: 1 },
+  },
+  {
+    user_id: "demo-c-9", email: "khalid.b@mail.example", created_at: ago(95), last_sign_in_at: ago(3), mfa: 0,
+    purchase: { ...monthlyTracker(80, 11), cancel_at: ahead(11) }, free: null,
+    links: [], communities: { owner: 0, admin: 0, member: 0 },
+  },
 ];
 
-type MockTrackingState = "subscribed" | "test" | "free" | "lapsed" | "none";
+type MockTrackingState = "subscribed" | "trial" | "test" | "free" | "lapsed" | "none";
 
 function customerState(c: MockCustomer): MockTrackingState {
   const now = Date.now();
   const live = c.purchase && c.purchase.status === "active" && Date.parse(c.purchase.expires_at) > now;
-  if (live) return c.purchase?.sandbox ? "test" : "subscribed";
+  if (live) return c.purchase?.sandbox ? "test" : c.purchase?.is_trial ? "trial" : "subscribed";
   if (c.free && (c.free.until === null || Date.parse(c.free.until) > now)) return "free";
   if (c.purchase || c.free) return "lapsed";
   return "none";
@@ -504,15 +522,15 @@ export function mockInviteBusiness(body: unknown): { data: unknown; error: unkno
 // ---------------------------------------------------------------------------
 // Dashboard, Money, Growth and usage, Needs you (platform_money, platform_growth,
 // platform_today and their writes). A sample business at the size of the owner's
-// mockup (123 paying businesses, 230 trackers: MRR $1,813.95), generated relative
+// mockup (123 paying businesses, 230 trackers: MRR $2,794.61), generated relative
 // to today so every chart has a year of history. Like the database it returns
 // counts; the pages work out dollars from the list prices. Sample businesses are
 // named "Sample Gym 05", "Sample Coach 27"; Needs you's business items come from
 // the demo businesses above, so their links and actions work and an item goes
 // away once its cause does (Give free access to a business that hasn't subscribed).
 
-const PLANS_NOW: PlanCounts = { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 };
-const PLAN_KEY_LIST: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker"];
+const PLANS_NOW: PlanCounts = { gym_month: 15, gym_year: 3, trainer_month: 64, trainer_year: 41, tracker_month: 150, tracker: 80 };
+const PLAN_KEY_LIST: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker_month", "tracker"];
 const HISTORY_DAYS = 365;
 const MOCK_RANGES = [7, 30, 90, 365];
 const LIVE_FUNCTIONS = [
@@ -570,7 +588,7 @@ function snapshotAt(k: number, now: number): DailySnapshot {
     day: dayBefore(k, now),
     ...counts,
     paying_businesses: counts.gym_month + counts.gym_year + counts.trainer_month + counts.trainer_year,
-    paying_customers: counts.tracker,
+    paying_customers: counts.tracker_month + counts.tracker,
     active_people_7d: activePeopleAt(k),
   };
 }
@@ -616,33 +634,34 @@ interface MockEvent {
   country: string;
   price: number | null;
   cancel_reason?: string;
+  trial?: boolean;
   /** A demo business above, a sample business, or a customer. */
   who: { tenant: string } | { sample: string; kind: "gym" | "trainer"; user: string } | { customer: string };
 }
 
 // The latest App Store events, about three days of them.
 const MOCK_EVENTS: MockEvent[] = [
-  { hours: 0.4, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "AE", price: 19.99, who: { customer: "demo-u-101" } },
-  { hours: 1.2, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "SA", price: 19.99, who: { customer: "demo-u-102" } },
-  { hours: 2.6, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "KW", price: 9.99, who: { sample: "Sample Coach 27", kind: "trainer", user: "demo-s-u-27" } },
-  { hours: 4.1, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 9.99, who: { sample: "Sample Coach 31", kind: "trainer", user: "demo-s-u-31" } },
+  { hours: 0.4, type: "RENEWAL", env: "PRODUCTION", plan: "tracker_month", country: "AE", price: 4.99, who: { customer: "demo-u-101" } },
+  { hours: 1.2, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker_month", country: "SA", price: 0, trial: true, who: { customer: "demo-u-102" } },
+  { hours: 2.6, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "KW", price: 12.99, who: { sample: "Sample Coach 27", kind: "trainer", user: "demo-s-u-27" } },
+  { hours: 4.1, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 0, trial: true, who: { sample: "Sample Coach 31", kind: "trainer", user: "demo-s-u-31" } },
   { hours: 6, type: "RENEWAL", env: "PRODUCTION", plan: "gym_month", country: "AE", price: 24.99, who: { sample: "Sample Gym 05", kind: "gym", user: "demo-s-u-05" } },
-  { hours: 8.3, type: "EXPIRATION", env: "PRODUCTION", plan: "tracker", country: "BH", price: null, who: { customer: "demo-u-103" } },
-  { hours: 11, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "OM", price: 19.99, who: { customer: "demo-u-104" } },
-  { hours: 14, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "QA", price: 19.99, who: { customer: "demo-u-105" } },
-  { hours: 19, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_year", country: "AE", price: 99.99, who: { sample: "Sample Coach 12", kind: "trainer", user: "demo-s-u-12" } },
+  { hours: 8.3, type: "EXPIRATION", env: "PRODUCTION", plan: "tracker_month", country: "BH", price: null, trial: true, who: { customer: "demo-u-103" } },
+  { hours: 11, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "OM", price: 49.99, who: { customer: "demo-u-104" } },
+  { hours: 14, type: "RENEWAL", env: "PRODUCTION", plan: "tracker_month", country: "QA", price: 4.99, who: { customer: "demo-u-105" } },
+  { hours: 19, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_year", country: "AE", price: 129.99, who: { sample: "Sample Coach 12", kind: "trainer", user: "demo-s-u-12" } },
   // demo-c-3, the App Review account, bought the tracker in Apple's sandbox a day ago
-  { hours: 22, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "tracker", country: "BH", price: 19.99, who: { customer: "demo-c-3" } },
+  { hours: 22, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "tracker", country: "BH", price: 49.99, who: { customer: "demo-c-3" } },
   // Coach Yousef subscribed, then Apple refunded it: no plan now
-  { hours: 26, type: "CANCELLATION", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: -9.99, cancel_reason: "CUSTOMER_SUPPORT", who: { tenant: "demo-t-11" } },
-  { hours: 31, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "BH", price: 9.99, who: { sample: "Sample Coach 08", kind: "trainer", user: "demo-s-u-08" } },
-  { hours: 37, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "tracker", country: "KW", price: 19.99, who: { customer: "demo-u-106" } },
-  { hours: 42, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 9.99, who: { tenant: "demo-t-11" } },
+  { hours: 26, type: "CANCELLATION", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: -12.99, cancel_reason: "CUSTOMER_SUPPORT", who: { tenant: "demo-t-11" } },
+  { hours: 31, type: "RENEWAL", env: "PRODUCTION", plan: "trainer_month", country: "BH", price: 12.99, who: { sample: "Sample Coach 08", kind: "trainer", user: "demo-s-u-08" } },
+  { hours: 37, type: "RENEWAL", env: "PRODUCTION", plan: "tracker_month", country: "KW", price: 4.99, who: { customer: "demo-u-106" } },
+  { hours: 42, type: "INITIAL_PURCHASE", env: "PRODUCTION", plan: "trainer_month", country: "SA", price: 12.99, who: { tenant: "demo-t-11" } },
   // Lagoon Gym's renewal failed two days ago (payment issue)
   { hours: 47, type: "BILLING_ISSUE", env: "PRODUCTION", plan: "gym_month", country: "QA", price: null, who: { tenant: "demo-t-12" } },
   { hours: 53, type: "CANCELLATION", env: "PRODUCTION", plan: "trainer_month", country: "KW", price: null, cancel_reason: "UNSUBSCRIBE", who: { sample: "Sample Coach 19", kind: "trainer", user: "demo-s-u-19" } },
-  { hours: 58, type: "RENEWAL", env: "PRODUCTION", plan: "tracker", country: "SA", price: 19.99, who: { customer: "demo-u-107" } },
-  { hours: 61, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "trainer_month", country: "AE", price: 9.99, who: { tenant: "demo-t-10" } },
+  { hours: 58, type: "RENEWAL", env: "PRODUCTION", plan: "tracker_month", country: "SA", price: 4.99, who: { customer: "demo-u-107" } },
+  { hours: 61, type: "INITIAL_PURCHASE", env: "SANDBOX", plan: "trainer_month", country: "AE", price: 12.99, who: { tenant: "demo-t-10" } },
   { hours: 66, type: "RENEWAL", env: "PRODUCTION", plan: "gym_month", country: "SA", price: 24.99, who: { sample: "Sample Gym 11", kind: "gym", user: "demo-s-u-11" } },
   { hours: 70, type: "PRODUCT_CHANGE", env: "PRODUCTION", plan: "trainer_month", country: "AE", price: null, who: { sample: "Sample Coach 04", kind: "trainer", user: "demo-s-u-04" } },
 ];
@@ -672,6 +691,7 @@ function eventRow(e: MockEvent, i: number, now: number): BillingEventSummary {
     price: e.price,
     proceeds: e.price === null ? null : r2(e.price * (1 - tax - COMMISSION)),
     cancel_reason: e.cancel_reason ?? null,
+    trial: e.trial ?? false,
     ...who,
   };
 }
@@ -680,10 +700,10 @@ function eventRow(e: MockEvent, i: number, now: number): BillingEventSummary {
 function moneyTotals(days: RangeDays): MoneyTotals {
   const revenue = (n: number) => sum(Array.from({ length: n }, (_, k) => mrr(planCountsAt(k))));
   const scale = revenue(days) / revenue(30);
-  // Billed includes the two refunded sales, so 30-day proceeds stay the mockup's $1,742.14.
-  const billed = r2(2249.58 * scale);
-  const commission = r2(332.19 * scale);
-  const tax = r2(140.27 * scale);
+  // Billed includes the two refunded sales, so 30-day proceeds are $2,696.04.
+  const billed = r2(3465.18 * scale);
+  const commission = r2(514.08 * scale);
+  const tax = r2(217.08 * scale);
   const inWindow = (hours: number) => hours * HOUR <= days * DAY;
   const refunds = [
     ...MOCK_EVENTS.filter(
@@ -693,7 +713,7 @@ function moneyTotals(days: RangeDays): MoneyTotals {
   ];
   // Beyond 30 days, a few older tracker refunds in proportion.
   const older = days > 30 ? Math.round(2 * (scale - 1)) : 0;
-  for (let i = 0; i < older; i++) refunds.push(-19.99);
+  for (let i = 0; i < older; i++) refunds.push(-49.99);
   const refundsAmount = r2(sum(refunds));
   return {
     billed,
@@ -790,11 +810,13 @@ function mockMoney(days: RangeDays): PlatformMoney {
     plans: { ...PLANS_NOW },
     paying: {
       businesses: PLANS_NOW.gym_month + PLANS_NOW.gym_year + PLANS_NOW.trainer_month + PLANS_NOW.trainer_year,
-      customers: PLANS_NOW.tracker,
+      customers: PLANS_NOW.tracker_month + PLANS_NOW.tracker,
     },
     // Lagoon Gym's renewal failed; a gym and four trainers turned renewal off.
     past_due: { gym_month: 1, gym_year: 0, trainer_month: 0, trainer_year: 0 },
     turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
+    trials: { gym_month: 2, gym_year: 1, trainer_month: 9, trainer_year: 4, tracker_month: 38, tracker: 17 },
+    trials_turning_off: 12,
     snapshots: Array.from({ length: days + 1 }, (_, i) => snapshotAt(days - i, now)),
     movements: moneyMovements(days, now),
     recent: moneyRecent(days),
@@ -806,7 +828,7 @@ function mockMoney(days: RangeDays): PlatformMoney {
     }),
     coming_up: {
       // Monthly plans all renew within 30 days (less those turning off or with a payment issue); yearly about a twelfth.
-      renewals: { gym_month: 16, gym_year: 0, trainer_month: 61, trainer_year: 3, tracker: 19 },
+      renewals: { gym_month: 13, gym_year: 0, trainer_month: 61, trainer_year: 3, tracker_month: 141, tracker: 7 },
       free_ending: freeEnding,
     },
     recent_events: MOCK_EVENTS.map((e, i) => eventRow(e, i, now)).slice(0, 20),
@@ -1453,7 +1475,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     }
 
     case "platform_list_customers": {
-      const filters = ["all", "subscribed", "free", "test", "lapsed", "none", "banned"];
+      const filters = ["all", "subscribed", "trial", "free", "test", "lapsed", "none", "banned"];
       const sorts = ["created_desc", "created_asc", "email_asc", "last_sign_in_desc"];
       const filter = String(args.p_filter ?? "all");
       const sort = String(args.p_sort ?? "created_desc");
@@ -1480,14 +1502,14 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
         data: {
           total: matched.length,
           counts: {
-            all: all.length, subscribed: count("subscribed"), free: count("free"), test: count("test"),
+            all: all.length, subscribed: count("subscribed"), trial: count("trial"), free: count("free"), test: count("test"),
             lapsed: count("lapsed"), none: count("none"), banned: customers.filter(banned).length,
           },
           rows: matched.slice(offset, offset + limit).map(({ c, state }) => ({
             user_id: c.user_id, email: c.email, created_at: c.created_at, last_sign_in_at: c.last_sign_in_at,
             banned: banned(c),
             tracking: {
-              state, expires_at: c.purchase?.expires_at ?? null, free_until: c.free?.until ?? null,
+              state, expires_at: c.purchase?.expires_at ?? null, cancel_at: c.purchase?.cancel_at ?? null, free_until: c.free?.until ?? null,
               free_active: c.free ? c.free.until === null || Date.parse(c.free.until) > Date.now() : null,
             },
             links: c.links.length,
@@ -1531,7 +1553,7 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
         return fail("The end date must be in the future and within 5 years (leave it empty for no end date)");
       }
       const state = customerState(c);
-      if (state === "subscribed" || state === "test") {
+      if (state === "subscribed" || state === "trial" || state === "test") {
         return fail("This customer pays for the personal tracker through the App Store. Only they can cancel it, in their Apple ID settings.", "55000");
       }
       const had = !!c.free;

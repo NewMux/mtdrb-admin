@@ -1,6 +1,5 @@
 import type {
   AccessState,
-  AppStoreSummary,
   BusinessKind,
   CustomerFilter,
   CustomerSort,
@@ -147,6 +146,7 @@ export function planLabel(
 
 /**
  * When the current access renews or ends: "Renews 3 Jan 2027", "Ends 3 Jan 2027",
+ * "First payment 3 Jan 2027" on a free trial,
  * "No end date" for open-ended free access, or "—".
  */
 export function renewalLabel(
@@ -162,32 +162,8 @@ export function renewalLabel(
   const end = subscription.ends_at ?? subscription.cancel_at ?? null;
   if (end) return `Ends ${formatDate(end)}`;
   if (state === "past_due") return "Renewal failed";
-  return subscription.current_period_end ? `Renews ${formatDate(subscription.current_period_end)}` : "—";
-}
-
-export interface PlanPrices {
-  gymMonthly: number;
-  trainerMonthly: number;
-  trainerYearly: number;
-  trackerYearly: number;
-}
-
-/**
- * Monthly revenue at list prices from live, real App Store subscriptions (test
- * purchases are not in these counts): yearly plans count a twelfth. Before
- * Apple's commission; Apple sets the price in each storefront's currency.
- */
-export function estimateMonthlyRevenue(
-  appStore: AppStoreSummary | null | undefined,
-  trackerSubscriptions: number,
-  prices: PlanPrices,
-): number {
-  // There is no yearly gym plan today; one that appears counts at the monthly price.
-  const gyms = ((appStore?.gym_month ?? 0) + (appStore?.gym_year ?? 0)) * prices.gymMonthly;
-  const trainers =
-    (appStore?.trainer_month ?? 0) * prices.trainerMonthly + (appStore?.trainer_year ?? 0) * (prices.trainerYearly / 12);
-  const trackers = trackerSubscriptions * (prices.trackerYearly / 12);
-  return Math.round((gyms + trainers + trackers) * 100) / 100;
+  if (!subscription.current_period_end) return "—";
+  return `${state === "trialing" ? "First payment" : "Renews"} ${formatDate(subscription.current_period_end)}`;
 }
 
 export const GRANT_DURATIONS = [
@@ -368,6 +344,7 @@ export const CUSTOMER_PAGE_SIZE = 25;
 
 export const TRACKING_STATE_LABEL: Record<CustomerTrackingState, string> = {
   subscribed: "Subscribed",
+  trial: "Free trial",
   test: "Test purchase",
   free: "Free access",
   lapsed: "Ended",
@@ -377,6 +354,7 @@ export const TRACKING_STATE_LABEL: Record<CustomerTrackingState, string> = {
 export const CUSTOMER_FILTERS: Array<{ value: CustomerFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "subscribed", label: "Subscribed" },
+  { value: "trial", label: "Free trial" },
   { value: "free", label: "Free access" },
   { value: "test", label: "Test purchase" },
   { value: "lapsed", label: "Ended" },
@@ -392,18 +370,23 @@ export const CUSTOMER_SORTS: Array<{ value: CustomerSort; label: string }> = [
 ];
 
 /**
- * The second line under a customer's tracker state: when the App Store year
- * renews or ended, or when free access ends.
+ * The second line under a customer's tracker state: when the App Store
+ * subscription renews, ends or ended, when a free trial is first paid for, or when
+ * free access ends.
  */
 export function trackingDetail(tracking: {
   state: CustomerTrackingState;
   expires_at: string | null;
+  cancel_at?: string | null;
   free_until: string | null;
   free_active?: boolean | null;
 }): string {
   switch (tracking.state) {
     case "subscribed":
+    case "trial":
     case "test":
+      if (tracking.cancel_at) return `Ends ${formatDate(tracking.cancel_at)}`;
+      if (tracking.state === "trial" && tracking.expires_at) return `First payment ${formatDate(tracking.expires_at)}`;
       return tracking.expires_at ? `Renews ${formatDate(tracking.expires_at)}` : "—";
     case "free":
       return tracking.free_until ? `Until ${formatDate(tracking.free_until)}` : "No end date";

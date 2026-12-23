@@ -290,7 +290,7 @@ export function StackedPlanArea({
       gym: (byPlan.gym_month ?? 0) + (byPlan.gym_year ?? 0),
       trainer_month: byPlan.trainer_month ?? 0,
       trainer_year: byPlan.trainer_year ?? 0,
-      tracker: byPlan.tracker ?? 0,
+      tracker: (byPlan.tracker_month ?? 0) + (byPlan.tracker ?? 0),
     };
     return { ...row, total: row.gym + row.trainer_month + row.trainer_year + row.tracker };
   });

@@ -140,6 +140,29 @@ describe("CustomerDetail", () => {
     expect(screen.getByText("Yearly subscription")).toBeInTheDocument();
   });
 
+  it.each([
+    [null, "First payment"],
+    ["2026-12-30T00:00:00Z", "Ends (renewal is off)"],
+  ])("shows a free trial as one, and what happens when it ends (renewal off: %s)", async (cancel_at, label) => {
+    api.fetchCustomerDetail.mockResolvedValue(
+      detail({
+        tracking: {
+          state: "trial",
+          purchase: {
+            status: "active", product_id: "mtdrb_tracking_month", sandbox: false, purchased_at: "2026-12-23T00:00:00Z",
+            expires_at: "2026-12-30T00:00:00Z", billing_period: "month", is_trial: true, cancel_at,
+          },
+          free_access: null,
+        },
+      }),
+    );
+    open();
+    expect(await screen.findByText(/on the personal tracker’s free trial/)).toBeInTheDocument();
+    expect(screen.getByText("Monthly free trial")).toBeInTheDocument();
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Give tracker free" })).toBeNull();
+  });
+
   it("bans a customer, with a reason", async () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Ban" }));

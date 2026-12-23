@@ -34,13 +34,20 @@ export const APP_STORE_URL = readEnv("VITE_APP_STORE_URL") || "";
 // set VITE_SUPPORT_EMAIL to use another mailbox.
 export const SUPPORT_EMAIL = readEnv("VITE_SUPPORT_EMAIL") || "legal@mtdrb.net";
 // Display prices of what MTDRB Go sells (the real ones are set in App Store Connect,
-// and the store shows the local price): a gym's one plan (MTDRB Gym, every location
-// and analytics included), a month; a personal trainer's MTDRB Go Pro, a month or a
-// year; and a member's personal tracker, a year.
+// and the store shows the local price), each by the month or, for less, by the year:
+// a gym's one plan (MTDRB Gym, every location and analytics included), a personal
+// trainer's MTDRB Go Pro, and a member's personal tracker.
 export const GYM_PLAN_PRICE = readNumber("VITE_GYM_PRICE", 24.99);
-export const TRAINER_PRO_PRICE = readNumber("VITE_TRAINER_PRO_PRICE", 9.99);
-export const TRAINER_PRO_YEARLY_PRICE = readNumber("VITE_TRAINER_PRO_YEARLY_PRICE", 99.99);
-export const TRACKER_YEARLY_PRICE = readNumber("VITE_TRACKER_PRICE", readNumber("VITE_TRACKER_UNLOCK_PRICE", 19.99));
+export const GYM_PLAN_YEARLY_PRICE = readNumber("VITE_GYM_YEARLY_PRICE", 249.99);
+export const TRAINER_PRO_PRICE = readNumber("VITE_TRAINER_PRO_PRICE", 12.99);
+export const TRAINER_PRO_YEARLY_PRICE = readNumber("VITE_TRAINER_PRO_YEARLY_PRICE", 129.99);
+export const TRACKER_PRICE = readNumber("VITE_TRACKER_PRICE", 4.99);
+export const TRACKER_YEARLY_PRICE = readNumber("VITE_TRACKER_YEARLY_PRICE", 49.99);
+/** Days free on every plan the first time someone subscribes (Apple's introductory offer). */
+export const FREE_TRIAL_DAYS = 7;
+/** What a year saves over twelve months, in whole percent, never rounded up. */
+export const yearlySaving = (monthly: number, yearly: number): number =>
+  monthly > 0 ? Math.max(0, Math.floor((1 - yearly / (monthly * 12)) * 100)) : 0;
 
 // The Paddle-era plans below are only for gyms Paddle still bills (Settings →
 // Billing's Starter → Pro upgrade and extra locations); nothing new is sold on them.

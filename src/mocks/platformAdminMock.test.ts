@@ -151,7 +151,7 @@ describe("mock customers", () => {
     const all = list();
     expect(all.total).toBe(all.rows.length);
     expect(all.counts.all).toBe(all.total);
-    expect(new Set(all.rows.map((r) => r.tracking.state))).toEqual(new Set(["subscribed", "free", "test", "lapsed", "none"]));
+    expect(new Set(all.rows.map((r) => r.tracking.state))).toEqual(new Set(["subscribed", "trial", "free", "test", "lapsed", "none"]));
     expect(list({ p_filter: "free" }).rows.every((r) => r.tracking.state === "free")).toBe(true);
     expect(list({ p_search: "NOORA" }).rows.map((r) => r.email)).toEqual(["noora.k@mail.example"]);
     expect(rpc("platform_list_customers", { p_filter: "vip" }).error).not.toBeNull();
@@ -182,7 +182,7 @@ describe("mock customers", () => {
 
 describe("mock owner dashboard (platform_money, platform_growth, platform_today)", () => {
   type MockModule = typeof import("./platformAdminMock");
-  const PLANS: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker"];
+  const PLANS: PlanKey[] = ["gym_month", "gym_year", "trainer_month", "trainer_year", "tracker_month", "tracker"];
   /** A fresh copy of the demo backend: the tests above change its businesses. */
   const fresh = async (): Promise<MockModule> => {
     vi.resetModules();
@@ -201,12 +201,12 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
   it("money: the mockup's plans, MRR, 30-day totals and running costs", async () => {
     const data = money(await fresh());
     expect(data.days).toBe(30);
-    expect(data.plans).toEqual({ gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 });
-    expect(mrr(data.plans)).toBe(1813.95);
-    expect(arr(mrr(data.plans))).toBe(21767.4);
+    expect(data.plans).toEqual({ gym_month: 15, gym_year: 3, trainer_month: 64, trainer_year: 41, tracker_month: 150, tracker: 80 });
+    expect(mrr(data.plans)).toBe(2794.61);
+    expect(arr(mrr(data.plans))).toBe(33535.32);
     expect(data.paying).toEqual({ businesses: 123, customers: 230 });
     expect(data.totals).toEqual({
-      billed: 2249.58, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 2, refunds_amount: -34.98,
+      billed: 3465.18, commission: 514.08, tax: 217.08, proceeds: 2696.04, refunds_count: 2, refunds_amount: -37.98,
     });
     expect(data.costs.map((c) => c.name)).toEqual([
       "Apple Developer Program", "Supabase Pro", "Vercel Pro", "Resend", "mtdrb.net domain",
@@ -222,12 +222,12 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     expect(year[0].day).toBe(utcDayAgo(365));
     const last = year[year.length - 1];
     expect(last.day).toBe(utcDayAgo(0));
-    expect(PLANS.map((p) => last[p])).toEqual([18, 0, 64, 41, 230]);
+    expect(PLANS.map((p) => last[p])).toEqual([15, 3, 64, 41, 150, 80]);
     for (let i = 1; i < year.length; i++) {
       expect(year[i].day > year[i - 1].day).toBe(true);
       for (const p of PLANS) expect(year[i][p]).toBeGreaterThanOrEqual(year[i - 1][p]);
       expect(year[i].paying_businesses).toBe(year[i].gym_month + year[i].gym_year + year[i].trainer_month + year[i].trainer_year);
-      expect(year[i].paying_customers).toBe(year[i].tracker);
+      expect(year[i].paying_customers).toBe(year[i].tracker_month + year[i].tracker);
     }
     expect(last.active_people_7d).toBe(2940);
     expect(year[year.length - 8].active_people_7d).toBe(2797);
@@ -235,7 +235,7 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     const month = money(m, 30).snapshots;
     expect(month).toHaveLength(31);
     expect(month[0].day).toBe(utcDayAgo(30));
-    expect(mrrAgo(month, 30)).toBeLessThan(1813.95);
+    expect(mrrAgo(month, 30)).toBeLessThan(2794.61);
     expect(money(m, 7).snapshots).toHaveLength(8);
   });
 
@@ -287,10 +287,13 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     expect(events.some((e) => e.environment === "SANDBOX")).toBe(true);
     const refund = events.find((e) => e.type === "CANCELLATION" && e.cancel_reason === "CUSTOMER_SUPPORT");
     expect(refund?.price).toBeLessThan(0);
+    expect(events.some((e) => e.trial)).toBe(true);
     for (const e of events) {
       if (e.who_kind === "customer") expect(e.who_name).toBeNull();
       else expect(e.who_name).toBeTruthy();
-      if (e.price !== null) expect(Math.abs(e.proceeds ?? 0)).toBeLessThan(Math.abs(e.price));
+      // A free trial's start is an event that bills nothing.
+      if (e.trial) expect(e.price ?? 0).toBe(0);
+      else if (e.price !== null) expect(Math.abs(e.proceeds ?? 0)).toBeLessThan(Math.abs(e.price));
     }
     // A business the demo knows links to its page.
     const lagoon = events.find((e) => e.type === "BILLING_ISSUE");
@@ -413,7 +416,7 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
   it("the API wrappers accept every new payload", async () => {
     await fresh();
     const api = await import("../api/platformAdmin");
-    expect((await api.fetchMoney(30)).plans.tracker).toBe(230);
+    expect((await api.fetchMoney(30)).plans.tracker_month).toBe(150);
     expect((await api.fetchGrowth(7)).signups_daily).toHaveLength(7);
     expect((await api.fetchToday()).items).toHaveLength(5);
     const id = await api.saveCost({ name: "Sentry", amount: 26, period: "month" });

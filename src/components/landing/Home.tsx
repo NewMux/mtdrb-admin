@@ -22,11 +22,15 @@ import LanguageSwitcher from "../LanguageSwitcher";
 import { BrandMark } from "../BrandMark";
 import {
   APP_STORE_URL,
+  FREE_TRIAL_DAYS,
   GYM_PLAN_PRICE,
+  GYM_PLAN_YEARLY_PRICE,
   PLATFORM_CURRENCY,
+  TRACKER_PRICE,
   TRACKER_YEARLY_PRICE,
   TRAINER_PRO_PRICE,
   TRAINER_PRO_YEARLY_PRICE,
+  yearlySaving,
 } from "../../config/runtimeConfig";
 import { trackMarketingEvent } from "../../utils/marketingTracking";
 
@@ -146,14 +150,23 @@ const Home: React.FC = () => {
     { icon: FiCheckSquare, title: t("home.f_tasks"), desc: t("home.f_tasks_desc") },
   ];
 
+  // Under a monthly price: what the year costs and saves, and the free trial.
+  const priceNotes = (monthly: number, yearly: number) => (
+    <div className="mt-1 space-y-0.5 text-[13px] text-gray-500">
+      <p>{t("home.plan_yearly", { price: yearly, currency: currencyLabel, percent: yearlySaving(monthly, yearly) })}</p>
+      <p>{t("home.plan_trial", { days: FREE_TRIAL_DAYS })}</p>
+    </div>
+  );
+
   // A gym buys its one plan in MTDRB Go: everything, analytics included, for every
-  // location, at one monthly price.
+  // location, at one price by the month or the year.
   const gymFeatures = [
     t("home.plan_gym_f1"),
     t("home.plan_gym_f2"),
     t("home.plan_gym_f3"),
     t("home.plan_gym_f5"),
     t("home.plan_gym_f4"),
+    t("home.plan_gym_locations"),
   ];
 
   const ctaLink = (placement: string, className: string, label: string, to = "/signup") => (
@@ -453,7 +466,7 @@ const Home: React.FC = () => {
                     {t("landing.usdPerMonth")}
                   </span>
                 </p>
-                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_gym_locations")}</p>
+                {priceNotes(GYM_PLAN_PRICE, GYM_PLAN_YEARLY_PRICE)}
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_gym_desc")}</p>
                 {ctaLink("gym-pricing", `${primaryButton} mt-8 w-full sm:w-auto sm:self-start`, t("home.get_started"))}
               </div>
@@ -478,7 +491,7 @@ const Home: React.FC = () => {
                     {t("landing.usdPerMonth")}
                   </span>
                 </p>
-                <p className="mt-1 text-[13px] text-gray-500">{t("home.plan_trainer_yearly", { price: TRAINER_PRO_YEARLY_PRICE, currency: currencyLabel })}</p>
+                {priceNotes(TRAINER_PRO_PRICE, TRAINER_PRO_YEARLY_PRICE)}
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">{t("home.plan_trainer_desc")}</p>
                 {ctaLink(
                   "trainer-pricing",
@@ -492,7 +505,13 @@ const Home: React.FC = () => {
                 <p className="mt-1 text-[15px] text-gray-500">{t("home.plan_member_product")}</p>
                 <p className="mt-6 text-4xl font-semibold tracking-tight">{t("home.plan_member_price")}</p>
                 <p className="mt-4 text-[15px] leading-relaxed text-gray-700">
-                  {t("home.plan_member_desc", { price: TRACKER_YEARLY_PRICE, currency: currencyLabel })}
+                  {t("home.plan_member_desc", {
+                    price: TRACKER_PRICE,
+                    yearly: TRACKER_YEARLY_PRICE,
+                    percent: yearlySaving(TRACKER_PRICE, TRACKER_YEARLY_PRICE),
+                    days: FREE_TRIAL_DAYS,
+                    currency: currencyLabel,
+                  })}
                 </p>
               </div>
             </div>

@@ -31,13 +31,13 @@ import Money from "../Money";
 import { utcDayAgo, weekStartOf } from "../../../utils/platformMetrics";
 import type { BillingEventSummary, PlatformMoney } from "../../../types/platformAdmin";
 
-const snapshot = (daysAgo: number, counts: [number, number, number, number, number]) => {
-  const [gym_month, gym_year, trainer_month, trainer_year, tracker] = counts;
+const snapshot = (daysAgo: number, counts: [number, number, number, number, number, number]) => {
+  const [gym_month, gym_year, trainer_month, trainer_year, tracker_month, tracker] = counts;
   return {
     day: utcDayAgo(daysAgo),
-    gym_month, gym_year, trainer_month, trainer_year, tracker,
+    gym_month, gym_year, trainer_month, trainer_year, tracker_month, tracker,
     paying_businesses: gym_month + gym_year + trainer_month + trainer_year,
-    paying_customers: tracker,
+    paying_customers: tracker_month + tracker,
     active_people_7d: 0,
   };
 };
@@ -47,11 +47,12 @@ const event = (over: Partial<BillingEventSummary>): BillingEventSummary => ({
   event_at: new Date(Date.now() - 60 * 60_000).toISOString(),
   type: "RENEWAL",
   environment: "PRODUCTION",
-  plan_key: "tracker",
+  plan_key: "tracker_month",
   country_code: "AE",
-  price: 19.99,
-  proceeds: 16.18,
+  price: 4.99,
+  proceeds: 4,
   cancel_reason: null,
+  trial: false,
   who_kind: "customer",
   who_name: null,
   tenant_id: null,
@@ -59,21 +60,23 @@ const event = (over: Partial<BillingEventSummary>): BillingEventSummary => ({
   ...over,
 });
 
-// The mockup's figures: MRR $1,813.95, proceeds $1,742.14 of $2,214.60 billed,
+// The mockup's figures: MRR $2,794.61, proceeds $1,742.14 of $2,214.60 billed,
 // running costs $54.50 a month (99/12 + 25 + 20 + 0 + 15/12).
 const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
   generated_at: new Date().toISOString(),
   days: 30,
-  plans: { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 },
+  plans: { gym_month: 15, gym_year: 3, trainer_month: 64, trainer_year: 41, tracker_month: 150, tracker: 80 },
   paying: { businesses: 123, customers: 230 },
   past_due: { gym_month: 1, gym_year: 0, trainer_month: 0, trainer_year: 0 },
   turning_off: { gym_month: 1, gym_year: 0, trainer_month: 3, trainer_year: 1 },
-  // MRR 30 days ago: 15 × 24.99 + 56 × 9.99 + 36 × 99.99 / 12 + 200 × 19.99 / 12 = $1,567.43
-  snapshots: [snapshot(30, [15, 0, 56, 36, 200]), snapshot(0, [18, 0, 64, 41, 230])],
+  trials: { gym_month: 2, gym_year: 1, trainer_month: 9, trainer_year: 4, tracker_month: 38, tracker: 17 },
+  trials_turning_off: 12,
+  // MRR 30 days ago: 13 × 24.99 + 2 × 249.99 / 12 + 56 × 12.99 + 36 × 129.99 / 12 + 130 × 4.99 + 70 × 49.99 / 12 = $2,424.25
+  snapshots: [snapshot(30, [13, 2, 56, 36, 130, 70]), snapshot(0, [15, 3, 64, 41, 150, 80])],
   movements: [
-    // Lost: 2 × $9.99 + 1 × $19.99 / 12 = $21.65, 1.4% of $1,567.43.
+    // Lost: 2 × $12.99 + 1 × $4.99 = $30.97, 1.3% of $2,424.25.
     { week_start: weekStartOf(utcDayAgo(10)), plan_key: "trainer_month", gained: 3, came_back: 1, lost: 2 },
-    { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker", gained: 0, came_back: 0, lost: 1 },
+    { week_start: weekStartOf(utcDayAgo(3)), plan_key: "tracker_month", gained: 0, came_back: 0, lost: 1 },
   ],
   recent: {
     days: 30,
@@ -82,16 +85,17 @@ const money = (over: Partial<PlatformMoney> = {}): PlatformMoney => ({
       gym_year: { gained: 0, came_back: 0, lost: 0 },
       trainer_month: { gained: 3, came_back: 1, lost: 2 },
       trainer_year: { gained: 0, came_back: 0, lost: 0 },
-      tracker: { gained: 0, came_back: 0, lost: 1 },
+      tracker_month: { gained: 0, came_back: 0, lost: 1 },
+      tracker: { gained: 0, came_back: 0, lost: 0 },
     },
   },
   totals: { billed: 2214.6, commission: 332.19, tax: 140.27, proceeds: 1742.14, refunds_count: 0, refunds_amount: 0 },
   by_country: [
-    { country_code: "SA", gym_month: 6, gym_year: 0, trainer_month: 22, trainer_year: 14, tracker: 78 },
-    { country_code: "AE", gym_month: 5, gym_year: 0, trainer_month: 18, trainer_year: 11, tracker: 64 },
-    { country_code: "unknown", gym_month: 0, gym_year: 0, trainer_month: 1, trainer_year: 0, tracker: 0 },
+    { country_code: "SA", gym_month: 6, gym_year: 0, trainer_month: 22, trainer_year: 14, tracker_month: 50, tracker: 28 },
+    { country_code: "AE", gym_month: 5, gym_year: 0, trainer_month: 18, trainer_year: 11, tracker_month: 40, tracker: 24 },
+    { country_code: "unknown", gym_month: 0, gym_year: 0, trainer_month: 1, trainer_year: 0, tracker_month: 0, tracker: 0 },
   ],
-  coming_up: { renewals: { gym_month: 2, gym_year: 0, trainer_month: 0, trainer_year: 1, tracker: 3 }, free_ending: 1 },
+  coming_up: { renewals: { gym_month: 2, gym_year: 0, trainer_month: 0, trainer_year: 1, tracker_month: 0, tracker: 3 }, free_ending: 1 },
   recent_events: [],
   costs: [
     { id: "c1", name: "Apple Developer Program", amount: 99, period: "year" },
@@ -128,15 +132,15 @@ describe("Money", () => {
   it("shows MRR, ARR, proceeds and revenue per business at list prices", async () => {
     renderPage();
     await loaded();
-    expect(within(tile("MRR")).getByText("$1,813.95")).toBeInTheDocument();
+    expect(within(tile("MRR")).getByText("$2,794.61")).toBeInTheDocument();
     expect(fetchMoney).toHaveBeenCalledWith(30);
-    // (1,813.95 − 1,567.43) / 1,567.43 = +15.7%
-    expect(within(tile("MRR")).getByText(/\+15\.7%/)).toBeInTheDocument();
-    expect(within(tile("ARR")).getByText("$21,767")).toBeInTheDocument();
+    // (2,794.61 − 2,424.25) / 2,424.25 = +15.3%
+    expect(within(tile("MRR")).getByText(/\+15\.3%/)).toBeInTheDocument();
+    expect(within(tile("ARR")).getByText("$33,535")).toBeInTheDocument();
     expect(within(tile("Proceeds, 30 days")).getByText("$1,742.14")).toBeInTheDocument();
     expect(within(tile("Proceeds, 30 days")).getByText("of $2,214.60 billed")).toBeInTheDocument();
-    // Business MRR $1,430.81 across 123 businesses.
-    expect(within(tile("Revenue per business")).getByText("$11.63")).toBeInTheDocument();
+    // Business MRR $1,712.84 across 123 businesses.
+    expect(within(tile("Revenue per business")).getByText("$13.93")).toBeInTheDocument();
     expect(within(tile("Revenue per business")).getByText("a month, across 123 businesses")).toBeInTheDocument();
   });
 
@@ -192,8 +196,8 @@ describe("Money", () => {
   it("shows MRR lost in the window as a share of MRR at its start", async () => {
     renderPage();
     await loaded();
-    expect(within(tile("MRR lost, 30 days")).getByText("1.4%")).toBeInTheDocument();
-    expect(within(tile("MRR lost, 30 days")).getByText("$21.65 of $1,567.43")).toBeInTheDocument();
+    expect(within(tile("MRR lost, 30 days")).getByText("1.3%")).toBeInTheDocument();
+    expect(within(tile("MRR lost, 30 days")).getByText("$30.97 of $2,424.25")).toBeInTheDocument();
   });
 
   it("says there is no history yet without snapshots", async () => {
@@ -207,21 +211,25 @@ describe("Money", () => {
 
   it("charts MRR by plan and MRR gained and lost, each named by its summary", async () => {
     renderPage();
-    expect(await screen.findByRole("img", { name: /^MRR by plan, stacked by week, from \$1,567\.43/ })).toBeInTheDocument();
-    // Gained: (3 + 1) × 9.99 = 39.96; lost 21.65.
+    expect(await screen.findByRole("img", { name: /^MRR by plan, stacked by week, from \$2,424\.25/ })).toBeInTheDocument();
+    // Gained: (3 + 1) × 12.99 = 51.96; lost 30.97.
     expect(
-      screen.getByRole("img", { name: /\$39\.96 gained from new and returning subscriptions, \$21\.65 lost/ }),
+      screen.getByRole("img", { name: /\$51\.96 gained from new and returning subscriptions, \$30\.97 lost/ }),
     ).toBeInTheDocument();
   });
 
   it("values renewals coming up at each plan's price for its billing period", async () => {
     renderPage();
     const coming = await screen.findByRole("region", { name: "Coming up" });
-    // 2 × 24.99 + 1 × 99.99 (a year) + 3 × 19.99 (a year) = 209.94
-    expect(within(coming).getByText("$209.94", { exact: false })).toBeInTheDocument();
-    // Set not to renew: 24.99 + 3 × 9.99 + 99.99 / 12 = 63.29 a month.
-    expect(within(coming).getByText("· $63.29 a month", { exact: false })).toBeInTheDocument();
+    // 2 × 24.99 + 1 × 129.99 (a year) + 3 × 49.99 (a year) = 329.94
+    expect(within(coming).getByText("$329.94", { exact: false })).toBeInTheDocument();
+    // Set not to renew: 24.99 + 3 × 12.99 + 129.99 / 12 = 74.79 a month.
+    expect(within(coming).getByText("· $74.79 a month", { exact: false })).toBeInTheDocument();
     expect(within(coming).getByText("· $24.99 a month", { exact: false })).toBeInTheDocument();
+    // Free trials are money that may come: 71 of them, 12 already turned off.
+    const trials = within(coming).getByText("On a free trial").closest("div")?.parentElement as HTMLElement;
+    expect(trials).toHaveTextContent("Not in MRR. 12 turned renewal off.");
+    expect(trials).toHaveTextContent("71 · $491.49 a month if paid");
   });
 
   it("lists MRR by plan and by country, naming countries", async () => {
@@ -229,13 +237,16 @@ describe("Money", () => {
     const byPlan = await screen.findByRole("region", { name: "By plan" });
     const gym = within(byPlan).getByRole("row", { name: /MTDRB Gym · monthly/ });
     expect(within(gym).getByText("$24.99 a month")).toBeInTheDocument();
-    expect(within(gym).getByText("$449.82")).toBeInTheDocument();
-    expect(within(gym).getByText("+3")).toBeInTheDocument();
-    // No yearly gym plan is sold.
-    expect(within(byPlan).queryByText("MTDRB Gym · yearly")).toBeNull();
+    expect(within(gym).getByText("$374.85")).toBeInTheDocument();
+    expect(within(gym).getByText("+2")).toBeInTheDocument();
+    const gymYear = within(byPlan).getByRole("row", { name: /MTDRB Gym · yearly/ });
+    expect(within(gymYear).getByText("$249.99 a year")).toBeInTheDocument();
+    expect(within(gymYear).getByText("$62.50")).toBeInTheDocument();
+    expect(within(within(byPlan).getByRole("row", { name: /Personal tracker · monthly/ })).getByText("$4.99 a month")).toBeInTheDocument();
+    expect(within(within(byPlan).getByRole("row", { name: /Personal tracker · yearly/ })).getByText("$49.99 a year")).toBeInTheDocument();
     const total = within(byPlan).getByRole("row", { name: /Total/ });
     expect(within(total).getByText("353")).toBeInTheDocument();
-    expect(within(total).getByText("$1,813.95")).toBeInTheDocument();
+    expect(within(total).getByText("$2,794.61")).toBeInTheDocument();
 
     const byCountry = card("By country");
     expect(within(byCountry).getByRole("rowheader", { name: "Saudi Arabia" })).toBeInTheDocument();
@@ -262,13 +273,15 @@ describe("Money", () => {
           event({ event_id: "e3", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -19.99, proceeds: -16.99 }),
           event({ event_id: "e4", type: "BILLING_ISSUE", plan_key: "gym_month", price: null, proceeds: null, who_kind: "gym", who_name: "Iron House Gym" }),
           event({ event_id: "e5", type: "REFUND_REVERSED", price: 19.99, proceeds: 16.99 }),
+          event({ event_id: "e6", type: "INITIAL_PURCHASE", trial: true, price: 0, proceeds: 0 }),
+          event({ event_id: "e7", type: "EXPIRATION", trial: true, price: null, proceeds: null }),
         ],
       }),
     );
     renderPage();
     const activity = await screen.findByRole("region", { name: "Latest App Store activity" });
     const rows = within(activity).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(7);
 
     expect(within(rows[0]).getByText("Go Pro yearly · new")).toBeInTheDocument();
     expect(within(rows[0]).getByRole("link", { name: "Coach Sara" })).toHaveAttribute("href", "/superadmin/tenants/t7");
@@ -278,18 +291,21 @@ describe("Money", () => {
     expect(within(rows[1]).getByText("Test")).toBeInTheDocument();
     expect(within(rows[1]).getByText("A customer")).toBeInTheDocument();
 
-    expect(within(rows[2]).getByText("Personal tracker · refunded")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("Tracker monthly · refunded")).toBeInTheDocument();
     expect(within(rows[2]).getByText("−$19.99")).toBeInTheDocument();
     expect(within(rows[2]).getByText("−$16.99")).toBeInTheDocument();
 
-    expect(within(rows[3]).getByText("MTDRB Gym · billing issue")).toBeInTheDocument();
+    expect(within(rows[3]).getByText("MTDRB Gym monthly · billing issue")).toBeInTheDocument();
     expect(within(rows[3]).getAllByText("—")).toHaveLength(2);
     expect(within(rows[3]).queryByRole("link")).toBeNull();
 
     // A reversed refund: money back, so a positive amount.
-    expect(within(rows[4]).getByText("Personal tracker · refund reversed")).toBeInTheDocument();
+    expect(within(rows[4]).getByText("Tracker monthly · refund reversed")).toBeInTheDocument();
     expect(within(rows[4]).getByText("$19.99")).toBeInTheDocument();
     expect(within(rows[4]).getByText("$16.99")).toBeInTheDocument();
+
+    expect(within(rows[5]).getByText("Tracker monthly · free trial started")).toBeInTheDocument();
+    expect(within(rows[6]).getByText("Tracker monthly · free trial ended")).toBeInTheDocument();
   });
 
   it("adds a running cost, then refreshes", async () => {
@@ -363,6 +379,6 @@ describe("Money", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load money: Network down");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await loaded();
-    expect(within(tile("MRR")).getByText("$1,813.95")).toBeInTheDocument();
+    expect(within(tile("MRR")).getByText("$2,794.61")).toBeInTheDocument();
   });
 });

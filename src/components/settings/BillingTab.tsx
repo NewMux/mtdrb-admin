@@ -120,6 +120,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
   };
 
   const pastDue = info.status === "past_due";
+  const onTrial = info.status === "trialing";
   const statusBadge = !info.isPaid
     ? null
     : pastDue
@@ -129,7 +130,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
         : selfService
           ? { text: t("billingTab.statusActive"), warn: false }
           : appStore
-            ? { text: t("billingTab.statusAppStore"), warn: false }
+            ? { text: t(onTrial ? "billingTab.statusTrial" : "billingTab.statusAppStore"), warn: false }
             : { text: t("billingTab.statusManaged"), warn: false };
 
   const canUpgrade = info.isPaid && selfService && info.tier === "starter";
@@ -205,7 +206,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
                 <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {price && <Detail label={t("billingTab.price")}>{price}</Detail>}
                   {info.currentPeriodEnd && (
-                    <Detail label={info.cancelAt ? t("billingTab.endsOn") : t("billingTab.nextRenewal")}>
+                    <Detail label={t(info.cancelAt ? "billingTab.endsOn" : appStore && onTrial ? "billingTab.firstPayment" : "billingTab.nextRenewal")}>
                       {date(info.cancelAt ?? info.currentPeriodEnd)}
                     </Detail>
                   )}

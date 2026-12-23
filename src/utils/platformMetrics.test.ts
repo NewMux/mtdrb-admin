@@ -19,7 +19,7 @@ import {
 } from "./platformMetrics";
 import type { DailySnapshot, PlanCounts, PlanMovement, RecentMovements } from "../types/platformAdmin";
 
-const MOCKUP: PlanCounts = { gym_month: 18, gym_year: 0, trainer_month: 64, trainer_year: 41, tracker: 230 };
+const MOCKUP: PlanCounts = { gym_month: 15, gym_year: 3, trainer_month: 64, trainer_year: 41, tracker_month: 150, tracker: 80 };
 
 const snap = (day: string, counts: Partial<PlanCounts>): DailySnapshot => ({
   day,
@@ -27,6 +27,7 @@ const snap = (day: string, counts: Partial<PlanCounts>): DailySnapshot => ({
   gym_year: 0,
   trainer_month: 0,
   trainer_year: 0,
+  tracker_month: 0,
   tracker: 0,
   paying_businesses: 0,
   paying_customers: 0,
@@ -37,22 +38,22 @@ const snap = (day: string, counts: Partial<PlanCounts>): DailySnapshot => ({
 describe("prices", () => {
   it("come from runtimeConfig, and a yearly plan is worth a twelfth a month", () => {
     expect(PRICES.gym_month).toEqual({ price: 24.99, period: "month" });
-    expect(PRICES.trainer_month).toEqual({ price: 9.99, period: "month" });
-    expect(PRICES.trainer_year).toEqual({ price: 99.99, period: "year" });
-    expect(PRICES.tracker).toEqual({ price: 19.99, period: "year" });
-    expect(monthlyValue("trainer_year")).toBeCloseTo(8.3325, 6);
-    expect(monthlyValue("tracker")).toBeCloseTo(19.99 / 12, 6);
-  });
-
-  it("counts a yearly gym plan (not sold today) at the monthly price, as estimateMonthlyRevenue does", () => {
-    expect(monthlyValue("gym_year")).toBeCloseTo(24.99, 6);
+    expect(PRICES.gym_year).toEqual({ price: 249.99, period: "year" });
+    expect(PRICES.trainer_month).toEqual({ price: 12.99, period: "month" });
+    expect(PRICES.trainer_year).toEqual({ price: 129.99, period: "year" });
+    expect(PRICES.tracker_month).toEqual({ price: 4.99, period: "month" });
+    expect(PRICES.tracker).toEqual({ price: 49.99, period: "year" });
+    expect(monthlyValue("gym_year")).toBeCloseTo(20.8325, 6);
+    expect(monthlyValue("trainer_year")).toBeCloseTo(10.8325, 6);
+    expect(monthlyValue("tracker")).toBeCloseTo(49.99 / 12, 6);
+    expect(monthlyValue("tracker_month")).toBe(4.99);
   });
 });
 
 describe("mrr and arr", () => {
-  it("values the mockup's plans at $1,813.95 a month and $21,767.40 a year", () => {
-    expect(mrr(MOCKUP)).toBe(1813.95);
-    expect(arr(mrr(MOCKUP))).toBe(21767.4);
+  it("values the mockup's plans at $2,794.61 a month and $33,535.32 a year", () => {
+    expect(mrr(MOCKUP)).toBe(2794.61);
+    expect(arr(mrr(MOCKUP))).toBe(33535.32);
   });
 
   it("treats missing plans as zero", () => {
@@ -72,7 +73,7 @@ describe("weeklyMrr", () => {
     expect(points.map((p) => p.weekStart)).toEqual(["2026-12-07", "2026-12-14"]);
     expect(points.map((p) => p.day)).toEqual(["2026-12-13", "2026-12-16"]);
     expect(points.map((p) => p.mrr)).toEqual([49.98, 74.97]);
-    expect(points[1].byPlan).toEqual({ gym_month: 74.97, gym_year: 0, trainer_month: 0, trainer_year: 0, tracker: 0 });
+    expect(points[1].byPlan).toEqual({ gym_month: 74.97, gym_year: 0, trainer_month: 0, trainer_year: 0, tracker_month: 0, tracker: 0 });
   });
 
   it("is empty with no history", () => {
@@ -110,9 +111,9 @@ describe("movementTotals", () => {
   it("values gained, came back and lost at each plan's monthly price, with the net", () => {
     const t = movementTotals(moves);
     expect(t.counts).toEqual({ gained: 19, cameBack: 1, lost: 7 });
-    expect(t.gained).toBe(round2(7 * 24.99 + 12 * (19.99 / 12)));
+    expect(t.gained).toBe(round2(7 * 24.99 + 12 * (49.99 / 12)));
     expect(t.cameBack).toBe(24.99);
-    expect(t.lost).toBe(round2(24.99 + 6 * (19.99 / 12)));
+    expect(t.lost).toBe(round2(24.99 + 6 * (49.99 / 12)));
     expect(t.net).toBe(round2(t.gained + t.cameBack - t.lost));
   });
 
@@ -125,7 +126,7 @@ describe("recentTotals", () => {
   const zero = { gained: 0, came_back: 0, lost: 0 };
   const recent = (by_plan: Partial<RecentMovements["by_plan"]>): RecentMovements => ({
     days: 30,
-    by_plan: { gym_month: zero, gym_year: zero, trainer_month: zero, trainer_year: zero, tracker: zero, ...by_plan },
+    by_plan: { gym_month: zero, gym_year: zero, trainer_month: zero, trainer_year: zero, tracker_month: zero, tracker: zero, ...by_plan },
   });
 
   it("values the last 30 days' gained, came back and lost at each plan's monthly price, with the net", () => {
@@ -137,9 +138,9 @@ describe("recentTotals", () => {
       }),
     );
     expect(t.counts).toEqual({ gained: 15, cameBack: 1, lost: 7 });
-    expect(t.gained).toBe(round2(2 * 24.99 + 99.99 / 12 + 12 * (19.99 / 12)));
+    expect(t.gained).toBe(round2(2 * 24.99 + 129.99 / 12 + 12 * (49.99 / 12)));
     expect(t.cameBack).toBe(24.99);
-    expect(t.lost).toBe(round2(24.99 + 6 * (19.99 / 12)));
+    expect(t.lost).toBe(round2(24.99 + 6 * (49.99 / 12)));
     // The net is worked out from the rounded figures, so the three shown add up.
     expect(t.net).toBe(round2(t.gained + t.cameBack - t.lost));
   });

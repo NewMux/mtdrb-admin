@@ -10,10 +10,13 @@ import { ONBOARDING_PATH } from "../utils/gymOnboarding";
 import { withTimeout } from "../utils/withTimeout";
 import {
   APP_STORE_URL,
+  FREE_TRIAL_DAYS,
   GYM_PLAN_PRICE,
+  GYM_PLAN_YEARLY_PRICE,
   PLATFORM_CURRENCY,
   TRAINER_PRO_PRICE,
   TRAINER_PRO_YEARLY_PRICE,
+  yearlySaving,
 } from "../config/runtimeConfig";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import {
@@ -23,8 +26,8 @@ import {
 
 // ===== SUBSCRIBE PAGE =====
 // A gym subscribes in the MTDRB Go app (an App Store subscription its admin buys
-// there: Starter or Pro, for 1, 2, 3, 5 or 10 locations), and that plan opens this
-// dashboard too: apple-subscription-sync records it on the gym. A personal trainer's
+// there: MTDRB Gym, by the month or the year, for every location), and that plan opens
+// this dashboard too: apple-subscription-sync records it on the gym. A personal trainer's
 // business does the same with MTDRB Go Pro. There is no checkout on the web, so this
 // page says how, shows the plans for reference, and moves on to the dashboard as soon
 // as the plan is active.
@@ -177,12 +180,14 @@ export default function Subscribe() {
                 {t("subscribe.trainerPlanName")}
               </h3>
               <p className="mt-1 text-gray-600">
-                {t("subscribe.trainerPrice", {
+                {t("subscribe.planPrice", {
                   price: TRAINER_PRO_PRICE,
                   yearly: TRAINER_PRO_YEARLY_PRICE,
+                  percent: yearlySaving(TRAINER_PRO_PRICE, TRAINER_PRO_YEARLY_PRICE),
                   currency: PLATFORM_CURRENCY,
                 })}
               </p>
+              <p className="mt-1 text-gray-600">{t("subscribe.planTrial", { days: FREE_TRIAL_DAYS })}</p>
               <ul className="mt-4 space-y-2">
                 {(t("subscribe.trainerFeatures", { returnObjects: true }) as string[]).map((feature) => (
                   <li
@@ -204,11 +209,14 @@ export default function Subscribe() {
                 {t("subscribe.gymPlanName")}
               </h3>
               <p className="mt-1 text-gray-600">
-                {t("subscribe.gymPrice", {
+                {t("subscribe.planPrice", {
                   price: GYM_PLAN_PRICE,
+                  yearly: GYM_PLAN_YEARLY_PRICE,
+                  percent: yearlySaving(GYM_PLAN_PRICE, GYM_PLAN_YEARLY_PRICE),
                   currency: PLATFORM_CURRENCY,
                 })}
               </p>
+              <p className="mt-1 text-gray-600">{t("subscribe.planTrial", { days: FREE_TRIAL_DAYS })}</p>
               <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                 {(t("subscribe.gymFeatures", { returnObjects: true }) as string[]).map((feature) => (
                   <li
@@ -226,7 +234,7 @@ export default function Subscribe() {
             </div>
           )}
           <p className="mt-4 text-sm text-gray-600">
-            {isTrainer ? t("subscribe.trainerPricesNote") : t("subscribe.pricesNote")}
+            {t("subscribe.pricesNote")}
           </p>
         </section>
 
