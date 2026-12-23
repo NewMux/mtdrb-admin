@@ -4,6 +4,7 @@ import { FiFilter, FiCalendar } from "react-icons/fi";
 import { supabase } from "../../../supabaseClient";
 import { useAuth } from "../../../contexts/AuthContext";
 import { exportCSV, exportExcel, exportJSON } from "../../../utils/exportData";
+import { amountOwed } from "../../../utils/billingFilters";
 import { fetchAllRows } from "../../../utils/fetchAllRows";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { issuedDay, paidDay } from "../../../utils/invoiceDays";
@@ -61,6 +62,11 @@ async function invoiceRows(tenantId: string, filter: ExportFilter): Promise<Expo
     "Member Name": personOf(inv.member),
     "Member Email": inv.member?.email ?? "",
     Amount: resolveInvoiceGrossAmount(inv),
+    // The same columns as an expense's: a blank reads as "no VAT".
+    "VAT Amount": Number(inv.vat_total ?? 0),
+    Paid: inv.status === "paid" ? resolveInvoiceGrossAmount(inv) : Number(inv.paid_amount ?? 0),
+    "Left to Pay": amountOwed(inv),
+    "Payment Method": inv.payment_method ?? "",
     Currency: inv.currency,
     Status: inv.status,
     "Due Date": inv.due_date,

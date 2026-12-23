@@ -212,6 +212,23 @@ everywhere: `DEFAULT_TIMEZONE` (`src/config/runtimeConfig.ts`) and
 `public.fitness_time_zone()`. Never fall back to UTC or the browser's zone when working out
 a business's day; `supabase/tests/platform_hygiene.test.sql` checks the database side.
 
+## Figures, days and errors
+
+`DEPLOYMENT.md`, "One rule for each figure" and "Uploaded files". Each figure has one rule and
+one function; a second way of counting is how every page came to show a different number.
+
+- Active members, revenue, what is owed, expenses, VAT, attendance and plan names come from the
+  functions in that table. Never compare `status` or `expiry_date`, or add up invoices, in a
+  component. Money counts on `paid_date`; the shop is never added to revenue.
+- A day or a time is the business's (`toZonedDateString()`, `showDay()`, `showInstant()`), never
+  the browser's, except in the customer's own area.
+- Show a failure with `problemText()`; never `error.message`. A new refusal in SQL needs its
+  sentence in both languages there, and in `mtdrb-go/lib/refusals.ts` when the app can meet it.
+- Class bookings change only through the roster functions, in the app too. What there is to ask
+  for on a membership is `membershipRequests()` here and `changesToAsk()` in the app.
+- After a migration, `node scripts/gen-db-types.mjs` writes `src/types/supabase.ts` (CI checks).
+- Leave CAPTCHA off in Supabase until MTDRB Go sends its token: it would lock the app out.
+
 ## Accessibility and browser tests
 
 `npm run e2e` (see `DEPLOYMENT.md`, "Browser end-to-end and accessibility tests") fails on any axe finding for any screen, so when adding UI:

@@ -1112,6 +1112,12 @@ The rules:
   check-in removes that visit and no other; if they were checked in to another class that
   day, the visit moves to that one. After the class has ended the visit is recorded
   at the class's start and as `access`, so nobody appears to be in the gym now.
+- **A booking ahead of a renewal is allowed on purpose**: a member who is current today may be
+  booked for a class after their plan ends, unless they are frozen or have cancelled by then.
+  The door still refuses an ended plan on the day.
+- **Cancelling a class cancels its bookings**, wherever it was done, and undoing that brings
+  back the ones it cancelled (`classes_bookings_follow`). Customers see the class as called
+  off. MTDRB Go works its class list through the same functions.
 
 ## Repeating classes
 
@@ -1330,6 +1336,47 @@ role, never an email address, for any staff tier. The full team list with emails
 stays admin-only (`tenant_staff()`). Apply that migration before deploying the web app that
 goes with it, or the Tasks screen cannot name anyone.
 
+## One rule for each figure
+
+Every screen used to count for itself, so the same gym had a different attendance, revenue
+and number of active members on each page. Each figure now has one rule, in one place, for
+the dashboard, the analytics, the exports and MTDRB Go:
+
+| Figure | Rule | Where |
+|--------|------|-------|
+| Active member | By the dates, never by the status column alone: nothing changes it when a plan runs out | `isMemberActive()`, `activeFilters()` (`memberActivity.ts`); `member_can_book_on()` in SQL; `clientIsCurrent()` in the app |
+| Revenue | Paid invoices, tax included, on the day they were **paid**. Shop sales are shown beside it, less returns, never added in | `paidIn()`, `revenueOf()` (`invoiceDays.ts`) |
+| Number of invoices | By the day they were issued | `issuedIn()` |
+| Owed | What is left of an unpaid invoice after part payments; overdue follows the due date | `amountOwed()`, `invoiceStatusOn()` (`billingFilters.ts`) |
+| Expenses | All but rejected and cancelled ones. The amount includes its tax | `countsAsExpense()` |
+| VAT | Paid invoices on the day they were paid, shop sales less returns, tax on expenses that count | `vatFigures()` |
+| Attendance | Of the places taken in classes that were held, how many came | `classPeriodStats()` (`classStats.ts`) |
+| Plan name | Only for somebody who is on one | `planNameOf()`; `member_plan_name()` in SQL |
+
+An invoice marked paid gets its paid day and amount from the database
+(`invoices_paid_day()`), whichever screen marked it.
+
+**Days and times are the business's** (`gym_settings` time zone, `Asia/Riyadh` without one):
+`toZonedDateString()`, `showDay()`, `showInstant()`, and `businessDay()` (`lib/format.ts`) in the app. Never
+the browser's or the phone's, except in a customer's own area.
+
+`src/types/supabase.ts` is written from the migrations by `node scripts/gen-db-types.mjs`
+(after `scripts/run-sql-tests.sh`), and CI fails when it is out of date.
+
+## Uploaded files
+
+Each business's files are under `<folder>/<tenant id>/`; the buckets are listed in
+`supabase/functions/_shared/tenant-storage.ts`.
+
+- `expense-receipts`, `invoice-files`, `task-attachments`, `trainer-documents` and
+  `client-photos` are private: the record keeps the path, and a screen opens a link made for
+  the moment (`openPrivateFile()`, `src/utils/storage.ts`). Papers kept on a trainer need
+  `trainers.manage`.
+- `gym-logos`, `profile-pictures` and `marketplace-media` show to anybody who has the address,
+  but only the business can list what is in its folder.
+- Replacing the file kept with an invoice or an expense, or deleting a task or a trainer, removes
+  the file too.
+
 ## Requests waiting, and who sees revenue
 
 - Join requests and membership requests from MTDRB Go show as a number on Members in the
@@ -1343,6 +1390,13 @@ goes with it, or the Tasks screen cannot name anyone.
   now real: "Automations and follow-ups").
 - Members → Import reads quoted fields with commas, quotes and line breaks (`src/utils/csv.ts`)
   and names the lines it leaves out.
+- A member has one form and one note (`metadata.staff_notes`), shared with MTDRB Go. The file
+  Members → Export writes is the one Import reads, in English or Arabic (`importedMember.ts`).
+- A plan somebody is on can be taken off sale but not deleted, and selling a plan shows the
+  amount to collect, tax included.
+- A business has one name: changed in Settings or in MTDRB Go, it changes everywhere.
+- What the database refuses is said in the reader's language (`problemText()`,
+  `src/utils/problem.ts`; `friendlyError()` in the app). A raw database message is never shown.
 
 ## Member activity and who needs attention
 

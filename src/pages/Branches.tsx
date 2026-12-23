@@ -3,7 +3,6 @@ import { AnimatePresence } from "framer-motion";
 import {
   FiPlus,
   FiSearch,
-  FiMapPin,
   FiRefreshCw,
 } from "react-icons/fi";
 import { toast } from "react-hot-toast";
@@ -206,16 +205,12 @@ const Branches: React.FC = () => {
     {
       name: t("branches.totalBranches"),
       value: branches.length.toString(),
-      change: `+${branches.filter((b) => b.is_active).length} ${t("branches.active")}`,
-      icon: FiMapPin,
-      color: "bg-blue-500",
+      change: `${branches.filter((b) => b.is_active).length} ${t("branches.active")}`,
     },
     {
       name: t("branches.activeBranches"),
       value: branches.filter((b) => b.is_active).length.toString(),
       change: `${branches.filter((b) => !b.is_active).length} ${t("branches.inactive")}`,
-      icon: FiMapPin,
-      color: "bg-emerald-500",
     },
   ];
 
