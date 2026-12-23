@@ -73,8 +73,7 @@ const GAP_MS = 600;
 
 /** One line, no control characters: subjects and names come from what people typed. */
 // deno-lint-ignore no-control-regex -- control characters are what it removes
-// eslint-disable-next-line no-control-regex
-const oneLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+const oneLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim(); // eslint-disable-line no-control-regex
 
 /** The quoted name in a From header. */
 export const senderName = (business: string) =>

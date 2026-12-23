@@ -631,6 +631,31 @@ export interface PlatformGrowth {
   active_people_7d: WeekPair;
 }
 
+export type BusinessFeatureKey =
+  | "plan_sales" | "bookings" | "check_ins" | "shop" | "coached_sessions" | "programmes" | "client_files"
+  | "expenses" | "tasks" | "messages" | "leads" | "promo_codes" | "app_requests" | "share_links"
+  | "app_members" | "listing" | "repeat_invoices" | "custom_roles" | "door_readers" | "calendar" | "ai_apps";
+
+export type CustomerFeatureKey =
+  | "workouts" | "meals" | "water" | "body" | "daily_check_ins" | "weekly_check_ins" | "challenges" | "events"
+  | "requests" | "goals" | "communities" | "sharing";
+
+/** platform_feature_use(p_days): counts only, most used first. */
+export interface PlatformFeatureUse {
+  generated_at: string;
+  days: RangeDays;
+  /** Businesses with a plan now, without sandbox purchases. */
+  businesses: { gyms: number; trainers: number };
+  /** `now`: what is set up at the moment, whatever the range. */
+  features: Array<{ key: BusinessFeatureKey; now: boolean; gyms: number; trainers: number; uses: number }>;
+  /** Customers who did anything in the range. */
+  customers: number;
+  customer_features: Array<{ key: CustomerFeatureKey; now: boolean; people: number; uses: number }>;
+  quiet_total: number;
+  /** The 20 that have been quiet longest; never used first. */
+  quiet: Array<{ id: string; name: string; kind: BusinessKind; last_used: string | null; last_sign_in: string | null }>;
+}
+
 /** The kind of a Needs you item: its key's prefix. */
 export type TodayItemKind =
   | "function"

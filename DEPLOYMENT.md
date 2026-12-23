@@ -1644,6 +1644,13 @@ the `platform-alerts` Edge Function; design in `docs/superpowers/specs/2026-12-1
   latest App Store activity and the running costs you keep (*Add a cost*).
 - **Growth and usage**: sign-ups by kind, businesses by country, the business and
   customer funnels, active people per week, weekly cohorts and what people did.
+  Below them, from its own request (`platform_feature_use()`,
+  `20270117090000_platform_feature_use.sql`, `FeatureUse.tsx`): **Gone quiet**, businesses
+  with a plan where nobody recorded anything for 14 days (automatic invoices and messages
+  don't count, nor does a business that joined less than 14 days ago), and how many gyms,
+  trainers and customers use each part of the product. Counts only: it never names a
+  member or a customer. A new part of the product gets a row in its `used` or `did` list,
+  a key in `BusinessFeatureKey` or `CustomerFeatureKey`, and a label.
 - **Needs you**: urgent and daily items (failing functions, community reports open
   20+ hours, the site down, sign-up emails not confirmed, purchase sync failing,
   payment issues, free access ending, businesses stuck at sign-up, missing setup),

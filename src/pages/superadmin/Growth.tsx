@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { fetchGrowth } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import Card from "../../components/superadmin/Card";
+import FeatureUse from "../../components/superadmin/FeatureUse";
 import RangePicker from "../../components/superadmin/RangePicker";
 import StatTile from "../../components/superadmin/StatTile";
 import { DailyStackedBars, MrrLine } from "../../components/superadmin/MetricCharts";
@@ -26,7 +27,8 @@ import {
  * used, from platform_growth(p_days). The range sets the sign-ups, the country
  * table, both funnels and the weeks of active people (at least the last 4);
  * the 7-day active people, the cohorts (the last 8 weeks) and "What people did"
- * are always the latest, and their cards say so.
+ * are always the latest, and their cards say so. What people use, and who has gone
+ * quiet, is FeatureUse with its own request.
  */
 
 const NUMBER = new Intl.NumberFormat("en-US");
@@ -573,6 +575,8 @@ export default function Growth() {
           <span className="sr-only">Loading growth and usage…</span>
         </div>
       )}
+
+      <FeatureUse days={range} />
     </div>
   );
 }

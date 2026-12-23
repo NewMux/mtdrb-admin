@@ -16,6 +16,7 @@ import type {
   PlatformAuditList,
   PlatformBusinessSettings,
   PlatformCommunityList,
+  PlatformFeatureUse,
   PlatformGrowth,
   PlatformGymsByCountry,
   PlatformListingList,
@@ -328,6 +329,16 @@ export async function fetchGrowth(days: RangeDays): Promise<PlatformGrowth> {
       "active_people_7d",
     ],
     ["signups_daily", "by_country", "active_weekly", "cohorts"],
+  );
+}
+
+/** Which parts of the product businesses and customers use, and who has gone quiet. */
+export async function fetchFeatureUse(days: RangeDays): Promise<PlatformFeatureUse> {
+  return expectObjectWithLists<PlatformFeatureUse>(
+    await call("platform_feature_use", { p_days: days }),
+    "what people use",
+    ["generated_at", "days", "businesses", "customers", "quiet_total"],
+    ["features", "customer_features", "quiet"],
   );
 }
 

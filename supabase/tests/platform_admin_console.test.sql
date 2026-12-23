@@ -282,7 +282,9 @@ DECLARE
     'platform_business_settings', 'platform_update_business', 'platform_confirm_email', 'platform_record_sign_in_email',
     'platform_list_owners',
     -- 20270115090000_automations_and_follow_ups.sql
-    'platform_reminders_summary'
+    'platform_reminders_summary',
+    -- 20270117090000_platform_feature_use.sql
+    'platform_feature_use'
   ];
   seen integer := 0;
 BEGIN

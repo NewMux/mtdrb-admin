@@ -10,6 +10,8 @@
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 import { mockCommunityFacts, mockPlatformControls, type ControlsDeps } from "./platformControlsMock";
 import type {
+  BusinessFeatureKey,
+  CustomerFeatureKey,
   BillingEventSummary,
   CountryPlanCounts,
   DailySnapshot,
@@ -18,6 +20,7 @@ import type {
   PlanKey,
   PlanMovement,
   PlatformAuditEntry,
+  PlatformFeatureUse,
   PlatformGrowth,
   PlatformMoney,
   PlatformToday,
@@ -813,6 +816,48 @@ function mockMoney(days: RangeDays): PlatformMoney {
 
 const COHORT_SHAPE = [64, 47, 41, 37, 34, 32, 31, 30];
 
+/** What people use: figures for 30 days, stretched or shrunk for the other ranges. */
+function mockFeatureUse(days: RangeDays): PlatformFeatureUse {
+  const often = (n: number) => Math.max(n > 0 ? 1 : 0, Math.round((n * days) / 30));
+  // A shorter week reaches fewer of them; "now" rows never change.
+  const reach = (n: number) => (days === 7 ? Math.round(n * 0.7) : n);
+  const feature = (key: BusinessFeatureKey, gyms: number, trainers: number, uses: number, isNow = false) => ({
+    key, now: isNow, gyms: isNow ? gyms : reach(gyms), trainers: isNow ? trainers : reach(trainers), uses: isNow ? uses : often(uses),
+  });
+  const customer = (key: CustomerFeatureKey, people: number, uses: number, isNow = false) => ({
+    key, now: isNow, people: isNow ? people : reach(people), uses: isNow ? uses : often(uses),
+  });
+  const most = <T extends { uses: number }>(rows: T[], used: (row: T) => number) =>
+    rows.sort((a, b) => used(b) - used(a) || b.uses - a.uses);
+  const quiet = tenants
+    .filter((t) => t.id === "demo-t-5" || t.id === "demo-t-12")
+    .map((t) => ({ id: t.id, name: t.name, kind: t.kind, last_used: t.id === "demo-t-12" ? null : ago(23), last_sign_in: ago(t.id === "demo-t-12" ? 60 : 21) }))
+    .reverse();
+  return {
+    generated_at: new Date().toISOString(),
+    days,
+    businesses: { gyms: 29, trainers: 41 },
+    features: most([
+      feature("plan_sales", 26, 33, 612), feature("bookings", 24, 30, 3480), feature("check_ins", 22, 0, 9120),
+      feature("shop", 11, 0, 745), feature("coached_sessions", 9, 34, 1260), feature("programmes", 5, 27, 188),
+      feature("client_files", 7, 29, 402), feature("expenses", 17, 12, 231), feature("tasks", 14, 3, 176),
+      feature("messages", 13, 16, 920), feature("leads", 12, 9, 143), feature("promo_codes", 6, 5, 61),
+      feature("app_requests", 15, 22, 214), feature("share_links", 4, 19, 97), feature("app_members", 21, 35, 1184, true),
+      feature("listing", 16, 28, 44, true), feature("repeat_invoices", 8, 14, 96, true), feature("custom_roles", 6, 0, 11, true),
+      feature("door_readers", 3, 0, 4, true), feature("calendar", 2, 12, 14, true), feature("ai_apps", 0, 8, 9, true),
+    ], (r) => r.gyms + r.trainers),
+    customers: reach(1430),
+    customer_features: most([
+      customer("workouts", 742, 6980), customer("meals", 611, 18240), customer("water", 388, 4120), customer("body", 296, 803),
+      customer("daily_check_ins", 905, 7630), customer("weekly_check_ins", 143, 362), customer("challenges", 121, 140),
+      customer("events", 98, 133), customer("requests", 87, 96), customer("goals", 690, 690, true),
+      customer("communities", 351, 402, true), customer("sharing", 204, 211, true),
+    ], (r) => r.people),
+    quiet_total: quiet.length,
+    quiet,
+  };
+}
+
 function mockGrowth(days: RangeDays): PlatformGrowth {
   const now = Date.now();
   const series = signupSeries(now);
@@ -1516,6 +1561,12 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
       const days = parseRange(args);
       if (!days) return fail("p_days must be 7, 30, 90 or 365");
       return { error: null, data: name === "platform_money" ? mockMoney(days) : mockGrowth(days) };
+    }
+
+    case "platform_feature_use": {
+      const days = parseRange(args);
+      if (!days) return fail("p_days must be 7, 30, 90 or 365");
+      return { error: null, data: mockFeatureUse(days) };
     }
 
     case "platform_today":

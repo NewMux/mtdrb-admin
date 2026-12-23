@@ -353,15 +353,16 @@ export default function Plans() {
 
       {/* Search and Filters */}
       <FilterBar>
-        <div className="flex-1 max-w-md">
+        <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-56 max-w-md">
           <div className="relative">
-            <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4 dark:text-gray-400" />
+            <FiSearch className="absolute start-3 top-1/2 transform -translate-y-1/2 text-gray-500 h-4 w-4 dark:text-gray-400" />
             <input
               type="text"
               placeholder={t("plans.search")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full ps-10 pe-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
         </div>
@@ -381,6 +382,7 @@ export default function Plans() {
           onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
           active={showAdvancedFilters}
         />
+        </div>
       </FilterBar>
 
       {/* Advanced Filters Panel */}
