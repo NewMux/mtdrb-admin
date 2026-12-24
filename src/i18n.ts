@@ -4133,7 +4133,7 @@ const resources = {
         canLog: "Log workouts, food, water and your weight, and change your goal, when you ask it to",
         canRead: "Read your training, food and weight log, your goal and progress, and your bookings and memberships",
         canDelete: "Delete an entry from your log when you ask it to",
-        cannot: "It can't see anyone else's data, pay for anything or change your memberships.",
+        cannot: "It can't see anyone else's data or anything from Apple Health, pay for anything or change your memberships.",
         askingTrainer: "{{client}} is asking to help you with your clients in {{business}}. If you allow it, it can:",
         canReadClients: "See your clients by first name, with their sessions, package dates, goals and programmes",
         canDraft: "Write programmes as drafts. You check and save each one in MTDRB Go before anyone gets it",

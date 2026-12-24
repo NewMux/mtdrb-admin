@@ -588,6 +588,74 @@ describe("reading tools", () => {
     );
   });
 
+  it.each([
+    ["get_day", "portal_fitness_day"],
+    ["get_week_summary", "portal_week_summary"],
+    ["get_weight_trend", "portal_weight_trend"],
+    ["get_goal", "portal_fitness_profile"],
+    ["get_progress", "portal_progress"],
+  ])(
+    "%s says when what came from Apple Health was left out, and not otherwise",
+    async (tool, fn) => {
+      const note = /recorded through Apple Health .* doesn't share it with AI apps/;
+      const left = await resultOf(
+        makeDeps({ rpc: answering({ [fn]: { health_left_out: true } }) }),
+        tool,
+        {},
+      );
+      expect(left.text).toMatch(note);
+      expect(left.data).toMatchObject({ health_left_out: true });
+      const whole = await resultOf(
+        makeDeps({ rpc: answering({ [fn]: { health_left_out: false } }) }),
+        tool,
+        {},
+      );
+      expect(whole.text).not.toMatch(/Apple Health/);
+      expect(whole.data).toMatchObject({ health_left_out: false });
+    },
+  );
+
+  it("passes on a weigh-in's figures only", async () => {
+    const weight = {
+      weight_kg: 80.1,
+      body_fat_pct: null,
+      trend_kg: 80.4,
+      source: "manual",
+    };
+    const seen = await resultOf(
+      makeDeps({
+        rpc: answering({
+          portal_fitness_day: { weight, health: null },
+        }),
+      }),
+      "get_day",
+      {},
+    );
+    expect(seen.data.weight).toEqual({
+      weight_kg: 80.1,
+      body_fat_pct: null,
+      trend_kg: 80.4,
+    });
+    expect(seen.data).not.toHaveProperty("health");
+    const trend = await resultOf(
+      makeDeps({
+        rpc: answering({
+          portal_weight_trend: { entries: [{ day: "2026-12-14", ...weight }] },
+        }),
+      }),
+      "get_weight_trend",
+      {},
+    );
+    expect(trend.data.entries).toEqual([
+      {
+        day: "2026-12-14",
+        weight_kg: 80.1,
+        body_fat_pct: null,
+        trend_kg: 80.4,
+      },
+    ]);
+  });
+
   it("states this season's level and what is left to the next", async () => {
     const rpc = vi.fn(async () => ({
       data: {

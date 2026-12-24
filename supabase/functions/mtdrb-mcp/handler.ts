@@ -575,6 +575,14 @@ const missingText = (missing: unknown) =>
 const MAINTENANCE_NOTE =
   "Because of something in their profile, MTDRB Go keeps their calories at maintenance whatever the goal; the app explains why.";
 
+// Apple's rule: what the app reads from Apple Health goes to nobody but the person (and a
+// coach they share their log with). The database leaves it out for an AI app and says so.
+const HEALTH_LEFT_OUT =
+  "Not included: what a watch, a band or a scale recorded through Apple Health (workouts, steps, weigh-ins). MTDRB Go shows it to them and doesn't share it with AI apps, so don't take these figures as everything they did.";
+
+const leftOut = (answer: Args): string[] =>
+  answer.health_left_out === true ? [HEALTH_LEFT_OUT] : [];
+
 const signed = (v: number) => `${v > 0 ? "+" : ""}${v}`;
 
 const STATUS: Record<string, string> = {
@@ -836,6 +844,7 @@ function weekData(w: Args, weeksAgo: number): Args {
         ? { ...rec(w.goal), projected_date: null }
         : (w.goal ?? null),
     checkin: answered || weeksAgo <= 2 ? (w.checkin ?? null) : null,
+    health_left_out: w.health_left_out === true,
   };
 }
 
@@ -882,6 +891,7 @@ function weekLines(w: Args): string[] {
       : []),
     ...progressLines(w.goal),
   ];
+  lines.push(...leftOut(w));
   if (checkin.decided === true)
     lines.push(
       `Check-in answered: ${checkin.accepted === true ? `moved to ${checkin.suggested_calories} kcal a day` : "kept the targets as they were"}.`,
@@ -1102,6 +1112,7 @@ export async function runTool(
             ? [MAINTENANCE_NOTE]
             : []),
           ...(missing.length ? [missingText(missing)] : []),
+          ...leftOut(p),
           ...(targets ? [ESTIMATE_NOTE] : []),
         ];
         // Only the goal: the profile itself (birth date, sex, pregnancy) stays
@@ -1112,6 +1123,7 @@ export async function runTool(
           latest_weight_kg: n(p.latest_weight_kg),
           estimated_calories_used: n(calc.tdee),
           profile_missing: missing,
+          health_left_out: p.health_left_out === true,
           estimate: true,
         });
       }
@@ -1195,6 +1207,7 @@ export async function runTool(
               ? [`None since ${from}.`]
               : []),
           ...progressLines(w.goal),
+          ...leftOut(w),
         ];
         return ok(lines.join("\n"), {
           from,
@@ -1203,8 +1216,14 @@ export async function runTool(
           trend_kg: n(w.trend_kg),
           rate_14d_kg: n(w.rate_14d_kg),
           rate_28d_kg: n(w.rate_28d_kg),
-          entries,
+          entries: entries.map((e) => ({
+            day: e.day,
+            weight_kg: e.weight_kg,
+            body_fat_pct: n(e.body_fat_pct),
+            trend_kg: e.trend_kg,
+          })),
           goal: w.goal ?? null,
+          health_left_out: w.health_left_out === true,
         });
       }
       case "get_week_summary": {
@@ -1263,6 +1282,7 @@ export async function runTool(
                 }),
               ]
             : ["No workouts logged."]),
+          ...leftOut(d),
           ...(n(d.calorie_target) !== null ? [ESTIMATE_NOTE] : []),
         ];
         return ok(lines.join("\n"), {
@@ -1272,7 +1292,14 @@ export async function runTool(
           carbs_g: grams("carbs_g"),
           fat_g: grams("fat_g"),
           water_ml: water,
-          weight: d.weight ?? null,
+          weight:
+            n(weighed.weight_kg) !== null
+              ? {
+                  weight_kg: weighed.weight_kg,
+                  body_fat_pct: n(weighed.body_fat_pct),
+                  trend_kg: weighed.trend_kg,
+                }
+              : null,
           targets: {
             calories: n(d.calorie_target),
             protein_g: n(d.protein_target_g),
@@ -1282,6 +1309,7 @@ export async function runTool(
           },
           food,
           workouts,
+          health_left_out: d.health_left_out === true,
         });
       }
       case "get_progress": {
@@ -1304,6 +1332,7 @@ export async function runTool(
             : "No new records in the last two weeks.",
           `Badges: ${arr(p.badges).length}.`,
           ...progressLines(p.goal),
+          ...leftOut(p),
         ];
         return ok(lines.join("\n"), { ...p, level: level.name });
       }
