@@ -194,6 +194,8 @@ SELECT public.portal_checkin(current_date);
 SELECT test.ok((public.portal_tracking_status(current_date) ->> 'checked_in_today')::boolean, 'a free customer checks in');
 SELECT test.ok((SELECT count(*) FROM public.portal_progress(current_date) AS p) = 1
                AND (public.portal_progress(current_date) ->> 'week_workouts')::integer = 1, 'twice the same day is one workout');
+SELECT test.ok(public.portal_progress(current_date) -> 'week_days' = jsonb_build_array(jsonb_build_object('day', current_date, 'workouts', 1)),
+               'and the day is ticked off, though nothing was logged');
 SELECT test.ok((public.portal_progress(current_date) ->> 'streak')::integer = 1, 'it starts a streak');
 SELECT test.ok((public.portal_progress(current_date) -> 'season' ->> 'xp')::integer = 30, 'and earns a day and a workout (10 + 20 XP)');
 SELECT public.portal_checkin(current_date - 1);

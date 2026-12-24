@@ -1217,6 +1217,13 @@ BEGIN
     'weekly_goal', v_goal,
     'week_workouts', v_week_workouts,
     'week_active_days', (SELECT count(*) FROM unnest(f.active_days) AS a(d) WHERE a.d BETWEEN v_week_start AND v_today),
+    -- The days behind those two counts, so that the ticks and the number cannot disagree.
+    'week_days', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('day', a.d, 'workouts', COALESCE(w.n, 0)) ORDER BY a.d)
+      FROM unnest(f.active_days) AS a(d)
+      LEFT JOIN unnest(f.workout_days, f.workout_counts) AS w(d, n) ON w.d = a.d
+      WHERE a.d BETWEEN v_week_start AND v_today
+    ), '[]'::jsonb),
     'goal_met_now', v_goal_now,
     'total_workouts', v_total,
     'xp', (v_xp ->> 'total')::integer,

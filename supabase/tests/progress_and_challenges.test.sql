@@ -208,6 +208,8 @@ INSERT INTO public.fitness_workouts (tenant_id, member_id, logged_by, performed_
 SELECT test.become('00000000-0000-0000-0000-0000000000c1');
 INSERT INTO test.vals VALUES ('p1', public.portal_progress(current_date));
 SELECT test.ok((test.v('p1') ->> 'week_workouts')::integer = 2, 'a workout the coach logged with you counts too');
+SELECT test.ok(test.v('p1') -> 'week_days' = jsonb_build_array(jsonb_build_object('day', current_date, 'workouts', 2)),
+               'and the days of the week say where the number comes from');
 SELECT test.ok((test.v('p1') ->> 'goal_met_now')::boolean, 'meeting the weekly goal is reported once');
 SELECT test.ok(test.v('p1') -> 'new_badges' = '["first_workout", "weekly_goal"]'::jsonb, 'and the badges it earned');
 SELECT test.ok((test.v('p1') ->> 'xp')::integer = 10 + 2 * 20 + 50, 'XP: the day, two workouts and the goal');
@@ -220,7 +222,8 @@ SELECT test.ok(jsonb_array_length(test.v('p2') -> 'badges') = 2, 'earned badges 
 
 SELECT test.become('00000000-0000-0000-0000-0000000000c2');
 SELECT test.ok((public.portal_progress(current_date) ->> 'xp')::integer = 0
-           AND (public.portal_progress(current_date) ->> 'week_workouts')::integer = 0, 'another customer sees none of it');
+           AND (public.portal_progress(current_date) ->> 'week_workouts')::integer = 0
+           AND public.portal_progress(current_date) -> 'week_days' = '[]'::jsonb, 'another customer sees none of it');
 
 -- Deleting a log takes its XP away; a week's goal, once met, stays met.
 RESET ROLE;
