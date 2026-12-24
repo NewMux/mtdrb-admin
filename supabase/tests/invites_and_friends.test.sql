@@ -431,6 +431,13 @@ SELECT test.expect_err('SELECT public.platform_friend_offer()', '42501', NULL, '
 SELECT test.expect_err($q$SELECT public.platform_friend_offer_save(7, 7, 2, 2, 'because')$q$, '42501', NULL, 'to change too');
 SELECT test.owner();
 SELECT test.ok((SELECT v -> 'on' = 'true' AND v -> 'joined' = '6' AND v -> 'active' = '3' AND v -> 'bought' = '1' AND v -> 'friend_days' = '14' FROM public.platform_friend_offer() AS v), 'how it is doing');
+SELECT test.back();
+UPDATE public.app_entitlements SET is_trial = true WHERE user_id = test.u('f5');
+SELECT test.owner();
+SELECT test.ok((SELECT v -> 'bought' = '0' FROM public.platform_friend_offer() AS v), 'a free trial is not buying');
+SELECT test.back();
+UPDATE public.app_entitlements SET is_trial = false WHERE user_id = test.u('f5');
+SELECT test.owner();
 SELECT test.expect_err($q$SELECT public.platform_friend_offer_save(0, 30, 3, 12, 'too little')$q$, '22023', 'out of range', 'sensible numbers');
 SELECT test.expect_err('SELECT public.platform_friend_offer_save(7, 30, 3, 12, NULL)', '22023', 'reason', 'and a reason');
 SELECT test.ok((SELECT v -> 'friend_days' = '7' AND v -> 'reward_days' = '0' FROM public.platform_friend_offer_save(7, 0, 2, 5, 'Ramadan offer') AS v), 'changed');

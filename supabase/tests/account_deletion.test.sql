@@ -233,12 +233,12 @@ SELECT test.ok(NOT EXISTS (
   FROM information_schema.columns c
   JOIN pg_class k ON k.relname = c.table_name AND k.relnamespace = 'public'::regnamespace AND k.relkind = 'r'
   WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id'
-    AND c.table_name <> 'platform_audit_log'
+    AND c.table_name NOT IN ('platform_audit_log', 'page_names_held')
     AND NOT EXISTS (
       SELECT 1 FROM pg_constraint con
       WHERE con.conrelid = k.oid AND con.contype = 'f' AND con.confrelid = 'public.tenants'::regclass AND con.confdeltype = 'c'
     )
-), 'every table with a tenant_id cascades from tenants (platform_audit_log is the one deliberate exception: it keeps anonymised counts)');
+), 'every table with a tenant_id cascades from tenants (the two deliberate exceptions: platform_audit_log keeps anonymised counts, and a page name the platform owner took away stays held in page_names_held)');
 
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;

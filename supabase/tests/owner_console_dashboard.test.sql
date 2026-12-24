@@ -440,6 +440,13 @@ SELECT test.owner();
 SELECT public.platform_hide_today_item('stuck:abc');
 SELECT public.platform_hide_today_item('stuck:abc');
 SELECT public.platform_hide_today_item('ending-tracker:00000000-0000-0000-0000-0000000000c1');
+SELECT public.platform_hide_today_item('crash:00000000-0000-0000-0000-0000000000c1');
+SELECT public.platform_hide_today_item('push:stopped');
+RESET ROLE;
+SELECT test.ok((SELECT count(*) FROM public.platform_today_hidden) = 4, 'every kind of item can be hidden');
+SELECT test.owner();
+SELECT public.platform_unhide_today_item('crash:00000000-0000-0000-0000-0000000000c1');
+SELECT public.platform_unhide_today_item('push:stopped');
 RESET ROLE;
 SELECT test.ok((SELECT count(*) FROM public.platform_today_hidden WHERE item_key = 'stuck:abc') = 1, 'hiding twice keeps one row');
 SELECT test.ok((SELECT hidden_until = now() + interval '7 days' AND hidden_by = '00000000-0000-0000-0000-0000000000a1'
@@ -460,7 +467,7 @@ SELECT public.platform_unhide_today_item('stuck:abc');
 SELECT public.platform_unhide_today_item('ending-tracker:00000000-0000-0000-0000-0000000000c1');
 RESET ROLE;
 SELECT test.ok(NOT EXISTS (SELECT 1 FROM public.platform_today_hidden), 'unhide removes them');
-SELECT test.ok((SELECT count(*) FROM public.platform_audit_log WHERE action = 'unhide_item') = 2,
+SELECT test.ok((SELECT count(*) FROM public.platform_audit_log WHERE action = 'unhide_item') = 4,
                'each unhide is audited; unhiding what is not hidden does nothing');
 
 -- ==========================================================================
@@ -1133,8 +1140,9 @@ SELECT test.ok(jsonb_array_length(test.r('today') -> 'health' -> 'site_days') = 
 SELECT test.ok(test.r('today') -> 'health' -> 'setup' -> 'missing' = '["RESEND_API_KEY"]'::jsonb
                AND test.r('today') -> 'health' -> 'setup' ->> 'ok' = 'false', 'setup: the missing secret');
 SELECT test.ok((SELECT array_agg(f ->> 'name' ORDER BY f ->> 'name') FROM jsonb_array_elements(test.r('today') -> 'health' -> 'functions') AS f)
-               = ARRAY['apple-subscription-sync', 'attendance-ingest', 'delete-account', 'invite-staff', 'mtdrb-mcp', 'platform-invite-gym'],
-               'functions: the six live ones (an error older than 7 days elsewhere is left out)');
+               = ARRAY['apple-subscription-sync', 'attendance-ingest', 'calendar-feed', 'delete-account', 'invite-staff', 'member-automations', 'mtdrb-mcp',
+                       'platform-alerts', 'platform-delete-business', 'platform-invite-gym', 'push-send'],
+               'functions: the ones the product runs on (an error older than 7 days elsewhere is left out)');
 SELECT test.ok((SELECT (f ->> 'errors_24h')::int = 0 AND (f ->> 'errors_7d')::int = 1 AND f ->> 'last_message' = 'Token expired'
                 FROM jsonb_array_elements(test.r('today') -> 'health' -> 'functions') AS f WHERE f ->> 'name' = 'mtdrb-mcp'),
                'an error 3 days ago counts in 7 days, not 24 hours');

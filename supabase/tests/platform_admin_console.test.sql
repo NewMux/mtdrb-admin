@@ -286,7 +286,11 @@ DECLARE
     -- 20270117090000_platform_feature_use.sql
     'platform_feature_use',
     -- 20270122090000_invites_and_friends.sql
-    'platform_friend_offer', 'platform_friend_offer_save'
+    'platform_friend_offer', 'platform_friend_offer_save',
+    -- 20270125090000_growth_loops_and_app_errors.sql
+    'platform_app_problems', 'platform_app_problem_set', 'platform_loops',
+    'platform_page', 'platform_page_rename', 'platform_page_name_take', 'platform_page_name_free',
+    'platform_page_names_held'
   ];
   seen integer := 0;
 BEGIN

@@ -184,7 +184,7 @@ RESET ROLE;
 -- --------------------------------------------------------------------------
 SELECT test.ok((SELECT j -> 'businesses' FROM res WHERE k = '30') = '{"gyms": 4, "trainers": 1}'::jsonb,
                'only businesses with a plan now, and not the sandbox one');
-SELECT test.ok((SELECT jsonb_array_length(j -> 'features') = 21 AND jsonb_array_length(j -> 'customer_features') = 12 FROM res WHERE k = '7'),
+SELECT test.ok((SELECT jsonb_array_length(j -> 'features') = 23 AND jsonb_array_length(j -> 'customer_features') = 15 FROM res WHERE k = '7'),
                'every part is listed, used or not');
 SELECT test.ok(test.feature('30', 'plan_sales') = '{"key": "plan_sales", "now": false, "gyms": 1, "trainers": 0, "uses": 2}'::jsonb,
                'plans sold: not the cancelled one, not an ordinary invoice');

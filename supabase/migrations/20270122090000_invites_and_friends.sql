@@ -1320,7 +1320,9 @@ BEGIN
     'joined', (SELECT count(*) FROM public.friend_invites),
     'joined_30', (SELECT count(*) FROM public.friend_invites AS i WHERE i.joined_at > now() - interval '30 days'),
     'active', (SELECT count(*) FROM public.friend_invites AS i WHERE i.active_at IS NOT NULL),
-    'bought', (SELECT count(*) FROM public.friend_invites AS i JOIN public.app_entitlements AS e ON e.user_id = i.friend_id AND NOT e.sandbox),
+    -- A free trial is not buying.
+    'bought', (SELECT count(*) FROM public.friend_invites AS i
+               JOIN public.app_entitlements AS e ON e.user_id = i.friend_id AND e.entitlement = 'tracking' AND NOT e.sandbox AND NOT e.is_trial),
     'running', (SELECT count(DISTINCT d.user_id) FROM public.friend_days AS d WHERE d.starts_at <= now() AND d.ends_at > now()),
     'saved_days', (SELECT COALESCE(sum(d.days), 0) FROM public.friend_days AS d WHERE d.starts_at IS NULL))
     FROM public.friend_offer AS o);
