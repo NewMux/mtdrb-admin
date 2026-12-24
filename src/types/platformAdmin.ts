@@ -1075,8 +1075,8 @@ export interface PlatformLoops {
 }
 
 export type ProblemApp = "ios" | "web";
-/** The worst it did: the app closed, a page did not open, or something failed and the rest went on. */
-export type ProblemKind = "crash" | "screen" | "error";
+/** The worst it did: they could not buy, or paid and it did not open; the app closed; a page did not open; or something failed and the rest went on. */
+export type ProblemKind = "payment" | "crash" | "screen" | "error";
 export type ProblemStatus = "open" | "fixed" | "ignored";
 
 /** One thing that goes wrong for people, however many met it. Never who. */

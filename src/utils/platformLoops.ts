@@ -79,6 +79,7 @@ export const PAGE_STATES: Readonly<Record<PageState, { label: string; tone: "gre
 };
 
 export const PROBLEM_KINDS: Readonly<Record<ProblemKind, { label: string; tone: "red" | "amber" | "gray" }>> = {
+  payment: { label: "Could not buy", tone: "red" },
   crash: { label: "The app closed", tone: "red" },
   screen: { label: "A page did not open", tone: "amber" },
   error: { label: "Something failed", tone: "gray" },

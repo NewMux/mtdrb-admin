@@ -184,9 +184,12 @@ SELECT test.ok((SELECT count(*) = 3 FROM public.app_problems) AND (SELECT count(
 SELECT test.visitor('1.1.1.3');
 SELECT public.app_problem_report(test.report($$Cannot read property 'kcal' of undefined$$, '{"kind": "crash"}'));
 SELECT test.ok(public.app_problem_report((SELECT jsonb_agg(r -> 0) FROM (SELECT test.report('Many at once ' || n || repeat('z', n), '{"kind": "error"}') AS r FROM generate_series(1, 9) AS n) AS x)) = 5, 'five at a time');
+SELECT public.app_problem_report(test.report('App Store: CONFIGURATION_ERROR (tracker)', '{"kind": "payment", "screen": "/setup/subscribe"}'));
+SELECT public.app_problem_report(test.report('App Store: CONFIGURATION_ERROR (tracker)', '{"kind": "crash", "screen": "/setup/subscribe"}'));
 SELECT test.back();
 SELECT test.ok((SELECT kind = 'crash' FROM public.app_problems WHERE screen = '/(client)/track' AND message LIKE 'Cannot%'), 'a crash is worse');
-DELETE FROM public.app_problems WHERE message LIKE 'Many%' OR message LIKE 'Row%';
+SELECT test.ok((SELECT kind = 'payment' AND message = 'App Store: CONFIGURATION_ERROR (tracker)' FROM public.app_problems WHERE screen = '/setup/subscribe'), 'and not being able to buy is the worst');
+DELETE FROM public.app_problems WHERE message LIKE 'Many%' OR message LIKE 'Row%' OR message LIKE 'App Store%';
 
 -- Signed in or not, nothing says who.
 SELECT test.become(test.u('c1'));
@@ -274,6 +277,11 @@ SELECT test.ok(test.v('crash') ->> 'urgency' = 'today' AND test.v('crash') ->> '
   AND test.v('crash') ->> 'detail' = $$3 reports today and yesterday, newest version 1.0.1 (16). Cannot read property 'kcal' of undefined$$, 'a crash is said at once');
 UPDATE public.app_problem_days SET reports = 4 WHERE day = (now() AT TIME ZONE 'UTC')::date;
 SELECT test.ok((SELECT test.item('crash:' || id) ->> 'urgency' = 'urgent' FROM public.app_problems WHERE screen = '/(client)/track'), 'five people make it urgent');
+UPDATE public.app_problems SET kind = 'payment' WHERE screen = '/(client)/track';
+UPDATE public.app_problem_days SET reports = CASE WHEN day = (now() AT TIME ZONE 'UTC')::date THEN 1 ELSE 0 END;
+SELECT test.ok((SELECT test.item('crash:' || id) ->> 'urgency' = 'urgent' AND test.item('crash:' || id) ->> 'title' = 'Buying a subscription does not work for somebody: /(client)/track'
+  FROM public.app_problems WHERE screen = '/(client)/track'), 'one person who could not buy is urgent');
+UPDATE public.app_problem_days SET reports = CASE WHEN day = (now() AT TIME ZONE 'UTC')::date THEN 4 ELSE 1 END;
 UPDATE public.app_problems SET kind = 'error' WHERE screen = '/(client)/track';
 SELECT test.ok((SELECT test.item('crash:' || id) IS NULL FROM public.app_problems WHERE screen = '/(client)/track'), 'something that lets people go on waits');
 UPDATE public.app_problem_days SET reports = 9 WHERE day = (now() AT TIME ZONE 'UTC')::date;

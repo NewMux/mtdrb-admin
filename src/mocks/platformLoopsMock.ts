@@ -2,7 +2,7 @@
 // invites, notifications and Apple Health bring, problems in the app and on the website, and
 // the owner's say over page names, with the database's refusals. Nothing runs when this is
 // imported.
-import type { AppProblem, HeldPageName, PageState, PlatformLoops, PlatformPage, ProblemStatus, RangeDays, TodayHealth, TodayItem } from "../types/platformAdmin";
+import type { AppProblem, HeldPageName, PageState, PlatformLoops, PlatformPage, ProblemApp, ProblemKind, ProblemStatus, RangeDays, TodayHealth, TodayItem } from "../types/platformAdmin";
 import type { MockBusiness, MockResult } from "./platformControlsMock";
 
 export interface LoopsDeps {
@@ -166,24 +166,26 @@ function loops(w: State, deps: LoopsDeps, days: RangeDays): PlatformLoops {
   };
 }
 
+const TITLES: Readonly<Record<ProblemKind, Record<ProblemApp, string>>> = {
+  payment: { ios: "Buying a subscription does not work for somebody", web: "Buying a subscription does not work for somebody" },
+  crash: { ios: "MTDRB Go closes by itself", web: "The website stops by itself" },
+  screen: { ios: "A page in MTDRB Go does not open", web: "A page of the website does not open" },
+  error: { ios: "Something in MTDRB Go keeps failing", web: "Something on the website keeps failing" },
+};
+
 /** Today and yesterday, as the database counts what is urgent. */
 const lately = (p: AppProblem) => p.days.slice(-2).reduce((a, b) => a + b, 0);
 
-/** The Needs you items problems give: from 5 reports when the app closed or a page did not open, from 10 otherwise. */
+/** The Needs you items problems give: at once when somebody could not buy, urgent from 5 reports when the app closed or a page did not open, from 10 otherwise. */
 export function mockProblemItems(deps: LoopsDeps): Array<Pick<TodayItem, "key" | "urgency" | "kind" | "title" | "detail" | "since">> {
   return world(deps)
     .problems.filter((p) => p.status === "open" && lately(p) >= (p.kind === "error" ? 10 : 1))
     .map((p) => {
       const n = lately(p);
-      const title =
-        p.kind === "crash"
-          ? p.app === "ios" ? "MTDRB Go closes by itself" : "The website stops by itself"
-          : p.kind === "screen"
-            ? p.app === "ios" ? "A page in MTDRB Go does not open" : "A page of the website does not open"
-            : p.app === "ios" ? "Something in MTDRB Go keeps failing" : "Something on the website keeps failing";
+      const title = TITLES[p.kind][p.app];
       return {
         key: `crash:${p.id}`,
-        urgency: p.kind !== "error" && n >= 5 ? ("urgent" as const) : ("today" as const),
+        urgency: p.kind === "payment" || (p.kind !== "error" && n >= 5) ? ("urgent" as const) : ("today" as const),
         kind: "crash" as const,
         title: p.screen ? `${title}: ${p.screen}` : title,
         detail: `${n} report${n === 1 ? "" : "s"} today and yesterday, newest version ${p.last_version ?? "unknown"}. ${p.message}`,
@@ -200,7 +202,7 @@ export function mockProblemCounts(deps: LoopsDeps): NonNullable<TodayHealth["pro
     open: open.length,
     new_7d: open.filter((p) => Date.parse(p.first_seen_at) > Date.now() - 7 * DAY).length,
     reports_7d: week(all),
-    stopped_7d: week(all.filter((p) => p.kind !== "error")),
+    stopped_7d: week(all.filter((p) => p.kind === "crash" || p.kind === "screen")),
   };
 }
 
@@ -219,7 +221,7 @@ export function mockPlatformLoops(name: string, args: Record<string, unknown>, d
       if (!["open", "fixed", "ignored"].includes(status) || (app !== null && app !== "ios" && app !== "web")) return fail("Unknown filter");
       const mine = w.problems.filter((p) => app === null || p.app === app);
       const how = (s: ProblemStatus) => mine.filter((p) => p.status === s).length;
-      const worst = { crash: 0, screen: 1, error: 2 } as const;
+      const worst = { payment: 0, crash: 1, screen: 2, error: 3 } as const;
       const rows = mine
         .filter((p) => p.status === status)
         .sort((a, b) => (status !== "open" ? (b.closed_at ?? "").localeCompare(a.closed_at ?? "") : 0) || worst[a.kind] - worst[b.kind] || b.reports_7d - a.reports_7d);

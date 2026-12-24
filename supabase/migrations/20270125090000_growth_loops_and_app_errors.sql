@@ -28,9 +28,9 @@ CREATE TABLE public.app_problems (
   app text NOT NULL CHECK (app IN ('ios', 'web')),
   -- The same words on the same page are the same problem.
   fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{32}$'),
-  -- The worst it did to anybody: the app closed, a page did not open, or something failed and
-  -- the rest went on.
-  kind text NOT NULL CHECK (kind IN ('crash', 'screen', 'error')),
+  -- The worst it did to anybody: they could not buy, or paid and it did not open; the app
+  -- closed; a page did not open; or something failed and the rest went on.
+  kind text NOT NULL CHECK (kind IN ('payment', 'crash', 'screen', 'error')),
   message text NOT NULL CHECK (length(message) BETWEEN 1 AND 300),
   screen text CHECK (length(screen) <= 120),
   stack text CHECK (length(stack) <= 2000),
@@ -183,7 +183,7 @@ BEGIN
     CONTINUE WHEN jsonb_typeof(v_one) <> 'object';
     v_app := v_one ->> 'app';
     v_kind := v_one ->> 'kind';
-    CONTINUE WHEN v_app IS NULL OR v_app NOT IN ('ios', 'web') OR v_kind IS NULL OR v_kind NOT IN ('crash', 'screen', 'error');
+    CONTINUE WHEN v_app IS NULL OR v_app NOT IN ('ios', 'web') OR v_kind IS NULL OR v_kind NOT IN ('payment', 'crash', 'screen', 'error');
     v_message := public.app_problem_clean(v_one ->> 'message', 300);
     -- Being offline is not a problem of ours, and a browser that says no more helps nobody.
     CONTINUE WHEN v_message IS NULL
@@ -202,7 +202,8 @@ BEGIN
       v_back := v_old.status = 'fixed' AND v_version IS NOT NULL
         AND public.app_version_numbers(v_version) > public.app_version_numbers(v_old.closed_version);
       UPDATE public.app_problems AS p SET
-        kind = CASE WHEN 'crash' IN (p.kind, v_kind) THEN 'crash' WHEN 'screen' IN (p.kind, v_kind) THEN 'screen' ELSE 'error' END,
+        kind = CASE WHEN 'payment' IN (p.kind, v_kind) THEN 'payment' WHEN 'crash' IN (p.kind, v_kind) THEN 'crash'
+                    WHEN 'screen' IN (p.kind, v_kind) THEN 'screen' ELSE 'error' END,
         stack = COALESCE(v_stack, p.stack),
         first_version = CASE WHEN p.first_version IS NULL OR public.app_version_numbers(v_version) < public.app_version_numbers(p.first_version)
                              THEN COALESCE(v_version, p.first_version) ELSE p.first_version END,
@@ -316,7 +317,7 @@ BEGIN
         SELECT p.*, r.week, r.month,
           row_number() OVER (ORDER BY
             CASE WHEN p_status <> 'open' THEN p.closed_at END DESC NULLS LAST,
-            CASE p.kind WHEN 'crash' THEN 0 WHEN 'screen' THEN 1 ELSE 2 END, r.week DESC, p.last_seen_at DESC, p.id) AS place
+            CASE p.kind WHEN 'payment' THEN 0 WHEN 'crash' THEN 1 WHEN 'screen' THEN 2 ELSE 3 END, r.week DESC, p.last_seen_at DESC, p.id) AS place
         FROM public.app_problems AS p
         CROSS JOIN LATERAL (
           SELECT COALESCE(sum(d.reports) FILTER (WHERE d.day > v_today - 7), 0) AS week, COALESCE(sum(d.reports), 0) AS month
@@ -611,14 +612,15 @@ BEGIN
 
     UNION ALL
     -- crash:<problem id>: something in MTDRB Go or on the website stopped working for people
-    -- today or yesterday. The five that most met; one that lets people go on only when it is
-    -- everywhere.
+    -- today or yesterday. Somebody who could not buy is urgent at once. The five that most met;
+    -- one that lets people go on only when it is everywhere.
     SELECT x.* FROM (
       SELECT
         'crash:' || p.id,
-        CASE WHEN p.kind <> 'error' AND r.recent >= 5 THEN 'urgent' ELSE 'today' END,
+        CASE WHEN p.kind = 'payment' OR (p.kind <> 'error' AND r.recent >= 5) THEN 'urgent' ELSE 'today' END,
         'crash',
         CASE p.kind
+          WHEN 'payment' THEN 'Buying a subscription does not work for somebody'
           WHEN 'crash' THEN CASE p.app WHEN 'ios' THEN 'MTDRB Go closes by itself' ELSE 'The website stops by itself' END
           WHEN 'screen' THEN CASE p.app WHEN 'ios' THEN 'A page in MTDRB Go does not open' ELSE 'A page of the website does not open' END
           ELSE CASE p.app WHEN 'ios' THEN 'Something in MTDRB Go keeps failing' ELSE 'Something on the website keeps failing' END
@@ -636,7 +638,7 @@ BEGIN
       ) AS r
       WHERE p.status = 'open' AND p.last_seen_at > now() - interval '48 hours'
         AND r.recent >= CASE WHEN p.kind = 'error' THEN 10 ELSE 1 END
-      ORDER BY (p.kind = 'error'), r.recent DESC, p.last_seen_at DESC, p.id
+      ORDER BY (p.kind <> 'payment'), (p.kind = 'error'), r.recent DESC, p.last_seen_at DESC, p.id
       LIMIT 5
     ) AS x
 
@@ -839,7 +841,7 @@ BEGIN
         'open', (SELECT count(*) FROM public.app_problems AS p WHERE p.status = 'open'),
         'new_7d', (SELECT count(*) FROM public.app_problems AS p WHERE p.status = 'open' AND p.first_seen_at > now() - interval '7 days'),
         'reports_7d', COALESCE(sum(d.reports), 0),
-        'stopped_7d', COALESCE(sum(d.reports) FILTER (WHERE p.kind <> 'error'), 0)
+        'stopped_7d', COALESCE(sum(d.reports) FILTER (WHERE p.kind IN ('crash', 'screen')), 0)
       )
       FROM public.app_problem_days AS d
       JOIN public.app_problems AS p ON p.id = d.problem_id

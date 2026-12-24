@@ -3,6 +3,7 @@
 // (app_problem_clean(), app_problem_place()), and the app has the same rules in
 // mtdrb-go/lib/problems.ts: change all three together.
 
+/** The app has a fourth, "payment": nothing is sold on the web. */
 export type ProblemKind = "crash" | "screen" | "error";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
