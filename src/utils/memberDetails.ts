@@ -1,5 +1,6 @@
 // What a business keeps about a member besides the columns of `members` (members.metadata).
 // Read and written only here on the web; MTDRB Go keeps its private notes under the same key.
+import { listed, splitTyped } from "./listText";
 
 export const GENDERS = ["Male", "Female", "Other"] as const;
 export type Gender = (typeof GENDERS)[number];
@@ -44,7 +45,7 @@ export function readMemberDetails(metadata: unknown): MemberDetails {
     address: text(m.address),
     language: m.language === "Arabic" ? "Arabic" : "English",
     conditions: [...new Set([...list(m.health_conditions), ...list(m.medical_conditions)].map(conditionOf))],
-    injuries: list(m.injuries).join(", "),
+    injuries: listed(list(m.injuries)),
     medicalNotes: text(m.medical_notes),
     // One note: older members have up to three, from two forms and the app.
     notes: [...new Set([text(m.staff_notes), text(m.coach_notes), text(m.notes)].filter(Boolean))].join("\n\n"),
@@ -63,7 +64,7 @@ export function writeMemberDetails(metadata: unknown, d: MemberDetails): Record<
     address: d.address.trim() || null,
     language: d.language,
     health_conditions: d.conditions,
-    injuries: d.injuries.split(",").map((v) => v.trim()).filter(Boolean),
+    injuries: splitTyped(d.injuries),
     medical_notes: d.medicalNotes.trim() || null,
     staff_notes: d.notes.trim() || null,
   };

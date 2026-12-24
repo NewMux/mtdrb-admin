@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useGymConfig } from "../../contexts/gym-config-context";
 import { ltr } from "../../utils/showDay";
 import { toZonedDateString } from "../../utils/periodBoundaries";
+import { listed } from "../../utils/listText";
 
 type Choice = Pick<RequestMatch, "memberId" | "name" | "phone" | "plan" | "same">;
 
@@ -59,7 +60,7 @@ export default function WhoAsked({ requestId, name, fromLink, busy, onConnect }:
           <div className="min-w-0">
             <p className="text-sm font-medium text-gray-900 dark:text-white">{m.name}</p>
             <p className="text-xs text-gray-600 dark:text-gray-400">
-              {[m.plan, m.same.length > 0 ? m.same.map((s) => t(`customers.requests.same.${s}`)).join(", ") : m.phone && ltr(m.phone)].filter(Boolean).join(" · ")}
+              {[m.plan, m.same.length > 0 ? listed(m.same.map((s) => t(`customers.requests.same.${s}`))) : m.phone && ltr(m.phone)].filter(Boolean).join(" · ")}
             </p>
           </div>
           <button

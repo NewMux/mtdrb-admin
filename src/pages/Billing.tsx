@@ -52,6 +52,7 @@ import { AppleInput } from "../components/AppleStyleModal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
 import Can from "../components/auth/Can";
+import { listed } from "../utils/listText";
 
 const BADGE: Record<CanonicalInvoiceStatus, string> = {
   paid: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400",
@@ -350,7 +351,7 @@ const Billing: React.FC = () => {
       case "tax": {
         const { tax } = gymConfig;
         const rows = [
-          { label: t("billing.taxCharged"), value: tax.enabled ? tax.components.map((c) => `${c.name} ${formatNumber(c.rate, i18n.language, 3)}%`).join(", ") : t("billing.taxOff") },
+          { label: t("billing.taxCharged"), value: tax.enabled ? listed(tax.components.map((c) => `${c.name} ${formatNumber(c.rate, i18n.language, 3)}%`)) : t("billing.taxOff") },
           ...(tax.enabled ? [{ label: t("billing.taxPrices"), value: t(tax.pricesIncludeTax ? "billing.taxIncluded" : "billing.taxAdded") }] : []),
           { label: t("billing.taxNumber"), value: tax.number || t("billing.notSet") },
           { label: t("billing.currency"), value: gymConfig.currency },

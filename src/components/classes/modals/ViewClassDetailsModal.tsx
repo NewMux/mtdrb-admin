@@ -11,6 +11,7 @@ import { SegmentedControl } from "../../ui/SegmentedControl";
 import { UnifiedModal } from "../../ui/UnifiedModal";
 import ClassRosterPanel from "../ClassRosterPanel";
 import ClassSummary from "./ClassSummary";
+import { listed } from "../../../utils/listText";
 
 type Tab = "overview" | "members";
 interface ViewClassDetailsModalProps {
@@ -47,8 +48,8 @@ function ClassFacts({ classData }: { classData: SmartClass }) {
     [t("classes.detailsView.priceLabel"), classData.price ? formatMoney(classData.price, currency, i18n.language) : ""],
     [t("classes.settingsForm.difficulty"), notes.difficulty ? t(`classes.settingsForm.levels.${notes.difficulty}`) : ""],
     [t("classes.settingsForm.minimum"), notes.minimum > 0 ? String(notes.minimum) : ""],
-    [t("classes.settingsForm.requirements"), notes.requirements.map((r) => (REQUIREMENT_KEYS[r] ? t(`classes.settingsForm.requirementOptions.${REQUIREMENT_KEYS[r]}`) : r)).join(", ")],
-    [t("classes.settingsForm.equipment"), notes.equipment.map((e) => (EQUIPMENT_KEYS[e] ? t(`classes.settingsForm.equipmentOptions.${EQUIPMENT_KEYS[e]}`) : e)).join(", ")],
+    [t("classes.settingsForm.requirements"), listed(notes.requirements.map((r) => (REQUIREMENT_KEYS[r] ? t(`classes.settingsForm.requirementOptions.${REQUIREMENT_KEYS[r]}`) : r)))],
+    [t("classes.settingsForm.equipment"), listed(notes.equipment.map((e) => (EQUIPMENT_KEYS[e] ? t(`classes.settingsForm.equipmentOptions.${EQUIPMENT_KEYS[e]}`) : e)))],
     [t("classes.settingsForm.instructions"), notes.instructions],
     [t("classes.form.description"), classData.description ?? ""],
   ];

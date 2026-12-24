@@ -11,6 +11,7 @@ import { SmartButton } from "../../ui/DesignSystem";
 import { UnifiedModal } from "../../ui/UnifiedModal";
 import TrainerChoice from "../../trainers/TrainerChoice";
 import ClassSummary from "./ClassSummary";
+import { listed } from "../../../utils/listText";
 
 interface AssignTrainerModalProps {
   isOpen: boolean;
@@ -132,7 +133,7 @@ export default function AssignTrainerModal({ isOpen, onClose, classId, onSuccess
               id: trainer.id,
               name: trainer.name,
               facts: [
-                trainer.specialties.join(", "),
+                listed(trainer.specialties),
                 t("classes.assignTrainerForm.week", { count: trainer.week }),
                 trainer.rating > 0 ? `${trainer.rating}/5` : "",
                 canSeeMoney && trainer.hourlyRate > 0 ? t("classes.assignTrainerForm.perHour", { amount: formatMoney(trainer.hourlyRate, currency, i18n.language) }) : "",

@@ -17,6 +17,7 @@ import MemberGoalsPanel from "../MemberGoalsPanel";
 import MembershipHistory from "../MembershipHistory";
 import MemberTrainingLog from "../MemberTrainingLog";
 import { StatusBadge } from "../SmartMemberTable";
+import { listed } from "../../../utils/listText";
 
 interface ViewMemberProfileModalProps {
   member: TableMember;
@@ -140,7 +141,7 @@ export default function ViewMemberProfileModal({ member, onClose, onEdit, onAssi
             <h3 className={HEADING}>{t("members.medicalInformation")}</h3>
             {facts([
               // Known conditions are stored as keys (back_pain); typed-in ones are shown as written.
-              ["members.healthConditions", d.conditions.map((c) => t(`members.conditionOptions.${c}`, { defaultValue: c })).join(", ")],
+              ["members.healthConditions", listed(d.conditions.map((c) => t(`members.conditionOptions.${c}`, { defaultValue: c })))],
               ["members.previousInjuries", d.injuries],
               ["members.medicalNotes", d.medicalNotes],
             ])}

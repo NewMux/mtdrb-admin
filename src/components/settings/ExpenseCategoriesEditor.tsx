@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 import {
   BUILT_IN_EXPENSE_CATEGORIES,
   MAX_EXPENSE_CATEGORY_LENGTH,
+  expenseCategoryKey,
   validateExpenseCategories,
 } from "../../config/expenseCategories";
+import { listed } from "../../utils/listText";
 
 interface Props {
   value: string[];
@@ -102,7 +104,7 @@ export default function ExpenseCategoriesEditor({ value, onChange, errorCode, di
         </p>
       )}
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        {t("expenseCategories.standard", { list: BUILT_IN_EXPENSE_CATEGORIES.join(", ") })}
+        {t("expenseCategories.standard", { list: listed(BUILT_IN_EXPENSE_CATEGORIES.map((name) => t(expenseCategoryKey(name)!))) })}
       </p>
     </div>
   );

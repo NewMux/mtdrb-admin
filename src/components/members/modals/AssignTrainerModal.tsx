@@ -9,6 +9,7 @@ import { toZonedDateString } from "../../../utils/periodBoundaries";
 import { SmartButton } from "../../ui/DesignSystem";
 import { UnifiedModal } from "../../ui/UnifiedModal";
 import TrainerChoice, { type TrainerOption } from "../../trainers/TrainerChoice";
+import { listed } from "../../../utils/listText";
 
 interface AssignTrainerModalProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ function weekOf(slots: Slot[], language: string): string {
     const time = `${start_time.slice(0, 5)}-${end_time.slice(0, 5)}`;
     byTime.set(time, [...(byTime.get(time) ?? []), day_of_week]);
   }
-  return [...byTime].map(([time, days]) => `${days.sort((a, b) => a - b).map(dayName).join(", ")} ${time}`).join(" • ");
+  return [...byTime].map(([time, days]) => `${listed(days.sort((a, b) => a - b).map(dayName))} ${time}`).join(" • ");
 }
 
 /** Which trainer looks after a member, or nobody. */
@@ -67,7 +68,7 @@ export default function AssignTrainerModal({ isOpen, onClose, member, onSuccess 
             id: trainer.id,
             name: `${trainer.first_name ?? ""} ${trainer.last_name ?? ""}`.trim() || trainer.email,
             facts: [
-              (trainer.specialties ?? []).join(", "),
+              listed(trainer.specialties ?? []),
               t("members.assignTrainerForm.members", { count: count ?? 0 }),
               Number(trainer.rating) > 0 ? `${trainer.rating}/5` : "",
               weekOf((slots.data ?? []).filter((s) => s.trainer_id === trainer.id), i18n.language),

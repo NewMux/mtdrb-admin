@@ -33,6 +33,7 @@ import FilterButton from "../components/ui/FilterButton";
 import { useGymConfig } from "../contexts/gym-config-context";
 import { formatMoney } from "../utils/formatMoney";
 import PromoCodes from "../components/plans/PromoCodes";
+import { listed, splitTyped } from "../utils/listText";
 
 interface Plan {
   id: string;
@@ -194,7 +195,7 @@ export default function Plans() {
       description: plan.description || "",
       price: String(plan.price),
       duration: String(plan.duration),
-      features: plan.features.join(", "),
+      features: listed(plan.features),
       status: plan.status,
     });
     setPlanFormErrors({});
@@ -269,10 +270,7 @@ export default function Plans() {
         description: planForm.description.trim() || null,
         price: parseFloat(planForm.price),
         duration: parseInt(planForm.duration, 10),
-        features: planForm.features
-          .split(",")
-          .map((f) => f.trim())
-          .filter(Boolean),
+        features: splitTyped(planForm.features),
         status: planForm.status,
       };
 

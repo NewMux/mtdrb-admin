@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useBusinessKind } from "../../../hooks/useBusinessKind";
 import { useGymConfig } from "../../../contexts/gym-config-context";
 import { toZonedDateString } from "../../../utils/periodBoundaries";
+import { splitTyped } from "../../../utils/listText";
 
 interface AddTaskModalProps {
   open: boolean;
@@ -97,7 +98,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
     }
     const saved = await createTask({
       ...formData,
-      tags: formData.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+      tags: splitTyped(formData.tags),
     });
     if (saved) {
       onSuccess?.();
