@@ -2946,8 +2946,8 @@ connector: personal trainers", below). Three pieces:
   This dashboard's supabase-js has no `auth.oauth` methods and newer versions do
   not fit its hand-written database types, so `src/api/oauthConsent.ts` makes the
   same three Auth requests itself.
-- **MTDRB Go → Account → AI apps** (a trainer: **More → AI apps**): the address to copy,
-  steps for Claude and ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+- **MTDRB Go → You → ChatGPT and Claude** (a trainer: **More → AI apps**): the address to
+  copy, steps for Claude and ChatGPT, and the connected apps with Disconnect (Supabase's grants).
 
 **Goals, weight, water and the week.**
 
