@@ -15,6 +15,8 @@ import { APP_STORE_URL, SUPPORT_EMAIL } from "../config/runtimeConfig";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useRTL } from "../hooks/useRTL";
 import { firstVisitToday, pageSource, parseBusinessPage, type BusinessPage as Page } from "../utils/businessPage";
+import { listed } from "../utils/listText";
+import { marketWords } from "../utils/marketWords";
 import { toZonedDateString } from "../utils/periodBoundaries";
 
 // mtdrb.net/go/<name>: a gym's or trainer's own page, for a bio, a poster or a chat. Anyone
@@ -132,7 +134,7 @@ function Ready({ page }: { page: Page }) {
   const cover = marketplacePhotoUrl(page.coverPath);
   const logo = marketplacePhotoUrl(page.logoPath);
   const chips = useMemo(
-    () => [page.offersInPerson && t("businessPage.inPerson"), page.offersOnline && t("businessPage.online"), ...page.specialties].filter((c): c is string => Boolean(c)),
+    () => [page.offersInPerson && t("businessPage.inPerson"), page.offersOnline && t("businessPage.online"), ...marketWords(page.specialties)].filter((c): c is string => Boolean(c)),
     [page, t],
   );
   const canAsk = page.accepting;
@@ -173,7 +175,7 @@ function Ready({ page }: { page: Page }) {
               </ul>
             )}
             {page.languages.length > 0 && (
-              <p className="mt-3 flex items-center gap-2 text-sm text-gray-600"><FiGlobe className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{t("businessPage.speaks", { languages: page.languages.join(", ") })}</span></p>
+              <p className="mt-3 flex items-center gap-2 text-sm text-gray-600"><FiGlobe className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{t("businessPage.speaks", { languages: listed(marketWords(page.languages)) })}</span></p>
             )}
             {page.offer && (
               <div className="mt-5 flex items-start gap-3 rounded-2xl bg-orange-50 p-4 text-orange-900">

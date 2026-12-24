@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FiMapPin } from "react-icons/fi";
 import { clockIn, mapLink, openNow, WEEK_DAYS, type BusinessPage } from "../../utils/businessPage";
+import { listed } from "../../utils/listText";
+import { marketWords } from "../../utils/marketWords";
 import type { Topic } from "./EnquiryForm";
 import { clockTime, dayName, pagePrice, planLength, wallTime, weekDay } from "./format";
 
@@ -145,7 +147,7 @@ export function Team({ page }: { page: BusinessPage }) {
             <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-base font-bold text-blue-800">{person.firstName.slice(0, 1).toUpperCase()}</span>
             <div className="min-w-0">
               <h3 className="break-words font-semibold" dir="auto">{person.firstName}</h3>
-              {person.specialties.length > 0 && <p className="break-words text-sm text-gray-600" dir="auto">{person.specialties.join(", ")}</p>}
+              {person.specialties.length > 0 && <p className="break-words text-sm text-gray-600" dir="auto">{listed(marketWords(person.specialties))}</p>}
             </div>
           </li>
         ))}
