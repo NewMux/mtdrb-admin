@@ -2409,9 +2409,18 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
   totals out from them, so they always match, and changes an entry later. Saved meals
   (`fitness_meals`, "My meals") are recipes with a number of servings; `portal_meal_log`
   scales the ingredients to the servings eaten. `portal_ingredient_recents` offers the
-  person's own past ingredients only. The app also ships a short list of common foods with
-  typical values (`mtdrb-go/lib/food-staples.ts`), which the person can change; nothing
-  they type goes into a shared list. The table is closed; the functions are signed-in only.
+  person's own past ingredients only. The table is closed; the functions are signed-in only.
+- **The food list** (in the app, `mtdrb-go/lib/foods.ts`): about 650 everyday and Gulf foods,
+  each with its English and Arabic name, the other words people type for it, typical figures
+  per 100 g and the portions it is eaten in (a piece, a cup, a plate). *Add food* → *Search*,
+  the ingredient editor and *Log by chat* all read it, on the phone: no connection is needed
+  and nobody is told what is searched for. It is made from
+  `mtdrb-go/scripts/food-list/foods.txt` with `build.mjs` (figures from the USDA's public
+  domain SR28 table, typical packs, or worked out from a recipe; Gulf dishes compared with
+  Bahrain's published tables); edit that file, never `lib/food-data.ts`. A food added from it
+  is saved with `portal_food_save` as an entry of one ingredient, so the database works its
+  totals out, and the app opens it again with its portions. The list is fixed: nothing anybody
+  types goes into it. A brand or a recipe can differ, which the app says.
 - **Fitness profile, goals and targets** (migration `20261229120000_fitness_profile_and_goals.sql`).
   A customer's set-up now lives in the database, so targets are worked out from who
   they are and what they want instead of typed in.

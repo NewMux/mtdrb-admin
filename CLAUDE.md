@@ -438,7 +438,7 @@ trainers, customer app and marketplace"). When touching it:
   `portal_meal_*`): the database works an entry's totals out from its ingredients, so
   never accept totals from the app for an ingredient entry. The ingredient memory
   (`portal_ingredient_recents`) answers from the caller's own entries and meals only, like
-  the barcode memory; the common-foods list is fixed reference data in the app, never
+  the barcode memory; the food list (`mtdrb-go/scripts/food-list`) is fixed reference data in the app, never
   filled from what people type.
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
   sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
