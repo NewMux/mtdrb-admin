@@ -13,6 +13,7 @@ import {
 } from "../utils/customerPlan";
 import type { Units } from "../utils/bodyUnits";
 import { parseBookingRules, type BookingRules } from "../utils/bookingRules";
+import { parseWatchWorkouts, type WatchWorkout } from "../utils/watchWorkouts";
 
 export class PortalError extends Error {
   code?: string;
@@ -415,12 +416,15 @@ export interface DayLog {
   carbsTargetG: number | null;
   fatTargetG: number | null;
   waterTargetMl: number | null;
+  stepsTarget: number | null;
   waterMl: number;
   weightKg: number | null;
   bodyFatPct: number | null;
   food: FoodEntry[];
   /** The person's own, and the sessions a gym or trainer logged for them (`source` names it). */
   workouts: Array<{ id: string; title: string; sets: number; minutes: number | null; source: string | null }>;
+  /** What came from Apple Health; empty for somebody who never connected it in the app. */
+  health: { steps: number | null; activeKcal: number | null; workouts: WatchWorkout[] };
   sharedMemberIds: string[];
   eaten: { calories: number; proteinG: number; carbsG: number; fatG: number };
 }
@@ -438,6 +442,7 @@ export function parseDay(v: unknown, day: string): DayLog {
   }));
   const sum = (pick: (f: FoodEntry) => number | null) => food.reduce((total, f) => total + (pick(f) ?? 0), 0);
   const weight = rec(r.weight);
+  const health = rec(r.health);
   return {
     day: str(r.day) ?? day,
     calorieTarget: num(r.calorie_target),
@@ -445,6 +450,7 @@ export function parseDay(v: unknown, day: string): DayLog {
     carbsTargetG: num(r.carbs_target_g),
     fatTargetG: num(r.fat_target_g),
     waterTargetMl: num(r.water_target_ml),
+    stepsTarget: num(r.steps_target),
     waterMl: count(r.water_ml),
     weightKg: num(weight.weight_kg),
     bodyFatPct: num(weight.body_fat_pct),
@@ -454,6 +460,7 @@ export function parseDay(v: unknown, day: string): DayLog {
       minutes: num(w.duration_min),
       source: str(w.source),
     })),
+    health: { steps: num(health.steps), activeKcal: num(health.active_kcal), workouts: parseWatchWorkouts(health.workouts) },
     sharedMemberIds: strings(r.shared_member_ids),
     eaten: {
       calories: sum((f) => f.calories),
@@ -491,7 +498,8 @@ export const addWater = async (day: string, ml: number): Promise<void> => {
 export interface WeightTrend {
   trendKg: number | null;
   latest: { day: string; weightKg: number } | null;
-  weighIns: Array<{ day: string; weightKg: number; trendKg: number | null }>;
+  /** `fromHealth`: a scale or watch recorded it, and Apple Health passed it on. */
+  weighIns: Array<{ day: string; weightKg: number; trendKg: number | null; fromHealth: boolean }>;
   trend: Array<{ day: string; trendKg: number }>;
 }
 
@@ -504,7 +512,7 @@ export async function fetchWeightTrend(from: string, to: string): Promise<Weight
     latest: str(latest.day) && latestKg !== null ? { day: String(latest.day), weightKg: latestKg } : null,
     weighIns: list(v.entries).flatMap((e) => {
       const weightKg = num(e.weight_kg);
-      return str(e.day) && weightKg !== null ? [{ day: String(e.day), weightKg, trendKg: num(e.trend_kg) }] : [];
+      return str(e.day) && weightKg !== null ? [{ day: String(e.day), weightKg, trendKg: num(e.trend_kg), fromHealth: e.source === "health" }] : [];
     }),
     trend: list(v.trend).flatMap((e) => {
       const trendKg = num(e.trend_kg);
@@ -518,6 +526,29 @@ export const logWeight = async (day: string, weightKg: number, bodyFatPct: numbe
   await call("portal_weight_log", { p_day: day, p_weight_kg: weightKg, p_body_fat_pct: bodyFatPct });
 };
 export const deleteWeight = async (day: string): Promise<void> => { await call("portal_weight_delete", { p_day: day }); };
+
+// --- Apple Health ----------------------------------------------------------------
+// Only MTDRB Go on an iPhone can read it (portal_health_sync). Here somebody can see that it
+// is connected, stop it, and take out what came in, also without the phone.
+
+export interface HealthStatus {
+  connected: boolean;
+  syncedAt: string | null;
+  days: number;
+  workouts: number;
+  weighIns: number;
+}
+
+export function parseHealthStatus(v: unknown): HealthStatus {
+  const r = rec(v);
+  return { connected: r.connected === true, syncedAt: str(r.synced_at), days: count(r.days), workouts: count(r.workouts), weighIns: count(r.weigh_ins) };
+}
+
+export const fetchHealthStatus = async (): Promise<HealthStatus> => parseHealthStatus(await call("portal_health_status"));
+/** Nothing new is taken in. `forget` also deletes the steps, energy, workouts and weigh-ins that came. */
+export const stopHealth = async (forget: boolean): Promise<HealthStatus> => parseHealthStatus(await call("portal_health_disconnect", { p_forget: forget }));
+/** Takes one of the watch's workouts out for good; Apple Health keeps its own. */
+export const removeWatchWorkout = async (id: string): Promise<void> => { await call("portal_health_workout_remove", { p_id: id }); };
 
 export const MEASUREMENT_FIELDS = ["waist_cm", "hips_cm", "chest_cm", "neck_cm", "arm_cm", "thigh_cm"] as const;
 export type MeasurementField = (typeof MEASUREMENT_FIELDS)[number];
@@ -583,6 +614,8 @@ export interface WeekSummary {
   workouts: { activeDays: number; weeklyGoal: number | null };
   weight: { weighIns: number; changeKg: number | null };
   water: { daysLogged: number; avgMl: number | null };
+  /** The average of the days a watch or iPhone counted, or null when none did. */
+  avgSteps: number | null;
   records: Array<{ exercise: string; weightKg: number | null; reps: number | null }>;
   checkin: WeekCheckin | null;
 }
@@ -618,6 +651,7 @@ export function parseWeek(v: unknown): WeekSummary {
     workouts: { activeDays: count(workouts.active_days), weeklyGoal: num(workouts.weekly_goal) },
     weight: { weighIns: count(weight.weigh_ins), changeKg: num(weight.change_kg) },
     water: { daysLogged: count(water.days_logged), avgMl: num(water.avg_ml) },
+    avgSteps: num(rec(r.steps).avg),
     records: list(r.prs).map((p) => ({ exercise: str(p.exercise) ?? "", weightKg: num(p.weight_kg), reps: num(p.reps) })),
     checkin: parseCheckin(r.checkin),
   };
@@ -1021,6 +1055,7 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(This booking can no longer be cancelled|Booking not found)/, "bookingGone"],
   [/^You already have this request waiting/, "requestWaiting"],
   [/^Request not found/, "requestGone"],
+  [/^(Workout not found|There is no weigh-in on that day)/, "entryGone"],
   [/^Too many/, "tooMany"],
   [/^Pick a date that is not in the future/, "future"],
   [/^A day holds up to 100 entries/, "dayFull"],

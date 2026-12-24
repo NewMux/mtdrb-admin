@@ -63,6 +63,7 @@ export default function Home() {
               </div>
               <TargetBar label={t("portal.water.title")} value={d.waterMl} target={d.waterTargetMl} format={format.litres} />
               {tracking.unlocked && <WaterButtons day={today} waterMl={d.waterMl} onSaved={() => { day.refresh(); thisWeek.refresh(); }} />}
+              {d.health.steps !== null && <TargetBar label={t("watch.steps")} value={d.health.steps} target={d.stepsTarget} format={format.number} />}
               {d.calorieTarget !== null && <HealthDisclaimer />}
             </div>
           )}
@@ -129,6 +130,8 @@ function WeekFigures({ week }: { week: WeekSummary }) {
     { label: t("portal.week.avgProtein"), value: week.food.avgProteinG === null ? none : format.grams(week.food.avgProteinG) },
     { label: t("portal.week.weightChange"), value: week.weight.changeKg === null ? none : format.weightChange(week.weight.changeKg, 2) },
     { label: t("portal.week.avgWater"), value: week.water.avgMl === null ? none : format.litres(week.water.avgMl) },
+    // Only for somebody whose watch or iPhone counts them.
+    ...(week.avgSteps === null ? [] : [{ label: t("portal.week.avgSteps"), value: format.number(week.avgSteps) }]),
   ];
   return (
     <div className="space-y-3">

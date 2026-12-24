@@ -4,10 +4,11 @@ import toast from "react-hot-toast";
 import { FiChevronLeft, FiChevronRight, FiTrash2 } from "react-icons/fi";
 import {
   addFood, deleteFood, deleteMeasurements, deleteWeight, fetchDay, fetchMeasurements, fetchWeightTrend, MEALS, MEASUREMENT_FIELDS,
-  MEASUREMENT_LIMITS, saveMeasurements, type DayLog, type Meal, type MeasurementDay, type MeasurementValues,
+  MEASUREMENT_LIMITS, removeWatchWorkout, saveMeasurements, type DayLog, type Meal, type MeasurementDay, type MeasurementValues,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { shiftDay } from "../../components/members/goalFormat";
+import WatchWorkoutLine from "../../components/members/WatchWorkoutLine";
 import { inLimits, LIMITS } from "../../utils/customerPlan";
 import Loadable from "../../components/portal/Loadable";
 import LogWeightForm from "../../components/portal/LogWeightForm";
@@ -92,10 +93,22 @@ export default function Log() {
         </Loadable>
       </Card>
 
+      {/* From the person's iPhone or watch, on a day it counted something. */}
+      {state.data && (state.data.health.steps !== null || state.data.health.activeKcal !== null) && (
+        <Card title={t("watch.steps")}>
+          {state.data.health.steps !== null && (
+            <TargetBar label={t("watch.counted")} value={state.data.health.steps} target={state.data.stepsTarget} format={format.number} />
+          )}
+          {state.data.health.activeKcal !== null && (
+            <p className={`mt-2 ${mutedClass}`}>{t("watch.activeEnergy", { value: format.calories(state.data.health.activeKcal) })}</p>
+          )}
+        </Card>
+      )}
+
       <Card title={t("portal.workouts.title")}>
         <Loadable state={state}>
           {(d) =>
-            d.workouts.length === 0 ? (
+            d.workouts.length + d.health.workouts.length === 0 ? (
               <p className={mutedClass}>{t("portal.workouts.empty")}</p>
             ) : (
               <ul className="space-y-2">
@@ -109,6 +122,19 @@ export default function Log() {
                         w.source,
                       ].filter(Boolean).join(" · ")}
                     </span>
+                  </li>
+                ))}
+                {d.health.workouts.map((w) => (
+                  <li key={w.id} className="flex items-start justify-between gap-3" data-testid="watch-workout">
+                    <div className="min-w-0"><WatchWorkoutLine workout={w} muted={mutedClass} /></div>
+                    <button
+                      type="button" className={iconButton} aria-label={t("watch.remove", { name: t(`watch.kinds.${w.kind}`) })}
+                      onClick={() => {
+                        if (window.confirm(t("watch.removeConfirm"))) void run(() => removeWatchWorkout(w.id), log.refresh);
+                      }}
+                    >
+                      <FiTrash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -147,7 +173,10 @@ export default function Log() {
                           {[...w.weighIns].reverse().map((entry) => (
                             <tr key={entry.day} className="border-t border-gray-200 dark:border-gray-700">
                               <td className="py-1.5">{format.day(entry.day)}</td>
-                              <td className="py-1.5">{format.weight(entry.weightKg)}</td>
+                              <td className="py-1.5">
+                                {format.weight(entry.weightKg)}
+                                {entry.fromHealth && <span className={`block ${mutedClass}`}>{t("watch.appleHealth")}</span>}
+                              </td>
                               <td className="py-1.5">{entry.trendKg === null ? "" : format.weight(entry.trendKg)}</td>
                               <td className="text-end">
                                 <button

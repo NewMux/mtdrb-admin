@@ -115,6 +115,28 @@ test.describe("customer home", () => {
   });
 });
 
+test("what a watch recorded is in the log, and is stopped and deleted from the account page", async ({ page }) => {
+  await useDemoAccount(page, "customer");
+  await openPage(page, "/me/log");
+  await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
+  const walk = page.getByTestId("watch-workout").filter({ hasText: "Walk" });
+  await expect(walk).toContainText("Too short to count as a workout.");
+  page.on("dialog", (d) => void d.accept());
+  await walk.getByRole("button", { name: "Remove Walk" }).click();
+  await expect(walk).toHaveCount(0);
+
+  await openPage(page, "/me/account");
+  await expect(page.getByRole("heading", { name: "Apple Health" })).toBeVisible();
+  expect(await scan(page)).toEqual([]);
+  await page.getByRole("button", { name: "Stop, and keep what came in" }).click();
+  await expect(page.getByText("Stopped, so nothing new comes in.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Delete what came in" }).click();
+  await expect(page.getByRole("heading", { name: "Apple Health" })).toHaveCount(0);
+  await openPage(page, "/me/log");
+  await expect(page.getByRole("heading", { name: "Weight" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Steps", exact: true })).toHaveCount(0);
+});
+
 test("a customer downloads their own data from the account page", async ({ page }) => {
   await useDemoAccount(page, "customer");
   await openPage(page, "/me/account");

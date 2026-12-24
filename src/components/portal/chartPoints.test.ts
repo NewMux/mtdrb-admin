@@ -4,7 +4,7 @@ import { chartPoints, weightAxis } from "./chartPoints";
 describe("chartPoints", () => {
   const data = {
     trendKg: 79.5, latest: null,
-    weighIns: [{ day: "2026-06-03", weightKg: 79, bodyFatPct: null, trendKg: 79.5 }],
+    weighIns: [{ day: "2026-06-03", weightKg: 79, trendKg: 79.5, fromHealth: false }],
     trend: [{ day: "2026-06-01", trendKg: 80 }, { day: "2026-06-02", trendKg: 79.75 }],
   };
 

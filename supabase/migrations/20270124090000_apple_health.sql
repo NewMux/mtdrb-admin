@@ -265,12 +265,14 @@ AS $$
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
     'id', x.id, 'day', x.day, 'kind', x.kind, 'source', x.source, 'started_at', x.started_at,
     'duration_min', x.duration_min, 'calories', x.calories, 'distance_m', x.distance_m,
-    'same_session', x.same_session
+    'same_session', x.same_session, 'counts', public.fitness_health_counts(x.kind, x.duration_min)
   ) ORDER BY x.day DESC, x.started_at, x.id), '[]'::jsonb)
   FROM public.fitness_health_sessions(p_user, p_member_ids, p_from, p_to) AS x;
 $$;
 
 -- One day for the person themselves; NULL when there is nothing from Apple Health to show.
+-- adds_workouts and adds_kcal are what it adds to what was logged (fitness_health_extra), so
+-- the apps add them up instead of working the rule out again.
 CREATE FUNCTION public.fitness_health_day(p_user uuid, p_day date)
 RETURNS jsonb
 LANGUAGE sql
@@ -282,10 +284,14 @@ AS $$
     'connected', l.ended_at IS NULL,
     'steps', d.steps,
     'active_kcal', d.active_kcal,
-    'workouts', public.fitness_health_json(p_user, ARRAY(SELECT m.id FROM public.members AS m WHERE m.user_id = p_user), p_day, p_day)
+    'adds_workouts', COALESCE(e.workouts, 0),
+    'adds_kcal', COALESCE(e.burned, 0),
+    'workouts', public.fitness_health_json(p_user, mine.ids, p_day, p_day)
   ) END
   FROM public.fitness_health_links AS l
+  CROSS JOIN LATERAL (SELECT ARRAY(SELECT m.id FROM public.members AS m WHERE m.user_id = p_user) AS ids) AS mine
   LEFT JOIN public.fitness_health_days AS d ON d.user_id = l.user_id AND d.day = p_day
+  LEFT JOIN LATERAL public.fitness_health_extra(p_user, mine.ids, p_day, p_day) AS e ON true
   WHERE l.user_id = p_user;
 $$;
 

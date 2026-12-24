@@ -74,6 +74,18 @@ describe("reading answers", () => {
     expect(parseMemberFitness({ ...answer, shared: true })).toMatchObject({ profile: { age: 30 }, goal: { goalType: "lose_weight" } });
   });
 
+  it("shows a watch's steps and workouts only while the log is shared", () => {
+    const answer = {
+      linked: true, days: [{ day: "2026-12-20", calories: 0, steps: 8120 }],
+      health: { steps_target: 9000, workouts: [{ id: "h1", day: "2026-12-20", kind: "padel", source: "Apple Watch", duration_min: 55, calories: null, distance_m: null, same_session: false, counts: true }] },
+    };
+    expect(parseMemberFitness({ ...answer, shared: false })).toMatchObject({ watchWorkouts: [], stepsTarget: null, days: [{ steps: null }] });
+    // A kind of workout only a newer app knows is still a workout.
+    expect(parseMemberFitness({ ...answer, shared: true })).toMatchObject({
+      stepsTarget: 9000, days: [{ steps: 8120 }], watchWorkouts: [{ kind: "other", minutes: 55, source: "Apple Watch", counts: true }],
+    });
+  });
+
   it("keeps the calories the app logged when a session is edited", async () => {
     const [w] = parseMemberFitness({ workouts: [{ id: "w1", day: "2026-12-20", editable: true, calories_burned: 320, sets: [{ exercise: "Row", reps: 10 }] }] }).workouts;
     rpc.mockResolvedValue({ data: "w1", error: null });

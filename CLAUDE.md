@@ -427,6 +427,14 @@ trainers, customer app and marketplace"). When touching it:
   Weight change, measurements and calorie adherence are shown, never rewarded: keep these
   tables out of `fitness_xp_facts` and badges. A check-in suggestion keeps the calculator's
   safe limits (`fitness_adaptive_calories`), and staff see the body log only while shared.
+- Apple Health (`fitness_health_*`, `portal_health_*`; `DEPLOYMENT.md` "Apple Health: watches,
+  bands and scales") is read only, and only by the app. Apple's rules bind everything that came
+  from it: never to an AI app (a function that reads it asks `from_ai_app()`), to advertising or to
+  a `share_*` / `marketplace_*` answer, and to a business only while the log is shared. What counts
+  is `fitness_health_counts()`, `fitness_health_same()` and `fitness_health_extra()`, never worked
+  out again. Steps and calories earn nothing; steps, energy and workouts stay free, a weigh-in
+  meets the tracking gate and never replaces a typed one. Say "Apple Health", never "HealthKit",
+  to people, and promise it nowhere before the app's `full` build is in the App Store.
 - A business's main goal for a member (`member_main_goals`, one active) and its weigh-ins
   (`member_body_checks`, a view of the client file's `member_measurements`; `DEPLOYMENT.md`
   "Goals and progress for staff") are written only by the `member_main_goal_*` /

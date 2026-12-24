@@ -2589,9 +2589,9 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     (`fitness_xp_facts` does not read these tables). The tables are closed; staff see
     weigh-ins (`weights`, with the trend, and `weight`, the status) and `measurements`
     through `member_fitness` only while the log is shared, and water and weigh-ins in its
-    `days` likewise. Apple Health import is not built: `fitness_weights.source` keeps
-    `health` for it, and synced Health data would be a gated personal entry, never used
-    for ads (App Store 5.1.3). Tests: `supabase/tests/body_tracking.test.sql`.
+    `days` likewise. A weigh-in from Apple Health (`source = 'health'`; "Apple Health: watches,
+    bands and scales") is a gated personal entry like a typed one. Tests:
+    `supabase/tests/body_tracking.test.sql`.
   - **What the app should do.** Today: a water card (+250 ml, long-press to take away)
     and a weigh-in button. A Body screen: the weight chart (dots and trend line, 1M / 3M /
     1Y / All from `portal_weight_trend`), the goal card (start → current → target bar,
@@ -2757,6 +2757,47 @@ field defensively). **Confirm with a sandbox purchase before launch.**
    the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
 
+### Apple Health: watches, bands and scales
+
+MTDRB Go reads Apple Health on the iPhone, read only, once the person connects it
+(`20270124090000_apple_health.sql`). One connection covers an Apple Watch and every brand whose
+own app writes there: Google's does for Fitbit (Fitbit Air too), and so do Garmin Connect,
+Oura, WHOOP and most smart scales. There is no connection to any of those brands' own services.
+
+- **What comes in**: steps and active energy a day (`fitness_health_days`), workouts
+  (`fitness_health_workouts`) and the day's weigh-in (`fitness_weights`, `source = 'health'`).
+  `fitness_health_links` says that it is connected, when it was last updated and when it was
+  stopped. Nothing else is asked for, and nothing is written to Apple Health.
+- **Only the app sends it**: `portal_health_sync(from, to, days, workouts, weights, connect)`, the
+  last 90 days when connecting, later at least the last 14. A workout or a weigh-in that is no
+  longer in Apple Health leaves the log for the days sent; an empty list removes nothing, because
+  a locked iPhone answers with nothing. `portal_health_status()`,
+  `portal_health_disconnect(forget)` and `portal_health_workout_remove(id)` work from the website
+  too (`/me/account`, `/me/log`).
+- **What counts** (one rule each; never work it out again in a screen):
+  - `fitness_health_counts()`: from 10 minutes, a walk from 30.
+  - `fitness_health_same()`: whether it is a session that was logged the same day as well. Then the
+    two are one workout, and calories typed for the session win.
+  - `fitness_health_extra()`: what a day gains, one workout at most. Streaks, XP, goals and
+    challenges read it, for a workout brought in within the 7 days any entry has. Steps and
+    calories never earn anything.
+- **Free and paid**: steps, energy and workouts are free for everybody. A weigh-in needs the
+  personal tracker, like a typed one, and never replaces a typed one.
+- **Who sees it**: the person; their gym or coach only while they share their log
+  (`member_fitness`: `health`, and `steps` and `active_kcal` in `days`); a challenge counts it like
+  anything logged. Never an AI app: the database leaves it out for `from_ai_app()` and says so
+  (`health_left_out`), and the weight in the profile with it once a weigh-in came in that way. The
+  daily targets and the estimated calories used stay visible there, and the privacy page says so.
+  Never in `share_*`, `marketplace_*`, advertising or iCloud.
+- **Stopping**: *Stop, and keep what came in* or *Stop, and delete what came in*. Something removed
+  here stays away, and Apple Health keeps its own. The download has it (`fitness.apple_health`).
+- **The build**: only MTDRB Go's `full` build has the entitlement, the sentence iOS shows and the
+  code (`mtdrb-go/release-checklist.md`, "The full build"). The usual build never mentions it, so
+  the landing page must not promise it before a full build is in the App Store.
+- Tests: `supabase/tests/apple_health.test.sql`; the website's in `portal.test.tsx` ("what a watch
+  recorded"), `memberGoals.test.ts` and `watchWorkouts.test.ts`. In the demo, `customer` and
+  `free` have a watch, and `new_customer` has none.
+
 ### Personal trainers on the web
 
 A personal trainer's business (`tenants.kind = 'trainer'`) runs on this dashboard too,
@@ -2845,14 +2886,15 @@ client, `src/pages/portal/` the screens).
   week's check-in (accept or keep), this week, and streak, level and the free "I trained
   today" check-in. Weight is stated, never cheered.
 - **Log** (`/me/log`): food, water, weight and measurements by day. Workouts are read
-  here and logged in the app.
+  here and logged in the app. What a watch recorded is here as well, and can be taken out.
 - **Goal** (`/me/goal`): the goal, targets with how they were worked out, own numbers
   instead, the profile, the weekly workout goal, and the history of goals.
 - **Memberships** (`/me/memberships`): gyms and coaches, classes to book and cancel,
   messages from the gym or coach and the switch for its reminders, invoices to read (never
   pay), requests to renew, freeze or cancel, the share switch, *Have a code?* (any code there
   is, "Invites and friends") and disconnecting.
-- **Account** (`/me/account`): personal tracking, *Invite a friend* with the free days saved up,
+- **Account** (`/me/account`): personal tracking, Apple Health once it was connected in the app
+  (stop it, delete what came in), *Invite a friend* with the free days saved up,
   *Download my data*, sign out, delete the account. The download is `portal_export()` (`20270109090000_portal_export.sql`): one JSON
   file with the account, profile, goals and their history, the whole log, badges, shares,
   memberships with their bookings, messages, waitlists, visits, invoices, shop purchases and requests, and communities. It

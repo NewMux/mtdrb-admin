@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const h = vi.hoisted(() => ({ language: "en" }));
@@ -42,6 +42,18 @@ describe("Legal pages", () => {
     expect(text).toMatch(/sent to the company that makes it/);
     expect(text).toMatch(/only its number is sent to Open Food Facts/);
     expect(text).toContain("My account → Account");
+  });
+
+  it("privacy: says what is read from Apple Health, and that it goes to no AI app or advertiser", () => {
+    for (const [lang, said] of [
+      ["en", ["steps, active energy, workouts and weight", "We write nothing to Apple Health", "never sell what comes from it or use it for advertising", "no AI app you connect gets any of it", "only while you share your log with them", "except what came from Apple Health, which is never sent"]],
+      ["ar", ["خطواتك وطاقتك النشطة وتمارينك ووزنك", "ولا نكتب شيئًا في تطبيق صحتي", "ولا يصل شيء منه إلى تطبيق ذكاء اصطناعي تربطه", "ما عدا ما جاء من تطبيق صحتي فلا يُرسل أبدًا"]],
+    ] as const) {
+      h.language = lang;
+      page("/privacy", "privacy");
+      for (const words of said) expect(document.body.textContent, words).toContain(words);
+      cleanup();
+    }
   });
 
   it("refund: purchases are refunded by Apple, and no retired gateway is named", () => {

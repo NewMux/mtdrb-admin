@@ -40,17 +40,29 @@ interface DemoGoal {
 interface DemoFood {
   id: string; day: string; meal: string; name: string; calories: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null;
 }
+interface DemoHealth {
+  connected: boolean;
+  synced_at: string;
+  days: Record<string, { steps: number; active_kcal: number }>;
+  workouts: DemoWatchWorkout[];
+}
+interface DemoWatchWorkout {
+  id: string; day: string; kind: string; source: string; duration_min: number; calories: number | null; distance_m: number | null; removed?: boolean;
+}
 interface DemoState {
   profile: DemoProfile | null;
   goal: DemoGoal | null;
   weeklyWorkouts: number | null;
   history: Array<DemoGoal & { ended_on: string | null; end_reason: string | null; set_at: string }>;
-  weights: Record<string, { weight_kg: number; body_fat_pct: number | null }>;
+  /** `source` is "health" for one a scale recorded (Apple Health), else typed. */
+  weights: Record<string, { weight_kg: number; body_fat_pct: number | null; source?: "health" }>;
   food: DemoFood[];
   water: Record<string, number>;
   measurements: Record<string, Record<string, number | null>>;
   checkins: string[];
   workouts: string[];
+  /** What came from Apple Health, or null for somebody who never connected it in the app. */
+  health: DemoHealth | null;
   decisions: Record<string, { accepted: boolean; suggested: number; previous: number | null; tdee: number }>;
   connected: boolean;
   shared: boolean;
@@ -176,7 +188,7 @@ const REFUSALS: Record<string, string> = {
 function seed(who: string): DemoState {
   const empty: DemoState = {
     profile: null, goal: null, weeklyWorkouts: null, history: [], weights: {}, food: [], water: {}, measurements: {}, checkins: [],
-    workouts: [], decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
+    workouts: [], health: null, decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
     // One friend has done their days: 30 are waiting for whoever has no subscription.
     friends: { saved: who === "free" ? [30] : [], until: null, used: false },
   };
@@ -209,6 +221,20 @@ function seed(who: string): DemoState {
     state.water[day] = back === 0 ? 1000 : 1750 + ((back * 5) % 4) * 250;
     if (back > 0 && [0, 2, 5].includes(back % 7)) state.workouts.push(day);
   }
+  state.health = { connected: true, synced_at: new Date().toISOString(), days: {}, workouts: [] };
+  for (let back = 27; back >= 0; back -= 1) {
+    const day = addDays(now, -back);
+    const steps = 5200 + ((back * 1373) % 5400);
+    state.health.days[day] = { steps, active_kcal: Math.round(steps * 0.045) };
+    const watch = (kind: string, duration_min: number, calories: number, distance_m: number | null) =>
+      state.health!.workouts.push({ id: `demo-watch-${back}-${kind}`, day, kind, source: "Apple Watch", duration_min, calories, distance_m });
+    // The watch was on for the sessions they logged, for a run on Fridays' stand-in, and a stroll today.
+    if (state.workouts.includes(day)) watch("strength", 52, 298, null);
+    else if (back % 7 === 4) watch("run", 31, 342, 5200);
+    if (back === 0) watch("walk", 14, 56, 1100);
+  }
+  const scale = Object.keys(state.weights).sort().at(-2);
+  if (scale) state.weights[scale].source = "health";
   state.measurements[addDays(now, -49)] = { waist_cm: 84, hips_cm: 104, chest_cm: 95, neck_cm: 34, arm_cm: 30, thigh_cm: 60, body_fat_pct: null };
   state.measurements[addDays(now, -7)] = { waist_cm: 81.5, hips_cm: 102, chest_cm: 94, neck_cm: 33.5, arm_cm: 30, thigh_cm: 59, body_fat_pct: null };
   profile.weight_kg = r2(trendAt(state, now) ?? 74);
@@ -385,8 +411,33 @@ function gate(isNewEntry: boolean): void {
 
 // --- Weeks ------------------------------------------------------------------------------------
 
+/** From 10 minutes, a walk from 30 (fitness_health_counts). */
+const longEnough = (w: DemoWatchWorkout): boolean => w.duration_min >= (w.kind === "walk" ? 30 : 10);
+/** The session that was logged as well (fitness_health_same); the demo only logs strength. */
+const sameSession = (state: DemoState, w: DemoWatchWorkout): boolean => ["strength", "core", "hiit", "cross", "other"].includes(w.kind) && state.workouts.includes(w.day);
+const watched = (state: DemoState): DemoWatchWorkout[] => (state.health?.workouts ?? []).filter((w) => !w.removed);
+
+function watchJson(state: DemoState, day: string): Row[] {
+  return watched(state).filter((w) => w.day === day).map((w) => ({
+    id: w.id, day: w.day, kind: w.kind, source: w.source, started_at: `${w.day}T15:00:00Z`, duration_min: w.duration_min, calories: w.calories,
+    distance_m: w.distance_m, same_session: sameSession(state, w), counts: longEnough(w),
+  }));
+}
+
+/** Every day somebody trained: logged, checked in, or recorded by their watch. */
+const trainedDays = (state: DemoState): string[] =>
+  [...new Set([...state.workouts, ...state.checkins, ...watched(state).filter((w) => longEnough(w) && !sameSession(state, w)).map((w) => w.day)])];
+
 function activeDays(state: DemoState, from: string, to: string): number {
-  return new Set([...state.workouts, ...state.checkins].filter((d) => d >= from && d <= to)).size;
+  return trainedDays(state).filter((d) => d >= from && d <= to).length;
+}
+
+function healthStatus(state: DemoState): Row {
+  return {
+    connected: state.health?.connected ?? false, connected_at: state.health?.synced_at ?? null, synced_at: state.health?.synced_at ?? null,
+    days: Object.keys(state.health?.days ?? {}).length, workouts: watched(state).length,
+    weigh_ins: Object.values(state.weights).filter((w) => w.source === "health").length, weights_locked: account() === "free",
+  };
 }
 
 function foodDays(state: DemoState, from: string, to: string): Array<{ day: string; calories: number; protein: number }> {
@@ -434,6 +485,8 @@ function weekSummary(state: DemoState, day: string): Row {
   const before = trendAt(state, addDays(start, -1));
   const after = trendAt(state, end);
   const water = Object.entries(state.water).filter(([d, ml]) => d >= start && d <= end && ml > 0).map(([, ml]) => ml);
+  const steps = Object.entries(state.health?.days ?? {}).filter(([d]) => d >= start && d <= end).map(([, d]) => d.steps);
+  const stepsTarget = state.goal?.steps_target ?? null;
   const calories = average(eaten.map((d) => d.calories));
   const protein = average(eaten.map((d) => d.protein));
   return {
@@ -442,6 +495,10 @@ function weekSummary(state: DemoState, day: string): Row {
     workouts: { logged: state.workouts.filter((d) => d >= start && d <= end).length, active_days: activeDays(state, start, end), weekly_goal: state.weeklyWorkouts },
     weight: { weigh_ins: weighIns, change_kg: before !== null && after !== null ? r2(after - before) : null },
     water: { days_logged: water.length, avg_ml: water.length === 0 ? null : Math.round(average(water) as number) },
+    steps: steps.length === 0 ? null : {
+      days: steps.length, avg: Math.round(average(steps) as number), target: stepsTarget,
+      days_at_target: stepsTarget === null ? null : steps.filter((n) => n >= stepsTarget).length,
+    },
     prs: state.workouts.length > 0 && end < today() ? [{ exercise: "Goblet squat", day: start, weight_kg: 24, reps: 10 }] : [],
     checkin: end < today() ? weekCheckin(state, start) : null,
   };
@@ -588,11 +645,32 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         day, calorie_target: state.goal?.calorie_target ?? null, protein_target_g: state.goal?.protein_target_g ?? null,
         carbs_target_g: state.goal?.carbs_target_g ?? null, fat_target_g: state.goal?.fat_target_g ?? null,
         water_target_ml: state.goal?.water_target_ml ?? (state.profile?.weight_kg ? Math.round((35 * state.profile.weight_kg) / 50) * 50 : null),
+        steps_target: state.goal?.steps_target ?? null,
         water_ml: state.water[day] ?? 0, weight: w ? { ...w, trend_kg: trendAt(state, day) } : null,
         food: state.food.filter((f) => f.day === day),
         workouts: state.workouts.includes(day) ? [{ id: `demo-workout-${day}`, title: "Full body", duration_min: 55, source: "", sets: [{}, {}, {}, {}, {}, {}] }] : [],
+        health: state.health && {
+          connected: state.health.connected, steps: state.health.days[day]?.steps ?? null, active_kcal: state.health.days[day]?.active_kcal ?? null,
+          adds_workouts: watchJson(state, day).some((x) => x.counts && !x.same_session) ? 1 : 0, adds_kcal: 0, workouts: watchJson(state, day),
+        },
         shared_member_ids: state.shared ? [MEMBER_ID] : [],
       };
+    }
+    case "portal_health_status":
+      return healthStatus(state);
+    case "portal_health_disconnect":
+      if (!state.health) return healthStatus(state);
+      state.health.connected = false;
+      if (a.p_forget === true) {
+        state.health = null;
+        for (const [d, w] of Object.entries(state.weights)) if (w.source === "health") delete state.weights[d];
+      }
+      return healthStatus(state);
+    case "portal_health_workout_remove": {
+      const found = watched(state).find((w) => w.id === a.p_id);
+      if (!found) throw new Refusal("Workout not found", "P0002");
+      found.removed = true;
+      return null;
     }
     case "portal_food_add": {
       gate(true);
@@ -627,7 +705,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       const last = Object.keys(state.weights).sort().at(-1);
       return {
         latest: last ? { day: last, ...state.weights[last] } : null, trend_kg: all.at(-1)?.trend_kg ?? null, from, to,
-        entries: Object.keys(state.weights).sort().filter((d) => d >= from && d <= to).map((d) => ({ day: d, ...state.weights[d], trend_kg: trendAt(state, d) })),
+        entries: Object.keys(state.weights).sort().filter((d) => d >= from && d <= to).map((d) => ({ source: "manual", day: d, ...state.weights[d], trend_kg: trendAt(state, d) })),
         trend: all.filter((d) => d.day >= from && d.day <= to), goal: goalProgress(state),
       };
     }
@@ -668,7 +746,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       const start = weekStart(today());
       const goal = state.weeklyWorkouts;
       // Days in a row with something logged, back from today; today still counts as open.
-      const logged = new Set([...state.workouts, ...state.checkins, ...state.food.map((f) => f.day), ...Object.keys(state.weights)]);
+      const logged = new Set([...trainedDays(state), ...state.food.map((f) => f.day), ...Object.keys(state.weights)]);
       let back = logged.has(today()) ? 0 : 1;
       let streak = 0;
       while (logged.has(addDays(today(), -back))) {
@@ -676,7 +754,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         back += 1;
       }
       const active = activeDays(state, start, addDays(start, 6));
-      const total = new Set([...state.workouts, ...state.checkins]).size;
+      const total = trainedDays(state).length;
       const xp = total * 25 + foodDays(state, "2000-01-01", today()).length * 5;
       return {
         today: today(), streak, weekly_goal: goal, week_workouts: active, week_active_days: active, goal_met_now: goal !== null && active >= goal, total_workouts: total,
@@ -695,6 +773,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         fitness: {
           profile: state.profile, goal: state.goal, goal_history: state.history, weights: state.weights, measurements: state.measurements,
           water: state.water, food: state.food, daily_check_ins: state.checkins, workouts: state.workouts,
+          apple_health: state.health,
         },
         businesses: { memberships, invoices, requests: state.requests },
         community: { communities: [] },

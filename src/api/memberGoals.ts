@@ -12,6 +12,7 @@
 import { supabase } from "../supabaseClient";
 
 import { isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
+import { parseWatchWorkouts, type WatchWorkout } from "../utils/watchWorkouts";
 
 export { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
 
@@ -312,6 +313,8 @@ export interface FitnessDay {
   fatG: number;
   foodEntries: number;
   workouts: number;
+  /** Counted by their iPhone or watch; null on a day with none, or when nothing is connected. */
+  steps: number | null;
 }
 
 /** What the customer told the app about themselves (the age, never the birth date). */
@@ -355,6 +358,9 @@ export interface MemberFitness {
   goalProgress: SharedGoalProgress | null;
   days: FitnessDay[];
   workouts: Workout[];
+  /** What their watch or band recorded, only while they share their log. */
+  watchWorkouts: WatchWorkout[];
+  stepsTarget: number | null;
   weights: Array<{ day: string; weightKg: number; trendKg: number | null }>;
   recentExercises: string[];
 }
@@ -382,6 +388,7 @@ export function parseMemberFitness(v: unknown): MemberFitness {
   const p = isRecord(r.profile) ? r.profile : null;
   const g = isRecord(r.goal) ? r.goal : null;
   const gp = isRecord(r.goal_progress) ? r.goal_progress : null;
+  const health = isRecord(r.health) ? r.health : {};
   return {
     memberId: str(r.member_id) ?? "",
     linked: r.linked === true,
@@ -431,8 +438,11 @@ export function parseMemberFitness(v: unknown): MemberFitness {
         fatG: num(d.fat_g) ?? 0,
         foodEntries: num(d.food_entries) ?? 0,
         workouts: num(d.workouts) ?? 0,
+        steps: shared ? num(d.steps) : null,
       })),
     workouts: list(r.workouts).map(parseWorkout).filter((w): w is Workout => w !== null),
+    watchWorkouts: shared ? parseWatchWorkouts(health.workouts) : [],
+    stepsTarget: shared ? num(health.steps_target) : null,
     weights: shared
       ? list(r.weights)
           .filter(isRecord)

@@ -88,6 +88,14 @@ LANGUAGE sql AS $$ SELECT public.portal_health_sync(current_date - p_back, curre
 -- One day of the range the charts read.
 CREATE FUNCTION test.day(p_day date) RETURNS jsonb
 LANGUAGE sql AS $$ SELECT d FROM jsonb_array_elements(public.portal_fitness_range(p_day, p_day) -> 'days') AS d $$;
+-- The day and the charts agree: what was logged, plus what the day says Apple Health adds.
+CREATE FUNCTION test.adds_up() RETURNS boolean
+LANGUAGE sql AS $$
+  SELECT bool_and(
+    jsonb_array_length(x.d -> 'workouts') + COALESCE((x.d -> 'health' ->> 'adds_workouts')::integer, 0) = (x.r ->> 'workouts')::integer
+    AND (SELECT COALESCE(sum((w ->> 'calories_burned')::integer), 0) FROM jsonb_array_elements(x.d -> 'workouts') AS w)
+        + COALESCE((x.d -> 'health' ->> 'adds_kcal')::integer, 0) = (x.r ->> 'burned')::integer)
+  FROM (SELECT public.portal_fitness_day(current_date - n) AS d, test.day(current_date - n) AS r FROM generate_series(0, 21) AS n) AS x $$;
 
 -- --------------------------------------------------------------------------
 -- Fixtures
@@ -190,6 +198,9 @@ SELECT test.sync('[]', jsonb_build_array(
 SELECT test.ok((test.day(current_date) ->> 'workouts')::integer = 1 AND (test.day(current_date) ->> 'burned')::integer = 650, 'two in a day count as one workout, with the calories of both');
 SELECT test.ok((test.day(current_date - 3) ->> 'workouts')::integer = 0 AND (test.day(current_date - 3) ->> 'burned')::integer = 150
            AND jsonb_array_length(public.portal_fitness_day(current_date - 3) -> 'health' -> 'workouts') = 2, 'a stroll and nine minutes are shown, not counted');
+SELECT test.ok((SELECT jsonb_object_agg(w ->> 'kind', w -> 'counts') FROM jsonb_array_elements(public.portal_fitness_day(current_date - 3) -> 'health' -> 'workouts') AS w) = '{"walk": false, "run": false}'
+           AND public.portal_fitness_day(current_date - 4) -> 'health' -> 'workouts' -> 0 ->> 'counts' = 'true', 'and each says so');
+SELECT test.ok(test.adds_up() AND (public.portal_fitness_day(current_date) -> 'health' ->> 'adds_workouts')::integer = 1, 'the day adds up to what the charts show');
 SELECT test.ok((test.day(current_date - 4) ->> 'workouts')::integer = 1, 'a walk counts from half an hour');
 SELECT test.ok((test.day(current_date - 2) ->> 'workouts')::integer = 1 AND (test.day(current_date - 2) ->> 'burned')::integer = 280, 'gym work nobody logged counts');
 
@@ -209,12 +220,14 @@ SELECT test.ok((test.day(current_date - 2) ->> 'workouts')::integer = 1 AND (tes
 SELECT test.ok(public.portal_fitness_day(current_date - 2) -> 'health' -> 'workouts' -> 0 ->> 'same_session' = 'true', 'it says so');
 SELECT public.portal_workout_save((public.portal_fitness_day(current_date - 2) -> 'workouts' -> 0 ->> 'id')::uuid, current_date - 2, 'Legs', '[{"exercise": "Back Squat", "reps": 5, "weight_kg": 80}]', NULL, 60, 300);
 SELECT test.ok((test.day(current_date - 2) ->> 'burned')::integer = 300, 'calories typed for it are used instead');
+SELECT test.ok(test.adds_up(), 'the day adds up with a session that was logged as well');
 -- A lift and a run on one day are two; a run on the treadmill that was logged is one.
 SELECT public.portal_workout_save(NULL, current_date - 1, 'Push', '[{"exercise": "Bench Press", "reps": 5, "weight_kg": 60}]');
 SELECT test.ok((test.day(current_date - 1) ->> 'workouts')::integer = 2 AND (test.counted() ->> '1')::integer = 2, 'a lift and a run are two');
 SELECT public.portal_workout_save((public.portal_fitness_day(current_date - 1) -> 'workouts' -> 0 ->> 'id')::uuid, current_date - 1, 'Cardio', '[{"exercise": "Treadmill Run", "reps": 32}]');
 SELECT test.ok((test.day(current_date - 1) ->> 'workouts')::integer = 1 AND (test.counted() ->> '1')::integer = 1
            AND public.portal_fitness_day(current_date - 1) -> 'health' -> 'workouts' -> 0 ->> 'same_session' = 'true', 'the treadmill run that was logged is the watch''s run');
+SELECT test.ok(test.adds_up(), 'and with a run that was');
 RESET ROLE;
 SELECT test.ok(public.fitness_health_counts('walk', 30) AND NOT public.fitness_health_counts('walk', 29) AND public.fitness_health_counts('run', 10) AND NOT public.fitness_health_counts('yoga', 9),
                'ten minutes, and thirty for a walk');

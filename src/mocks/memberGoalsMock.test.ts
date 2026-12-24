@@ -29,9 +29,10 @@ describe("demo member goals", () => {
   it("returns the customer's own side only for the member who shares it", async () => {
     const range = { p_from: addDays(today, -29), p_to: today };
     const shared = parseMemberFitness((await rpc("member_fitness", { p_member_id: DEMO_SHARED_MEMBER_ID, ...range })).data);
-    expect(shared).toMatchObject({ shared: true, profile: { age: 34 } });
+    expect(shared).toMatchObject({ shared: true, profile: { age: 34 }, stepsTarget: 9000 });
+    expect(shared.watchWorkouts.map((w) => w.kind)).toContain("cycle");
     const other = parseMemberFitness((await rpc("member_fitness", { p_member_id: DEMO_MEMBERS[0].id, ...range })).data);
-    expect(other).toMatchObject({ shared: false, profile: null, weights: [] });
+    expect(other).toMatchObject({ shared: false, profile: null, weights: [], watchWorkouts: [], stepsTarget: null });
     expect(other.workouts.length).toBeGreaterThan(0);
   });
 

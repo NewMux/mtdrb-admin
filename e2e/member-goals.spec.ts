@@ -152,9 +152,16 @@ test.describe("member goals", () => {
     // Their own workouts are theirs: no edit or delete on them.
     const own = dialog.getByTestId("log-workout").filter({ hasText: "their own workout" }).first();
     await expect(own.getByRole("button")).toHaveCount(0);
+    // So is what their watch recorded, with the steps, and none of it for anyone who doesn't share.
+    await expect(shared).toContainText(/Steps: [\d,]+ a day on average/);
+    const watch = dialog.getByTestId("watch-workout");
+    await expect(watch.filter({ hasText: "Cycling" }).first()).toContainText("14.2 km");
+    await expect(watch.filter({ hasText: "Already in the log" }).first()).toBeVisible();
+    await expect(watch.first().getByRole("button")).toHaveCount(0);
 
     const other = await openProfile(page, "fatima");
     await expect(other.getByTestId("log-shared")).toHaveCount(0);
+    await expect(other.getByTestId("watch-workout")).toHaveCount(0);
   });
 
   test("filters the list by goal, from the dashboard tile too", async ({ page }) => {

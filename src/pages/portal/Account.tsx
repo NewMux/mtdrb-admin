@@ -8,6 +8,7 @@ import { deleteAccount } from "../../api/accountDeletion";
 import { exportMyData } from "../../api/portal";
 import { downloadJson, exportFileName } from "../../utils/gymExport";
 import FriendsCard from "../../components/portal/FriendsCard";
+import HealthCard from "../../components/portal/HealthCard";
 import { Card, LockedNote } from "../../components/portal/cards";
 import { useBodyFormat, usePortal } from "../../components/portal/portalContext";
 import { errorClass, inputClass, labelClass, linkButton, mutedClass, secondaryButton } from "../../components/portal/styles";
@@ -74,6 +75,8 @@ export default function Account() {
           <LockedNote />
         )}
       </Card>
+
+      <HealthCard />
 
       <FriendsCard />
 

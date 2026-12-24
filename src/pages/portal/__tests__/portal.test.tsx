@@ -267,6 +267,67 @@ describe("home and log", () => {
   });
 });
 
+describe("what a watch recorded", () => {
+  it("is in the day it belongs to, and says when it adds nothing", async () => {
+    open("/me/log", "customer");
+    expect(await screen.findByRole("heading", { name: "Steps" })).toBeInTheDocument();
+    expect(screen.getByText("5,200 of 8,000")).toBeInTheDocument();
+    expect(screen.getByText("Active energy: 234 kcal, workouts included")).toBeInTheDocument();
+    const walk = screen.getByTestId("watch-workout");
+    expect(walk).toHaveTextContent("Walk14 minutes · 1.1 km · 56 kcal · \u2068Apple Watch\u2069Too short to count as a workout.");
+    expect(screen.queryByText(/^No workouts on this day/)).toBeNull();
+  });
+
+  it("counts once with the session that was logged", async () => {
+    open("/me/log", "customer");
+    await screen.findByRole("heading", { name: "Steps" });
+    for (let back = 0; back < 7 && !screen.queryByText("Already in the log, so it counts once."); back += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+      await screen.findByRole("heading", { name: "Steps" });
+    }
+    expect(screen.getByText("Full body")).toBeInTheDocument();
+    expect(screen.getByTestId("watch-workout")).toHaveTextContent("Strength training52 minutes · 298 kcal");
+  });
+
+  it("can be taken out, after asking, also without the tracker", async () => {
+    open("/me/log", "free");
+    const remove = await screen.findByRole("button", { name: "Remove Walk" });
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    fireEvent.click(remove);
+    expect(calls.some((c) => c.name === "portal_health_workout_remove")).toBe(false);
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByTestId("watch-workout")).toBeNull());
+    expect(ask).toHaveBeenLastCalledWith("Remove this workout from your log? It isn't brought in again. Apple Health keeps it.");
+    ask.mockRestore();
+  });
+
+  it("is on home as steps, for today and the week", async () => {
+    open("/me", "customer");
+    expect(await screen.findByText("5,200 of 8,000")).toBeInTheDocument();
+    expect(await screen.findByText("Steps a day")).toBeInTheDocument();
+  });
+
+  it("is stopped, and then deleted, from the account page", async () => {
+    open("/me/account", "customer");
+    expect(await screen.findByRole("heading", { name: "Apple Health" })).toBeInTheDocument();
+    expect(screen.getByText(/^28 days of steps · \d+ workouts · 1 weigh-in$/)).toBeInTheDocument();
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Stop, and keep what came in" }));
+    expect(await screen.findByText(/^Stopped, so nothing new comes in/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete what came in" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Apple Health" })).toBeNull());
+    expect(calls.filter((c) => c.name === "portal_health_disconnect").map((c) => c.args)).toEqual([{ p_forget: false }, { p_forget: true }]);
+    ask.mockRestore();
+  });
+
+  it("is never mentioned to somebody who connected nothing", async () => {
+    open("/me/account", "new_customer");
+    await screen.findByRole("heading", { name: "Your data" });
+    await waitFor(() => expect(calls.some((c) => c.name === "portal_health_status")).toBe(true));
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+  });
+});
+
 describe("goal and memberships", () => {
   it("keeps the old goal in the history when it changes", async () => {
     open("/me/goal", "customer");

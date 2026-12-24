@@ -218,6 +218,18 @@ function sharedWeights(today: string, from: string, to: string): Row[] {
   return out;
 }
 
+/** What the sharing member's watch recorded: with a session they logged, and on a day of its own. */
+function sharedWatchWorkouts(today: string): Row[] {
+  return [2, 7, 9, 14, 21].map((n) => {
+    const logged = n === 2 || n === 9;
+    return {
+      id: `watch-${n}`, day: addDays(today, -n), kind: logged ? "strength" : "cycle", source: n === 14 ? "Garmin Connect" : "Apple Watch",
+      started_at: `${addDays(today, -n)}T16:00:00Z`, duration_min: logged ? 48 : 42, calories: logged ? 310 : 385, distance_m: logged ? null : 14200,
+      same_session: logged, counts: true,
+    };
+  });
+}
+
 function memberFitness(tables: MockTables, member: Row, from: string, to: string, today: string): Row {
   const shared = member.id === DEMO_SHARED_MEMBER_ID;
   const coached = tables
@@ -246,6 +258,8 @@ function memberFitness(tables: MockTables, member: Row, from: string, to: string
       workouts: workouts.filter((w) => w.day === day).length,
       sets: 0,
       burned: 0,
+      steps: shared ? 6400 + (daysBetween(from, day) % 6) * 800 : null,
+      active_kcal: shared ? 320 : null,
     });
   }
   const weights = shared ? sharedWeights(today, from, to) : [];
@@ -268,6 +282,7 @@ function memberFitness(tables: MockTables, member: Row, from: string, to: string
       : null,
     days,
     workouts,
+    health: shared ? { steps_target: 9000, workouts: sharedWatchWorkouts(today).filter((w) => String(w.day) >= from && String(w.day) <= to) } : null,
     food: [],
     weights,
     weight: null,

@@ -12,6 +12,7 @@ import {
 } from "../../api/memberGoals";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusinessToday } from "../../hooks/useBusinessToday";
+import type { WatchWorkout } from "../../utils/watchWorkouts";
 import {
   STATUS_STYLES,
   describeError,
@@ -24,11 +25,13 @@ import {
   secondaryButton,
   shiftDay,
 } from "./goalFormat";
+import WatchWorkoutLine from "./WatchWorkoutLine";
 
 // The member's training log (member_fitness): sessions the business logged, which
 // staff can add, change and delete here (member_workout_save / _delete), and -
 // only while the customer shares their own MTDRB Go log with this membership -
-// their own workouts, food totals, profile summary, goal and weight trend. The
+// their own workouts, food totals, profile summary, goal, weight trend, and the steps
+// and workouts their watch or band recorded (Apple Health). The
 // database decides what is shared; this never shows private data otherwise.
 
 const RANGES = [7, 30, 90] as const;
@@ -78,6 +81,11 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
     }
   };
 
+  // Newest first; on one day, what was logged and then what their watch recorded.
+  const sessions: Array<{ day: string; logged: Workout; watch?: undefined } | { day: string; logged?: undefined; watch: WatchWorkout }> = [
+    ...(data?.workouts ?? []).map((logged) => ({ day: logged.day, logged })),
+    ...(data?.watchWorkouts ?? []).map((watch) => ({ day: watch.day, watch })),
+  ].sort((a, b) => b.day.localeCompare(a.day));
   const headingId = `training-log-${memberId}`;
   return (
     <section className="space-y-4" aria-labelledby={headingId} data-testid="training-log">
@@ -134,11 +142,15 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
             />
           )}
 
-          {data.workouts.length === 0 ? (
+          {sessions.length === 0 ? (
             <p className="text-sm text-gray-600 dark:text-gray-400">{t("memberGoals.log.empty")}</p>
           ) : (
             <ul className="space-y-2">
-              {data.workouts.map((w) => (
+              {sessions.map(({ logged: w, watch }) => watch ? (
+                <li key={watch.id} className="rounded-lg bg-gray-50 p-3 dark:bg-white/[0.04]" data-testid="watch-workout">
+                  <WatchWorkoutLine workout={watch} lead={formatDay(watch.day, i18n.language)} muted="text-xs text-gray-600 dark:text-gray-400" />
+                </li>
+              ) : (
                 <li key={w.id} className="rounded-lg bg-gray-50 p-3 dark:bg-white/[0.04]" data-testid="log-workout">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -171,8 +183,8 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
                       {w.sets.map((s, i) => (
                         <li key={i}>
                           {s.weightKg !== null
-                            ? t("memberGoals.log.setWithWeight", { exercise: s.exercise, reps: s.reps, kg: formatNumber(s.weightKg, i18n.language, 2) })
-                            : t("memberGoals.log.setLine", { exercise: s.exercise, reps: s.reps })}
+                            ? t("memberGoals.log.setWithWeight", { exercise: s.exercise, count: s.reps, kg: formatNumber(s.weightKg, i18n.language, 2) })
+                            : t("memberGoals.log.setLine", { exercise: s.exercise, count: s.reps })}
                         </li>
                       ))}
                     </ul>
@@ -196,6 +208,8 @@ function SharedSummary({ data }: { data: MemberFitness }) {
   const g = data.goal;
   const gp = data.goalProgress;
   const lastWeight = data.weights[data.weights.length - 1];
+  const steps = data.days.flatMap((d) => (d.steps === null ? [] : [d.steps]));
+  const avgSteps = steps.length > 0 ? Math.round(steps.reduce((sum, n) => sum + n, 0) / steps.length) : null;
   return (
     <div className="space-y-3 rounded-lg bg-gray-50 p-4 dark:bg-white/[0.04]" data-testid="log-shared">
       <p className="text-sm font-semibold text-gray-900 dark:text-white">{t("memberGoals.log.sharedTitle")}</p>
@@ -240,6 +254,12 @@ function SharedSummary({ data }: { data: MemberFitness }) {
             date: formatDay(lastWeight.day, lang),
           })}
           {gp?.actualRateKg !== null && gp?.actualRateKg !== undefined && ` · ${t("memberGoals.rate", { value: formatNumber(gp.actualRateKg, lang, 2) })}`}
+        </p>
+      )}
+      {avgSteps !== null && (
+        <p className="text-sm text-gray-700 dark:text-gray-300">
+          {t("memberGoals.log.avgSteps", { value: formatNumber(avgSteps, lang, 0), days: steps.length })}
+          {data.stepsTarget !== null && ` · ${t("memberGoals.log.stepsTarget", { value: formatNumber(data.stepsTarget, lang, 0) })}`}
         </p>
       )}
       <p className="text-xs text-gray-600 dark:text-gray-400">{t("memberGoals.log.disclaimer")}</p>
