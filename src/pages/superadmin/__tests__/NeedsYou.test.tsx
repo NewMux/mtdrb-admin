@@ -93,6 +93,9 @@ const health = (over: Record<string, unknown> = {}) => ({
   functions: [
     { name: "attendance-ingest", errors_24h: 3, errors_7d: 5, last_error_at: minutesAgo(9), last_message: "device key not found" },
     { name: "delete-account", errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null },
+    { name: "push-send", errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null },
+    { name: "member-automations", errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null },
+    { name: "calendar-feed", errors_24h: 0, errors_7d: 0, last_error_at: null, last_message: null },
   ],
   signup_emails: { signed_up_24h: 43, confirmed_within_hour: 37 },
   billing: { events_24h: 41, last_event_at: minutesAgo(14), sync_errors_7d: 0 },
@@ -301,16 +304,68 @@ describe("NeedsYou", () => {
     const row = within(functions).getByRole("row", { name: /attendance-ingest/ });
     expect(row).toHaveTextContent("Gym door check-ins");
     expect(row).toHaveTextContent("“device key not found”");
+    // Every function says what it is for.
+    expect(within(functions).queryAllByRole("cell", { name: "—" })).toHaveLength(4);
 
     const alerts = screen.getByRole("region", { name: "Alerts sent" });
     expect(within(alerts).getByText("MTDRB: 1 urgent – attendance-ingest is failing")).toBeInTheDocument();
 
-    expect(screen.getByRole("region", { name: "Not connected yet" })).toHaveTextContent("Needs Sentry in MTDRB Go.");
+    // The app reports its own problems now.
+    expect(screen.getByRole("region", { name: "Not connected yet" })).not.toHaveTextContent("App crashes");
 
     const changes = screen.getByRole("region", { name: "Recent changes" });
     expect(within(changes).getByText("Hid stuck:t9 for 7 days")).toBeInTheDocument();
     expect(within(changes).getByText("Saved a running cost: Supabase")).toBeInTheDocument();
     expect(within(changes).getByText("$25.00 a month")).toBeInTheDocument();
+  });
+
+  it("leaves out what a database before the app's reports does not count", async () => {
+    fetchToday.mockResolvedValue(today([]));
+    renderPage();
+    await screen.findByRole("region", { name: "Website" });
+    expect(screen.queryByRole("region", { name: "App and website problems" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Phone notifications" })).toBeNull();
+  });
+
+  it("shows the app's problems, and says when notifications are not going out", async () => {
+    const problems = { open: 3, new_7d: 1, reports_7d: 41, stopped_7d: 12 };
+    const notifications = { on: true, phones: 1612, waiting: 0, sent_24h: 187, failed_24h: 2, problem: null, problem_at: null, working_at: minutesAgo(2) };
+    fetchToday.mockResolvedValueOnce({ ...today([]), health: health({ problems, notifications }) });
+    const first = renderPage();
+    const card = await screen.findByRole("region", { name: "App and website problems" });
+    expect(within(card).getByText("Open problems").closest("div")?.parentElement).toHaveTextContent("3");
+    expect(within(card).getByText("Of 41 reports")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Open them" })).toHaveAttribute("href", "/superadmin/problems");
+    const phones = screen.getByRole("region", { name: "Phone notifications" });
+    expect(within(phones).getByText("Going out")).toBeInTheDocument();
+    expect(within(phones).getByText("1,612")).toBeInTheDocument();
+    expect(within(phones).getByText("2 more could not be delivered")).toBeInTheDocument();
+    first.unmount();
+
+    fetchToday.mockResolvedValueOnce({
+      ...today([]),
+      health: health({ problems, notifications: { ...notifications, problem: "Expo did not accept the access token", problem_at: minutesAgo(3) } }),
+    });
+    const second = renderPage();
+    expect(await screen.findByText("Not going out")).toBeInTheDocument();
+    expect(screen.getByText("Expo did not accept the access token")).toBeInTheDocument();
+    second.unmount();
+
+    fetchToday.mockResolvedValueOnce({ ...today([]), health: health({ problems, notifications: { ...notifications, on: false } }) });
+    renderPage();
+    expect(await screen.findByText("Paused by you")).toBeInTheDocument();
+  });
+
+  it("leads from a problem to it, and from stopped notifications to their figures", async () => {
+    fetchToday.mockResolvedValue(
+      today([
+        item({ key: "crash:0b7a4a0e-1111-4222-8333-444455556666", urgency: "urgent", kind: "crash", title: "A page in MTDRB Go does not open: /(client)/book", since: minutesAgo(50) }),
+        item({ key: "push:stopped", urgency: "urgent", kind: "push", title: "Phone notifications are not going out", since: minutesAgo(70) }),
+      ]),
+    );
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Open the problem" })).toHaveAttribute("href", "/superadmin/problems?problem=0b7a4a0e-1111-4222-8333-444455556666");
+    expect(screen.getByRole("link", { name: "See notifications" })).toHaveAttribute("href", "/superadmin/growth");
   });
 
   it("shows sign-up emails as neutral, not failing, while no one has had an hour to confirm", async () => {

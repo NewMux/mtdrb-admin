@@ -57,7 +57,7 @@ describe("SuperAdminLayout", () => {
     renderLayout();
     const nav = screen.getByRole("navigation", { name: "Platform sections" });
     const names = Array.from(nav.querySelectorAll("a")).map((a) => a.textContent);
-    expect(names).toEqual(["Dashboard", "Needs you", "Money", "Growth and usage", "Businesses", "Customers", "Moderation", "Controls", "Activity"]);
+    expect(names).toEqual(["Dashboard", "Needs you", "Money", "Growth and usage", "Businesses", "Customers", "Moderation", "App problems", "Controls", "Activity"]);
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Money" })).toHaveAttribute("href", "/superadmin/money");
     expect(screen.getByRole("link", { name: "Growth and usage" })).toHaveAttribute("href", "/superadmin/growth");
@@ -90,6 +90,15 @@ describe("SuperAdminLayout", () => {
     expect(await screen.findByRole("link", { name: "Moderation 3 open" })).toHaveAttribute("href", "/superadmin/moderation");
     fireEvent.click(screen.getByRole("button", { name: "Hide something" }));
     expect(await screen.findByRole("link", { name: "Moderation" })).toBeInTheDocument();
+  });
+
+  it("shows how many app problems are open, and nothing on a database that counts none", async () => {
+    fetchToday.mockResolvedValueOnce({ ...today([]), health: { problems: { open: 4, new_7d: 1, reports_7d: 30, stopped_7d: 2 } } });
+    renderLayout();
+    expect(await screen.findByRole("link", { name: "App problems 4 open" })).toHaveAttribute("href", "/superadmin/problems");
+    fetchToday.mockResolvedValueOnce(today([]));
+    fireEvent.click(screen.getByRole("button", { name: "Hide something" }));
+    expect(await screen.findByRole("link", { name: "App problems" })).toBeInTheDocument();
   });
 
   it("works without the reports count, on a database that has none yet", async () => {

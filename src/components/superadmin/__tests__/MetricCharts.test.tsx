@@ -47,6 +47,21 @@ describe("MrrLine", () => {
     expect(container.querySelector("ul")).toBeNull();
   });
 
+  it("writes the last value on the side the line does not come from", () => {
+    const place = (values: number[]) => {
+      const { container, unmount } = render(<MrrLine ariaLabel="Visits" points={values.map((value, i) => ({ label: `Dec ${i + 1}`, value }))} />);
+      const dot = Number(container.querySelector("circle")?.getAttribute("cy"));
+      const label = Number([...container.querySelectorAll("text")].find((t) => t.getAttribute("font-weight") === "600")?.getAttribute("y"));
+      unmount();
+      return label < dot ? "above" : "below";
+    };
+    expect(place([100, 200])).toBe("above");
+    expect(place([200, 100])).toBe("below");
+    // Down at the axis there is no room below.
+    expect(place([200, 0])).toBe("above");
+    expect(place([200])).toBe("above");
+  });
+
   it("formats plain counts without a formatter", () => {
     render(<MrrLine ariaLabel="Active people per week" points={[{ label: "Dec 8", value: 2940 }]} />);
     expect(within(screen.getByRole("img", { name: "Active people per week" })).getByText("2,940")).toBeInTheDocument();

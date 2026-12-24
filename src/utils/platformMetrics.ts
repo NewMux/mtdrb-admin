@@ -221,3 +221,51 @@ export function isRangeDays(value: unknown): value is RangeDays {
 export function rangeLabel(days: RangeDays): string {
   return days === 365 ? "12 months" : `${days} days`;
 }
+
+// --- Figures as the console writes them
+
+const NUMBER = new Intl.NumberFormat("en-US");
+
+/** "1,234" */
+export const count = (n: number): string => NUMBER.format(n);
+
+/** "1 gym", "1,234 gyms" */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${count(n)} ${n === 1 ? one : many}`;
+
+/** "Dec 14" for a yyyy-mm-dd (UTC) day. */
+export function shortDay(day: string): string {
+  const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** `part` as a share of `whole` in percent, no more than 100; null without a whole. */
+export function shareOf(part: number, whole: number): number | null {
+  if (!(whole > 0)) return null;
+  return Math.min(100, Math.max(0, (part / whole) * 100));
+}
+
+/** "31%", or one decimal under 10% ("7.2%"); "—" without a share. */
+export function formatShare(share: number | null): string {
+  if (share === null) return "—";
+  if (share < 10) {
+    const oneDecimal = share.toFixed(1);
+    return `${oneDecimal.endsWith(".0") ? oneDecimal.slice(0, -2) : oneDecimal}%`;
+  }
+  return `${Math.round(share)}%`;
+}
+
+/**
+ * Days as a line can show them: each day up to a month, and longer ranges as whole weeks
+ * counted back from today. The odd days before the first whole week are left out, because a
+ * part of a week would look like a bad one.
+ */
+export function chartPoints(daily: ReadonlyArray<{ day: string; views: number }>): Array<{ label: string; value: number }> {
+  if (daily.length <= 31) return daily.map((d) => ({ label: shortDay(d.day), value: d.views }));
+  const points: Array<{ label: string; value: number }> = [];
+  for (let end = daily.length; end >= 7; end -= 7) {
+    const week = daily.slice(end - 7, end);
+    points.unshift({ label: `Week of ${shortDay(week[0].day)}`, value: week.reduce((sum, d) => sum + d.views, 0) });
+  }
+  return points;
+}

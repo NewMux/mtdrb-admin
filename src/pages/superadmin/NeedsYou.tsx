@@ -19,6 +19,7 @@ import type {
   TodayItem,
 } from "../../types/platformAdmin";
 import { formatDateTime } from "../../utils/platformAdmin";
+import { count, plural } from "../../utils/platformMetrics";
 import { functionLogsUrl } from "../../utils/supabaseProject";
 import type { SuperAdminOutletContext } from "./SuperAdminLayout";
 
@@ -32,16 +33,18 @@ const REQUIRED_SECRETS: ReadonlyArray<{ name: string; label: string }> = [
 const FUNCTION_PURPOSE: Readonly<Record<string, string>> = {
   "apple-subscription-sync": "Unlocks App Store purchases",
   "attendance-ingest": "Gym door check-ins",
+  "calendar-feed": "Calendar links for staff",
   "delete-account": "Account deletion",
   "invite-staff": "Gym staff invites",
+  "member-automations": "Automatic reminders by email",
   "mtdrb-mcp": "ChatGPT and Claude connector",
   "platform-delete-business": "Delete a business and its files",
   "platform-invite-gym": "Invite a gym or trainer",
   "platform-alerts": "These checks and alert emails",
+  "push-send": "Phone notifications",
 };
 
 const NOT_CONNECTED: ReadonlyArray<{ title: string; detail: string }> = [
-  { title: "App crashes", detail: "Crashes per build and the screens they happen on. Needs Sentry in MTDRB Go." },
   {
     title: "App Store ratings and reviews",
     detail: "New reviews to answer, and the average rating. Needs an App Store Connect key.",
@@ -68,8 +71,6 @@ const ALERT_JOB_STALE_MS = 60 * 60_000;
 
 const linkButton =
   "inline-flex min-h-[28px] items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 py-1 text-sm font-medium text-gray-900 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-white/10 dark:bg-white/10 dark:text-gray-100 dark:hover:bg-white/15";
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "just now", "42 minutes ago", "3 hours ago", "4 days ago"; "—" without a time. */
 function timeAgo(iso: string | null | undefined, now: number = Date.now()): string {
@@ -180,6 +181,16 @@ function ItemRow({ item, actions }: { item: TodayItem; actions: ItemActions }) {
         {item.key.startsWith("reports:") ? (
           <Link to="/superadmin/moderation" className={linkButton} aria-describedby={titleId}>
             Open reports
+          </Link>
+        ) : null}
+        {item.key.startsWith("crash:") ? (
+          <Link to={`/superadmin/problems?problem=${encodeURIComponent(item.key.slice("crash:".length))}`} className={linkButton} aria-describedby={titleId}>
+            Open the problem
+          </Link>
+        ) : null}
+        {item.key.startsWith("push:") ? (
+          <Link to="/superadmin/growth" className={linkButton} aria-describedby={titleId}>
+            See notifications
           </Link>
         ) : null}
         {item.tenant_id ? (
@@ -559,6 +570,48 @@ function SetupCard({ health, lastCheckAt, now }: { health: TodayHealth; lastChec
   );
 }
 
+/** Null from a database that does not count them yet. */
+function ProblemsCard({ problems }: { problems: NonNullable<TodayHealth["problems"]> }) {
+  return (
+    <Card
+      title="App and website problems"
+      hint="What failed and where, never who it was"
+      action={<Link to="/superadmin/problems" className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">Open them</Link>}
+    >
+      <div className="divide-y divide-gray-100 dark:divide-gray-700">
+        <CheckRow label="Open problems" status={problems.open > 0 ? "warning" : "good"} value={count(problems.open)} />
+        <CheckRow label="New in the last 7 days" value={count(problems.new_7d)} />
+        <CheckRow
+          label="App closed or page not opened, 7 days"
+          hint={`Of ${plural(problems.reports_7d, "report")}`}
+          status={problems.stopped_7d > 0 ? "warning" : "good"}
+          value={count(problems.stopped_7d)}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function NotificationsCard({ notifications: n }: { notifications: NonNullable<TodayHealth["notifications"]> }) {
+  const state: { status: HealthStatus; label: string } | null = !n.on
+    ? { status: "warning", label: "Paused by you" }
+    : n.problem
+      ? { status: "critical", label: "Not going out" }
+      : n.working_at
+        ? { status: "good", label: "Going out" }
+        : null;
+  return (
+    <Card title="Phone notifications" hint={n.working_at ? `Last sent ${timeAgo(n.working_at)}` : "None sent yet"}>
+      <div className="divide-y divide-gray-100 dark:divide-gray-700">
+        <CheckRow label="Notifications" hint={n.on ? n.problem : "Turn them on again under Controls"} status={state?.status} value={state?.label ?? "Nothing to send yet"} />
+        <CheckRow label="Phones that get them" value={count(n.phones)} />
+        <CheckRow label="Sent, 24 hours" hint={n.failed_24h > 0 ? `${count(n.failed_24h)} more could not be delivered` : undefined} value={count(n.sent_24h)} />
+        <CheckRow label="Waiting to be sent" value={count(n.waiting)} />
+      </div>
+    </Card>
+  );
+}
+
 function FunctionsCard({ functions }: { functions: FunctionHealth[] }) {
   return (
     <Card
@@ -848,6 +901,13 @@ export default function NeedsYou() {
         <SignupsCard health={health} />
         <SetupCard health={health} lastCheckAt={lastCheckAt} now={now} />
       </div>
+
+      {health.problems || health.notifications ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {health.problems ? <ProblemsCard problems={health.problems} /> : null}
+          {health.notifications ? <NotificationsCard notifications={health.notifications} /> : null}
+        </div>
+      ) : null}
 
       <FunctionsCard functions={Array.isArray(health.functions) ? health.functions : []} />
 

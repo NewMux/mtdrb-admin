@@ -88,7 +88,7 @@ describe("FeatureUse", () => {
     show();
     await screen.findByRole("heading", { name: "What businesses use" });
     const names = screen.getAllByRole("rowheader").map((h) => h.textContent ?? "");
-    expect(names).toHaveLength(33);
+    expect(names).toHaveLength(38);
     expect(names.filter((n) => /_/.test(n))).toEqual([]);
   });
 });

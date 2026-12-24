@@ -13,6 +13,7 @@ const api = {
   deleteUser: vi.fn(),
   changeUserRole: vi.fn(),
   fetchBusinessSettings: vi.fn(),
+  fetchBusinessPage: vi.fn(),
   updateBusiness: vi.fn(),
   hideListing: vi.fn(),
   showListing: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock("../../../api/platformAdmin", () => ({
   deleteUser: (...a: unknown[]) => api.deleteUser(...a),
   changeUserRole: (...a: unknown[]) => api.changeUserRole(...a),
   fetchBusinessSettings: (...a: unknown[]) => api.fetchBusinessSettings(...a),
+  fetchBusinessPage: (...a: unknown[]) => api.fetchBusinessPage(...a),
   updateBusiness: (...a: unknown[]) => api.updateBusiness(...a),
   hideListing: (...a: unknown[]) => api.hideListing(...a),
   showListing: (...a: unknown[]) => api.showListing(...a),
@@ -88,6 +90,8 @@ beforeEach(() => {
   api.fetchTenantDetail.mockResolvedValue(detail());
   for (const fn of Object.values(api)) if (fn !== api.fetchTenantDetail) fn.mockResolvedValue(undefined);
   api.fetchBusinessSettings.mockResolvedValue(settings());
+  // Its own card and its own tests (src/components/superadmin/__tests__/BusinessPageCard.test.tsx).
+  api.fetchBusinessPage.mockResolvedValue({ state: "none", handle: null, names: [], held: [], last_30: { views: 0, contacts: 0, enquiries: 0 } });
 });
 
 describe("TenantDetail details, listing and sign-in help", () => {

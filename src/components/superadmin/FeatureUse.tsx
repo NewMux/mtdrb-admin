@@ -3,21 +3,19 @@ import { Link } from "react-router-dom";
 import { fetchFeatureUse } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import type { BusinessFeatureKey, CustomerFeatureKey, PlatformFeatureUse, RangeDays } from "../../types/platformAdmin";
-import { rangeLabel } from "../../utils/platformMetrics";
-import { SmartButton } from "../ui/DesignSystem";
+import { count, rangeLabel } from "../../utils/platformMetrics";
 import Card from "./Card";
 import KindBadge from "./KindBadge";
+import { muted, table } from "./panelStyles";
+import RemotePanel from "./RemotePanel";
+import TableFrame from "./TableFrame";
 
 /**
  * Which parts of the product people use, from platform_feature_use(p_days): counts only,
  * never who. It loads apart from the rest of the Growth page, so one failing leaves the other.
  */
 
-const NUMBER = new Intl.NumberFormat("en-US");
-const TH = "px-2 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300";
-const ROW_TH = "px-2 py-2 text-start font-normal text-gray-900 dark:text-white";
-const TD = "px-2 py-2 text-end tabular-nums text-gray-900 dark:text-white";
-const MUTED = "text-gray-600 dark:text-gray-400";
+const { th: TH, rowTh: ROW_TH, td: TD } = table;
 
 const BUSINESS_FEATURES: Record<BusinessFeatureKey, string> = {
   plan_sales: "Plans and packages sold",
@@ -33,6 +31,7 @@ const BUSINESS_FEATURES: Record<BusinessFeatureKey, string> = {
   leads: "Leads",
   promo_codes: "Promo codes used",
   app_requests: "Requests from customers",
+  page_visits: "Page visited (visits)",
   share_links: "Shared invoices and progress",
   app_members: "Members with MTDRB Go",
   listing: "Listed in Discover",
@@ -41,6 +40,7 @@ const BUSINESS_FEATURES: Record<BusinessFeatureKey, string> = {
   door_readers: "Door readers",
   calendar: "Calendar link",
   ai_apps: "ChatGPT or Claude connected",
+  invite_link: "Their own invite link",
 };
 
 const CUSTOMER_FEATURES: Record<CustomerFeatureKey, string> = {
@@ -53,9 +53,12 @@ const CUSTOMER_FEATURES: Record<CustomerFeatureKey, string> = {
   challenges: "Challenges joined",
   events: "Community events",
   requests: "Requests to a gym or coach",
+  friends_invited: "Friends who joined by their link",
   goals: "A goal or calorie target",
   communities: "In a community",
   sharing: "Sharing their log with a coach",
+  notifications: "Phone notifications on",
+  apple_health: "Apple Health connected",
 };
 
 /** A share of `whole` as a thin bar with its figure; "—" when there is nobody to share. */
@@ -75,7 +78,7 @@ function Name({ label, now }: { label: string; now: boolean }) {
   return (
     <th scope="row" className={ROW_TH}>
       {label}
-      {now ? <> <span className={`text-xs ${MUTED}`}>· now</span></> : null}
+      {now ? <> <span className={`text-xs ${muted}`}>· now</span></> : null}
     </th>
   );
 }
@@ -83,60 +86,56 @@ function Name({ label, now }: { label: string; now: boolean }) {
 function BusinessFeatures({ use }: { use: PlatformFeatureUse }) {
   const { gyms, trainers } = use.businesses;
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[26rem] text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th scope="col" className={`${TH} text-start`}>Part</th>
-            <th scope="col" className={`${TH} text-end`}>Of all</th>
-            <th scope="col" className={`${TH} text-end`}>Gyms</th>
-            <th scope="col" className={`${TH} text-end`}>Trainers</th>
-            <th scope="col" className={`${TH} text-end`}>Times</th>
+    <TableFrame minWidth="min-w-[26rem]">
+      <thead>
+        <tr className="border-b border-gray-200 dark:border-gray-700">
+          <th scope="col" className={`${TH} text-start`}>Part</th>
+          <th scope="col" className={`${TH} text-end`}>Of all</th>
+          <th scope="col" className={`${TH} text-end`}>Gyms</th>
+          <th scope="col" className={`${TH} text-end`}>Trainers</th>
+          <th scope="col" className={`${TH} text-end`}>Times</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+        {use.features.map((row) => (
+          <tr key={row.key}>
+            <Name label={BUSINESS_FEATURES[row.key] ?? row.key} now={row.now} />
+            <td className={TD}><Share part={row.gyms + row.trainers} whole={gyms + trainers} /></td>
+            <td className={TD}>{count(row.gyms)}</td>
+            <td className={TD}>{count(row.trainers)}</td>
+            <td className={TD}>{count(row.uses)}</td>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-          {use.features.map((row) => (
-            <tr key={row.key}>
-              <Name label={BUSINESS_FEATURES[row.key] ?? row.key} now={row.now} />
-              <td className={TD}><Share part={row.gyms + row.trainers} whole={gyms + trainers} /></td>
-              <td className={TD}>{NUMBER.format(row.gyms)}</td>
-              <td className={TD}>{NUMBER.format(row.trainers)}</td>
-              <td className={TD}>{NUMBER.format(row.uses)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </TableFrame>
   );
 }
 
 function CustomerFeatures({ use }: { use: PlatformFeatureUse }) {
   return (
-    <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[20rem] text-sm">
-        <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th scope="col" className={`${TH} text-start`}>Part</th>
-            <th scope="col" className={`${TH} text-end`}>Of active</th>
-            <th scope="col" className={`${TH} text-end`}>People</th>
-            <th scope="col" className={`${TH} text-end`}>Times</th>
+    <TableFrame minWidth="min-w-[20rem]">
+      <thead>
+        <tr className="border-b border-gray-200 dark:border-gray-700">
+          <th scope="col" className={`${TH} text-start`}>Part</th>
+          <th scope="col" className={`${TH} text-end`}>Of active</th>
+          <th scope="col" className={`${TH} text-end`}>People</th>
+          <th scope="col" className={`${TH} text-end`}>Times</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+        {use.customer_features.map((row) => (
+          <tr key={row.key}>
+            <Name label={CUSTOMER_FEATURES[row.key] ?? row.key} now={row.now} />
+            <td className={TD}>
+              {/* What somebody has now is not a share of who was active in the range. */}
+              {row.now ? "—" : <Share part={row.people} whole={use.customers} />}
+            </td>
+            <td className={TD}>{count(row.people)}</td>
+            <td className={TD}>{count(row.uses)}</td>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-          {use.customer_features.map((row) => (
-            <tr key={row.key}>
-              <Name label={CUSTOMER_FEATURES[row.key] ?? row.key} now={row.now} />
-              <td className={TD}>
-                {/* What somebody has now is not a share of who was active in the range. */}
-                {row.now ? "—" : <Share part={row.people} whole={use.customers} />}
-              </td>
-              <td className={TD}>{NUMBER.format(row.people)}</td>
-              <td className={TD}>{NUMBER.format(row.uses)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </TableFrame>
   );
 }
 
@@ -151,7 +150,7 @@ function dayOf(at: string | null): string {
 
 function Quiet({ use }: { use: PlatformFeatureUse }) {
   if (use.quiet.length === 0) {
-    return <p className={`text-start text-sm ${MUTED}`}>Every business with a plan has used it in the last 14 days.</p>;
+    return <p className={`text-start text-sm ${muted}`}>Every business with a plan has used it in the last 14 days.</p>;
   }
   return (
     <>
@@ -164,48 +163,28 @@ function Quiet({ use }: { use: PlatformFeatureUse }) {
               </Link>
               <KindBadge kind={b.kind} />
             </span>
-            <span className={MUTED}>
+            <span className={muted}>
               Last used: {dayOf(b.last_used)} · signed in: {dayOf(b.last_sign_in)}
             </span>
           </li>
         ))}
       </ul>
       {use.quiet_total > use.quiet.length ? (
-        <p className={`mt-2 text-start text-sm ${MUTED}`}>
-          and {NUMBER.format(use.quiet_total - use.quiet.length)} more
+        <p className={`mt-2 text-start text-sm ${muted}`}>
+          and {count(use.quiet_total - use.quiet.length)} more
         </p>
       ) : null}
     </>
   );
 }
 
-export default function FeatureUse({ days }: { days: RangeDays }) {
-  const { data, error, loading, refresh } = useRemoteData(() => fetchFeatureUse(days), [days]);
-  if (error) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-start dark:border-red-800 dark:bg-red-900/20">
-        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
-          Couldn’t load what people use: {error}
-        </p>
-        <SmartButton className="mt-3" size="sm" variant="secondary" onClick={refresh}>
-          Try again
-        </SmartButton>
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div aria-busy="true" className="h-64 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700/50">
-        <span className="sr-only">Loading what people use…</span>
-      </div>
-    );
-  }
+function Use({ data }: { data: PlatformFeatureUse }) {
   const { gyms, trainers } = data.businesses;
   const range = rangeLabel(data.days);
   return (
-    <div className={`space-y-6 ${loading ? "opacity-60 transition-opacity" : ""}`}>
+    <div className="space-y-6">
       <Card
-        title={`Gone quiet (${NUMBER.format(data.quiet_total)})`}
+        title={`Gone quiet (${count(data.quiet_total)})`}
         hint="Businesses with a plan where nobody recorded anything in the last 14 days, whatever the range. Automatic invoices and messages don’t count."
       >
         <Quiet use={data} />
@@ -214,18 +193,27 @@ export default function FeatureUse({ days }: { days: RangeDays }) {
         <Card
           className="min-w-0"
           title="What businesses use"
-          hint={`The ${NUMBER.format(gyms)} gyms and ${NUMBER.format(trainers)} trainers with a plan, last ${range}. “Now” means set up at the moment.`}
+          hint={`The ${count(gyms)} gyms and ${count(trainers)} trainers with a plan, last ${range}. “Now” means set up at the moment.`}
         >
           <BusinessFeatures use={data} />
         </Card>
         <Card
           className="min-w-0"
           title="What customers use"
-          hint={`${NUMBER.format(data.customers)} customers did something in the last ${range}`}
+          hint={`${count(data.customers)} customers did something in the last ${range}`}
         >
           <CustomerFeatures use={data} />
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function FeatureUse({ days }: { days: RangeDays }) {
+  const state = useRemoteData(() => fetchFeatureUse(days), [days]);
+  return (
+    <RemotePanel what="what people use" state={state}>
+      {(use) => <Use data={use} />}
+    </RemotePanel>
   );
 }

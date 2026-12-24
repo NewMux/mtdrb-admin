@@ -36,6 +36,8 @@ export const MAIN_PAGES: Array<{ path: string; name: string }> = [
   { path: "/superadmin/moderation", name: "Owner console: community reports" },
   { path: "/superadmin/moderation?tab=communities", name: "Owner console: communities" },
   { path: "/superadmin/moderation?tab=marketplace", name: "Owner console: marketplace listings" },
+  { path: "/superadmin/moderation?tab=names", name: "Owner console: page names" },
+  { path: "/superadmin/problems?problem=demo-p-1", name: "Owner console: app problems" },
   { path: "/superadmin/controls", name: "Owner console: controls" },
   { path: "/superadmin/activity", name: "Owner console: activity" },
 ];

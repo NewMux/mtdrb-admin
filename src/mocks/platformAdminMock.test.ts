@@ -335,26 +335,34 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     }
   });
 
-  it("today: five items, urgent first then oldest, on the demo businesses", async () => {
+  it("today: six items, urgent first then oldest, on the demo businesses", async () => {
     const m = await fresh();
     const data = today(m);
     expect(data.items.map((i) => i.key)).toEqual([
+      "crash:demo-p-1",
       "function:attendance-ingest",
       "stuck:demo-t-3",
       "stuck:demo-t-2",
       "payment:demo-t-12",
       "ending:demo-t-6",
     ]);
-    expect(data.items.map((i) => i.urgency)).toEqual(["urgent", "today", "today", "today", "today"]);
-    expect(data.items.map((i) => i.kind)).toEqual(["function", "stuck", "stuck", "payment", "ending"]);
-    expect(data.headline.open_items).toBe(5);
+    expect(data.items.map((i) => i.urgency)).toEqual(["urgent", "urgent", "today", "today", "today", "today"]);
+    expect(data.items.map((i) => i.kind)).toEqual(["crash", "function", "stuck", "stuck", "payment", "ending"]);
+    expect(data.items[0]).toMatchObject({
+      title: "A page in MTDRB Go does not open: /(client)/book",
+      detail: "12 reports today and yesterday, newest version 1.0.0 (15). undefined is not an object (evaluating 'e.ends_at')",
+    });
+    expect(data.headline.open_items).toBe(6);
     expect(data.headline.paying).toBe(money(m).paying.businesses);
     for (const item of data.items.filter((i) => i.tenant_id)) {
       expect(call(m, "platform_tenant_detail", { p_tenant_id: item.tenant_id }).error).toBeNull();
     }
     expect(data.hidden).toEqual([]);
     expect(data.health.functions.map((f) => f.name)).toEqual(
-      expect.arrayContaining(["apple-subscription-sync", "attendance-ingest", "delete-account", "invite-staff", "mtdrb-mcp", "platform-invite-gym"]),
+      expect.arrayContaining([
+        "apple-subscription-sync", "attendance-ingest", "calendar-feed", "delete-account", "invite-staff", "member-automations", "mtdrb-mcp",
+        "platform-alerts", "platform-delete-business", "platform-invite-gym", "push-send",
+      ]),
     );
     expect(data.health.site_days).toHaveLength(30);
     expect(data.health.alerts_sent).toHaveLength(10);
@@ -368,7 +376,7 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     expect(call(m, "platform_hide_today_item", { p_key: "stuck:demo-t-3" }).error).toBeNull();
     let data = today(m);
     expect(data.items.map((i) => i.key)).not.toContain("stuck:demo-t-3");
-    expect(data.headline.open_items).toBe(4);
+    expect(data.headline.open_items).toBe(5);
     expect(data.hidden).toEqual([{ key: "stuck:demo-t-3", title: "My Gym hasn't subscribed", hidden_until: expect.any(String) }]);
     const days = (Date.parse(data.hidden[0].hidden_until) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.99);
@@ -418,7 +426,7 @@ describe("mock owner dashboard (platform_money, platform_growth, platform_today)
     const api = await import("../api/platformAdmin");
     expect((await api.fetchMoney(30)).plans.tracker_month).toBe(150);
     expect((await api.fetchGrowth(7)).signups_daily).toHaveLength(7);
-    expect((await api.fetchToday()).items).toHaveLength(5);
+    expect((await api.fetchToday()).items).toHaveLength(6);
     const id = await api.saveCost({ name: "Sentry", amount: 26, period: "month" });
     expect(typeof id).toBe("string");
     await api.deleteCost(id);

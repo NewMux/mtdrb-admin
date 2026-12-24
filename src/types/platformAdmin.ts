@@ -99,7 +99,7 @@ export interface PlatformAuditEntry {
     after?: Partial<SubscriptionSummary> | null;
     /** User actions: the account acted on. */
     email?: string;
-    /** change_role */
+    /** change_role; page_rename: the names; set_problem: the statuses */
     from?: string;
     to?: string;
     /** suspend_gym / unsuspend_gym */
@@ -138,9 +138,13 @@ export interface PlatformAuditEntry {
     yearly_rewards?: number;
     /** remove_post: how many reports it closed */
     reports?: number;
-    /** save_announcement / end_announcement */
+    /** save_announcement / end_announcement; set_problem: the error's own words */
     audience?: string;
     message?: string;
+    /** set_problem */
+    app?: string;
+    /** page_name_take: the name the page goes on under */
+    now?: string | null;
     /** update_business: field -> [before, after] */
     changes?: Record<string, [string | null, string | null]>;
   };
@@ -178,7 +182,11 @@ export type PlatformAuditAction =
   | "update_business"
   | "confirm_email"
   | "send_reset_email"
-  | "send_confirmation_email";
+  | "send_confirmation_email"
+  | "set_problem"
+  | "page_rename"
+  | "page_name_take"
+  | "page_name_free";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -657,11 +665,11 @@ export interface PlatformGrowth {
 export type BusinessFeatureKey =
   | "plan_sales" | "bookings" | "check_ins" | "shop" | "coached_sessions" | "programmes" | "client_files"
   | "expenses" | "tasks" | "messages" | "leads" | "promo_codes" | "app_requests" | "share_links"
-  | "app_members" | "listing" | "repeat_invoices" | "custom_roles" | "door_readers" | "calendar" | "ai_apps";
+  | "page_visits" | "app_members" | "listing" | "repeat_invoices" | "custom_roles" | "door_readers" | "calendar" | "ai_apps" | "invite_link";
 
 export type CustomerFeatureKey =
   | "workouts" | "meals" | "water" | "body" | "daily_check_ins" | "weekly_check_ins" | "challenges" | "events"
-  | "requests" | "goals" | "communities" | "sharing";
+  | "requests" | "friends_invited" | "goals" | "communities" | "sharing" | "notifications" | "apple_health";
 
 /** platform_feature_use(p_days): counts only, most used first. */
 export interface PlatformFeatureUse {
@@ -690,7 +698,9 @@ export type TodayItemKind =
   | "ending"
   | "ending-tracker"
   | "stuck"
-  | "setup";
+  | "setup"
+  | "crash"
+  | "push";
 
 /** One open Needs you item. */
 export interface TodayItem {
@@ -765,6 +775,28 @@ export interface TodayHealth {
    */
   signup_emails: { signed_up_24h: number; confirmed_within_hour: number };
   billing: { events_24h: number; last_event_at: string | null; sync_errors_7d: number };
+  /** What went wrong in the app and on the website. Missing from a database before 20270125090000. */
+  problems?: {
+    open: number;
+    /** Open, and first met in the last 7 days. */
+    new_7d: number;
+    reports_7d: number;
+    /** Of those reports, the ones that closed the app or left a page unopened. */
+    stopped_7d: number;
+  };
+  /** Phone notifications. Missing from a database before 20270125090000. */
+  notifications?: {
+    on: boolean;
+    phones: number;
+    /** Due, and not sent yet. */
+    waiting: number;
+    sent_24h: number;
+    failed_24h: number;
+    /** Why nothing goes out, when Expo or Apple says so. */
+    problem: string | null;
+    problem_at: string | null;
+    working_at: string | null;
+  };
   /** The last 10 alert emails. */
   alerts_sent: Array<{ sent_at: string; kind: "urgent" | "morning"; subject: string; ok: boolean }>;
   /** The last 10 console changes. */
@@ -978,4 +1010,128 @@ export interface PlatformOwner {
   last_sign_in_at: string | null;
   authenticators: number;
   is_you: boolean;
+}
+
+// --- Growth loops, app problems and page names (20270125090000_growth_loops_and_app_errors.sql)
+
+export type InviteKind = "friend" | "business" | "member" | "community";
+
+/** platform_loops(p_days): what the newer parts bring. Counts only, never who. */
+export interface PlatformLoops {
+  generated_at: string;
+  days: RangeDays;
+  /** Businesses' public pages. */
+  pages: {
+    /** Pages people can open now, without sandbox purchases. */
+    gyms: number;
+    trainers: number;
+    views: number;
+    /** Presses on WhatsApp, Instagram or a map. */
+    contacts: number;
+    enquiries: number;
+    /** The same number of days before; null for 12 months (visits are kept for about 400 days). */
+    before: { views: number; contacts: number; enquiries: number } | null;
+    /** Oldest first. */
+    daily: Array<{ day: string; views: number }>;
+    sources: Array<{ source: string; views: number; enquiries: number }>;
+    /** Leads that came from a page, and how many of them became customers. */
+    leads: number;
+    leads_won: number;
+    /** The eight most opened. */
+    top: Array<{ id: string; name: string; kind: BusinessKind; handle: string | null; views: number; contacts: number; enquiries: number }>;
+  };
+  invites: {
+    kinds: Array<{ kind: InviteKind; opened: number; used: number }>;
+    /** Whoever a business's link could not connect by itself asked to join. */
+    asked: number;
+    accepted: number;
+    /** Not answered yet, whatever the range. */
+    waiting: number;
+  };
+  friends: {
+    on: boolean;
+    joined: number;
+    active: number;
+    bought: number;
+    inviters: number;
+    days_given: number;
+    /** All customers who signed up in the range. */
+    new_customers: number;
+  };
+  notifications: {
+    on: boolean;
+    /** Notices are kept for 60 days, so a longer range shows those. */
+    kept_days: number;
+    phones: number;
+    people: number;
+    made: number;
+    sent: number;
+    read: number;
+    failed: number;
+    late: number;
+    kinds: Array<{ kind: string; made: number; sent: number; read: number }>;
+  };
+  health: { connected: number; new: number; fresh: number; workouts: number };
+}
+
+export type ProblemApp = "ios" | "web";
+/** The worst it did: the app closed, a page did not open, or something failed and the rest went on. */
+export type ProblemKind = "crash" | "screen" | "error";
+export type ProblemStatus = "open" | "fixed" | "ignored";
+
+/** One thing that goes wrong for people, however many met it. Never who. */
+export interface AppProblem {
+  id: string;
+  app: ProblemApp;
+  kind: ProblemKind;
+  message: string;
+  screen: string | null;
+  stack: string | null;
+  first_version: string | null;
+  last_version: string | null;
+  last_system: string | null;
+  last_language: "en" | "ar" | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  status: ProblemStatus;
+  closed_at: string | null;
+  /** The newest version anybody had when it was marked fixed. */
+  closed_version: string | null;
+  came_back_at: string | null;
+  reports_7d: number;
+  reports_30d: number;
+  /** The last 14 days (UTC), oldest first. */
+  days: number[];
+}
+
+export interface AppProblemList {
+  generated_at: string;
+  counts: Record<ProblemStatus, number>;
+  total: number;
+  /** MTDRB Go's versions on the phones seen in the last 30 days, newest first. */
+  versions: Array<{ version: string; phones: number }>;
+  rows: AppProblem[];
+}
+
+export type PageState = "none" | "hidden" | "paused" | "no_plan" | "off" | "live";
+
+/** platform_page(p_tenant_id): a business's public page, for the owner. */
+export interface PlatformPage {
+  state: PageState;
+  handle: string | null;
+  /** The current one first; every one of them opens the page. */
+  names: Array<{ handle: string; is_current: boolean; created_at: string }>;
+  /** Names taken away from it. */
+  held: Array<{ handle: string; reason: string; created_at: string }>;
+  last_30: { views: number; contacts: number; enquiries: number };
+}
+
+/** A page name the owner took away: nobody can choose it. */
+export interface HeldPageName {
+  handle: string;
+  /** Null when the business is gone. */
+  tenant_id: string | null;
+  business: string | null;
+  reason: string;
+  created_at: string;
 }

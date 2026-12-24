@@ -2,10 +2,12 @@ import { supabase } from "../supabaseClient";
 import { parsePlatformAdminStatus } from "../utils/platformAdmin";
 import type { FriendOfferNumbers } from "../utils/platformControls";
 import type {
+  AppProblemList,
   CommunityFilter,
   GrantAccessParams,
   ListTenantsParams,
   GymRole,
+  HeldPageName,
   InviteBusinessParams,
   InviteBusinessResult,
   ListCustomersParams,
@@ -22,15 +24,19 @@ import type {
   PlatformGrowth,
   PlatformGymsByCountry,
   PlatformListingList,
+  PlatformLoops,
   PlatformMoney,
   PlatformOverview,
   PlatformOwner,
+  PlatformPage,
   PlatformReportList,
   PlatformRemindersSummary,
   PlatformSwitch,
   PlatformTenantDetail,
   PlatformTenantList,
   PlatformToday,
+  ProblemApp,
+  ProblemStatus,
   RangeDays,
   ReportStatus,
   SaveAnnouncementInput,
@@ -530,6 +536,61 @@ export async function updateBusiness(input: UpdateBusinessInput): Promise<void> 
 /** Marks an address as confirmed, for someone whose confirmation email never came. */
 export async function confirmEmail(userId: string, reason: string): Promise<void> {
   await call("platform_confirm_email", { p_user_id: userId, p_reason: reason.trim() });
+}
+
+// --- Growth loops, app problems and page names
+
+/** What public pages, invites, notifications and Apple Health bring: counts only. */
+export async function fetchLoops(days: RangeDays): Promise<PlatformLoops> {
+  return expectObject<PlatformLoops>(await call("platform_loops", { p_days: days }), "what the newer parts bring", [
+    "pages", "invites", "friends", "notifications", "health",
+  ]);
+}
+
+/** What goes wrong for people in MTDRB Go and on the website, the worst first. */
+export async function listAppProblems(
+  params: { status?: ProblemStatus; app?: ProblemApp | null; limit?: number; offset?: number } = {},
+): Promise<AppProblemList> {
+  return expectObjectWithLists<AppProblemList>(
+    await call("platform_app_problems", {
+      p_status: params.status ?? "open",
+      p_app: params.app ?? null,
+      p_limit: params.limit ?? 25,
+      p_offset: params.offset ?? 0,
+    }),
+    "app problems",
+    ["total", "counts"],
+    ["versions", "rows"],
+  );
+}
+
+export async function setAppProblem(id: string, status: ProblemStatus): Promise<void> {
+  await call("platform_app_problem_set", { p_id: id, p_status: status });
+}
+
+const pageKeys = (value: unknown) => expectObjectWithLists<PlatformPage>(value, "public page", ["state", "handle", "last_30"], ["names", "held"]);
+
+export async function fetchBusinessPage(tenantId: string): Promise<PlatformPage> {
+  return pageKeys(await call("platform_page", { p_tenant_id: tenantId }));
+}
+
+/** Gives a business another name for its page; the old ones keep opening it. */
+export async function renameBusinessPage(tenantId: string, handle: string, reason: string): Promise<void> {
+  pageKeys(await call("platform_page_rename", { p_tenant_id: tenantId, p_handle: handle.trim(), p_reason: reason.trim() }));
+}
+
+/** Takes a name away: its address stops at once, and nobody can choose it. */
+export async function takePageName(handle: string, reason: string): Promise<void> {
+  pageKeys(await call("platform_page_name_take", { p_handle: handle, p_reason: reason.trim() }));
+}
+
+/** Lets a held name go: anybody can choose it again. */
+export async function freePageName(handle: string, reason: string): Promise<void> {
+  await call("platform_page_name_free", { p_handle: handle, p_reason: reason.trim() });
+}
+
+export async function listHeldPageNames(): Promise<HeldPageName[]> {
+  return expectList<HeldPageName>(await call("platform_page_names_held"), "page names");
 }
 
 type AuthEmailClient = {

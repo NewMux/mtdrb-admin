@@ -89,7 +89,7 @@ test.describe("accessibility: dialogs and menus", () => {
 
   const checkConsoleDialog = async (page: Page, path: string, opener: RegExp) => {
     await openPage(page, path);
-    await page.getByRole("button", { name: opener }).click();
+    await page.getByRole("button", { name: opener }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAccessibleName(/.+/);
@@ -120,6 +120,10 @@ test.describe("accessibility: dialogs and menus", () => {
     await check("/superadmin/customers/demo-c-7", /^delete customer$/i);
     await check("/superadmin/tenants/demo-t-8", /^edit details$/i);
     await check("/superadmin/tenants/demo-t-8", /^hide listing$/i);
+    // The name of a business's public page: change it, take one away, let a held one go.
+    await check("/superadmin/tenants/demo-t-8", /^change the name$/i);
+    await check("/superadmin/tenants/demo-t-8", /^take away$/i);
+    await check("/superadmin/moderation?tab=names", /^let it go$/i);
     await check("/superadmin/moderation", /^remove post$/i);
     await check("/superadmin/controls", /^pause communities$/i);
     await check("/superadmin/controls", /^new announcement$/i);

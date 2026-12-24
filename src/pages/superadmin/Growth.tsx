@@ -3,8 +3,11 @@ import { fetchGrowth } from "../../api/platformAdmin";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import Card from "../../components/superadmin/Card";
 import FeatureUse from "../../components/superadmin/FeatureUse";
+import Loops from "../../components/superadmin/Loops";
 import RangePicker from "../../components/superadmin/RangePicker";
 import StatTile from "../../components/superadmin/StatTile";
+import TableFrame from "../../components/superadmin/TableFrame";
+import { muted, table } from "../../components/superadmin/panelStyles";
 import { DailyStackedBars, MrrLine } from "../../components/superadmin/MetricCharts";
 import { SmartButton } from "../../components/ui/DesignSystem";
 import type {
@@ -16,9 +19,14 @@ import type {
 } from "../../types/platformAdmin";
 import {
   DEFAULT_RANGE,
+  count,
   formatPercentChange,
+  formatShare,
   percentChange,
+  plural,
   rangeLabel,
+  shareOf,
+  shortDay,
   weekStartOf,
 } from "../../utils/platformMetrics";
 
@@ -27,36 +35,9 @@ import {
  * used, from platform_growth(p_days). The range sets the sign-ups, the country
  * table, both funnels and the weeks of active people (at least the last 4);
  * the 7-day active people, the cohorts (the last 8 weeks) and "What people did"
- * are always the latest, and their cards say so. What people use, and who has gone
- * quiet, is FeatureUse with its own request.
+ * are always the latest, and their cards say so. What the newer parts bring (Loops), and
+ * what people use and who has gone quiet (FeatureUse), load by themselves.
  */
-
-const NUMBER = new Intl.NumberFormat("en-US");
-const count = (n: number) => NUMBER.format(n);
-const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
-
-/** "Dec 14" for a yyyy-mm-dd (UTC) day. */
-function shortDay(day: string): string {
-  const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return day;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-/** `part` as a share of `whole` in percent, no more than 100; null without a whole. */
-function shareOf(part: number, whole: number): number | null {
-  if (!(whole > 0)) return null;
-  return Math.min(100, Math.max(0, (part / whole) * 100));
-}
-
-/** "31%", or one decimal under 10% ("7.2%"); "—" without a share. */
-function formatShare(share: number | null): string {
-  if (share === null) return "—";
-  if (share < 10) {
-    const oneDecimal = share.toFixed(1);
-    return `${oneDecimal.endsWith(".0") ? oneDecimal.slice(0, -2) : oneDecimal}%`;
-  }
-  return `${Math.round(share)}%`;
-}
 
 const COUNTRY_NAMES: Readonly<Record<string, string>> = {
   SA: "Saudi Arabia",
@@ -107,23 +88,12 @@ function NewAccounts({ growth }: { growth: PlatformGrowth }) {
 // ---------------------------------------------------------------------------
 // Tables
 
-const TH = "px-2 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300";
-const ROW_TH = "px-2 py-2 text-start font-normal text-gray-900 dark:text-white";
-const TD = "px-2 py-2 text-end tabular-nums text-gray-900 dark:text-white";
-const MUTED = "text-gray-600 dark:text-gray-400";
-
-function TableFrame({ minWidth, children }: { minWidth: string; children: React.ReactNode }) {
-  return (
-    <div className="relative overflow-x-auto">
-      <table className={`w-full ${minWidth} text-sm`}>{children}</table>
-    </div>
-  );
-}
+const { th: TH, rowTh: ROW_TH, td: TD } = table;
 
 function ByCountry({ growth }: { growth: PlatformGrowth }) {
   if (growth.by_country.length === 0) {
     return (
-      <p className={`text-start text-sm ${MUTED}`}>No businesses signed up in the last {rangeLabel(growth.days)}.</p>
+      <p className={`text-start text-sm ${muted}`}>No businesses signed up in the last {rangeLabel(growth.days)}.</p>
     );
   }
   return (
@@ -227,7 +197,7 @@ function BusinessFunnel({ growth }: { growth: PlatformGrowth }) {
               <td className={`${TD} whitespace-nowrap`}>
                 <span className="font-semibold">{count(allKinds(gym, trainer, step.key))}</span>
                 {i > 0 ? (
-                  <span className={`ms-2 text-xs ${MUTED}`}>
+                  <span className={`ms-2 text-xs ${muted}`}>
                     {formatShare(shareOf(allKinds(gym, trainer, step.key), signedUp))}
                   </span>
                 ) : null}
@@ -236,7 +206,7 @@ function BusinessFunnel({ growth }: { growth: PlatformGrowth }) {
           ))}
         </tbody>
       </TableFrame>
-      <p className={`mt-3 text-xs ${MUTED}`}>Percentages are of those who signed up.</p>
+      <p className={`mt-3 text-xs ${muted}`}>Percentages are of those who signed up.</p>
       {drop ? <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{drop}</p> : null}
     </div>
   );
@@ -265,7 +235,7 @@ function CustomerFunnel({ growth }: { growth: PlatformGrowth }) {
                 <span className="text-gray-700 dark:text-gray-300">{step.label}</span>
                 <span className="shrink-0 tabular-nums">
                   <span className="font-semibold text-gray-900 dark:text-white">{count(step.value)}</span>
-                  {i > 0 ? <span className={`ms-2 ${MUTED}`}>{formatShare(share)}</span> : null}
+                  {i > 0 ? <span className={`ms-2 ${muted}`}>{formatShare(share)}</span> : null}
                 </span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" aria-hidden="true">
@@ -275,7 +245,7 @@ function CustomerFunnel({ growth }: { growth: PlatformGrowth }) {
           );
         })}
       </ol>
-      <p className={`mt-3 text-xs ${MUTED}`}>
+      <p className={`mt-3 text-xs ${muted}`}>
         Percentages are of those who signed up. Anyone who signed up in the last 7 days is still in their first week.
       </p>
     </div>
@@ -287,7 +257,7 @@ function CustomerFunnel({ growth }: { growth: PlatformGrowth }) {
 
 function ActiveWeekly({ growth }: { growth: PlatformGrowth }) {
   if (growth.active_weekly.length === 0) {
-    return <p className={`text-start text-sm ${MUTED}`}>No weeks to show yet.</p>;
+    return <p className={`text-start text-sm ${muted}`}>No weeks to show yet.</p>;
   }
   // The current week is still running: say so on its point.
   const thisWeek = weekStartOf(growth.generated_at);
@@ -331,7 +301,7 @@ function CohortCell({ value }: { value: number | null | undefined }) {
 
 function Cohorts({ cohorts }: { cohorts: Cohort[] }) {
   if (cohorts.length === 0) {
-    return <p className={`text-start text-sm ${MUTED}`}>No new customers in the last 8 weeks.</p>;
+    return <p className={`text-start text-sm ${muted}`}>No new customers in the last 8 weeks.</p>;
   }
   return (
     <div className="text-start">
@@ -365,7 +335,7 @@ function Cohorts({ cohorts }: { cohorts: Cohort[] }) {
           ))}
         </tbody>
       </TableFrame>
-      <p className={`mt-3 text-xs ${MUTED}`}>
+      <p className={`mt-3 text-xs ${muted}`}>
         Each row is the customers who signed up that week; Week 0 is the week they signed up, and each cell is the share
         active in that week. Darker blue means more came back: darkest 100%, dark 60–99%, light 50–59%, lightest under
         50%. “—” means that week isn’t over yet.
@@ -576,6 +546,7 @@ export default function Growth() {
         </div>
       )}
 
+      <Loops days={range} />
       <FeatureUse days={range} />
     </div>
   );

@@ -6,8 +6,9 @@ const fetchGrowth = vi.fn();
 vi.mock("../../../api/platformAdmin", () => ({
   fetchGrowth: (...a: unknown[]) => fetchGrowth(...a),
 }));
-// Its own request and its own tests (src/components/superadmin/__tests__/FeatureUse.test.tsx).
+// Their own requests and their own tests (src/components/superadmin/__tests__/{FeatureUse,Loops}.test.tsx).
 vi.mock("../../../components/superadmin/FeatureUse", () => ({ default: () => null }));
+vi.mock("../../../components/superadmin/Loops", () => ({ default: () => null }));
 
 // jsdom has no layout, so ResponsiveContainer would draw nothing: give charts a size.
 vi.mock("recharts", async (importOriginal) => {

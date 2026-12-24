@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { FiLogOut } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
 import { fetchToday, listReports } from "../../api/platformAdmin";
+import { useCurrentInView } from "../../hooks/useCurrentInView";
 import { useRemoteData } from "../../hooks/useRemoteData";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -17,7 +18,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
  * side: a page rendered on its own (in a test) has none.
  */
 export interface SuperAdminOutletContext {
-  /** Re-reads the counts in the nav (Needs you, open reports), e.g. after hiding an item. */
+  /** Re-reads the counts in the nav (Needs you, open reports, app problems), e.g. after hiding an item. */
   refreshNeedsYou: () => void;
 }
 
@@ -54,9 +55,14 @@ function CountedLink({ to, label, count, urgent }: { to: string; label: string; 
  */
 export default function SuperAdminLayout() {
   const { user, signOut } = useAuth();
+  const { pathname } = useLocation();
   const today = useRemoteData(fetchToday, []);
   const items = today.error ? null : (today.data?.items ?? null);
   const reports = useRemoteData(() => listReports({ status: "open", limit: 1 }), []);
+  const openReports = reports.error ? null : (reports.data?.open ?? null);
+  const openProblems = today.error ? null : (today.data?.health?.problems?.open ?? null);
+  // The counts arrive after the page and make the row wider.
+  const sections = useCurrentInView<HTMLElement>([pathname, items?.length, openReports, openProblems].join(" "));
   const { refresh: refreshToday } = today;
   const { refresh: refreshReports } = reports;
   const outletContext = useMemo<SuperAdminOutletContext>(
@@ -87,6 +93,7 @@ export default function SuperAdminLayout() {
             MTDRB Platform
           </span>
           <nav
+            ref={sections}
             className="relative order-last flex w-full gap-1 overflow-x-auto pb-2"
             aria-label="Platform sections"
           >
@@ -114,7 +121,13 @@ export default function SuperAdminLayout() {
             <CountedLink
               to="/superadmin/moderation"
               label="Moderation"
-              count={reports.error ? null : (reports.data?.open ?? null)}
+              count={openReports}
+              urgent={false}
+            />
+            <CountedLink
+              to="/superadmin/problems"
+              label="App problems"
+              count={openProblems}
               urgent={false}
             />
             <NavLink to="/superadmin/controls" className={navClass}>

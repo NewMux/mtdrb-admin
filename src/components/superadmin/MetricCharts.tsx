@@ -212,26 +212,33 @@ interface DotProps {
   value?: number;
 }
 
+const LINE_HEIGHT = 240;
+
 /** One series over time (MRR by week, active people per week); the last point carries its value. */
 export function MrrLine({
   points,
   formatValue = formatCount,
+  valueLabel = "Value",
   ariaLabel,
 }: {
   points: LinePoint[];
   formatValue?: (n: number) => string;
+  /** What the figure is, beside it when a point is pointed at. */
+  valueLabel?: string;
   ariaLabel: string;
 }) {
   const last = points.length - 1;
+  const falls = last > 0 && points[last].value < points[last - 1].value;
   const renderDot = (props: unknown) => {
     const { key, index, cx, cy, value } = props as DotProps;
     if (index !== last || cx === undefined || cy === undefined || value === undefined) return <g key={key} />;
     return (
       <g key={key}>
         <circle cx={cx} cy={cy} r={4} fill={BLUE} strokeWidth={2} className="stroke-white dark:stroke-gray-800" />
+        {/* On the side the line does not come from; above it when there is no room below. */}
         <text
           x={cx}
-          y={cy - 10}
+          y={falls && cy < LINE_HEIGHT - 60 ? cy + 20 : cy - 10}
           textAnchor={points.length === 1 ? "start" : "end"}
           fontSize={12}
           fontWeight={600}
@@ -243,14 +250,14 @@ export function MrrLine({
     );
   };
   return (
-    <ChartFrame ariaLabel={ariaLabel} height={240}>
+    <ChartFrame ariaLabel={ariaLabel} height={LINE_HEIGHT}>
       <LineChart data={points} margin={{ top: 24, right: 16, bottom: 0, left: 0 }}>
         <CartesianGrid {...GRID_PROPS} />
         <XAxis dataKey="label" {...AXIS_PROPS} minTickGap={24} />
         <YAxis {...AXIS_PROPS} width={64} domain={[0, "auto"]} tickFormatter={tickIn(formatValue)} />
         <Tooltip
           cursor={LINE_CURSOR}
-          content={tipFor<LinePoint>((p) => ({ title: p.label, rows: [{ label: "Value", value: formatValue(p.value), color: BLUE }] }))}
+          content={tipFor<LinePoint>((p) => ({ title: p.label, rows: [{ label: valueLabel, value: formatValue(p.value), color: BLUE }] }))}
         />
         <Line
           type="monotone"

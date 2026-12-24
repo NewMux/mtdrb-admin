@@ -21,3 +21,12 @@ export const pill = {
 };
 
 export const personLink = "break-all text-sky-700 hover:underline dark:text-sky-300";
+
+/** Table cells on the Growth page. */
+export const table = {
+  th: "px-2 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300",
+  rowTh: "px-2 py-2 text-start font-normal text-gray-900 dark:text-white",
+  td: "px-2 py-2 text-end tabular-nums text-gray-900 dark:text-white",
+};
+
+export const muted = "text-gray-600 dark:text-gray-400";

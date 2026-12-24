@@ -7,6 +7,7 @@ import AccessStateBadge from "../../components/superadmin/AccessStateBadge";
 import KindBadge, { TestPurchaseBadge } from "../../components/superadmin/KindBadge";
 import AddNoteForm from "../../components/superadmin/AddNoteForm";
 import AuditList from "../../components/superadmin/AuditList";
+import BusinessPageCard from "../../components/superadmin/BusinessPageCard";
 import BusinessSettingsCard from "../../components/superadmin/BusinessSettingsCard";
 import ChangeRoleModal from "../../components/superadmin/ChangeRoleModal";
 import ConfirmActionModal from "../../components/superadmin/ConfirmActionModal";
@@ -288,6 +289,8 @@ export default function TenantDetail() {
 
       <BusinessSettingsCard tenantId={tenant.id} onChanged={refresh} />
 
+      <BusinessPageCard business={tenant} onChanged={refresh} />
+
       <Card title={isTrainer ? "Account" : "Staff"}>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -323,7 +326,7 @@ export default function TenantDetail() {
                     {s.is_platform_admin ? (
                       <span className="text-xs text-gray-500 dark:text-gray-400">Managed in SQL</span>
                     ) : (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex gap-1 whitespace-nowrap">
                         <button type="button" className={rowButtonClass} aria-label={`Change role for ${s.email}`} onClick={() => setDialog({ kind: "role", user: s })}>
                           Role
                         </button>

@@ -1,6 +1,7 @@
 import React from "react";
 import {
   FiActivity,
+  FiAlertTriangle,
   FiDollarSign,
   FiEdit3,
   FiEye,
@@ -8,6 +9,7 @@ import {
   FiFlag,
   FiGift,
   FiKey,
+  FiLink,
   FiLock,
   FiMail,
   FiPause,
@@ -26,6 +28,7 @@ import type { PlatformAuditEntry } from "../../types/platformAdmin";
 import { describeAuditEntry, formatDateTime } from "../../utils/platformAdmin";
 import { formatMoney } from "../../utils/platformMetrics";
 import { switchLabel } from "../../utils/platformControls";
+import { problemApp } from "../../utils/platformLoops";
 
 const ICON = {
   grant_access: FiKey,
@@ -60,6 +63,10 @@ const ICON = {
   confirm_email: FiMail,
   send_reset_email: FiMail,
   send_confirmation_email: FiMail,
+  set_problem: FiAlertTriangle,
+  page_rename: FiLink,
+  page_name_take: FiSlash,
+  page_name_free: FiLink,
 } as const;
 
 /** "$29.00 a month", from a running cost's audit details. */
@@ -130,6 +137,21 @@ function describe(entry: PlatformAuditEntry): { title: string; detail: string | 
       return { title: `Sent a password reset email to ${details.email ?? "a user"}`, detail: null };
     case "send_confirmation_email":
       return { title: `Sent the confirmation email again to ${details.email ?? "a user"}`, detail: null };
+    case "set_problem": {
+      const where = details.app === "web" ? "on the website" : `in ${problemApp(details.app)}`;
+      const title =
+        details.to === "fixed" ? `Marked a problem ${where} as fixed` : details.to === "ignored" ? `Ignored a problem ${where}` : `Opened a problem ${where} again`;
+      return { title, detail: details.message ?? null };
+    }
+    case "page_rename":
+      return { title: `Gave its page the name ${details.to}`, detail: [details.from ? `It was ${details.from}.` : null, details.reason].filter(Boolean).join("\n") || null };
+    case "page_name_take":
+      return {
+        title: `Took the page name ${details.name ?? ""} away`.replace(/ {2,}/g, " "),
+        detail: [details.reason, details.now ? `The page goes on as ${details.now}.` : null].filter(Boolean).join("\n") || null,
+      };
+    case "page_name_free":
+      return { title: `Let the page name ${details.name ?? ""} go`.replace(/ {2,}/g, " "), detail: details.reason ?? null };
     default:
       return describeAuditEntry(entry);
   }

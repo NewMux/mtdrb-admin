@@ -9,6 +9,7 @@
 
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 import { mockCommunityFacts, mockPlatformControls, type ControlsDeps } from "./platformControlsMock";
+import { mockPlatformLoops, mockProblemCounts, mockProblemItems, type LoopsDeps } from "./platformLoopsMock";
 import type {
   BusinessFeatureKey,
   CustomerFeatureKey,
@@ -366,6 +367,16 @@ const controlsDeps: ControlsDeps = {
   logAudit: (action, businessId, details) => logAudit(action, tenants.find((t) => t.id === businessId) ?? null, details),
 };
 
+const loopsDeps: LoopsDeps = {
+  get businesses() {
+    return tenants;
+  },
+  hasPlan: controlsDeps.hasPlan,
+  isTest: (id) => !!tenants.find((t) => t.id === id)?.sub?.sandbox,
+  newCustomers: (days) => sum(signupSeries(Date.now()).slice(0, days).map((d) => d.customers)),
+  logAudit: controlsDeps.logAudit,
+};
+
 function accessState(sub: MockSubscription | null): string {
   if (!sub) return "awaiting_activation";
   const now = Date.now();
@@ -537,10 +548,15 @@ const MOCK_RANGES = [7, 30, 90, 365];
 const LIVE_FUNCTIONS = [
   "apple-subscription-sync",
   "attendance-ingest",
+  "calendar-feed",
   "delete-account",
   "invite-staff",
+  "member-automations",
   "mtdrb-mcp",
+  "platform-alerts",
+  "platform-delete-business",
   "platform-invite-gym",
+  "push-send",
 ];
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -864,17 +880,19 @@ function mockFeatureUse(days: RangeDays): PlatformFeatureUse {
       feature("plan_sales", 26, 33, 612), feature("bookings", 24, 30, 3480), feature("check_ins", 22, 0, 9120),
       feature("shop", 11, 0, 745), feature("coached_sessions", 9, 34, 1260), feature("programmes", 5, 27, 188),
       feature("client_files", 7, 29, 402), feature("expenses", 17, 12, 231), feature("tasks", 14, 3, 176),
-      feature("messages", 13, 16, 920), feature("leads", 12, 9, 143), feature("promo_codes", 6, 5, 61),
+      feature("messages", 13, 16, 920), feature("leads", 12, 9, 143), feature("promo_codes", 6, 5, 61), feature("page_visits", 19, 27, 5120),
       feature("app_requests", 15, 22, 214), feature("share_links", 4, 19, 97), feature("app_members", 21, 35, 1184, true),
       feature("listing", 16, 28, 44, true), feature("repeat_invoices", 8, 14, 96, true), feature("custom_roles", 6, 0, 11, true),
       feature("door_readers", 3, 0, 4, true), feature("calendar", 2, 12, 14, true), feature("ai_apps", 0, 8, 9, true),
+      feature("invite_link", 23, 31, 54, true),
     ], (r) => r.gyms + r.trainers),
     customers: reach(1430),
     customer_features: most([
       customer("workouts", 742, 6980), customer("meals", 611, 18240), customer("water", 388, 4120), customer("body", 296, 803),
       customer("daily_check_ins", 905, 7630), customer("weekly_check_ins", 143, 362), customer("challenges", 121, 140),
-      customer("events", 98, 133), customer("requests", 87, 96), customer("goals", 690, 690, true),
-      customer("communities", 351, 402, true), customer("sharing", 204, 211, true),
+      customer("events", 98, 133), customer("requests", 87, 96), customer("friends_invited", 29, 41), customer("goals", 690, 690, true),
+      customer("communities", 351, 402, true), customer("sharing", 204, 211, true), customer("notifications", 1407, 1512, true),
+      customer("apple_health", 436, 436, true),
     ], (r) => r.people),
     quiet_total: quiet.length,
     quiet,
@@ -958,7 +976,7 @@ function mockGrowth(days: RangeDays): PlatformGrowth {
 
 /** Needs you keys the owner hid, with when they come back. */
 const hiddenItems = new Map<string, string>();
-const TODAY_KEY = /^(function|reports|site|email|sync|payment|ending|ending-tracker|stuck|setup):[A-Za-z0-9_.:-]{1,180}$/;
+const TODAY_KEY = /^(function|reports|site|email|sync|payment|ending|ending-tracker|stuck|setup|crash|push):[A-Za-z0-9_.:-]{1,180}$/;
 
 function todayItems(now: number): TodayItem[] {
   const base = { detail: null, tenant_id: null, user_id: null, email: null };
@@ -973,6 +991,7 @@ function todayItems(now: number): TodayItem[] {
       since: new Date(now - 42 * 60_000).toISOString(),
     },
   ];
+  items.push(...mockProblemItems(loopsDeps).map((item) => ({ ...base, ...item })));
   for (const t of tenants) {
     const state = accessState(t.sub);
     const who = { tenant_id: t.id, user_id: `${t.id}:u1`, email: t.admin_email };
@@ -1084,6 +1103,10 @@ function mockToday(): PlatformToday {
         events_24h: events.filter((e) => Date.parse(e.event_at) > now - DAY).length,
         last_event_at: events[0]?.event_at ?? null,
         sync_errors_7d: 0,
+      },
+      problems: mockProblemCounts(loopsDeps),
+      notifications: {
+        on: true, phones: 1612, waiting: 3, sent_24h: 187, failed_24h: 2, problem: null, problem_at: null, working_at: minutes(2),
       },
       alerts_sent: [
         { sent_at: minutes(35), kind: "urgent" as const, subject: "MTDRB: 1 urgent – attendance-ingest is failing", ok: true },
@@ -1638,6 +1661,6 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     default:
       // Deliberately NOT the analytics fallback the generic mock uses: an
       // unknown platform_* call must surface as an error, never as data.
-      return mockPlatformControls(name, args, controlsDeps) ?? fail(`Mock backend has no ${name}`, "MOCK");
+      return mockPlatformControls(name, args, controlsDeps) ?? mockPlatformLoops(name, args, loopsDeps) ?? fail(`Mock backend has no ${name}`, "MOCK");
   }
 }
