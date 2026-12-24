@@ -1,6 +1,7 @@
 import { createClient, User } from "@supabase/supabase-js";
 import { Database } from "./types/supabase";
 import { createMockSupabaseClient } from "./mocks/mockSupabaseClient";
+import { watchedFetch } from "./services/problemReports";
 
 // Whether to use the credential-free in-memory mock backend instead of a
 // real Supabase connection. This MUST be a build-time constant derived from
@@ -114,6 +115,7 @@ export const supabase = (
         // uploads too, so storage could not read a single one of them.
         global: {
           headers: { "x-application-name": "mtdrb-admin" },
+          fetch: watchedFetch,
         },
       })
 ) as ReturnType<typeof createClient<Database>>;

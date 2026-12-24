@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { FiLogOut } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
 import { fetchToday, listReports } from "../../api/platformAdmin";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useCurrentInView } from "../../hooks/useCurrentInView";
 import { useRemoteData } from "../../hooks/useRemoteData";
 
@@ -153,7 +154,9 @@ export default function SuperAdminLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <Outlet context={outletContext} />
+        <ErrorBoundary path={pathname}>
+          <Outlet context={outletContext} />
+        </ErrorBoundary>
       </main>
     </div>
   );

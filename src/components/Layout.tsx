@@ -7,6 +7,7 @@ import { TopBar } from "./TopBar";
 import { PaymentFailedBanner } from "./PaymentFailedBanner";
 import AnnouncementBanner from "./AnnouncementBanner";
 import PageThemeDetector from "./PageThemeDetector";
+import { ErrorBoundary } from "./ErrorBoundary";
 import ProductTour, { type TourOutletContext } from "./ProductTour";
 import { usePendingRequests } from "../hooks/usePendingRequests";
 import { useStaffPoll } from "../hooks/useStaffPoll";
@@ -110,7 +111,9 @@ const Layout: React.FC = () => {
               key={location.pathname}
               className="px-4 py-5 sm:px-6 lg:px-8 max-w-7xl mx-auto animate-window-in"
             >
-              <Outlet context={outletContext} />
+              <ErrorBoundary path={location.pathname}>
+                <Outlet context={outletContext} />
+              </ErrorBoundary>
             </div>
           </main>
         </div>

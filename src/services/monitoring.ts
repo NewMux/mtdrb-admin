@@ -1,8 +1,9 @@
 import * as Sentry from "@sentry/react";
+import type { ProblemKind } from "../utils/problemReport";
+import { reportThrown } from "./problemReports";
 
-// Error monitoring is entirely optional: unset VITE_SENTRY_DSN and this
-// module no-ops everywhere, so local dev and any deployment that hasn't
-// configured a Sentry project keep working exactly as before.
+// MTDRB's own reports always go (problemReports.ts). Sentry is optional: without
+// VITE_SENTRY_DSN nothing is sent there.
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 
 export function initMonitoring(): void {
@@ -17,11 +18,10 @@ export function initMonitoring(): void {
   });
 }
 
-export function captureError(
-  error: unknown,
-  extra?: Record<string, unknown>,
-): void {
+/** Something thrown that nobody expected. `componentStack` is React's, when a page failed to show. */
+export function captureError(error: unknown, kind: ProblemKind = "error", componentStack?: string): void {
+  reportThrown(error, kind, componentStack);
   if (!dsn || import.meta.env.DEV) return;
 
-  Sentry.captureException(error, extra ? { extra } : undefined);
+  Sentry.captureException(error, componentStack ? { extra: { componentStack } } : undefined);
 }

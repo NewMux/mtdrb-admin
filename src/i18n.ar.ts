@@ -281,6 +281,7 @@ const ar = {
       },
       // Messages shown as toasts from code that has no component (hooks, API helpers, modals).
       toasts: {
+        unexpected: "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
         taskCreated: "أُضيفت المهمة",
         taskSaved: "حُفظت المهمة",
         taskSaveFailed: "تعذر حفظ المهمة. حاول مرة أخرى.",
@@ -3608,6 +3609,7 @@ const ar = {
       },
       problems: {
         offline: "لا يوجد اتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.",
+        fileMissing: "تعذر تحميل جزء من MTDRB. تحقق من الإنترنت ثم أعد تحميل الصفحة.",
         slow: "الخادم أبطأ من المعتاد. حاول مرة أخرى بعد لحظات.",
         signInAgain: "انتهت جلستك. سجّل الدخول مرة أخرى.",
         tooMany: "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.",
@@ -4616,7 +4618,6 @@ const ar = {
       errorBoundary: {
         title: "حدث خطأ ما",
         body: "واجهت هذه الشاشة خطأً غير متوقع. يرجى المحاولة مرة أخرى.",
-        details: "تفاصيل الخطأ",
         retry: "حاول مرة أخرى",
         reload: "إعادة تحميل الصفحة",
       },

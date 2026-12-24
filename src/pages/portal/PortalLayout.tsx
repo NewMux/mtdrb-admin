@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FiLogOut, FiMoon, FiSun } from "react-icons/fi";
 import AnnouncementBanner from "../../components/AnnouncementBanner";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
 import NoticeBell from "../../components/NoticeBell";
 import { useAuth } from "../../contexts/AuthContext";
@@ -104,7 +105,11 @@ export default function PortalLayout() {
   } else if (!context.plan.onboarded && !OPEN_BEFORE_SETUP.includes(pathname.replace(/\/$/, ""))) {
     body = <Navigate to="/me/setup" replace />;
   } else {
-    body = <Outlet context={context} />;
+    body = (
+      <ErrorBoundary path={pathname}>
+        <Outlet context={context} />
+      </ErrorBoundary>
+    );
   }
 
   return (

@@ -1,5 +1,5 @@
 import { LazyMotion } from "framer-motion";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense } from "react";
 // Production deployment marker for mtdrb-fit 20260817.
 import {
   BrowserRouter as Router,
@@ -16,8 +16,6 @@ import { PageThemeProvider } from "./contexts/PageThemeContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Toaster } from "react-hot-toast";
 import i18n from "./i18n";
-import { errorHandler } from "./services/errorHandler";
-import { ErrorContext } from "./services/errorHandler";
 
 // Pages
 const Landing = lazy(() => import("./pages/Landing"));
@@ -93,58 +91,6 @@ import { GymOnly } from "./components/auth/GymOnly";
 const loadMotionFeatures = () => import("./motionFeatures").then((module) => module.default);
 
 const App = () => {
-  // Global async error handling
-  // React Error Boundaries don't catch async errors, so we need to handle them globally
-  useEffect(() => {
-    /**
-     * Handle unhandled promise rejections
-     * These occur when promises are rejected but no .catch() handler is attached
-     */
-    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-      // Prevent default browser error logging
-      event.preventDefault();
-
-      // Process the error through our error handler
-      const error = event.reason;
-      errorHandler.processError(
-        error,
-        ErrorContext.GENERAL,
-        true, // Show toast notification
-      );
-
-      // Log to console in development
-      if (import.meta.env.DEV) {
-        console.error("Unhandled Promise Rejection:", error);
-      }
-    };
-
-    /**
-     * Handle uncaught errors in async code
-     * These occur when errors are thrown in async functions without try/catch
-     */
-    const handleError = (event: ErrorEvent) => {
-      // Only handle errors that aren't already handled by ErrorBoundary
-      // ErrorBoundary handles React component errors, so we focus on async errors
-      if (event.error && event.error instanceof Error) {
-        errorHandler.processError(
-          event.error,
-          ErrorContext.GENERAL,
-          true, // Show toast notification
-        );
-      }
-    };
-
-    // Register global error handlers
-    window.addEventListener("unhandledrejection", handleUnhandledRejection);
-    window.addEventListener("error", handleError);
-
-    // Cleanup: Remove event listeners on unmount
-    return () => {
-      window.removeEventListener("unhandledrejection", handleUnhandledRejection);
-      window.removeEventListener("error", handleError);
-    };
-  }, []);
-
   return (
     <ErrorBoundary>
       <LazyMotion features={loadMotionFeatures}>

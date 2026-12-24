@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { recall, remember } from "../utils/browserStore";
 
 interface ThemeContextType {
   isDark: boolean;
@@ -23,8 +24,8 @@ interface ThemeProviderProps {
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   const [isDark, setIsDark] = useState(() => {
-    // Only use user selection from localStorage, default to light
-    const saved = localStorage.getItem("theme");
+    // Only what the user chose here, default to light
+    const saved = recall("theme");
     if (saved) {
       return saved === "dark";
     }
@@ -41,8 +42,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
   };
 
   useEffect(() => {
-    // Update localStorage
-    localStorage.setItem("theme", isDark ? "dark" : "light");
+    remember("theme", isDark ? "dark" : "light");
 
     // Update document class
     const root = document.documentElement;

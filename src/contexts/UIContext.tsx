@@ -6,6 +6,7 @@ import React, {
   useCallback,
   useEffect,
 } from "react";
+import { remember } from "../utils/browserStore";
 
 interface TabState {
   [key: string]: string;
@@ -72,7 +73,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
     (path: string, tab: string) => {
       const newHistory = { ...tabHistory, [path]: tab };
       setTabHistory(newHistory);
-      localStorage.setItem(TAB_HISTORY_KEY, JSON.stringify(newHistory));
+      remember(TAB_HISTORY_KEY, JSON.stringify(newHistory));
       setActiveTab(tab);
     },
     [tabHistory],
@@ -92,7 +93,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
   const toggleDarkMode = useCallback(() => {
     setIsDarkMode((prev) => {
       const newValue = !prev;
-      localStorage.setItem(DARK_MODE_KEY, JSON.stringify(newValue));
+      remember(DARK_MODE_KEY, JSON.stringify(newValue));
       if (newValue) {
         document.documentElement.classList.add("dark");
       } else {
@@ -105,7 +106,7 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
   const toggleSidebar = useCallback(() => {
     setIsSidebarOpen((prev) => {
       const newValue = !prev;
-      localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(newValue));
+      remember(SIDEBAR_STATE_KEY, JSON.stringify(newValue));
       return newValue;
     });
   }, []);

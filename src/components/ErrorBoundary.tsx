@@ -1,117 +1,104 @@
-import { Component, ErrorInfo, ReactNode } from "react";
-import { captureError } from "../services/monitoring";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { FiAlertTriangle } from "react-icons/fi";
 import i18n from "../i18n";
+import { captureError } from "../services/monitoring";
+import { problemText } from "../utils/problem";
+import { isMissingFile } from "../utils/problemReport";
+import { bringUpToDate } from "../utils/siteVersion";
 
 interface Props {
   children: ReactNode;
-  fallback?: ReactNode;
-  onError?: (error: Error, errorInfo: ErrorInfo) => void;
-  retry?: () => void;
+  /** Set where a page is shown inside a shell whose menu stays: another path starts afresh. */
+  path?: string;
 }
 
 interface State {
-  hasError: boolean;
-  error?: Error;
-  errorInfo?: ErrorInfo;
+  error: unknown;
+  failed: boolean;
+  /** Finding out whether a newer version of the site is out. */
+  checking: boolean;
 }
 
-const isDevelopment = import.meta.env.DEV;
+const FINE: State = { error: undefined, failed: false, checking: false };
 
+/**
+ * What stands where a page could not be shown. A tab left open while a new version came out
+ * asks for files that are gone: it is brought up to date by itself, without this page.
+ */
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = FINE;
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  static getDerivedStateFromError(error: unknown): State {
+    return { error, failed: true, checking: isMissingFile(error) };
   }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    // Only log error details in development
-    if (isDevelopment) {
-      console.error("Error caught by boundary:", error, errorInfo);
-    }
-
-    this.setState({ error, errorInfo });
-
-    captureError(error, { componentStack: errorInfo.componentStack ?? undefined });
-
-    if (this.props.onError) {
-      this.props.onError(error, errorInfo);
-    }
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    captureError(error, "screen", info.componentStack ?? undefined);
+    if (!isMissingFile(error)) return;
+    void bringUpToDate().then((reloading) => {
+      if (!reloading) this.setState({ checking: false });
+    });
   }
 
-  handleRetry = () => {
-    this.setState({ hasError: false, error: undefined, errorInfo: undefined });
-
-    if (this.props.retry) {
-      this.props.retry();
-    }
-  };
+  componentDidUpdate(before: Props) {
+    if (this.state.failed && before.path !== this.props.path) this.setState(FINE);
+  }
 
   render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
+    const { error, failed, checking } = this.state;
+    if (!failed) return this.props.children;
 
+    const inShell = this.props.path !== undefined;
+    const place = `flex items-center justify-center px-4 ${inShell ? "py-16" : "min-h-screen bg-gray-50 dark:bg-gray-900"}`;
+    if (checking) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="max-w-md w-full bg-white shadow-lg rounded-lg p-6">
-            <div className="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full">
-              <svg
-                className="w-6 h-6 text-red-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
-                />
-              </svg>
-            </div>
-
-            <div className="mt-4 text-center">
-              <h3 className="text-lg font-medium text-gray-900">
-                {i18n.t("errorBoundary.title")}
-              </h3>
-              <p className="mt-2 text-sm text-gray-500">
-                {i18n.t("errorBoundary.body")}
-              </p>
-
-              {/* Only show error details in development to prevent info leakage */}
-              {isDevelopment && this.state.error && (
-                <details className="mt-4 text-start">
-                  <summary className="cursor-pointer text-sm text-gray-600 hover:text-gray-800">
-                    {i18n.t("errorBoundary.details")}
-                  </summary>
-                  <pre className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded overflow-auto max-h-32">
-                    {this.state.error.toString()}
-                  </pre>
-                </details>
-              )}
-
-              <div className="mt-6 flex gap-x-3">
-                <button
-                  onClick={this.handleRetry}
-                  className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors"
-                >
-                  {i18n.t("errorBoundary.retry")}
-                </button>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 transition-colors"
-                >
-                  {i18n.t("errorBoundary.reload")}
-                </button>
-              </div>
-            </div>
-          </div>
+        <div role="status" className={`${place} text-sm text-gray-600 dark:text-gray-300`}>
+          {i18n.t("common.loading")}
         </div>
       );
     }
 
-    return this.props.children;
+    // A file that did not come stays missing until the page is loaded again.
+    const missing = isMissingFile(error);
+    const Shown = inShell ? "div" : "main";
+    return (
+      <Shown className={place}>
+        <div role="alert" className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center dark:border-gray-700 dark:bg-gray-800">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">
+            <FiAlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <h1 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{i18n.t("errorBoundary.title")}</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{missing ? problemText(error, "") : i18n.t("errorBoundary.body")}</p>
+          {import.meta.env.DEV && (
+            <pre dir="ltr" className="mt-4 max-h-32 overflow-auto rounded-lg bg-gray-100 p-2 text-start text-xs text-gray-800 dark:bg-gray-900 dark:text-gray-200" tabIndex={0}>
+              {String(error)}
+            </pre>
+          )}
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {!missing && (
+              <button type="button" onClick={() => this.setState(FINE)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                {i18n.t("errorBoundary.retry")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className={
+                missing
+                  ? "rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  : "rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              }
+            >
+              {i18n.t("errorBoundary.reload")}
+            </button>
+          </div>
+          {!inShell && (
+            <a href="/" className="mt-4 inline-block py-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+              {i18n.t("notFound.goTo", { destination: i18n.t("notFound.home") })}
+            </a>
+          )}
+        </div>
+      </Shown>
+    );
   }
 }

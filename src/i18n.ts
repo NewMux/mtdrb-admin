@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { recall, remember } from "./utils/browserStore";
 
 const resources = {
   en: {
@@ -253,6 +254,7 @@ const resources = {
       },
       // Messages shown as toasts from code that has no component (hooks, API helpers, modals).
       toasts: {
+        unexpected: "Something went wrong. Please try again.",
         taskCreated: "Task added",
         taskSaved: "Task saved",
         taskSaveFailed: "The task could not be saved. Try again.",
@@ -3338,6 +3340,7 @@ const resources = {
       },
       problems: {
         offline: "There is no connection to the server. Check your internet and try again.",
+        fileMissing: "Part of MTDRB could not be loaded. Check your internet, then reload the page.",
         slow: "The server is taking longer than usual. Try again in a moment.",
         signInAgain: "Your session has ended. Sign in again.",
         tooMany: "Too many tries. Wait a few minutes and try again.",
@@ -4300,7 +4303,6 @@ const resources = {
       errorBoundary: {
         title: "Something went wrong",
         body: "This screen hit an unexpected error. Please try again.",
-        details: "Error details",
         retry: "Try Again",
         reload: "Reload Page",
       },
@@ -4854,8 +4856,8 @@ const resources = {
 
 // Get saved language preference or detect from browser
 const getInitialLanguage = (): string => {
-  // Check localStorage first
-  const savedLang = localStorage.getItem("i18nextLng");
+  // The language chosen here before
+  const savedLang = recall("i18nextLng");
   if (savedLang && (savedLang === "en" || savedLang === "ar")) {
     return savedLang;
   }
@@ -4916,9 +4918,9 @@ export const i18nReady = i18n
     },
   });
 
-// Listen for language changes and update localStorage and direction
+// Remember a change of language, and turn the page round for it
 i18n.on("languageChanged", (lng) => {
-  localStorage.setItem("i18nextLng", lng);
+  remember("i18nextLng", lng);
   setDocumentDirection(lng);
 });
 

@@ -6,6 +6,8 @@
 // where they are shown; a customer's own area has portalErrorKey().
 
 import i18n from "../i18n";
+import { captureError } from "../services/monitoring";
+import { isCodeFault } from "./problemReport";
 
 /** Supabase Auth's error codes, and the names of the errors it makes itself. */
 const AUTH_CODES: Record<string, string | undefined> = {
@@ -32,6 +34,7 @@ const AUTH_CODES: Record<string, string | undefined> = {
 };
 
 const SENTENCES: readonly (readonly [RegExp, string])[] = [
+  [/dynamically imported module|importing a module|unable to preload|javascript mime type/i, "fileMissing"],
   [/failed to fetch|networkerror|network error|load failed|fetch failed/i, "offline"],
   [/taking longer than expected|timed out/i, "slow"],
   [/^(Sign in (first|again)|User must be authenticated|Authentication required)|jwt expired|session (missing|has expired)/i, "signInAgain"],
@@ -104,10 +107,14 @@ export function problemKey(error: unknown): string | null {
   return known.includes(".") ? known : `problems.${known}`;
 }
 
-/** A refusal in the reader's language, or `otherwise` (already translated) for one we don't know. */
+/**
+ * A refusal in the reader's language, or `otherwise` (already translated) for one we don't know.
+ * When the code itself broke, MTDRB hears of it too: a screen that catches it hides it from us.
+ */
 export function problemText(error: unknown, otherwise: string): string {
   const key = problemKey(error);
   if (key) return i18n.t(key);
   if (error) console.error(error);
+  if (isCodeFault(error)) captureError(error);
   return otherwise;
 }

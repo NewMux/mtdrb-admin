@@ -1,8 +1,10 @@
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { CustomerPlan, TrackingStatus } from "../../api/portal";
-import { portalErrorKey } from "../../api/portal";
+import { PortalError, portalErrorKey } from "../../api/portal";
 import { lengthInUnits, weightInUnits, type Units } from "../../utils/bodyUnits";
+import { problemText } from "../../utils/problem";
+import { isRefusal } from "../../utils/problemReport";
 import { dayToDate, formatDay, formatNumber, shiftDay } from "../members/goalFormat";
 
 /** What PortalLayout loads once for every screen under /me. */
@@ -54,14 +56,14 @@ export function useBodyFormat(units: Units) {
 /** The Monday of a day's week, as the database counts weeks. */
 export const mondayOf = (day: string): string => shiftDay(day, -((dayToDate(day).getDay() + 6) % 7));
 
-/** A failed call in the reader's language (see KNOWN_REFUSALS), else what the database said. */
+/** A failed call in the reader's language (see KNOWN_REFUSALS). */
 export function usePortalError(): (error: unknown) => string {
   const { t, i18n } = useTranslation();
   return (error) => {
     const key = portalErrorKey(error);
     if (key) return t(key);
-    // An unexpected database message is English: only an English reader is shown it.
-    const message = error instanceof Error ? error.message : "";
-    return message && i18n.language !== "ar" ? message : t("portal.errors.generic");
+    // A refusal that has no words here is in English: only an English reader is shown it.
+    if (error instanceof PortalError && isRefusal(error.code ?? "", error.message) && i18n.language !== "ar") return error.message;
+    return problemText(error, t("portal.errors.generic"));
   };
 }

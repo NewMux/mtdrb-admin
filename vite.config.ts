@@ -1,10 +1,19 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
+// Which build of the site this is, "2026.12.24.1530", written into index.html (src/utils/siteVersion.ts).
+const siteVersion = (): Plugin => ({
+  name: 'site-version',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { name: 'site-version', content: new Date().toISOString().slice(0, 16).replace(/[-T]/g, '.').replace(':', '') }, injectTo: 'head' },
+  ],
+})
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), siteVersion()],
   // Belt and braces next to the no-console lint rule: a production build drops
   // console.log/info/debug calls outright (warn/error stay, Sentry reads them).
   esbuild: mode === 'production' ? { pure: ['console.log', 'console.info', 'console.debug'] } : {},
