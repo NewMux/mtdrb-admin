@@ -187,8 +187,8 @@ export const TRAINER_WORDING: Record<string, Words> = {
     ar: "ليس لديك اشتراك نشط بعد. اشترك في MTDRB Go Pro من التطبيق لتفعيل عملك.",
   },
   "billingTab.appStoreNote": {
-    en: "MTDRB Go Pro is billed by Apple through the MTDRB Go app. Change or cancel it in your Apple ID settings.",
-    ar: "يُدفع اشتراك MTDRB Go Pro عبر Apple من خلال تطبيق MTDRB Go. غيّره أو ألغِه من إعدادات Apple ID.",
+    en: "MTDRB Go Pro is billed by Apple through the MTDRB Go app. Change or cancel it in your Apple Account settings.",
+    ar: "يُدفع اشتراك MTDRB Go Pro عبر Apple من خلال تطبيق MTDRB Go. غيّره أو ألغِه من إعدادات حساب Apple.",
   },
   "billingTab.adminOnly": { en: "Only your business's admin can see billing details.", ar: "مدير عملك فقط يمكنه رؤية تفاصيل الفوترة." },
 
@@ -211,8 +211,8 @@ export const TRAINER_WORDING: Record<string, Words> = {
     ar: "سيؤدي هذا إلى حذف عملك نهائياً: العملاء والجلسات والباقات والفواتير والمصروفات والملفات المرفوعة والإعدادات. لا يمكن التراجع عنه. نزّل بياناتك أولاً.",
   },
   "dataPrivacy.deleteGymBillingApple": {
-    en: "Deleting your business does not cancel MTDRB Go Pro. Cancel it first in your Apple ID settings, or Apple will keep charging you.",
-    ar: "حذف عملك لا يُلغي اشتراك MTDRB Go Pro. ألغِه أولاً من إعدادات Apple ID، وإلا ستستمر Apple في تحصيل الرسوم.",
+    en: "Deleting your business does not cancel MTDRB Go Pro. Cancel it first in your Apple Account settings, or Apple will keep charging you.",
+    ar: "حذف عملك لا يُلغي اشتراك MTDRB Go Pro. ألغِه أولاً من إعدادات حساب Apple، وإلا ستستمر Apple في تحصيل الرسوم.",
   },
   "dataPrivacy.typeGymName": { en: "To confirm, type your business's name exactly: {{name}}", ar: "للتأكيد، اكتب اسم عملك كما هو تماماً: {{name}}" },
   "dataPrivacy.deleteGymButton": { en: "Delete business permanently", ar: "حذف العمل نهائياً" },

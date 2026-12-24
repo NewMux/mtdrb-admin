@@ -334,7 +334,7 @@ bills: an App Store gym's plan is written as `pro` (it includes analytics). When
 
 Settings → Billing is `components/settings/BillingTab.tsx`. For an App Store plan (`apple`)
 it shows "MTDRB Gym", "Every location included" and the renewal date and says where to
-cancel it (MTDRB Go → Account, or Apple ID settings): nothing on the web can change an
+cancel it (MTDRB Go → Account, or Apple Account settings): nothing on the web can change an
 Apple subscription. For a
 legacy Paddle plan every button has to do something real: there is no "Manage plan" (the
 plan is changed by upgrading, adding locations or cancelling), the card is changed on

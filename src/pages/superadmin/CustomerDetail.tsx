@@ -127,7 +127,7 @@ export default function CustomerDetail() {
               : tracking.state === "trial"
                 ? "This customer is on the personal tracker’s free trial, through the App Store. "
                 : "This customer pays for the personal tracker through the App Store. "}
-            It can’t be changed here: only they can cancel it, in their Apple ID settings, and refunds go through Apple.
+            It can’t be changed here: only they can cancel it, in their Apple Account settings, and refunds go through Apple.
           </p>
         )}
         {customer.banned && (
@@ -319,7 +319,7 @@ export default function CustomerDetail() {
             <div className="space-y-2">
               <p>They are signed out everywhere and can’t sign in again until you unban them. Their data is kept.</p>
               {appStoreLive && (
-                <p>Banning doesn’t stop Apple billing them: only they can cancel, in their Apple ID settings.</p>
+                <p>Banning doesn’t stop Apple billing them: only they can cancel, in their Apple Account settings.</p>
               )}
             </div>
           }
@@ -370,7 +370,7 @@ export default function CustomerDetail() {
                 A gym or coach they belong to keeps its own record of them.
               </p>
               {appStoreLive && (
-                <p>Deleting doesn’t stop Apple billing them: ask them to cancel in their Apple ID settings first.</p>
+                <p>Deleting doesn’t stop Apple billing them: ask them to cancel in their Apple Account settings first.</p>
               )}
             </div>
           }

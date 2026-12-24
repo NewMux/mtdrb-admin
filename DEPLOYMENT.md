@@ -133,7 +133,7 @@ one plan, and a one-time unlock bought in the sandbox as a purchase that does no
 - A gym's plan is bought in the app and also opens this dashboard (App Store Review
   Guideline 3.1.3(b), multiplatform services). `/subscribe` here only explains that, and
   Settings → Billing shows an Apple plan ("MTDRB Gym", every location included) without
-  any way to change it; cancel in MTDRB Go (Account → Your gym's plan) or the Apple ID
+  any way to change it; cancel in MTDRB Go (Account → Your gym's plan) or the Apple Account
   settings. `tenant_location_limit()` has no limit for an `apple` row, so an App Store gym
   adds as many branches as it needs; a legacy Paddle gym keeps one location plus the extra
   locations Paddle bills, and a new gym without a plan has one until it subscribes.
@@ -1987,7 +1987,7 @@ adds, on a business's page in the console:
   Deploy it **before the site** with `supabase functions deploy platform-delete-business`;
   it uses the `PLATFORM_ALLOWED_ORIGINS` secret `platform-invite-gym` already has.
 - Neither suspending nor deleting stops an **App Store** subscription: only the
-  person who subscribed can cancel it, in their Apple ID settings. The dialogs
+  person who subscribed can cancel it, in their Apple Account settings. The dialogs
   say so for a business that pays through the App Store.
 - **Ban / unban, reset MFA, change role, delete a user.** Deleting needs the
   user's email typed, and hands their POS records, tasks and stock movements to
@@ -2132,7 +2132,7 @@ case). It writes `platform_subscriptions` with `payment_provider = 'manual'`,
 analytics for a gym, MTDRB Go Pro for a trainer); "No end date" lasts until you
 end it. A business with a live App Store or Paddle subscription is read-only in
 the console (`platform_grant_access` refuses it): Apple subscriptions are
-cancelled by the subscriber in their Apple ID settings, Paddle ones in Paddle.
+cancelled by the subscriber in their Apple Account settings, Paddle ones in Paddle.
 When a business with free access later subscribes in MTDRB Go,
 `apple-subscription-sync` replaces the free access with its App Store row
 (`decideWrite`), and the console then shows it as paying. If a gym *ever* had a
@@ -2168,7 +2168,7 @@ What the owner can do there:
   shows the tracker as unlocked and active) plus `free_access: true` and
   `free_access_until`.
 - It is refused while the customer has a live App Store purchase (only they can
-  cancel it, in their Apple ID settings; a TestFlight purchase counts) and for staff,
+  cancel it, in their Apple Account settings; a TestFlight purchase counts) and for staff,
   whose tracker comes with their business's plan. If the customer buys the tracker
   later, the purchase comes first and the free access stays in the background until
   its end date.

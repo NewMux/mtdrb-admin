@@ -280,7 +280,7 @@ export function isPaddleManaged(
 
 /**
  * A gym or trainer whose access is currently paid through the App Store (MTDRB
- * Go). Only the subscriber can cancel it, in their Apple ID settings, so the
+ * Go). Only the subscriber can cancel it, in their Apple Account settings, so the
  * console must not replace it with a grant while it is live.
  */
 export function isAppStoreManaged(

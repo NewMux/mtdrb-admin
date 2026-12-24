@@ -202,7 +202,7 @@ export default function TenantDetail() {
         {appStoreManaged && (
           <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/20 dark:text-sky-200">
             This {noun} pays through the App Store (MTDRB Go), so access can’t be changed here. Only the person who
-            subscribed can cancel it, in their Apple ID settings; refunds go through Apple.
+            subscribed can cancel it, in their Apple Account settings; refunds go through Apple.
             {subscription?.is_test && " This one is a test purchase (TestFlight or App Review): no real money."}
           </p>
         )}
@@ -449,7 +449,7 @@ export default function TenantDetail() {
               {appStoreManaged && (
                 <p>
                   This business pays through the App Store. Deleting does not stop Apple billing it: ask the person who
-                  subscribed to cancel in their Apple ID settings first.
+                  subscribed to cancel in their Apple Account settings first.
                 </p>
               )}
             </div>

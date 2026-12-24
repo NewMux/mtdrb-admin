@@ -155,8 +155,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تُشترى الاشتراكات من تطبيق MTDRB Go وتُفوترها Apple عبر App Store بعملتك المحلية، وتُحصّل Apple الضرائب المطبقة. تبدأ كل باقة، شهرية كانت أو سنوية، بسبعة أيام مجانية لمن يشترك فيها أول مرة، وتُحصَّل أول دفعة عند انتهائها ما لم تُلغِ قبل ذلك بـ24 ساعة على الأقل. وبعدها تُحصَّل الرسوم مقدمًا وتتجدد تلقائيًا ما لم تُلغَ من إعدادات معرّف Apple قبل 24 ساعة على الأقل من نهاية الفترة الحالية."
-                      : "Subscriptions are bought in the MTDRB Go app and billed by Apple through the App Store, in your local currency; Apple calculates and collects applicable taxes. Each plan, monthly or yearly, starts with 7 free days the first time you subscribe to it; the first payment is taken when they end, unless you cancel at least 24 hours before. After that, fees are payable in advance and renew automatically unless cancelled in your Apple ID settings at least 24 hours before the end of the current period."}
+                      ? "تُشترى الاشتراكات من تطبيق MTDRB Go وتُفوترها Apple عبر App Store بعملتك المحلية، وتُحصّل Apple الضرائب المطبقة. تبدأ كل باقة، شهرية كانت أو سنوية، بسبعة أيام مجانية لمن يشترك فيها أول مرة، وتُحصَّل أول دفعة عند انتهائها ما لم تُلغِ قبل ذلك بـ24 ساعة على الأقل. وبعدها تُحصَّل الرسوم مقدمًا وتتجدد تلقائيًا ما لم تُلغَ من إعدادات حساب Apple قبل 24 ساعة على الأقل من نهاية الفترة الحالية."
+                      : "Subscriptions are bought in the MTDRB Go app and billed by Apple through the App Store, in your local currency; Apple calculates and collects applicable taxes. Each plan, monthly or yearly, starts with 7 free days the first time you subscribe to it; the first payment is taken when they end, unless you cancel at least 24 hours before. After that, fees are payable in advance and renew automatically unless cancelled in your Apple Account settings at least 24 hours before the end of the current period."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -182,8 +182,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكن لمسؤول النادي في أي وقت تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية. يحذف ذلك بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده، ولا يمكن التراجع عنه. ولا يُلغي الحذف اشتراك App Store: ألغِه أولاً من إعدادات Apple ID حتى لا يتجدد. وتتولى Apple الاسترداد (راجع سياسة الاسترجاع والإلغاء)."
-                      : "A gym admin can at any time download the gym's data and permanently delete the gym from Settings → Data & privacy. This removes the gym's data, uploaded files and the accounts of staff who belong to no other gym, and cannot be undone. Deleting does not cancel an App Store subscription: cancel it first in your Apple ID settings so it doesn't renew. Refunds are made by Apple (see Refund & Cancellation)."}
+                      ? "يمكن لمسؤول النادي في أي وقت تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية. يحذف ذلك بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده، ولا يمكن التراجع عنه. ولا يُلغي الحذف اشتراك App Store: ألغِه أولاً من إعدادات حساب Apple حتى لا يتجدد. وتتولى Apple الاسترداد (راجع سياسة الاسترجاع والإلغاء)."
+                      : "A gym admin can at any time download the gym's data and permanently delete the gym from Settings → Data & privacy. This removes the gym's data, uploaded files and the accounts of staff who belong to no other gym, and cannot be undone. Deleting does not cancel an App Store subscription: cancel it first in your Apple Account settings so it doesn't renew. Refunds are made by Apple (see Refund & Cancellation)."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -273,8 +273,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "عند حذف النادي نهائياً تُحذف بياناته والملفات المرفوعة وحسابات الموظفين المرتبطة به وحده من أنظمتنا. لا يُلغي الحذفُ اشتراكَ App Store، فألغِه من إعدادات معرّف Apple. نحتفظ فقط بسجل مجهول يفيد بحدوث الحذف (التاريخ وأعداد ما أُزيل)، وتحتفظ Apple بسجلات الدفع بالقدر الذي يوجبه القانون. قد تبقى نسخ من البيانات في النسخ الاحتياطية المشفّرة لدى مزود قاعدة البيانات لفترة محدودة إلى أن تنتهي صلاحيتها."
-                      : "When a gym is permanently deleted, its data, uploaded files and the accounts of staff who belong to no other gym are removed from our systems. Deleting does not cancel an App Store subscription: cancel it in your Apple ID settings. We keep only an anonymous record that a deletion took place (date and counts of what was removed), and Apple keeps payment records as the law requires. Copies may remain in our database provider's encrypted backups for a limited period until they expire."}
+                      ? "عند حذف النادي نهائياً تُحذف بياناته والملفات المرفوعة وحسابات الموظفين المرتبطة به وحده من أنظمتنا. لا يُلغي الحذفُ اشتراكَ App Store، فألغِه من إعدادات حساب Apple. نحتفظ فقط بسجل مجهول يفيد بحدوث الحذف (التاريخ وأعداد ما أُزيل)، وتحتفظ Apple بسجلات الدفع بالقدر الذي يوجبه القانون. قد تبقى نسخ من البيانات في النسخ الاحتياطية المشفّرة لدى مزود قاعدة البيانات لفترة محدودة إلى أن تنتهي صلاحيتها."
+                      : "When a gym is permanently deleted, its data, uploaded files and the accounts of staff who belong to no other gym are removed from our systems. Deleting does not cancel an App Store subscription: cancel it in your Apple Account settings. We keep only an anonymous record that a deletion took place (date and counts of what was removed), and Apple keeps payment records as the law requires. Copies may remain in our database provider's encrypted backups for a limited period until they expire."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -352,8 +352,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلاته عنك (العضوية والفواتير والجلسات وملفك لديه). ألغِ اشتراك التتبع من إعدادات معرّف Apple أولًا، فالحذف لا يلغيه."
-                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own records about you (membership, invoices, sessions and the client file). Cancel a tracking subscription in your Apple ID settings first, because deleting does not."}
+                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلاته عنك (العضوية والفواتير والجلسات وملفك لديه). ألغِ اشتراك التتبع من إعدادات حساب Apple أولًا، فالحذف لا يلغيه."
+                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own records about you (membership, invoices, sessions and the client file). Cancel a tracking subscription in your Apple Account settings first, because deleting does not."}
                     </li>
                   </ul>
 
@@ -408,8 +408,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من إعدادات معرّف Apple (أو من MTDRB Go ← الحساب). بعد الإلغاء يظل حسابك نشطًا بكامل الصلاحيات حتى نهاية الفترة المدفوعة أو الأيام المجانية."
-                      : "You may cancel your subscription renewal at any time in your Apple ID settings (or from MTDRB Go → Account). After cancelling, your workspace stays active with all its features until the end of the period you have paid for, or of your free days."}
+                      ? "يمكنك إلغاء تجديد الاشتراك في أي وقت من إعدادات حساب Apple (أو من MTDRB Go ← الحساب). بعد الإلغاء يظل حسابك نشطًا بكامل الصلاحيات حتى نهاية الفترة المدفوعة أو الأيام المجانية."
+                      : "You may cancel your subscription renewal at any time in your Apple Account settings (or from MTDRB Go → Account). After cancelling, your workspace stays active with all its features until the end of the period you have paid for, or of your free days."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -425,8 +425,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h3>
                   <p>
                     {isArabic
-                      ? "اطلب الاسترداد من Apple عبر reportaproblem.apple.com بمعرّف Apple الذي اشتريت به. ولأي سؤال راسلنا على legal@mtdrb.net."
-                      : "Ask Apple at reportaproblem.apple.com, signed in with the Apple ID you bought with. For any question, email legal@mtdrb.net."}
+                      ? "اطلب الاسترداد من Apple عبر reportaproblem.apple.com بحساب Apple الذي اشتريت به. ولأي سؤال راسلنا على legal@mtdrb.net."
+                      : "Ask Apple at reportaproblem.apple.com, signed in to the Apple Account you bought with. For any question, email legal@mtdrb.net."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -434,8 +434,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "حذف ناديك نهائياً من الإعدادات ← البيانات والخصوصية لا يُلغي اشتراك App Store: ألغِه من إعدادات معرّف Apple حتى لا يتجدد."
-                      : "Permanently deleting your gym from Settings → Data & privacy does not cancel an App Store subscription: cancel it in your Apple ID settings so it doesn't renew."}
+                      ? "حذف ناديك نهائياً من الإعدادات ← البيانات والخصوصية لا يُلغي اشتراك App Store: ألغِه من إعدادات حساب Apple حتى لا يتجدد."
+                      : "Permanently deleting your gym from Settings → Data & privacy does not cancel an App Store subscription: cancel it in your Apple Account settings so it doesn't renew."}
                   </p>
                 </div>
               </article>
