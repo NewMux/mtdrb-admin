@@ -91,7 +91,7 @@ test("a personal trainer allows help with clients, and is told what stays hidden
     page.getByText("ChatGPT is asking to help you with your clients in Demo Coach."),
   ).toBeVisible();
   await expect(
-    page.getByText("It can't see surnames, contact details, photos"),
+    page.getByText("It can't see surnames, contact details, waivers"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await expect(page).toHaveURL(/demo=approved/);
