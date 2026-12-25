@@ -230,11 +230,24 @@ one function; a second way of counting is how every page came to show a differen
 - After a migration, `node scripts/gen-db-types.mjs` writes `src/types/supabase.ts` (CI checks).
 - Leave CAPTCHA off in Supabase until MTDRB Go sends its token: it would lock the app out.
 
+## Landing page
+
+`DEPLOYMENT.md`, "Landing page". It follows the MTDRB GO brand guidelines (2027, v2.0):
+
+- Its styles are `src/components/landing/landing.css`, all under `.go`: never style it with the
+  dashboard's classes, or the dashboard with its. Sand is for the one main action and the plane
+  behind it, never on Chalk. The GO mark is never redrawn, mirrored or used as a pattern.
+- Names: MTDRB GO for the person who trains, MTDRB Go Pro for a coach, MTDRB Gym for a gym.
+- Claim only what the app does today, and sell nothing: the buttons start an account or open the
+  App Store. No testimonials, results, food counts, launch dates or shaming of missed days.
+- Three phone screens are captures of the app and the others are drawn, and the footer says
+  which: correct that line when one changes.
+
 ## Accessibility and browser tests
 
 `npm run e2e` (see `DEPLOYMENT.md`, "Browser end-to-end and accessibility tests") fails on any axe finding for any screen, so when adding UI:
 
-- Text colours: on light surfaces use `text-gray-500`/`-600` or darker (the palette's 600 shades are AA-safe on white); always pair a text colour with a lighter `dark:` variant when the surface has a `dark:bg-*`. Light-only pages (landing, plans, legal) have no dark variants on purpose.
+- Text colours: on light surfaces use `text-gray-500`/`-600` or darker (the palette's 600 shades are AA-safe on white); always pair a text colour with a lighter `dark:` variant when the surface has a `dark:bg-*`. Light-only pages (plans, legal) have no dark variants on purpose, and the landing page is dark only.
 - Every `<input>`, `<select>` and icon-only `<button>` needs an accessible name (`aria-label`, or a `<label htmlFor>`; `AppleInput`/`AppleSelect`/`AppleTextarea` link theirs automatically). `AppleSelect` must keep forwarding its ref — react-hook-form's `register()` needs it, and without it Add Invoice and Add Expense cannot be saved.
 - Tables go in an `overflow-x-auto` wrapper, never `overflow-hidden`, so phones can scroll them; row action buttons need at least 24×24 px of hit area. Give the wrapper `relative` when the table contains an `sr-only` element: it is absolutely positioned, escapes the scroller otherwise, and makes the whole page scroll sideways.
 - A flow that needs a database function the demo backend does not imitate gets a stand-in in `src/mocks/` (lazy state, no top-level side effects — `scripts/check-dist-no-mock.mjs` guards the production bundle).

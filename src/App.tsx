@@ -161,7 +161,12 @@ const App = () => {
                     />
                     <Suspense
                       fallback={
-                        <div className="min-h-screen flex items-center justify-center bg-white text-slate-600">
+                        // The landing page is dark, so the wait for it is too.
+                        <div
+                          className={`min-h-screen flex items-center justify-center ${
+                            window.location.pathname === "/" ? "bg-[#1a1918] font-sans text-[#ede8e1]" : "bg-white text-slate-600"
+                          }`}
+                        >
                           {i18n.t("common.loading")}
                         </div>
                       }
