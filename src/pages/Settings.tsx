@@ -1,7 +1,7 @@
 import { showInstant } from "../utils/showDay";
 import { useGymConfig } from "../contexts/gym-config-context";
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   FiSettings,
@@ -19,6 +19,7 @@ import {
   FiSend,
 } from "react-icons/fi";
 import { SmartButton } from "../components/ui/DesignSystem";
+import TabContent from "../components/ui/TabContent";
 import TabsNav from "../components/ui/TabsNav";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
@@ -359,543 +360,535 @@ const Settings: React.FC = () => {
       />
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {activeTab === "general" && (
-            <div className="space-y-6">
-              <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm p-6">
-                <div className="flex items-center justify-between gap-4 mb-6">
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white text-start">
-                    {t("settings.generalSettings")}
-                  </h3>
-                  <div className="flex items-center gap-3">
-                    {sectionChanges.general && (
-                      <SmartButton
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleReset("general")}
-                        disabled={savingSection === "general"}
-                        icon={<FiX className="w-4 h-4" />}
-                      >
-                        {t("settings.reset")}
-                      </SmartButton>
-                    )}
+      <TabContent key={activeTab}>
+        {activeTab === "general" && (
+          <div className="space-y-6">
+            <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm p-6">
+              <div className="flex items-center justify-between gap-4 mb-6">
+                <h3 className="text-base font-semibold text-gray-900 dark:text-white text-start">
+                  {t("settings.generalSettings")}
+                </h3>
+                <div className="flex items-center gap-3">
+                  {sectionChanges.general && (
                     <SmartButton
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
-                      onClick={() => handleSaveSection("general")}
-                      loading={savingSection === "general"}
-                      disabled={!sectionChanges.general || savingSection === "general"}
-                      icon={<FiSave className="w-4 h-4" />}
+                      onClick={() => handleReset("general")}
+                      disabled={savingSection === "general"}
+                      icon={<FiX className="w-4 h-4" />}
                     >
-                      {savingSection === "general" ? t("settings.saving") : t("settings.saveChanges")}
+                      {t("settings.reset")}
                     </SmartButton>
+                  )}
+                  <SmartButton
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleSaveSection("general")}
+                    loading={savingSection === "general"}
+                    disabled={!sectionChanges.general || savingSection === "general"}
+                    icon={<FiSave className="w-4 h-4" />}
+                  >
+                    {savingSection === "general" ? t("settings.saving") : t("settings.saveChanges")}
+                  </SmartButton>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {/* Gym Name */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-lg bg-white dark:bg-white/[0.04]">
+                  <div className="flex-1 text-start">
+                    <label
+                      htmlFor="gym-name"
+                      className="block text-sm font-medium text-gray-900 dark:text-white"
+                    >
+                      {t("settings.gymName")} *
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.gymNameDesc")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id="gym-name"
+                      type="text"
+                      value={settings.general.gymName}
+                      onChange={(e) =>
+                        handleInputChange(
+                          "general",
+                          "gymName",
+                          e.target.value,
+                        )
+                      }
+                      className={`form-input w-full sm:w-64 rounded-xl ${getFieldError("general", "gymName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      placeholder={t("settings.gymNamePlaceholder")}
+                      aria-describedby={
+                        getFieldError("general", "gymName")
+                          ? "gym-name-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("general", "gymName") && (
+                      <p
+                        id="gym-name-error"
+                        className="text-red-600 dark:text-red-400 text-xs mt-1"
+                      >
+                        {getFieldError("general", "gymName")}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  {/* Gym Name */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-lg bg-white dark:bg-white/[0.04]">
-                    <div className="flex-1 text-start">
-                      <label
-                        htmlFor="gym-name"
-                        className="block text-sm font-medium text-gray-900 dark:text-white"
-                      >
-                        {t("settings.gymName")} *
-                      </label>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.gymNameDesc")}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <input
-                        id="gym-name"
-                        type="text"
-                        value={settings.general.gymName}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "general",
-                            "gymName",
-                            e.target.value,
-                          )
-                        }
-                        className={`form-input w-full sm:w-64 rounded-xl ${getFieldError("general", "gymName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
-                        placeholder={t("settings.gymNamePlaceholder")}
-                        aria-describedby={
-                          getFieldError("general", "gymName")
-                            ? "gym-name-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("general", "gymName") && (
-                        <p
-                          id="gym-name-error"
-                          className="text-red-600 dark:text-red-400 text-xs mt-1"
-                        >
-                          {getFieldError("general", "gymName")}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Language */}
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white dark:bg-white/[0.04]">
-                    <div className="flex-1 text-start">
-                      <label
-                        htmlFor="language"
-                        className="block text-sm font-medium text-gray-900 dark:text-white"
-                      >
-                        {t("settings.language")}
-                      </label>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.languageDesc")}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <LanguageSwitcher />
-                    </div>
-                  </div>
-
-                  {/* Dark Mode Toggle */}
-                  <div className="flex items-center justify-between gap-4 p-5 rounded-lg bg-white dark:bg-white/[0.04]">
-                    <div className="flex-1 text-start">
-                      <label
-                        htmlFor="dark-mode"
-                        className="block text-sm font-medium text-gray-900 dark:text-gray-100"
-                      >
-                        {t("settings.darkMode")}
-                      </label>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.darkModeDesc")}
-                      </p>
-                    </div>
-                    <button
-                      id="dark-mode"
-                      onClick={toggleTheme}
-                      className={`w-12 h-6 rounded-full transition-colors duration-200 ${
-                        isDark ? "bg-sky-500" : "bg-gray-300"
-                      } flex items-center ${isDark ? "justify-end" : "justify-start"} px-1`}
-                      aria-label={isDark ? t("settings.disableDarkMode") : t("settings.enableDarkMode")}
+                {/* Language */}
+                <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-white dark:bg-white/[0.04]">
+                  <div className="flex-1 text-start">
+                    <label
+                      htmlFor="language"
+                      className="block text-sm font-medium text-gray-900 dark:text-white"
                     >
-                      <div className="w-4 h-4 bg-white rounded-full"></div>
-                    </button>
+                      {t("settings.language")}
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.languageDesc")}
+                    </p>
                   </div>
+                  <div className="flex items-center gap-3">
+                    <LanguageSwitcher />
+                  </div>
+                </div>
+
+                {/* Dark Mode Toggle */}
+                <div className="flex items-center justify-between gap-4 p-5 rounded-lg bg-white dark:bg-white/[0.04]">
+                  <div className="flex-1 text-start">
+                    <label
+                      htmlFor="dark-mode"
+                      className="block text-sm font-medium text-gray-900 dark:text-gray-100"
+                    >
+                      {t("settings.darkMode")}
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.darkModeDesc")}
+                    </p>
+                  </div>
+                  <button
+                    id="dark-mode"
+                    onClick={toggleTheme}
+                    className={`w-12 h-6 rounded-full transition-colors duration-200 ${
+                      isDark ? "bg-sky-500" : "bg-gray-300"
+                    } flex items-center ${isDark ? "justify-end" : "justify-start"} px-1`}
+                    aria-label={isDark ? t("settings.disableDarkMode") : t("settings.enableDarkMode")}
+                  >
+                    <div className="w-4 h-4 bg-white rounded-full"></div>
+                  </button>
                 </div>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {activeTab === "business" && <BusinessSettingsTab />}
+        {activeTab === "business" && <BusinessSettingsTab />}
 
-          {activeTab === "team" && userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer" && (
-            <TeamSettingsTab />
-          )}
+        {activeTab === "team" && userMetadata?.role === "admin" && userMetadata?.business_kind !== "trainer" && (
+          <TeamSettingsTab />
+        )}
 
-          {activeTab === "marketplace" && userMetadata?.role === "admin" && <ListingTab />}
+        {activeTab === "marketplace" && userMetadata?.role === "admin" && <ListingTab />}
 
-          {activeTab === "automations" && userMetadata?.role === "admin" && <AutomationsTab />}
+        {activeTab === "automations" && userMetadata?.role === "admin" && <AutomationsTab />}
 
-          {activeTab === "privacy" && <DataPrivacyTab paymentProvider={subscriptionInfo.paymentProvider} />}
+        {activeTab === "privacy" && <DataPrivacyTab paymentProvider={subscriptionInfo.paymentProvider} />}
 
-          {activeTab === "profile" && (
-            <div className="space-y-6">
-              <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
-                <div className="flex items-center justify-between mb-6 p-6 pb-0">
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("settings.profileSettings")}
-                  </h3>
-                  <div className="flex items-center gap-x-3">
-                    {sectionChanges.profile && (
+        {activeTab === "profile" && (
+          <div className="space-y-6">
+            <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
+              <div className="flex items-center justify-between mb-6 p-6 pb-0">
+                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                  {t("settings.profileSettings")}
+                </h3>
+                <div className="flex items-center gap-x-3">
+                  {sectionChanges.profile && (
+                    <SmartButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleReset("profile")}
+                      disabled={savingSection === "profile"}
+                      icon={<FiX className="w-4 h-4" />}
+                    >
+                      {t("settings.reset")}
+                    </SmartButton>
+                  )}
+                  <SmartButton
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleSaveSection("profile")}
+                    loading={savingSection === "profile"}
+                    disabled={!sectionChanges.profile || savingSection === "profile"}
+                    icon={<FiSave className="w-4 h-4" />}
+                  >
+                    {savingSection === "profile" ? t("settings.saving") : t("settings.saveChanges")}
+                  </SmartButton>
+                </div>
+              </div>
+              <div className="p-6 pt-4">
+
+              <div className="space-y-6">
+                {/* Profile Picture */}
+                <div className="flex items-center gap-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
+                  {settings.profile.profilePicture && photoFailed !== settings.profile.profilePicture ? (
+                    <div className="w-20 h-20 rounded-full ring-2 ring-white shadow-sm overflow-hidden">
+                      <img
+                        src={settings.profile.profilePicture}
+                        alt={t("settings.profile")}
+                        className="w-full h-full object-cover"
+                        onError={() => setPhotoFailed(settings.profile.profilePicture)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-gray-400 flex items-center justify-center ring-2 ring-white shadow-sm">
+                      <span className="text-white font-bold text-xl">
+                        {settings.profile.firstName?.[0]?.toUpperCase() || settings.profile.lastName?.[0]?.toUpperCase() || "A"}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex-1">
+                    <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">
+                      {t("settings.profilePicture")}
+                    </h4>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                      {t("settings.profilePictureDesc")}
+                    </p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <div className="flex items-center gap-x-2">
                       <SmartButton
                         variant="secondary"
                         size="sm"
-                        onClick={() => handleReset("profile")}
-                        disabled={savingSection === "profile"}
-                        icon={<FiX className="w-4 h-4" />}
+                        onClick={handleProfilePictureChange}
+                        icon={<FiUpload className="w-4 h-4" />}
+                        disabled={uploadingImage}
                       >
-                        {t("settings.reset")}
+                        {uploadingImage ? t("settings.uploading") : settings.profile.profilePicture ? t("settings.changeImage") : t("settings.chooseImage")}
                       </SmartButton>
-                    )}
-                    <SmartButton
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleSaveSection("profile")}
-                      loading={savingSection === "profile"}
-                      disabled={!sectionChanges.profile || savingSection === "profile"}
-                      icon={<FiSave className="w-4 h-4" />}
-                    >
-                      {savingSection === "profile" ? t("settings.saving") : t("settings.saveChanges")}
-                    </SmartButton>
-                  </div>
-                </div>
-                <div className="p-6 pt-4">
-
-                <div className="space-y-6">
-                  {/* Profile Picture */}
-                  <div className="flex items-center gap-x-4 p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
-                    {settings.profile.profilePicture && photoFailed !== settings.profile.profilePicture ? (
-                      <div className="w-20 h-20 rounded-full ring-2 ring-white shadow-sm overflow-hidden">
-                        <img
-                          src={settings.profile.profilePicture}
-                          alt={t("settings.profile")}
-                          className="w-full h-full object-cover"
-                          onError={() => setPhotoFailed(settings.profile.profilePicture)}
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-20 h-20 rounded-full bg-gray-400 flex items-center justify-center ring-2 ring-white shadow-sm">
-                        <span className="text-white font-bold text-xl">
-                          {settings.profile.firstName?.[0]?.toUpperCase() || settings.profile.lastName?.[0]?.toUpperCase() || "A"}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex-1">
-                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">
-                        {t("settings.profilePicture")}
-                      </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
-                        {t("settings.profilePictureDesc")}
-                      </p>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/gif,image/webp"
-                        onChange={handleFileChange}
-                        className="hidden"
-                      />
-                      <div className="flex items-center gap-x-2">
+                      {settings.profile.profilePicture && (
                         <SmartButton
                           variant="secondary"
                           size="sm"
-                          onClick={handleProfilePictureChange}
-                          icon={<FiUpload className="w-4 h-4" />}
-                          disabled={uploadingImage}
+                          onClick={async () => {
+                            handleInputChange("profile", "profilePicture", undefined);
+                            await handleSaveSection("profile");
+                          }}
+                          icon={<FiX className="w-4 h-4" />}
                         >
-                          {uploadingImage ? t("settings.uploading") : settings.profile.profilePicture ? t("settings.changeImage") : t("settings.chooseImage")}
+                          {t("settings.remove")}
                         </SmartButton>
-                        {settings.profile.profilePicture && (
-                          <SmartButton
-                            variant="secondary"
-                            size="sm"
-                            onClick={async () => {
-                              handleInputChange("profile", "profilePicture", undefined);
-                              await handleSaveSection("profile");
-                            }}
-                            icon={<FiX className="w-4 h-4" />}
-                          >
-                            {t("settings.remove")}
-                          </SmartButton>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Profile Form */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label htmlFor="first-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.firstName")} <span className="text-red-600 dark:text-red-400">*</span>
-                      </label>
-                      <input
-                        id="first-name"
-                        type="text"
-                        value={settings.profile.firstName}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "profile",
-                            "firstName",
-                            e.target.value,
-                          )
-                        }
-                        className={`form-input rounded-xl ${getFieldError("profile", "firstName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
-                        aria-describedby={
-                          getFieldError("profile", "firstName")
-                            ? "first-name-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("profile", "firstName") && (
-                        <p
-                          id="first-name-error"
-                          className="text-red-600 dark:text-red-400 text-xs mt-1"
-                        >
-                          {getFieldError("profile", "firstName")}
-                        </p>
                       )}
-                    </div>
-                    <div>
-                      <label htmlFor="last-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.lastName")} <span className="text-red-600 dark:text-red-400">*</span>
-                      </label>
-                      <input
-                        id="last-name"
-                        type="text"
-                        value={settings.profile.lastName}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "profile",
-                            "lastName",
-                            e.target.value,
-                          )
-                        }
-                        className={`form-input rounded-xl ${getFieldError("profile", "lastName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
-                        aria-describedby={
-                          getFieldError("profile", "lastName")
-                            ? "last-name-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("profile", "lastName") && (
-                        <p
-                          id="last-name-error"
-                          className="text-red-600 dark:text-red-400 text-xs mt-1"
-                        >
-                          {getFieldError("profile", "lastName")}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor="email" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.emailAddress")} <span className="text-red-600 dark:text-red-400">*</span>
-                      </label>
-                      <input
-                        id="email"
-                        type="email"
-                        value={settings.profile.email}
-                        onChange={(e) =>
-                          handleInputChange("profile", "email", e.target.value)
-                        }
-                        className={`form-input rounded-xl ${getFieldError("profile", "email") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
-                        aria-describedby={
-                          getFieldError("profile", "email")
-                            ? "email-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("profile", "email") && (
-                        <p
-                          id="email-error"
-                          className="text-red-600 dark:text-red-400 text-xs mt-1"
-                        >
-                          {getFieldError("profile", "email")}
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label htmlFor="phone" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                        {t("settings.phoneNumber")}
-                      </label>
-                      <input
-                        id="phone"
-                        type="tel"
-                        value={settings.profile.phone}
-                        onChange={(e) =>
-                          handleInputChange("profile", "phone", e.target.value)
-                        }
-                        className="form-input rounded-xl border-gray-300 focus:border-sky-500 focus:ring-sky-500"
-                        placeholder={t("settings.phonePlaceholder")}
-                      />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.phoneNumberDesc")}
-                      </p>
                     </div>
                   </div>
                 </div>
-                </div>
-              </div>
-            </div>
-          )}
 
-          {activeTab === "security" && (
-            <div className="space-y-6">
-              <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
-                <div className="flex items-center justify-between mb-6 p-6 pb-0">
-                  <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("settings.securitySettings")}
-                  </h3>
-                  <div className="flex items-center gap-x-3">
-                    {sectionChanges.security && (
-                      <SmartButton
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleReset("security")}
-                        disabled={savingSection === "security"}
-                        icon={<FiX className="w-4 h-4" />}
+                {/* Profile Form */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label htmlFor="first-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                      {t("settings.firstName")} <span className="text-red-600 dark:text-red-400">*</span>
+                    </label>
+                    <input
+                      id="first-name"
+                      type="text"
+                      value={settings.profile.firstName}
+                      onChange={(e) =>
+                        handleInputChange(
+                          "profile",
+                          "firstName",
+                          e.target.value,
+                        )
+                      }
+                      className={`form-input rounded-xl ${getFieldError("profile", "firstName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      aria-describedby={
+                        getFieldError("profile", "firstName")
+                          ? "first-name-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("profile", "firstName") && (
+                      <p
+                        id="first-name-error"
+                        className="text-red-600 dark:text-red-400 text-xs mt-1"
                       >
-                        {t("settings.reset")}
-                      </SmartButton>
+                        {getFieldError("profile", "firstName")}
+                      </p>
                     )}
-                    <SmartButton
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleSaveSection("security")}
-                      loading={savingSection === "security"}
-                      disabled={!sectionChanges.security || savingSection === "security"}
-                      icon={<FiSave className="w-4 h-4" />}
-                    >
-                      {savingSection === "security" ? t("settings.saving") : t("settings.saveChanges")}
-                    </SmartButton>
                   </div>
-                </div>
-                <div className="p-6 pt-4">
-
-                <div className="space-y-4">
-                  {tenantId && <StaffMfaSetting tenantId={tenantId} />}
-
-                  {/* Password Expiry */}
-                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
-                    <div>
-                      <label
-                        htmlFor="password-expiry"
-                        className="block text-sm font-medium text-gray-900 dark:text-white"
+                  <div>
+                    <label htmlFor="last-name" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                      {t("settings.lastName")} <span className="text-red-600 dark:text-red-400">*</span>
+                    </label>
+                    <input
+                      id="last-name"
+                      type="text"
+                      value={settings.profile.lastName}
+                      onChange={(e) =>
+                        handleInputChange(
+                          "profile",
+                          "lastName",
+                          e.target.value,
+                        )
+                      }
+                      className={`form-input rounded-xl ${getFieldError("profile", "lastName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      aria-describedby={
+                        getFieldError("profile", "lastName")
+                          ? "last-name-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("profile", "lastName") && (
+                      <p
+                        id="last-name-error"
+                        className="text-red-600 dark:text-red-400 text-xs mt-1"
                       >
-                        {t("settings.passwordExpiry")}
-                      </label>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.passwordExpiryDesc")}
+                        {getFieldError("profile", "lastName")}
                       </p>
-                    </div>
-                    <div className="flex items-center gap-x-3">
-                      <input
-                        id="password-expiry"
-                        type="number"
-                        value={settings.security.passwordExpiry}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "security",
-                            "passwordExpiry",
-                            parseInt(e.target.value) || 90,
-                          )
-                        }
-                        className={`form-input w-24 ${getFieldError("security", "passwordExpiry") ? "border-red-500" : ""}`}
-                        min="30"
-                        max="365"
-                        aria-describedby={
-                          getFieldError("security", "passwordExpiry")
-                            ? "password-expiry-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("security", "passwordExpiry") && (
-                        <p
-                          id="password-expiry-error"
-                          className="text-red-600 dark:text-red-400 text-xs"
-                        >
-                          {getFieldError("security", "passwordExpiry")}
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
-
-                  {/* Session Timeout */}
-                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
-                    <div>
-                      <label
-                        htmlFor="session-timeout"
-                        className="block text-sm font-medium text-gray-900 dark:text-white"
+                  <div>
+                    <label htmlFor="email" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                      {t("settings.emailAddress")} <span className="text-red-600 dark:text-red-400">*</span>
+                    </label>
+                    <input
+                      id="email"
+                      type="email"
+                      value={settings.profile.email}
+                      onChange={(e) =>
+                        handleInputChange("profile", "email", e.target.value)
+                      }
+                      className={`form-input rounded-xl ${getFieldError("profile", "email") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      aria-describedby={
+                        getFieldError("profile", "email")
+                          ? "email-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("profile", "email") && (
+                      <p
+                        id="email-error"
+                        className="text-red-600 dark:text-red-400 text-xs mt-1"
                       >
-                        {t("settings.sessionTimeout")}
-                      </label>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.sessionTimeoutDesc")}
+                        {getFieldError("profile", "email")}
                       </p>
-                    </div>
-                    <div className="flex items-center gap-x-3">
-                      <input
-                        id="session-timeout"
-                        type="number"
-                        value={settings.security.sessionTimeout}
-                        onChange={(e) =>
-                          handleInputChange(
-                            "security",
-                            "sessionTimeout",
-                            parseInt(e.target.value) || 30,
-                          )
-                        }
-                        className={`form-input w-24 rounded-xl ${getFieldError("security", "sessionTimeout") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
-                        min="5"
-                        max="120"
-                        aria-describedby={
-                          getFieldError("security", "sessionTimeout")
-                            ? "session-timeout-error"
-                            : undefined
-                        }
-                      />
-                      {getFieldError("security", "sessionTimeout") && (
-                        <p
-                          id="session-timeout-error"
-                          className="text-red-600 dark:text-red-400 text-xs"
-                        >
-                          {getFieldError("security", "sessionTimeout")}
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
-
-                  {/* Change Password */}
-                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
-                    <div>
-                      <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                        {t("settings.changePassword")}
-                      </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.changePasswordDesc")}
-                      </p>
-                    </div>
-                    <SmartButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setShowChangePasswordModal(true)}
-                    >
-                      {t("settings.change")}
-                    </SmartButton>
+                  <div>
+                    <label htmlFor="phone" className="block text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                      {t("settings.phoneNumber")}
+                    </label>
+                    <input
+                      id="phone"
+                      type="tel"
+                      value={settings.profile.phone}
+                      onChange={(e) =>
+                        handleInputChange("profile", "phone", e.target.value)
+                      }
+                      className="form-input rounded-xl border-gray-300 focus:border-sky-500 focus:ring-sky-500"
+                      placeholder={t("settings.phonePlaceholder")}
+                    />
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.phoneNumberDesc")}
+                    </p>
                   </div>
-
-                  {/* Login History */}
-                  <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
-                    <div>
-                      <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                        {t("settings.loginHistory")}
-                      </h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {t("settings.loginHistoryDesc")}
-                      </p>
-                    </div>
-                    <SmartButton
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleViewLoginHistory}
-                    >
-                      {t("settings.view")}
-                    </SmartButton>
-                  </div>
-                </div>
                 </div>
               </div>
+              </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {activeTab === "billing" && (
-            <BillingTab
-              info={subscriptionInfo}
-              isAdmin={userMetadata?.role === "admin"}
-              businessKind={userMetadata?.business_kind}
-              resuming={resumingSubscription}
-              onUpgrade={() => setShowUpgradeModal(true)}
-              onSubscribe={handleUpgradePlan}
-              onCancel={() => setShowCancelSubscriptionModal(true)}
-              onKeep={handleKeepSubscription}
-            />
-          )}
+        {activeTab === "security" && (
+          <div className="space-y-6">
+            <div className="card dark:bg-gray-800 dark:border-gray-700 rounded-3xl shadow-sm">
+              <div className="flex items-center justify-between mb-6 p-6 pb-0">
+                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                  {t("settings.securitySettings")}
+                </h3>
+                <div className="flex items-center gap-x-3">
+                  {sectionChanges.security && (
+                    <SmartButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleReset("security")}
+                      disabled={savingSection === "security"}
+                      icon={<FiX className="w-4 h-4" />}
+                    >
+                      {t("settings.reset")}
+                    </SmartButton>
+                  )}
+                  <SmartButton
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleSaveSection("security")}
+                    loading={savingSection === "security"}
+                    disabled={!sectionChanges.security || savingSection === "security"}
+                    icon={<FiSave className="w-4 h-4" />}
+                  >
+                    {savingSection === "security" ? t("settings.saving") : t("settings.saveChanges")}
+                  </SmartButton>
+                </div>
+              </div>
+              <div className="p-6 pt-4">
 
-        </motion.div>
-      </AnimatePresence>
+              <div className="space-y-4">
+                {tenantId && <StaffMfaSetting tenantId={tenantId} />}
+
+                {/* Password Expiry */}
+                <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
+                  <div>
+                    <label
+                      htmlFor="password-expiry"
+                      className="block text-sm font-medium text-gray-900 dark:text-white"
+                    >
+                      {t("settings.passwordExpiry")}
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.passwordExpiryDesc")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-x-3">
+                    <input
+                      id="password-expiry"
+                      type="number"
+                      value={settings.security.passwordExpiry}
+                      onChange={(e) =>
+                        handleInputChange(
+                          "security",
+                          "passwordExpiry",
+                          parseInt(e.target.value) || 90,
+                        )
+                      }
+                      className={`form-input w-24 ${getFieldError("security", "passwordExpiry") ? "border-red-500" : ""}`}
+                      min="30"
+                      max="365"
+                      aria-describedby={
+                        getFieldError("security", "passwordExpiry")
+                          ? "password-expiry-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("security", "passwordExpiry") && (
+                      <p
+                        id="password-expiry-error"
+                        className="text-red-600 dark:text-red-400 text-xs"
+                      >
+                        {getFieldError("security", "passwordExpiry")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Session Timeout */}
+                <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
+                  <div>
+                    <label
+                      htmlFor="session-timeout"
+                      className="block text-sm font-medium text-gray-900 dark:text-white"
+                    >
+                      {t("settings.sessionTimeout")}
+                    </label>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.sessionTimeoutDesc")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-x-3">
+                    <input
+                      id="session-timeout"
+                      type="number"
+                      value={settings.security.sessionTimeout}
+                      onChange={(e) =>
+                        handleInputChange(
+                          "security",
+                          "sessionTimeout",
+                          parseInt(e.target.value) || 30,
+                        )
+                      }
+                      className={`form-input w-24 rounded-xl ${getFieldError("security", "sessionTimeout") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      min="5"
+                      max="120"
+                      aria-describedby={
+                        getFieldError("security", "sessionTimeout")
+                          ? "session-timeout-error"
+                          : undefined
+                      }
+                    />
+                    {getFieldError("security", "sessionTimeout") && (
+                      <p
+                        id="session-timeout-error"
+                        className="text-red-600 dark:text-red-400 text-xs"
+                      >
+                        {getFieldError("security", "sessionTimeout")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Change Password */}
+                <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 dark:text-white">
+                      {t("settings.changePassword")}
+                    </h4>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.changePasswordDesc")}
+                    </p>
+                  </div>
+                  <SmartButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowChangePasswordModal(true)}
+                  >
+                    {t("settings.change")}
+                  </SmartButton>
+                </div>
+
+                {/* Login History */}
+                <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-700/50">
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 dark:text-white">
+                      {t("settings.loginHistory")}
+                    </h4>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {t("settings.loginHistoryDesc")}
+                    </p>
+                  </div>
+                  <SmartButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleViewLoginHistory}
+                  >
+                    {t("settings.view")}
+                  </SmartButton>
+                </div>
+              </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "billing" && (
+          <BillingTab
+            info={subscriptionInfo}
+            isAdmin={userMetadata?.role === "admin"}
+            businessKind={userMetadata?.business_kind}
+            resuming={resumingSubscription}
+            onUpgrade={() => setShowUpgradeModal(true)}
+            onSubscribe={handleUpgradePlan}
+            onCancel={() => setShowCancelSubscriptionModal(true)}
+            onKeep={handleKeepSubscription}
+          />
+        )}
+
+      </TabContent>
 
       {showChangePasswordModal && <ChangePasswordModal onClose={() => setShowChangePasswordModal(false)} />}
 

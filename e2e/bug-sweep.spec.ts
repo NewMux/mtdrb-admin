@@ -168,6 +168,34 @@ test.describe("classes", () => {
     await page.getByPlaceholder(/search classes/i).fill("Fortnight Flow");
     await expect(page.locator("tbody tr").filter({ hasText: "Fortnight Flow" })).toHaveCount(3);
   });
+
+  test("a tab shows what was typed while it was opening", async ({ page }) => {
+    await openPage(page, "/dashboard/classes");
+    await expect(page.getByText("Sunrise Yoga").first()).toBeVisible();
+    // Typed at the very end of the first fade. While a tab waited for the old one to fade out, that
+    // left the box saying "Sunrise" over a list with every class in it.
+    await page.evaluate(async () => {
+      const box = document.querySelector<HTMLInputElement>('input[placeholder^="Search classes"]');
+      const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes("Class Management"));
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      if (!box || !tab || !setValue) throw new Error("The search box or the tab is missing");
+      tab.click();
+      const until = performance.now() + 2000;
+      while (performance.now() < until) {
+        const fade = tab.closest('[role="tablist"]')?.nextElementSibling?.getAnimations()[0];
+        if (fade) {
+          await new Promise((done) => fade.addEventListener("finish", done, { once: true }));
+          setValue.call(box, "Sunrise");
+          box.dispatchEvent(new Event("input", { bubbles: true }));
+          return;
+        }
+        await new Promise(requestAnimationFrame);
+      }
+      throw new Error("Nothing faded, so nothing was typed");
+    });
+    await expect(page.getByPlaceholder(/search classes/i)).toHaveValue("Sunrise");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+  });
 });
 
 test.describe("members", () => {

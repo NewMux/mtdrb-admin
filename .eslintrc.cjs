@@ -21,6 +21,12 @@ module.exports = {
     // failures and stay allowed; a deliberate development-only log needs a
     // disable comment saying so.
     "no-console": ["error", { allow: ["warn", "error"] }],
+    // Waiting for the old content to fade out can leave the page on an old copy of the new
+    // content: src/components/ui/TabContent.tsx says how.
+    "no-restricted-syntax": ["error", {
+      selector: "JSXOpeningElement[name.name='AnimatePresence'] > JSXAttribute[name.name='mode'][value.value='wait']",
+      message: "Use TabContent, or give the new content a key and let the old go at once.",
+    }],
     "react/react-in-jsx-scope": "off",
     "react/prop-types": "off"
   },

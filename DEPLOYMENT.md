@@ -983,7 +983,9 @@ open-licensed originals, whose licences are beside them.
   windows) are this dashboard in the demo mode (`npm run dev`), dark, 1440 px wide at 2x and
   cut to 2880x1690, above the signed-in name. Take them again when those screens change.
 - **Link preview** (`public/screens/og-home.jpg`, 1200x630, named in `index.html`) is the page's
-  first screen. Every address on the site shares it, a trainer's `/s/…` links included.
+  first screen. Every address on the site shares it, a trainer's `/s/…` links included, except a
+  business's page and an invite, which `api/` gives their own ("Public pages", "Invites and
+  friends").
 - **Weight.** A first visit on a phone downloads about 500 KB before any scrolling, most
   of it the site's shared code. Keep pictures lazy and the dashboard's at the size the
   window needs.

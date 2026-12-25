@@ -1,5 +1,4 @@
 import * as React from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiPlus,
   FiSearch,
@@ -18,6 +17,7 @@ import { toast } from "react-hot-toast";
 import { useRTL } from "../hooks/useRTL";
 import { useTranslation } from "react-i18next";
 import { useSubscription } from "../contexts/SubscriptionContext";
+import TabContent from "../components/ui/TabContent";
 import TabFallback from "../components/ui/TabFallback";
 // Each loads when its tab is first opened.
 const VatDashboard = React.lazy(() => import("../components/billing/VatDashboard"));
@@ -484,17 +484,9 @@ const Billing: React.FC = () => {
       </div>
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveTab()}
-        </motion.div>
-      </AnimatePresence>
+      <TabContent key={activeTab}>
+        {renderActiveTab()}
+      </TabContent>
 
       {/* Modals */}
       {activeModal === "addInvoice" && (

@@ -1,6 +1,5 @@
 import * as React from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { m as motion, AnimatePresence } from "framer-motion";
 import {
   FiPlus,
   FiSearch,
@@ -39,6 +38,7 @@ import MemberPlanModal from "../components/members/modals/MemberPlanModal";
 // Import hooks
 // Removed mock members - using real data from Supabase
 import { supabase } from "../supabaseClient";
+import TabContent from "../components/ui/TabContent";
 import TabFallback from "../components/ui/TabFallback";
 // The charts (and the charting library) are fetched when the analytics tab is first opened.
 const AnalyticsTab = React.lazy(() => import("../components/members/tabs/AnalyticsTab"));
@@ -686,17 +686,9 @@ const Members: React.FC = () => {
       </div>
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveTab()}
-        </motion.div>
-      </AnimatePresence>
+      <TabContent key={activeTab}>
+        {renderActiveTab()}
+      </TabContent>
 
       {(open?.kind === "add" || open?.kind === "edit") && (
         <MemberFormModal

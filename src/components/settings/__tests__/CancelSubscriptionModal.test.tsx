@@ -24,7 +24,7 @@ function open(props: Partial<React.ComponentProps<typeof CancelSubscriptionModal
 }
 
 const click = (name: RegExp | string) => fireEvent.click(screen.getByRole("button", { name }));
-// Steps animate in (AnimatePresence mode="wait"), so wait for each one to appear.
+// Each step slides in, so wait for it to appear.
 const clickWhenShown = async (name: RegExp | string) => fireEvent.click(await screen.findByRole("button", { name }));
 
 /** Walk the three steps: continue, pick a reason, continue, type "cancel". */

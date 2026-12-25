@@ -1,5 +1,5 @@
 import * as React from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   FiPlus,
   FiSearch,
@@ -19,6 +19,7 @@ import { useSubscription } from "../contexts/SubscriptionContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useGymConfig } from "../contexts/gym-config-context";
 import TrainerTable from "../components/trainers/TrainerTable";
+import TabContent from "../components/ui/TabContent";
 import TabFallback from "../components/ui/TabFallback";
 // Charts load when the analytics tab is first opened.
 const ClassActivityReport = React.lazy(() => import("../components/analytics/ClassActivityReport"));
@@ -429,17 +430,9 @@ const Trainers: React.FC = () => {
       </div>
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveTab()}
-        </motion.div>
-      </AnimatePresence>
+      <TabContent key={activeTab}>
+        {renderActiveTab()}
+      </TabContent>
 
       {/* Modals */}
       <AnimatePresence>

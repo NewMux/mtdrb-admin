@@ -1,7 +1,7 @@
 import i18n from "../i18n";
 import { CLASS_TYPES } from "../utils/classNotes";
 import React, { useState, useEffect, lazy, Suspense } from "react";
-import { m as motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { exportCSV } from "../utils/exportData";
 import { toZonedDateString } from "../utils/periodBoundaries";
@@ -41,6 +41,7 @@ import { getAllClasses } from "../api/class";
 import AdvancedFilterModal from "../components/ui/AdvancedFilterModal";
 import { PageHeader } from "../components/ui/PageHeader";
 import { StatStrip } from "../components/ui/StatStrip";
+import TabContent from "../components/ui/TabContent";
 import Can from "../components/auth/Can";
 
 type ModalType =
@@ -516,17 +517,9 @@ export default function SmartClassManagement() {
       </div>
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeView}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveView()}
-        </motion.div>
-      </AnimatePresence>
+      <TabContent key={activeView}>
+        {renderActiveView()}
+      </TabContent>
 
       {/* Modals */}
       <AnimatePresence>

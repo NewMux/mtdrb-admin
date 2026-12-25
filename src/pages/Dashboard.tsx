@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useSubscription } from "../contexts/SubscriptionContext";
-import { m as motion, AnimatePresence } from "framer-motion";
 import { DashboardHeader } from "../components/dashboard/DashboardHeader";
 import { DashboardTabs } from "../components/dashboard/DashboardTabs";
 import { DashboardOverview } from "../components/dashboard/DashboardOverview";
 import { DashboardAnalytics } from "../components/dashboard/DashboardAnalytics";
 import SetupChecklist from "../components/dashboard/SetupChecklist";
 import TourOffer from "../components/dashboard/TourOffer";
+import TabContent from "../components/ui/TabContent";
 import { usePageThemeContext } from "../contexts/PageThemeContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useRTL } from "../hooks/useRTL";
@@ -62,17 +62,9 @@ const Dashboard: React.FC = () => {
         onTabChange={setActiveTab} 
       />
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-        >
-          {renderActiveTab()}
-        </motion.div>
-      </AnimatePresence>
+      <TabContent key={activeTab}>
+        {renderActiveTab()}
+      </TabContent>
     </div>
   );
 };
