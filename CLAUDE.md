@@ -37,7 +37,9 @@ reopened plans and subscriptions to every staff role and broke invoice updates.
   keep it passing.
 - `supabase/tests/database_health.test.sql` checks the whole schema: a function that
   writes (even only `check_rate_limit()`) must be `VOLATILE`, because PostgREST runs
-  `STABLE` functions read-only; every foreign key needs an index; policies use
+  `STABLE` functions read-only; every `UPDATE` and `DELETE` in a function needs its own
+  `WHERE` (`WHERE only_row` for a one-row table), because Supabase's API refuses one without
+  and no other connection does; every foreign key needs an index; policies use
   `(SELECT auth.uid())`; one permissive policy per table, role and command; and
   `platform_subscriptions` has no write policy (`DEPLOYMENT.md`, "Database tests").
 - Live's migration history (`supabase_migrations.schema_migrations`) lists exactly these

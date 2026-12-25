@@ -384,6 +384,14 @@ check, so a new table or function cannot bring the warnings back:
   limit with `check_rate_limit()` included) fails. `get_lockout_threshold()` was
   `STABLE` until December 2026, so the sign-in page never got a gym's own lockout
   setting and always used 5.
+- **Every `UPDATE` and `DELETE` in a function has its own `WHERE`.** Supabase's API connects
+  with the `safeupdate` extension loaded (`session_preload_libraries` of the `authenticator`
+  role), which refuses one without, inside a function too: `UPDATE requires a WHERE clause`.
+  pg_cron does not load it and neither does the test database, so such a function works
+  everywhere except when it is called on live. Four did not until December 2026
+  (`20270126090000_api_updates_need_where.sql`): the reminder emails' sender, the phone
+  notifications' (two) and *Save* on the owner console's friend offer. For a table that holds
+  one row, write `WHERE only_row`.
 - **Rate-limit counters do not pile up.** `prune_rate_limits()` runs every hour
   (pg_cron, job `prune-rate-limits`) and deletes counters whose window started over two
   days ago; the longest window in use is one day, so raise it before using a longer one.

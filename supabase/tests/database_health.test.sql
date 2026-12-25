@@ -216,5 +216,59 @@ $$;
 SELECT test.ok(true, 'attendance connectors stay admin-only');
 RESET ROLE;
 
+-- --------------------------------------------------------------------------
+-- 6. Every UPDATE and DELETE in a function has a WHERE
+-- --------------------------------------------------------------------------
+-- Supabase's API connects with the safeupdate extension loaded, which refuses one without its
+-- own WHERE, inside a function too: "UPDATE requires a WHERE clause". It is not loaded here, so
+-- such a function passes its own tests and fails on live. For a table that holds one row,
+-- write WHERE only_row.
+CREATE FUNCTION test.without_where(p_body text) RETURNS SETOF text
+LANGUAGE plpgsql AS $$
+DECLARE
+  v text := p_body;
+  v_was text;
+  c_rule CONSTANT text := '\m(UPDATE\s+(?!SET\M)[[:alpha:]_"%]|DELETE\s+FROM\M)(?!.*\mWHERE\M)';
+BEGIN
+  -- Comments go. So does what is between quotes, unless the function runs text with EXECUTE:
+  -- then only the quotes go. Text between dollar signs counts as statements of its own.
+  v := regexp_replace(v, '(''([^'']|'''')*'')|--[^\n]*|/\*([^*]|\*+[^*/])*\*+/', '\1', 'g');
+  v := CASE WHEN v ~* '\mEXECUTE\M' THEN translate(v, '''', ' ') ELSE regexp_replace(v, '''([^'']|'''')*''', ' ', 'g') END;
+  v := regexp_replace(v, '\$[[:alpha:]_]*\$', ';', 'g');
+  v := regexp_replace(v, '\mFOR\s+(NO\s+KEY\s+)?UPDATE\M', ' ', 'gi');
+  -- From the innermost brackets outwards, so that a WHERE only counts for its own statement.
+  LOOP
+    RETURN QUERY SELECT btrim(s) FROM regexp_matches(v, '\(([^()]*)\)', 'g') AS m, regexp_split_to_table(m[1], ';|\mLOOP\M', 'i') AS s WHERE s ~* c_rule;
+    v_was := v;
+    v := regexp_replace(v, '\([^()]*\)', ' ', 'g');
+    EXIT WHEN v = v_was;
+  END LOOP;
+  RETURN QUERY SELECT btrim(s) FROM regexp_split_to_table(v, ';|\mLOOP\M', 'i') AS s WHERE s ~* c_rule;
+END;
+$$;
+SELECT test.ok(count(*) = 0, 'the check itself is right' || COALESCE(', but not about: ' || string_agg(x.body, ' / '), ''))
+FROM (VALUES
+  (true, $t$BEGIN UPDATE public.a SET b = now(); END$t$),
+  (true, $t$BEGIN IF x THEN DELETE FROM public.a; END IF; END$t$),
+  (true, $t$WITH gone AS (DELETE FROM public.a RETURNING 1) SELECT count(*) FROM gone WHERE true$t$),
+  (true, $t$UPDATE public.a SET b = (SELECT d.c FROM public.d WHERE d.id = 1)$t$),
+  (true, $t$FOR r IN UPDATE public.a SET b = 1 RETURNING * LOOP DELETE FROM public.d WHERE d.id = r.id; END LOOP;$t$),
+  (true, $t$UPDATE public.a SET b = 1; -- WHERE id = 1$t$),
+  (true, $t$UPDATE public.a SET b = 'WHERE'$t$),
+  (true, $t$EXECUTE 'DELETE FROM public.a'$t$),
+  (true, $t$EXECUTE format($q$UPDATE %I SET b = 1$q$, t)$t$),
+  (false, $t$UPDATE public.a SET b = 1 WHERE only_row$t$),
+  (false, $t$UPDATE public.a SET b = d.c FROM (SELECT 1 AS c) AS d WHERE a.id = d.c$t$),
+  (false, $t$INSERT INTO public.a VALUES (1) ON CONFLICT (b) DO UPDATE SET b = EXCLUDED.b$t$),
+  (false, $t$PERFORM 1 FROM public.a FOR UPDATE; PERFORM 1 FROM public.a FOR NO KEY UPDATE SKIP LOCKED;$t$),
+  (false, $t$WITH gone AS (DELETE FROM public.a WHERE b RETURNING 1) UPDATE public.d SET e = 1 FROM gone WHERE d.f$t$),
+  (false, $t$RAISE EXCEPTION 'You can''t delete from this list'; /* DELETE FROM public.a */$t$),
+  (false, $t$EXECUTE 'DELETE FROM ' || t || ' WHERE b = $1' USING 1$t$)
+) AS x(refused, body)
+WHERE EXISTS (SELECT 1 FROM test.without_where(x.body)) IS DISTINCT FROM x.refused;
+SELECT test.ok(count(*) = 0, 'every UPDATE and DELETE in a function has a WHERE' || COALESCE(', but not in ' || string_agg(p.oid::regprocedure || ': ' || s, ' / '), ''))
+FROM pg_proc AS p, test.without_where(p.prosrc) AS s
+WHERE p.pronamespace = 'public'::regnamespace;
+
 SELECT 'ALL PASSED: ' || n || ' checks' AS result FROM test.counter;
 ROLLBACK;
