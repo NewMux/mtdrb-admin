@@ -216,6 +216,7 @@ test.describe("members", () => {
   });
 
   test("cancelling now ends the membership today", async ({ page }) => {
+    await startAt(page, 10, 20); // the demo ends it on the browser's day; late in the evening the gym's day is already the next one
     const row = await searchMember(page, "David Miller");
     await row.getByRole("button", { name: "Cancel Membership" }).click();
     const dialog = page.getByRole("dialog");

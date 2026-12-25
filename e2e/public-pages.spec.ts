@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openPage, useAppearance, useDemoKind, useDemoNewGym } from "./helpers";
+import { openPage, startAt, useAppearance, useDemoKind, useDemoNewGym } from "./helpers";
 
 // A business's own page (/go/<name>), from a visitor asking about joining to the lead it
 // becomes, the directory (/discover), and "Your page" in Settings.
@@ -49,6 +49,7 @@ test.describe("a business's page", () => {
   });
 
   test("a class can be asked about, and asking twice makes one lead", async ({ page }) => {
+    await startAt(page, 8, 0); // before the demo's classes of the day are over
     await openPage(page, "/go/demo-gym");
     const classes = page.getByRole("button", { name: /^Ask to try it / });
     const name = /^Ask to try it (.+?), /.exec((await classes.first().textContent()) ?? "")?.[1] ?? "?";
