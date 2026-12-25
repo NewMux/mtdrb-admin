@@ -1962,7 +1962,10 @@ values), takes the snapshot, emails urgent items (at most once a day each) and a
 Going live, once:
 
 1. **Resend**: add and verify `mtdrb.net` (its DNS records in Namecheap) and create
-   an API key. The same setup is Supabase's SMTP for sign-up emails.
+   an API key. The same setup is Supabase's SMTP for sign-up emails. One of the records is an
+   MX record for `send`, and Namecheap takes MX records only with Mail Settings on *Custom MX*,
+   which switches its free Email Forwarding off. If `legal@mtdrb.net` is forwarded that way, give
+   it a mailbox first (one that can also answer), and put both sets of records in.
 2. In Terminal: `openssl rand -hex 32`, kept in your password manager (the cron value).
 3. **Supabase → Edge Functions → Secrets**: `RESEND_API_KEY` and
    `PLATFORM_ALERTS_CRON_SECRET` (the cron value). Optional: `ALERTS_FROM`,
@@ -1975,7 +1978,14 @@ Going live, once:
    production; without it the job does nothing and Needs you says the alert check is not
    running. (`20270106090000_alert_job_address.sql` fills it in where alert checks had
    already been recorded. A copy made by restoring production's data brings the secret
-   with it: change or delete it there.)
+   with it: change or delete it there.) Instead of step 2, the database can make the password
+   itself, so that nobody types it and it is in no statement and no log; copy it from the Vault
+   screen into `PLATFORM_ALERTS_CRON_SECRET` afterwards:
+
+   ```sql
+   SELECT vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'platform_alerts_cron_secret');
+   SELECT vault.create_secret('https://<project ref>.supabase.co/functions/v1/platform-alerts', 'platform_alerts_url');
+   ```
 5. `supabase db push`, then deploy `platform-alerts`, `member-automations`, `apple-subscription-sync`,
    `delete-account`, `invite-staff`, `platform-invite-gym`, `platform-delete-business`,
    `attendance-ingest` and `mtdrb-mcp`; then the site.
