@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@fullcalendar/interaction": "^6.1.18",
-    "@fullcalendar/react": "^6.1.18",
+    "@fullcalendar/react": "^7.2.0",
     "@fullcalendar/timegrid": "^6.1.18",
     "@headlessui/react": "2.2.4",
     "@hookform/resolvers": "5.9.2",
