@@ -174,7 +174,8 @@ one plan, and a one-time unlock bought in the sandbox as a purchase that does no
   `src/config/runtimeConfig.ts`. Keep them in step with App Store Connect. `VITE_STARTER_PRICE`
   and `VITE_PRO_PRICE` are now only for legacy Paddle gyms (Settings → Billing).
   Set `VITE_APP_STORE_URL` once the app is public: `/subscribe` and the landing page then
-  link to it (until then the landing page says MTDRB Go is coming soon to the App Store).
+  link to it (until then the landing page says it is coming soon to the App Store, and
+  gives no date).
   `/support` is MTDRB Go's **Support URL** for App Store Connect
   (`https://mtdrb.net/support`): how to reach MTDRB, in English and Arabic, with answers on
   subscriptions, signing in, deleting an account, gyms and trainers, and community reports.
@@ -964,11 +965,38 @@ change expenses that already use it.
 what the database allows), the payment-method list (accounting and reports
 depend on it), and the interface languages (English and Arabic).
 
+## Landing page
+
+`/` is `src/components/landing/`, made to the *MTDRB GO brand guidelines* (2027, v2.0):
+Carbon, Sand and Chalk, Inter and IBM Plex Sans Arabic, GO for the people who train first,
+then coaches, then gyms. Its look is all in `landing.css`, under `.go`, so none of it reaches
+the dashboard. The fonts and the GO mark are in `assets/`; the fonts are cut down from the
+open-licensed originals, whose licences are beside them.
+
+- **Phone screens** (`AppScreens.tsx`). Food, a coach's day and a gym's day are the app itself
+  (`public/screens/app-*.webp`, "Pricing and billing"). Today, Log by chat, a class and
+  Progress are drawn in HTML after the guidelines' reference screens, with drawn pictures
+  behind them, and the footer says so. The guidelines want captures of the released app: save
+  one as `public/screens/app-<name>.webp` and `-ar`, show it with `Capture`, and correct that
+  line in the footer.
+- **Dashboard pictures** (`public/screens/<view>.webp`, `-ar` for Arabic, `-1440` for smaller
+  windows) are this dashboard in the demo mode (`npm run dev`), dark, 1440 px wide at 2x and
+  cut to 2880x1690, above the signed-in name. Take them again when those screens change.
+- **Link preview** (`public/screens/og-home.jpg`, 1200x630, named in `index.html`) is the page's
+  first screen. Every address on the site shares it, a trainer's `/s/…` links included.
+- **Weight.** A first visit on a phone downloads about 500 KB before any scrolling, most
+  of it the site's shared code. Keep pictures lazy and the dashboard's at the size the
+  window needs.
+- **What it says** has to be true of the app today: no testimonials, results, food counts,
+  launch date or comparison with others. "Control the Game." stays in English only on the
+  English page; the Arabic line is the guidelines' proposal and needs a native reader's yes.
+
 ## Performance: first load and very large member lists
 
-**First load.** What a visitor downloads on the landing page went from about
-287 KB to 214 KB gzipped (the animation engine, 18 KB of that, now arrives after
-the first paint, so the page is usable at about 196 KB). Done by:
+**First load.** This work cut the code a visitor downloads on the landing page from
+about 287 KB to 214 KB gzipped (the animation engine, 18 KB of that, arrives after the
+first paint). It has grown with the app since, to about 310 KB in December 2026; the
+page's own weight is under "Landing page". Done by:
 - removing an unused UI library (`@mui/material` and its Emotion packages: it only
   wrapped the app in a provider and no component used it);
 - loading the Arabic text on demand (`src/i18n.ar.ts`; English stays in the main

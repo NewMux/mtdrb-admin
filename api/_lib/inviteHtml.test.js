@@ -21,7 +21,7 @@ describe("inviteHtml", () => {
     // Still the website, with nothing of MTDRB's own description left.
     expect(html).toContain('<div id="root"></div>');
     expect(html).not.toContain("SoftwareApplication");
-    expect(html).not.toContain("/screens/og.jpg");
+    expect(html).not.toContain("/screens/og-home.jpg");
   });
 
   it("speaks the language of the business's or the community's name", () => {

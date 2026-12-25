@@ -28,7 +28,7 @@ describe("pageHtml", () => {
     expect(html).toContain('<link rel="canonical" href="https://mtdrb.net/go/alpha" />');
     // Nothing of MTDRB's own description is left, and each tag is there once.
     expect(html).not.toContain("SoftwareApplication");
-    expect(html).not.toContain("/screens/og.jpg");
+    expect(html).not.toContain("/screens/og-home.jpg");
     for (const name of ["description", "robots", "og:title", "og:image", "twitter:card"]) expect(html.split(`="${name}" `).length - 1, name).toBe(1);
     // Still the website.
     expect(html).toContain('<div id="root"></div>');
