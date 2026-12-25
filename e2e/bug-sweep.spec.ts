@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openPage, useAppearance, useDemoAccount, useDemoKind, type Lang, type Theme } from "./helpers";
+import { openPage, startAt, useAppearance, useDemoAccount, useDemoKind, type Lang, type Theme } from "./helpers";
 
 // Screens that showed something untrue or did nothing when used: each test here failed
 // before its fix.
@@ -170,6 +170,8 @@ test.describe("classes", () => {
   });
 
   test("a tab shows what was typed while it was opening", async ({ page }) => {
+    // The first tab lists only the classes that are not over yet, and Sunrise Yoga ends at 9:30.
+    await startAt(page, 8, 0);
     await openPage(page, "/dashboard/classes");
     await expect(page.getByText("Sunrise Yoga").first()).toBeVisible();
     // Typed at the very end of the first fade. While a tab waited for the old one to fade out, that
