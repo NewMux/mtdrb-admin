@@ -1381,7 +1381,8 @@ a copy of the database never buzzes anyone. Once a day it deletes notices over 6
 phones not seen for 270 days, and pg_cron's own history over 14 days. The function gives Expo 100
 at a time, retries only what Expo says it did not take, and asks for receipts a quarter of an hour
 later to forget phones that no longer have the app. `push_status` has the last run and the last
-thing that stopped everybody's.
+thing that stopped everybody's. The privacy page says what is kept with a phone and when it goes
+(sections 1 and 9, `src/pages/Legal.tsx`): change it together with this.
 
 **Going live.**
 

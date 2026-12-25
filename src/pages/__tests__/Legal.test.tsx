@@ -56,6 +56,41 @@ describe("Legal pages", () => {
     }
   });
 
+  it("privacy: names a phone's notification token and says when it is deleted, for businesses and for people who train", () => {
+    for (const [lang, said] of [
+      ["en", ["we keep that phone's notification token", "we keep your phone's notification token", "when that person signs out on the phone", "when you sign out on that phone", "nine months after the app was last opened there", "nine months after you last opened the app there"]],
+      ["ar", ["برمز الإشعارات الخاص بذلك الهاتف", "برمز الإشعارات الخاص بهاتفك", "عندما يسجّل صاحب الهاتف الخروج عليه", "عندما تسجّل الخروج على ذلك الهاتف", "فبعد تسعة أشهر من آخر مرة فُتح فيها التطبيق عليه", "فبعد تسعة أشهر من آخر مرة فتحت فيها التطبيق عليه"]],
+    ] as const) {
+      h.language = lang;
+      page("/privacy", "privacy");
+      for (const words of said) expect(document.body.textContent, words).toContain(words);
+      cleanup();
+    }
+  });
+
+  it("privacy: tells a business that its page and listing are public, contact details included", () => {
+    for (const [lang, said] of [["en", "a WhatsApp number or an Instagram name, can be seen by anybody until you switch it off"], ["ar", "ورقم واتساب أو اسم حساب Instagram، يمكن لأي شخص الاطلاع عليه إلى أن توقفه"]] as const) {
+      h.language = lang;
+      page("/privacy", "privacy");
+      expect(document.body.textContent).toContain(said);
+      cleanup();
+    }
+  });
+
+  it("privacy: says that use is counted, and credits Open Food Facts with its licence", () => {
+    for (const [lang, counted, licence] of [
+      ["en", "we see the number, not who they are", "Open Database License (ODbL)"],
+      ["ar", "فنرى العدد لا الأشخاص", "رخصة قاعدة البيانات المفتوحة (ODbL)"],
+    ] as const) {
+      h.language = lang;
+      page("/privacy", "privacy");
+      expect(document.body.textContent).toContain(counted);
+      expect(screen.getByRole("link", { name: "Open Food Facts" }).getAttribute("href")).toBe("https://world.openfoodfacts.org/");
+      expect(screen.getByRole("link", { name: licence }).getAttribute("href")).toBe("https://opendatacommons.org/licenses/odbl/1-0/");
+      cleanup();
+    }
+  });
+
   it("refund: purchases are refunded by Apple, and no retired gateway is named", () => {
     h.language = "en";
     page("/refund", "refund");

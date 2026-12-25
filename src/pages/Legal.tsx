@@ -224,8 +224,18 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </p>
                   <p>
                     {isArabic
+                      ? "صفحتك وإدراجك في السوق: ما تعرضه فيهما، مثل اسم نشاطك وصوره وأسعاره ورقم واتساب أو اسم حساب Instagram، يمكن لأي شخص الاطلاع عليه إلى أن توقفه."
+                      : "Your page and your marketplace listing: what you show there, such as your business's name, photos and prices, a WhatsApp number or an Instagram name, can be seen by anybody until you switch it off."}
+                  </p>
+                  <p>
+                    {isArabic
                       ? "تقارير الأعطال: عندما يتعطل شيء لديك في هذا الموقع أو في تطبيق MTDRB Go، كأن تتوقف صفحة عن العمل أو يتعذر إتمام عملية شراء، يصلنا ما تعطل كي نصلحه: الخطأ والصفحة التي حدث فيها والإصدار ونظام جهازك أو متصفحك ولغتك. لا نربط ذلك بحسابك، وتُحذف قبل الإرسال عناوين البريد الإلكتروني والأرقام الطويلة وكل نص مقتبس ليس اسمًا في برمجتنا، لأنها قد تكون عنك. ولمنع البلاغات الزائفة نحتفظ بصيغة مرمّزة من عنوانك على الإنترنت نحو يومين. ويُحذف العطل الذي لم يواجهه أحد منذ 180 يومًا."
                       : "Error reports: when something on this website or in the MTDRB Go app fails for you, for example a page stops working or a purchase cannot be completed, we are told what failed so that we can fix it: the error, the page it happened on, the version, your device's or browser's system and your language. We do not tie it to your account, and email addresses, long numbers and quoted text that is not a name in our own code are taken out before it is sent, because they could be about you. To keep out false reports we keep a scrambled form of your internet address for about two days. A problem nobody has met for 180 days is deleted."}
+                  </p>
+                  <p>
+                    {isArabic
+                      ? "الإشعارات على الهاتف: إذا سمحت بها أنت أو طاقمك في تطبيق MTDRB Go نحتفظ برمز الإشعارات الخاص بذلك الهاتف (العنوان الذي تمنحه له Expo وApple لهذا الغرض)، ولغته ومنطقته الزمنية، وإصدار التطبيق، والأنواع التي أُوقفت، وتوصل Expo وApple الإشعارات نيابةً عنا. ونحذف الرمز عندما يسجّل صاحب الهاتف الخروج عليه أو يُحذف حسابه أو يتعذّر الوصول إلى الهاتف، وإلا فبعد تسعة أشهر من آخر مرة فُتح فيها التطبيق عليه والإشعارات مفعّلة."
+                      : "Notifications on a phone: if you or your staff allow them in the MTDRB Go app, we keep that phone's notification token (the address Expo and Apple give it for this), its language and time zone, the app's version and which kinds were switched off, and Expo and Apple deliver the notifications for us. We delete the token when that person signs out on the phone, when their account is deleted or when the phone can no longer be reached, and otherwise nine months after the app was last opened there with notifications on."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -312,8 +322,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "بعض ذلك معلومات صحية. نستخدمها لحساب أهدافك اليومية ضمن حدود آمنة ولعرض تقدمك عليك. لا نبيعها ولا نستخدمها للإعلانات. ويمكنك ترك معظمها فارغًا، لكننا لا نستطيع حينها حساب الأهداف لك."
-                        : "Some of this is information about your health. We use it to work out your daily targets within safe limits and to show you your progress. We do not sell it or use it for advertising. You can leave most of it out, but then we cannot work out targets for you."}
+                        ? "بعض ذلك معلومات صحية. نستخدمها لحساب أهدافك اليومية ضمن حدود آمنة ولعرض تقدمك عليك. لا نبيعها ولا نستخدمها للإعلانات. ونحصي أيضًا عدد من يستخدمون كل جزء من MTDRB، مثل عدد من سجّلوا وجبة هذا الشهر، لنعرف ما يفيد، فنرى العدد لا الأشخاص. ويمكنك ترك معظم هذه المعلومات فارغًا، لكننا لا نستطيع حينها حساب الأهداف لك."
+                        : "Some of this is information about your health. We use it to work out your daily targets within safe limits and to show you your progress. We do not sell it or use it for advertising. We also count how many people use each part of MTDRB, for example how many logged a meal this month, to see what helps: we see the number, not who they are. You can leave most of this information out, but then we cannot work out targets for you."}
                     </li>
                     <li>
                       {isArabic
@@ -342,8 +352,19 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "جهات أخرى: عند مسح الباركود في التطبيق يُرسل رقمه وحده إلى Open Food Facts للبحث عن المنتج. ويُشترى اشتراك التتبع الشخصي من Apple وتؤكده لنا RevenueCat، ولا نطّلع على بيانات بطاقتك."
-                        : "Others: when you scan a barcode in the app, only its number is sent to Open Food Facts to look the product up. A personal tracking subscription is bought from Apple and confirmed to us by RevenueCat; we never see your card."}
+                        ? "جهات أخرى: عند مسح الباركود في التطبيق يُرسل رقمه وحده إلى Open Food Facts للبحث عن المنتج، وما يعود منها، أي اسم المنتج وأرقامه، متاح هنا بموجب رخصة قاعدة البيانات المفتوحة (ODbL). ويُشترى اشتراك التتبع الشخصي من Apple وتؤكده لنا RevenueCat، ولا نطّلع على بيانات بطاقتك."
+                        : "Others: when you scan a barcode in the app, only its number is sent to Open Food Facts to look the product up. What it sends back, the product's name and figures, is made available here under the Open Database License (ODbL). A personal tracking subscription is bought from Apple and confirmed to us by RevenueCat; we never see your card."}
+                      {/* The licence asks for a link to the database and one to its own text. */}
+                      <span className="flex flex-wrap gap-x-5">
+                        {[
+                          ["https://world.openfoodfacts.org/", "Open Food Facts"],
+                          ["https://opendatacommons.org/licenses/odbl/1-0/", isArabic ? "رخصة قاعدة البيانات المفتوحة (ODbL)" : "Open Database License (ODbL)"],
+                        ].map(([href, name]) => (
+                          <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="inline-block py-1 font-semibold text-blue-600 underline dark:text-blue-400">
+                            {name}
+                          </a>
+                        ))}
+                      </span>
                     </li>
                     <li>
                       {isArabic
@@ -357,8 +378,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "الإشعارات على هاتفك: إذا سمحت بها في التطبيق نحتفظ بالعنوان الذي تمنحه Expo وApple لهاتفك لهذا الغرض، ولغته ومنطقته الزمنية، والأنواع التي أوقفتها، وتوصلها إليك Expo وApple نيابةً عنا. فيما عدا رسالة يكتبها ناديك أو مدربك، يذكر الإشعار اسم حصة أو نشاط تجاري أو مجتمع، ولا يذكر أبدًا مبلغًا أو وزنًا أو ما في سجلك. ويصل إلى ناديك أو مدربك إشعار باسمك الأول عندما تحجز أو تُلغي أو ترسل طلبًا أو تُكمل يومًا من برنامجه أو تملأ نموذجه. ويمكن للتطبيق أن يذكّرك من نفسه أيضًا، مثلًا بتسجيل يومك، وتبقى هذه التذكيرات على هاتفك ولا نطّلع عليها. تُحذف قائمة الإشعارات بعد 60 يومًا. ويمكنك إيقاف ما شئت من الحساب ← الإشعارات في التطبيق، أو من إعدادات iPhone."
-                        : "Notifications on your phone: if you allow them in the app, we keep the address Expo and Apple give your phone for this, its language and time zone, and which kinds you switched off, and Expo and Apple deliver them for us. Except for a message your gym or coach writes, a notification names a class, a business or a community, never an amount, a weight or anything in your log. Your gym or coach is notified, by your first name, when you book, cancel, send a request, finish a day of their programme or fill in their form. The app can also remind you by itself, for example to log your day; those reminders stay on your phone and we never see them. The list of notifications is deleted after 60 days. Switch off what you like under Account → Notifications in the app, or in your iPhone's settings."}
+                        ? "الإشعارات على هاتفك: إذا سمحت بها في التطبيق نحتفظ برمز الإشعارات الخاص بهاتفك (العنوان الذي تمنحه له Expo وApple لهذا الغرض)، ولغته ومنطقته الزمنية، وإصدار التطبيق، والأنواع التي أوقفتها، وتوصل إليك Expo وApple الإشعارات نيابةً عنا. ونحذف الرمز عندما تسجّل الخروج على ذلك الهاتف أو تحذف حسابك أو يتعذّر الوصول إلى الهاتف، وإلا فبعد تسعة أشهر من آخر مرة فتحت فيها التطبيق عليه والإشعارات مفعّلة. فيما عدا رسالة يكتبها ناديك أو مدربك، يذكر الإشعار اسم حصة أو نشاط تجاري أو مجتمع، ولا يذكر أبدًا مبلغًا أو وزنًا أو ما في سجلك. ويصل إلى ناديك أو مدربك إشعار باسمك الأول عندما تحجز أو تُلغي أو ترسل طلبًا أو تُكمل يومًا من برنامجه أو تملأ نموذجه. ويمكن للتطبيق أن يذكّرك من نفسه أيضًا، مثلًا بتسجيل يومك، وتبقى هذه التذكيرات على هاتفك ولا نطّلع عليها. تُحذف قائمة الإشعارات بعد 60 يومًا. ويمكنك إيقاف ما شئت من الحساب ← الإشعارات في التطبيق، أو من إعدادات iPhone."
+                        : "Notifications on your phone: if you allow them in the app, we keep your phone's notification token (the address Expo and Apple give it for this), its language and time zone, the app's version and which kinds you switched off, and Expo and Apple deliver the notifications for us. We delete the token when you sign out on that phone, when you delete your account or when the phone can no longer be reached, and otherwise nine months after you last opened the app there with notifications on. Except for a message your gym or coach writes, a notification names a class, a business or a community, never an amount, a weight or anything in your log. Your gym or coach is notified, by your first name, when you book, cancel, send a request, finish a day of their programme or fill in their form. The app can also remind you by itself, for example to log your day; those reminders stay on your phone and we never see them. The list of notifications is deleted after 60 days. Switch off what you like under Account → Notifications in the app, or in your iPhone's settings."}
                     </li>
                     <li>
                       {isArabic
