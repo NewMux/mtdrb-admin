@@ -204,7 +204,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الخصوصية وحماية البيانات" : "Privacy Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 24 ديسمبر 2026" : "Last updated: December 24, 2026"}
+                  {isArabic ? "آخر تحديث: 25 ديسمبر 2026" : "Last updated: December 25, 2026"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -221,6 +221,11 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     {isArabic
                       ? "نحن نجمع البيانات اللازمة لإدارة حساب الصالة الرياضية الخاص بك، ويشمل ذلك: الاسم والبريد الإلكتروني للقرارات الفنية، معلومات الفواتير والمدفوعات، وسجلات حضور واشتراكات الأعضاء التي تدخلها في النظام."
                       : "We collect information necessary to manage your workspace and process transactions: administrator contact info, gym branch profiles, trainer schedules, and member records (including check-ins, subscription statuses, and basic profile info)."}
+                  </p>
+                  <p>
+                    {isArabic
+                      ? "تقارير الأعطال: عندما يتعطل شيء لديك في هذا الموقع أو في تطبيق MTDRB Go، كأن تتوقف صفحة عن العمل أو يتعذر إتمام عملية شراء، يصلنا ما تعطل كي نصلحه: الخطأ والصفحة التي حدث فيها والإصدار ونظام جهازك أو متصفحك ولغتك. لا نربط ذلك بحسابك، وتُحذف قبل الإرسال عناوين البريد الإلكتروني والأرقام الطويلة وكل نص مقتبس ليس اسمًا في برمجتنا، لأنها قد تكون عنك. ولمنع البلاغات الزائفة نحتفظ بصيغة مرمّزة من عنوانك على الإنترنت نحو يومين. ويُحذف العطل الذي لم يواجهه أحد منذ 180 يومًا."
+                      : "Error reports: when something on this website or in the MTDRB Go app fails for you, for example a page stops working or a purchase cannot be completed, we are told what failed so that we can fix it: the error, the page it happened on, the version, your device's or browser's system and your language. We do not tie it to your account, and email addresses, long numbers and quoted text that is not a name in our own code are taken out before it is sent, because they could be about you. To keep out false reports we keep a scrambled form of your internet address for about two days. A problem nobody has met for 180 days is deleted."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -282,8 +287,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "تستخدم المنصة تخزيناً في المتصفح لازماً لتشغيل الخدمة: جلسة تسجيل الدخول وتفضيلات اللغة والمظهر، وسجلاً مؤقتاً لوسوم الحملة الإعلانية (UTM) للرابط الذي وصلت منه يُحفظ طوال جلسة المتصفح فقط، وعلامة بأنك فتحت صفحة نادٍ أو مدرب أو دعوة اليوم كي لا نعدّ زيارتك مرتين، ورمز الدعوة التي بدأت بقبولها ليوم واحد على الأكثر كي تعود إليها بعد تسجيل الدخول. لا نستخدم ملفات تعريف ارتباط إعلانية. قد تضع Cloudflare ملفاتها الخاصة بالقدر اللازم للأمان. وإذا تغيّر ذلك فسنحدّث هذه السياسة ونطلب الموافقة حيث يُشترط."
-                      : "The Platform uses browser storage that is necessary to run the service: your sign-in session, your language and theme preferences, a short-lived record of the campaign (UTM) tags on the link you arrived from, kept only for the browser session, a mark that you opened a gym's or trainer's page or an invite today, so your visit is counted once, and the code of an invite you are in the middle of accepting, for a day at most, so that you come back to it after signing in. We do not use advertising cookies. Cloudflare may set its own cookies as needed for security. If this changes we will update this policy and ask for consent where required."}
+                      ? "تستخدم المنصة تخزيناً في المتصفح لازماً لتشغيل الخدمة: جلسة تسجيل الدخول وتفضيلات اللغة والمظهر، وسجلاً مؤقتاً لوسوم الحملة الإعلانية (UTM) للرابط الذي وصلت منه يُحفظ طوال جلسة المتصفح فقط، وعلامة بأنك فتحت صفحة نادٍ أو مدرب أو دعوة اليوم كي لا نعدّ زيارتك مرتين، ورمز الدعوة التي بدأت بقبولها ليوم واحد على الأكثر كي تعود إليها بعد تسجيل الدخول، وقائمة بالأعطال التي أُبلغنا بها اليوم كي لا يتكرر البلاغ نفسه. لا نستخدم ملفات تعريف ارتباط إعلانية. قد تضع Cloudflare ملفاتها الخاصة بالقدر اللازم للأمان. وإذا تغيّر ذلك فسنحدّث هذه السياسة ونطلب الموافقة حيث يُشترط."
+                      : "The Platform uses browser storage that is necessary to run the service: your sign-in session, your language and theme preferences, a short-lived record of the campaign (UTM) tags on the link you arrived from, kept only for the browser session, a mark that you opened a gym's or trainer's page or an invite today, so your visit is counted once, and the code of an invite you are in the middle of accepting, for a day at most, so that you come back to it after signing in, and a list of the errors we were told about that day, so that each is reported once. We do not use advertising cookies. Cloudflare may set its own cookies as needed for security. If this changes we will update this policy and ask for consent where required."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -327,8 +332,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "صفحات الأندية والمدربين (mtdrb.net/go): إذا سألت عن الانضمام من صفحة نادٍ أو مدرب، فما تكتبه يصل إليه: اسمك ورقم هاتفك أو بريدك ورسالتك والباقة أو الحصة التي اخترتها والموقع الذي أتيت منه. لا تحتاج إلى حساب لذلك، وهو من يستخدمه ليرد عليك ويحتفظ به في قائمته كما يوضح القسم 6. وإذا راسلته على واتساب فمحادثتك معه على واتساب لا معنا. نعدّ زيارات كل صفحة ومن أي موقع جاءت، من دون أن نسجل من زارها. ولمنع الرسائل المزعجة نحتفظ بصيغة مرمّزة من عنوانك على الإنترنت مدة لا تزيد على يومين."
-                        : "Gyms' and trainers' pages (mtdrb.net/go): if you ask about joining on a gym's or trainer's page, what you write goes to them: your name, your phone number or email address, your message, the plan or class you chose and which site you came from. You do not need an account for that. They use it to answer you and keep it on their list, as section 6 explains. If you write to them on WhatsApp, that conversation is on WhatsApp, not with us. We count how often each page is opened and which site visitors came from, without recording who they were. To stop spam we keep a scrambled form of your internet address for no longer than two days."}
+                        ? "صفحات الأندية والمدربين (mtdrb.net/go): إذا سألت عن الانضمام من صفحة نادٍ أو مدرب، فما تكتبه يصل إليه: اسمك ورقم هاتفك أو بريدك ورسالتك والباقة أو الحصة التي اخترتها والموقع الذي أتيت منه. لا تحتاج إلى حساب لذلك، وهو من يستخدمه ليرد عليك ويحتفظ به في قائمته كما يوضح القسم 6. وإذا راسلته على واتساب فمحادثتك معه على واتساب لا معنا. نعدّ زيارات كل صفحة ومن أي موقع جاءت، من دون أن نسجل من زارها. ولمنع الرسائل المزعجة نحتفظ بصيغة مرمّزة من عنوانك على الإنترنت نحو يومين."
+                        : "Gyms' and trainers' pages (mtdrb.net/go): if you ask about joining on a gym's or trainer's page, what you write goes to them: your name, your phone number or email address, your message, the plan or class you chose and which site you came from. You do not need an account for that. They use it to answer you and keep it on their list, as section 6 explains. If you write to them on WhatsApp, that conversation is on WhatsApp, not with us. We count how often each page is opened and which site visitors came from, without recording who they were. To stop spam we keep a scrambled form of your internet address for about two days."}
                     </li>
                     <li>
                       {isArabic
@@ -339,6 +344,11 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                       {isArabic
                         ? "جهات أخرى: عند مسح الباركود في التطبيق يُرسل رقمه وحده إلى Open Food Facts للبحث عن المنتج. ويُشترى اشتراك التتبع الشخصي من Apple وتؤكده لنا RevenueCat، ولا نطّلع على بيانات بطاقتك."
                         : "Others: when you scan a barcode in the app, only its number is sent to Open Food Facts to look the product up. A personal tracking subscription is bought from Apple and confirmed to us by RevenueCat; we never see your card."}
+                    </li>
+                    <li>
+                      {isArabic
+                        ? "عند حدوث عطل: ما يصلنا من التطبيق وهذا الموقع حينها موضّح تحت «تقارير الأعطال» في القسم 1. لا يذكر من أنت ولا ما في سجلك."
+                        : "When something fails: what the app and this website tell us then is under \"Error reports\" in section 1. It names neither you nor what is in your log."}
                     </li>
                     <li>
                       {isArabic

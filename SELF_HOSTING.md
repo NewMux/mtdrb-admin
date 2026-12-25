@@ -141,8 +141,8 @@ Only after Step 4 fully checks out:
 3. Keep the Vercel deployment and Supabase Cloud project alive
    (un-pointed) as an immediate rollback path for a defined soak window —
    1-2 weeks is a reasonable default — before decommissioning either.
-4. Watch closely during the soak window: existing Sentry wiring
-   (`VITE_SENTRY_DSN`) already covers frontend errors; add basic
+4. Watch closely during the soak window: the owner console's App problems
+   already covers frontend errors; add basic
    uptime/log monitoring for the new Postgres/Coolify stack (Coolify has
    built-in service health monitoring, or wire a simple external uptime
    check against the app and Supabase URLs).

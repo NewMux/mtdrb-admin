@@ -96,7 +96,7 @@ Optional:
 
 - `VITE_APP_URL` — the canonical application URL used for authentication redirects. If unset, the app falls back to `window.location.origin`.
 - `VITE_FORCE_REAL_CLIENT=true` — required when local development should use a real Supabase project instead of the mock client.
-- `VITE_SENTRY_DSN` — enables production error monitoring (Sentry) via `src/services/monitoring.ts`. Unset by default; without it, runtime errors are only logged to the browser console and are otherwise invisible once deployed.
+- `VITE_SENTRY_DSN` — sends errors to Sentry as well (`src/services/monitoring.ts`). Not needed: what breaks for people is in the owner console without it ("App problems").
 
 The MTDRB AI assistant, its browser integration, and its (separate, unrelated)
 Edge Function are not part of this deployment.
@@ -1409,6 +1409,7 @@ into a lead.
 - **Names.** Three to thirty letters, digits and dashes; words that could pass for MTDRB or for a
   part of the site are refused (`page_name_reserved()`). A business can have six in all, and the
   old ones go on opening its page, because they are printed on posters. Nobody else can take one.
+  Only the owner takes one away ("What the new parts bring").
 - **Asking.** `public_enquiry()` makes a lead ("Leads") with where the person came from, the plan
   or class they chose and their message (no links in it). Somebody who is on the list already is
   brought up to date instead of written twice. Limits: 20 an hour from one address, 60 an hour
@@ -1768,7 +1769,8 @@ Things the code cannot do for you, in the order I would do them.
    has it).
 7. **Support and status.** A monitored `support@` / `legal@mtdrb.net` mailbox
    (the legal pages publish `legal@mtdrb.net`), a place to report problems, and a
-   status page. Set `VITE_SENTRY_DSN` so you hear about errors before customers do.
+   status page. What breaks for people is under App problems in the owner console, and
+   the urgent ones come by email ("App problems").
 8. **Languages.** The interface is English and Arabic only. Adding a language
    means translating the `translation` block in `src/i18n.ts` (about 5,000
    strings), registering it in `LanguageSwitcher`, and checking dates and
@@ -2048,6 +2050,73 @@ Check it landed with the "Gym and user controls" queries in
 `supabase/tests/platform_admin_controls.test.sql` on a Supabase branch or a
 local stack before applying it to production.
 
+**App problems** (`supabase/migrations/20270125090000_growth_loops_and_app_errors.sql`)
+
+When MTDRB Go or the website stops working for somebody, it says so by itself: `/superadmin/problems`
+(`Problems.tsx`), with the number of open ones in the menu. Nothing has to be set up, and nothing
+goes to anybody but MTDRB's own database.
+
+- **What a report says**: the error, where in the code, the page (`/(client)/membership/[id]`),
+  the version, iOS or the browser, and the language. Never who, or what they logged: it is sent with the public
+  key and without the person's session. What could be somebody's is taken out on the phone or in
+  the browser, and once more in the database (`app_problem_clean()`): addresses, long numbers,
+  codes, Arabic, and quoted text that is not a name in the code.
+- **Four kinds**, the worst first. *Could not buy*: nothing is on sale, Apple refused for a reason
+  that is ours to fix, or a purchase Apple confirmed was not recorded or did not open anything.
+  *The app closed*: the whole app or site stopped. *A page did not open*. *Something failed*: the
+  rest went on, which includes a function on the server that answers with an error.
+- **What is left out**: being offline, somebody changing their mind, purchases switched off on the
+  device, an extension's or another site's script, and the refusals the database writes for people.
+- **How many**: one browser or phone tells one problem once a day, so a day's reports are about as
+  many people. The phone keeps what it could not send (ten at most) for the next time it is online.
+  The database takes 30 calls an hour from one address and 40 new problems an hour in all, and
+  keeps 2,000; days are kept for 90 days, and a problem nobody has met for 180 is deleted.
+- **Mark as fixed, Ignore, Open again.** A fixed problem opens again by itself when a version newer
+  than any known at that moment still has it, and says that it came back. *Copy for a developer*
+  gives the message, the page, the versions and the place in the code.
+- **Needs you** lists the five that most people met today and yesterday (`crash:<id>`): *Could not
+  buy* is urgent from the first report, so it is emailed at the next alert check; an app or a page
+  that stopped is listed from the first and urgent from the fifth; anything else is listed from ten.
+- **On the page itself** people read that something went wrong, in their language, and can try
+  again; the menu, or the app's other tabs, go on working (`ErrorBoundary.tsx`;
+  `mtdrb-go/components/problem-boundary.tsx`). After a release the website loads itself once more
+  when an open tab asks for a file that is gone (`src/utils/siteVersion.ts`).
+- **Not seen here**: a crash in the native part of the app. Apple collects those: Xcode → Organizer →
+  Crashes, or App Store Connect → TestFlight → Crashes.
+
+The rules for what is said live in three places that change together: the migration,
+`src/utils/problemReport.ts` and `mtdrb-go/lib/problems.ts`. The three have tests with the same
+examples (`growth_loops_and_app_errors.test.sql`, `problemReport.test.ts`, `mtdrb-go/tests/problems.test.ts`).
+To see it work before going live, run a built website against a local database: `npm run build` with
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` pointing there. The demo and `npm run dev` tell
+nobody.
+
+**What the new parts bring** (same migration)
+
+- **Growth and usage → What the new parts bring** has a card for each: *Public pages* (pages open
+  now, visits by day and by where they came from, enquiries, those who became customers, the most
+  visited), *Invites* (opened and used, by whose code it was; how many asked to be connected and how
+  many wait), *Friends who came through friends* (joined, kept logging, bought the tracker, days
+  given), *Phone notifications* (phones, sent, read, failed, too late, by kind; notices are kept for
+  60 days, so a longer range shows those) and *Apple Health* (connected, synced this week, workouts
+  brought in). `platform_loops()`: counts only, never who. Somebody on a free trial has not bought.
+  *What businesses use* and *What customers use* have a row for each too (`platform_feature_use()`).
+- **Needs you** says when notifications have stopped (`push:stopped`): some wait for an hour, or
+  Expo refuses them.
+- **A business's page → Public page** (`BusinessPageCard.tsx`): whether its page is open and why
+  not, its address and older names, the last 30 days. *Change the name* keeps the old ones working
+  and does not count towards the six a business may have. *Take away* is for a name that passes for
+  somebody else's: its address stops working at once, the page goes on under another name, and the
+  name is **held** (`page_names_held`) so nobody gets it by accident.
+- **Moderation → Page names** lists every held name, with the reason, also when that business is
+  gone. *Let it go* frees one, and so does giving it to a business. Each needs a reason and is in
+  the activity log (`page_rename`, `page_name_take`, `page_name_free`).
+
+Going live: the migration, then the website; `platform-alerts` needs no new version. Until people
+have the version of MTDRB Go that reports, only the website's problems arrive.
+`supabase/tests/growth_loops_and_app_errors.test.sql`, `src/pages/superadmin/__tests__/` and
+`e2e/failures.spec.ts` cover it; the demo's stand-in is `src/mocks/platformLoopsMock.ts`.
+
 **Create a gym and invite its admin** (`supabase/migrations/20261021170000_platform_admin_provision_gym.sql` + the `platform-invite-gym` Edge Function)
 
 *Businesses → Invite a gym* creates a gym, emails its admin an invitation, and
@@ -2175,8 +2244,9 @@ What the owner can do there:
 - **Ban / unban** and **reset MFA** use the existing `platform_ban_user`,
   `platform_unban_user` and `platform_reset_user_mfa`, with the same rules (a reason of
   3 to 500 characters, audited, never on a platform admin or yourself).
-- There is no delete: customers delete their own account in MTDRB Go (Account →
-  Delete account), which Apple requires the app to offer.
+- **Delete customer** came later ("Moderation, controls and activity"). Customers can also
+  delete their own account in MTDRB Go (Account → Delete account), which Apple requires the
+  app to offer.
 
 Free access belongs to the account. If a customer with free access later starts or
 joins a business, the console lists them under that business instead, and the free

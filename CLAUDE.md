@@ -131,6 +131,13 @@ The owner-only `/superadmin` console is documented in `DEPLOYMENT.md`
   `'complimentary'`, and `portal_tracking_status()` reports that as `via: 'purchase'`
   plus `free_access`, because apps already in people's hands know only `purchase` and
   `business`. The customer pages show account facts only, never the food or workout log.
+- App problems (`DEPLOYMENT.md`, "App problems") never say who: a report goes with the public key and
+  no session, and is cleaned before it leaves and again in the database. What may be said lives in
+  `app_problem_clean()` / `app_problem_place()`, `src/utils/problemReport.ts` and
+  `mtdrb-go/lib/problems.ts`: change the three together, with their shared examples. A new kind needs
+  its place in `platform_today_items()` and its words in `src/utils/platformLoops.ts`.
+- Only the owner takes a page's name from a business; it is then held (`page_names_held`) until the
+  owner gives it to one or lets it go.
 - Reports, switches, announcements and hidden listings (`DEPLOYMENT.md`, "Moderation,
   controls and activity") are written only by `platform_*` functions. Never return who
   reported something, show a community post nobody reported, or let the console add an
@@ -246,7 +253,8 @@ function/table near them:
   not functions. Its rewrites stay above the catch-all in `vercel.json`.
 - Counts are per day and source, never per person. A new source goes into `page_source()`, the
   check on `business_page_days`, `PageSource` (`src/utils/businessPage.ts`) and the card's words.
-- An old address keeps working for ever: never let another business take one.
+- An old address keeps working for ever: never let another business take one. The owner's *Take away*
+  in the console is the one way it ends.
 
 ## Invites and friends
 
@@ -287,6 +295,11 @@ one function; a second way of counting is how every page came to show a differen
   the browser's, except in the customer's own area.
 - Show a failure with `problemText()`; never `error.message`. A new refusal in SQL needs its
   sentence in both languages there, and in `mtdrb-go/lib/refusals.ts` when the app can meet it.
+- Something that breaks is told to MTDRB by itself. Every shell (dashboard, `/me`, console) wraps its
+  `<Outlet />` in `<ErrorBoundary path>`, so the menu stays; read the browser's storage at start only
+  through `recall()` / `remember()` (`src/utils/browserStore.ts`), because some browsers refuse it.
+- In the app every stack is `PageStack` or `TabStack` (`mtdrb-go/components/page-stack.tsx`), and what
+  came of pressing a button is an `Answer`, which brings itself into view: never a `Notice`.
 - Class bookings change only through the roster functions, in the app too. What there is to ask
   for on a membership is `membershipRequests()` here and `changesToAsk()` in the app.
 - After a migration, `node scripts/gen-db-types.mjs` writes `src/types/supabase.ts` (CI checks).
