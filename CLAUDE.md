@@ -497,7 +497,9 @@ trainers, customer app and marketplace"). When touching it:
   `extra_locations` 0, whatever the product id; `tenant_location_limit()` gives an `apple` row
   no location limit), and `app_entitlements` rows for the customer's tracking (`billing_period`,
   `is_trial`, `cancel_at`), with `expires_at`, the end of the period, the trial or Apple's
-  grace period. Treat a live `apple` row like a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
+  grace period. What RevenueCat says is read only in `revenuecat.ts`, with a key of either
+  version of its API: open is `gives_access`, never a date; test purchases are asked for by name;
+  an answer that can't be read is an error, never "nothing bought". Treat a live `apple` row like a live `paddle` row: no manual grant over it (`platform_grant_access`), and nothing on the
   web can change or cancel it. The browser never writes `app_entitlements`.
 - Personal tracking is the customer's subscription (monthly or yearly), until `app_entitlements.expires_at`
   (staff of a business with an active plan have it with the plan, and a customer the

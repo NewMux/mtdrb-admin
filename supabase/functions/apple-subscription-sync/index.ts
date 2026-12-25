@@ -1,7 +1,7 @@
 // Keeps MTDRB Go's Apple in-app purchases (sold through RevenueCat) in step with
 // the database: a trainer's or a gym's subscription, and a customer's
-// tracking subscription. See handler.ts for the flow,
-// and DEPLOYMENT.md ("MTDRB Go: trainers, customer app and marketplace") for setup.
+// tracking subscription. See handler.ts for the flow, revenuecat.ts for what is
+// asked of RevenueCat, and DEPLOYMENT.md ("MTDRB Go: trainers, customer app and marketplace") for setup.
 // Every webhook event is also stored with platform_record_billing_event (the
 // owner console's Money page), and every error logged here is recorded in
 // platform_function_errors (_shared/report-error.ts) for Needs you.
@@ -12,9 +12,12 @@
 // auth.getUser(token).
 //
 // Required secrets (supabase secrets set ...):
-//   REVENUECAT_SECRET_API_KEY   RevenueCat secret API key (server only, never in the app)
+//   REVENUECAT_SECRET_API_KEY   RevenueCat secret API key (server only, never in the app): version V2,
+//                               with Customer information and Project configuration on read only
+//                               (an older project's V1 key works too)
 //   REVENUECAT_WEBHOOK_AUTH     the exact Authorization header value set on the RevenueCat webhook
 // Optional:
+//   REVENUECAT_PROJECT_ID       RevenueCat's project id, only if the key can see more than one
 //   REVENUECAT_ENTITLEMENT      a trainer's entitlement (default "pro", as in the app)
 //   REVENUECAT_GYM_ENTITLEMENT  a gym's entitlement (default "gym")
 //   REVENUECAT_TRACKING_ENTITLEMENT  the customer's personal tracking (default "tracking")
@@ -25,6 +28,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { reportSoon, supabaseErrorSink } from "../_shared/report-error.ts";
 import { handleSync, type DesiredRow, type StoredRow, type SyncDeps, type TrackingRow } from "./handler.ts";
+import { revenueCat } from "./revenuecat.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -43,6 +47,22 @@ const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 });
 const errorSink = supabaseErrorSink(admin);
 const FUNCTION_NAME = "apple-subscription-sync";
+
+const log: SyncDeps["log"] = (message, detail) => {
+  console.error(`apple-subscription-sync: ${message}`, detail ?? "");
+  reportSoon(errorSink, FUNCTION_NAME, message, detail);
+};
+
+const purchases = revenueCat({
+  key: REVENUECAT_SECRET_API_KEY ?? null,
+  projectId: Deno.env.get("REVENUECAT_PROJECT_ID")?.trim() || null,
+  entitlements: { trainer_pro: ENTITLEMENT_ID, gym: GYM_ENTITLEMENT_ID, tracking: TRACKING_ENTITLEMENT_ID },
+  acceptSandbox: ACCEPT_SANDBOX,
+  fetch: (url, init) => fetch(url, init),
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: () => new Date(),
+  log,
+});
 
 const deps: SyncDeps = {
   webhookAuth: REVENUECAT_WEBHOOK_AUTH,
@@ -64,14 +84,8 @@ const deps: SyncDeps = {
     }
     return data !== false;
   },
-  async fetchSubscriber(appUserId) {
-    if (!REVENUECAT_SECRET_API_KEY) return { ok: false, status: 500 };
-    const response = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
-      headers: { Authorization: `Bearer ${REVENUECAT_SECRET_API_KEY}`, Accept: "application/json" },
-    });
-    if (!response.ok) return { ok: false, status: response.status };
-    return { ok: true, subscriber: await response.json() };
-  },
+  fetchSubscriber: purchases.fetchSubscriber,
+  checkSetup: purchases.checkSetup,
   async findWorkspace(userId) {
     // One login belongs to one organisation: the oldest membership, as the apps open it.
     const { data: membership, error } = await admin
@@ -131,10 +145,7 @@ const deps: SyncDeps = {
       .abortSignal(AbortSignal.timeout(5_000));
     if (error) throw error;
   },
-  log(message, detail) {
-    console.error(`apple-subscription-sync: ${message}`, detail ?? "");
-    reportSoon(errorSink, FUNCTION_NAME, message, detail);
-  },
+  log,
   now: () => new Date(),
 };
 

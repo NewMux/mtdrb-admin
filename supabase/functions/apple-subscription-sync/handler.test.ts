@@ -274,6 +274,23 @@ describe("handleSync", () => {
     expect(d.fetchSubscriber).not.toHaveBeenCalled();
   });
 
+  it("answers a test event with what is still missing in RevenueCat, and tells MTDRB", async () => {
+    const ready = deps({ checkSetup: vi.fn(async () => null) });
+    expect((await handleSync(post("rc-secret-value", { event: { type: "TEST" } }), ready)).status).toBe(200);
+    expect(ready.log).not.toHaveBeenCalled();
+
+    const d = deps({ checkSetup: vi.fn(async () => "gym has no yearly product.") });
+    const res = await handleSync(post("rc-secret-value", { event: { type: "TEST" } }), d);
+    expect(res.status).toBe(424);
+    expect(JSON.parse(res.body!)).toEqual({ error: "gym has no yearly product." });
+    expect(d.log).toHaveBeenCalledWith("RevenueCat is not ready", "gym has no yearly product.");
+
+    // Only for RevenueCat: nobody else learns how it is set up.
+    const stranger = deps({ checkSetup: vi.fn(async () => "gym has no yearly product.") });
+    expect((await handleSync(post("wrong", { event: { type: "TEST" } }), stranger)).status).toBe(401);
+    expect(stranger.checkSetup).not.toHaveBeenCalled();
+  });
+
   it("syncs every user on a webhook event from RevenueCat's state, not the body", async () => {
     const d = deps();
     const res = await handleSync(
@@ -290,6 +307,16 @@ describe("handleSync", () => {
     const res = await handleSync(post("rc-secret-value", { event: { type: "RENEWAL", app_user_id: USER } }), d);
     expect(res.status).toBe(502);
     expect((await handleSync(post("Bearer good-jwt"), d)).status).toBe(502);
+    expect(d.log).toHaveBeenLastCalledWith("app sync failed", new Error("RevenueCat answered 503"));
+  });
+
+  it("records why RevenueCat refused, and never shows it to whoever is paying", async () => {
+    const message = "RevenueCat answered 403. Make a new secret key in RevenueCat.";
+    const d = deps({ fetchSubscriber: vi.fn(async () => ({ ok: false as const, status: 403, message })) });
+    const res = await handleSync(post("Bearer good-jwt"), d);
+    expect(res.status).toBe(502);
+    expect(res.body).not.toContain("secret key");
+    expect(d.log).toHaveBeenCalledWith("app sync failed", new Error(message));
   });
 
   it("never lets the webhook secret double as a bearer token for someone else", async () => {

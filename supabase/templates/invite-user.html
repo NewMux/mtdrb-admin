@@ -1,0 +1,9 @@
+<h2>You're invited to MTDRB</h2>
+{{ if .Data.business_name }}<p>An MTDRB account is ready for <strong>{{ .Data.business_name }}</strong>. Tap the button to choose your password and start.</p>{{ else }}<p>Your team uses MTDRB. Tap the button to choose your password and join them.</p>{{ end }}
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 22px;background:#1A1918;color:#FFFFFF;text-decoration:none;border-radius:22px;font-weight:600">Accept the invitation</a></p>
+<hr>
+<div dir="rtl">
+  <h2>دعوة إلى MTDRB</h2>
+  {{ if .Data.business_name }}<p>حساب <bdi><strong>{{ .Data.business_name }}</strong></bdi> على MTDRB جاهز. اضغط الزر لاختيار كلمة المرور والبدء.</p>{{ else }}<p>فريقك يستخدم MTDRB. اضغط الزر لاختيار كلمة المرور والانضمام إليه.</p>{{ end }}
+  <p><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 22px;background:#1A1918;color:#FFFFFF;text-decoration:none;border-radius:22px;font-weight:600">قبول الدعوة</a></p>
+</div>

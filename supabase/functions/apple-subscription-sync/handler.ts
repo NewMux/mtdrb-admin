@@ -21,17 +21,16 @@
 //     Supabase JWT (Authorization: Bearer <jwt>). It can only sync itself.
 //   * RevenueCat's webhook, with the Authorization value configured in the
 //     RevenueCat dashboard (REVENUECAT_WEBHOOK_AUTH), on every renewal,
-//     cancellation, billing issue, expiry, refund and transfer.
+//     cancellation, billing issue, expiry, refund and transfer. Its "Send test
+//     event" button answers whether a purchase would open its plan (checkSetup).
 // Neither caller's body is trusted for the subscription state: the function
 // always reads the subscriber from RevenueCat's REST API with the secret key,
 // so a replayed or out-of-order webhook can only cause a fresh, correct read.
 //
-// The RevenueCat request and response shapes (GET /v1/subscribers/{id},
-// subscriber.entitlements / subscriber.subscriptions, the webhook's
-// { event: { type, app_user_id, ... } } body) follow RevenueCat's long-stable
-// v1 API. Its documentation could not be fetched when this was written, so
-// every field is read defensively; confirm against a sandbox purchase before
-// relying on it.
+// The subscriber is in the shape of RevenueCat's v1 API (subscriber.entitlements,
+// subscriber.subscriptions), whichever kind of key the project has: revenuecat.ts
+// does the asking and turns v2's answers into it. Every field is read
+// defensively; confirm against a TestFlight purchase before relying on it.
 //
 // Each webhook event is also stored in platform_billing_events (billingEventRow:
 // the money facts only, never the body) for the owner console's Money page.
@@ -75,7 +74,10 @@ export interface DesiredRow {
   metadata: Record<string, unknown>;
 }
 
-export type FetchSubscriber = { ok: true; subscriber: unknown } | { ok: false; status: number };
+export type FetchSubscriber =
+  | { ok: true; subscriber: unknown }
+  /** `message` says what went wrong, for the owner console: never a key. */
+  | { ok: false; status: number; message?: string };
 
 export type WorkspaceKind = "trainer" | "gym";
 
@@ -107,6 +109,8 @@ export interface SyncDeps {
   getUserId(token: string): Promise<string | null>;
   rateLimit(key: string): Promise<boolean>;
   fetchSubscriber(appUserId: string): Promise<FetchSubscriber>;
+  /** What RevenueCat still lacks for a purchase to open its plan; null when nothing. */
+  checkSetup?: () => Promise<string | null>;
   /** The workspace (a trainer's business or a gym) this login administers, or null. */
   findWorkspace(userId: string): Promise<{ tenantId: string; kind: WorkspaceKind } | null>;
   loadRow(tenantId: string): Promise<StoredRow | null>;
@@ -429,7 +433,7 @@ export async function syncUser(
   deps: SyncDeps,
 ): Promise<{ state: SyncState; entitled: boolean; tracking: boolean }> {
   const fetched = await deps.fetchSubscriber(userId);
-  if (!fetched.ok) throw new Error(`RevenueCat answered ${fetched.status}`);
+  if (!fetched.ok) throw new Error(fetched.message ?? `RevenueCat answered ${fetched.status}`);
   const now = deps.now();
 
   const tracking = await syncTracking(userId, fetched.subscriber, deps, now);
@@ -468,7 +472,13 @@ export async function handleSync(req: SyncRequest, deps: SyncDeps): Promise<Http
     } catch {
       return reply(400, {}, { error: "Send a JSON object." });
     }
-    if (text(record(record(body)?.event)?.type) === "TEST") return reply(200, {}, { ok: true, synced: 0 });
+    if (text(record(record(body)?.event)?.type) === "TEST") {
+      // "Send test event" in RevenueCat: say what is missing before somebody pays.
+      const missing = (await deps.checkSetup?.()) ?? null;
+      if (missing === null) return reply(200, {}, { ok: true, synced: 0 });
+      deps.log("RevenueCat is not ready", missing);
+      return reply(424, {}, { error: missing });
+    }
 
     // For the owner console's money figures. Best effort: it never changes the answer.
     const row = billingEventRow(record(body)?.event, deps.now());

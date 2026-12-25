@@ -202,7 +202,8 @@ there is marked.
    `REVENUECAT_GYM_ENTITLEMENT` (default `gym`) and `REVENUECAT_TRACKING_ENTITLEMENT`
    (default `tracking`). It reads `app_entitlements` on every sync, so it fails for every
    purchase, a trainer's and a gym's too, until step 1 has run. Point the RevenueCat
-   webhook at it. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
+   webhook at it, and press *Send test event* there: it is accepted once everything in
+   RevenueCat is in place. Redeploy `mtdrb-mcp` (it refuses locked customers) and `delete-account`
    (it also removes a deleted business's marketplace photos). *Deployed for the first
    prices; still to do: redeploy `apple-subscription-sync` and `mtdrb-mcp` for the new
    ones (after step 1), the two RevenueCat secrets and the webhook.*
@@ -783,28 +784,19 @@ in the repo and the app cannot check them):
   protects nothing. The CSP in `vercel.json` / `nginx.conf.template` already
   allows `challenges.cloudflare.com`. A production Vercel build without the key
   prints a warning. Also review Authentication → Rate Limits.
-- Authentication → Email Templates → **Confirm signup**: one email goes to everyone
-  who signs up: gyms and personal trainers on this site, and customers and trainers
-  in MTDRB Go (whose link opens the app). So it must not say "your gym" or "choose a
-  plan". Suggested wording, English then Arabic, with your brand:
+- Authentication → Email Templates: paste the five emails in `supabase/templates/`, each in English
+  and then in Arabic. Change the file first, then the screen, so that there is one copy.
 
-  ```html
-  <h2>Confirm your email</h2>
-  <p>Tap the button to confirm your email and finish setting up your MTDRB account.</p>
-  <p><a href="{{ .ConfirmationURL }}">Confirm my email</a></p>
-  <p>If you signed up in the MTDRB Go app, the link opens the app. If you signed up on
-  mtdrb.net, it takes you back there to finish setting up your gym or coaching business.</p>
-  <hr>
-  <div dir="rtl">
-    <h2>أكّد بريدك الإلكتروني</h2>
-    <p>اضغط الزر لتأكيد بريدك الإلكتروني وإكمال إعداد حسابك في MTDRB.</p>
-    <p><a href="{{ .ConfirmationURL }}">تأكيد بريدي الإلكتروني</a></p>
-    <p>إذا سجّلت في تطبيق MTDRB Go فسيفتح الرابط التطبيق، وإذا سجّلت في mtdrb.net فسيعيدك
-    إليه لإكمال إعداد ناديك أو عملك التدريبي.</p>
-  </div>
-  ```
+  | In Supabase | File | Subject | Who gets it |
+  |---|---|---|---|
+  | Confirm signup | `confirm-signup.html` | `Confirm your MTDRB account / أكّد حسابك في MTDRB` | everyone who signs up: gyms and personal trainers on this site, and customers and trainers in MTDRB Go (whose link opens the app). So it must not say "your gym" or "choose a plan". Someone who asks for a sign-in link before confirming gets this one too |
+  | Invite user | `invite-user.html` | `You're invited to MTDRB / دعوة للانضمام إلى MTDRB` | a gym or trainer invited from the owner console (`.Data.business_name` holds its name) and a team member invited from Team & roles (`.Data` is empty): the text has a sentence for each |
+  | Magic link | `magic-link.html` | `Your MTDRB sign-in link / رابط الدخول إلى MTDRB` | "Email me a sign-in link", on the sign-in page and on the AI apps' approval page |
+  | Change email address | `change-email.html` | `Confirm your new MTDRB email / أكّد بريدك الجديد في MTDRB` | a new address typed in Settings; the old address gets it too while *Secure email change* is on |
+  | Reset password | `reset-password.html` | `Reset your MTDRB password / إعادة تعيين كلمة مرور MTDRB` | "Forgot password" on the site and in the app, and the owner console's *Send password reset* |
 
-  Subject: `Confirm your MTDRB account / أكّد حسابك في MTDRB`.
+  They are Go templates, so `{{ if }}` works. Leave link tracking off at the mail provider: it
+  rewrites the links, and a rewritten one signs nobody in.
 
 **Not built, and worth knowing before launch**
 
@@ -2197,10 +2189,9 @@ One-time setup:
    the invitation link lands on the Site URL instead and the person cannot set a
    password.
 5. Supabase → Authentication → Email Templates → **Invite user**: replace the
-   default wording (it says "create a user") with your own. The gym's name is
-   available as `{{ .Data.gym_name }}`. Supabase's built-in email sender is limited
-   to a handful of messages per hour; configure custom SMTP before inviting more
-   than a few gyms.
+   default wording (it says "create a user") with `supabase/templates/invite-user.html`.
+   Supabase's built-in email sender is limited to a handful of messages per hour;
+   configure custom SMTP before inviting more than a few gyms.
 
 Behaviour to know: an email that already has an account is refused with a clear
 message (nothing is created); the function allows 10 invitations per owner per
@@ -2790,14 +2781,18 @@ currency (an annual price divided by 12); `metadata` records the product, list
 price, billing period and whether it is still the free trial (`period_type`). Settings → Billing shows such a workspace as "App Store"
 with no price, card or invoices, and points to Apple for changes.
 
-It is called two ways, and in both it re-reads the subscriber from RevenueCat's
-REST API (`GET /v1/subscribers/{app_user_id}`) instead of trusting the request:
+It is called two ways, and in both it asks RevenueCat what the person has
+(`revenuecat.ts`) instead of trusting the request:
 
 - by the app right after a purchase or restore, with the user's own JWT (it can
   only sync itself; 30 calls an hour);
 - by RevenueCat's webhook on every renewal, cancellation, billing issue, expiry,
   refund and transfer, authenticated by the Authorization value you configure in
-  RevenueCat. A RevenueCat outage returns 502 so RevenueCat retries.
+  RevenueCat. A RevenueCat outage returns 502 so RevenueCat retries. Its *Send test event*
+  button checks the set-up instead: the key, the App Store app and its in-app purchase key,
+  and that each plan's entitlement and offering has its monthly and its yearly product. It is
+  accepted when all of that is there, and otherwise refused with what is missing, which the
+  owner console shows too.
 
 It only writes to the business whose oldest membership for that user is `admin` (a
 trainer's workspace or a gym), and never overwrites a live Paddle row: a gym still
@@ -2815,9 +2810,28 @@ services). Other staff of a gym without a plan get a neutral screen that sells n
 Paddle keeps that subscription until it is cancelled. Re-read 3.1.3 before each
 submission.
 
-The RevenueCat request and response shapes were written from RevenueCat's
-long-stable v1 API without access to its documentation (`handler.ts` reads every
-field defensively). **Confirm with a sandbox purchase before launch.**
+**What is read from RevenueCat** (`apple-subscription-sync/revenuecat.ts`). RevenueCat has two
+versions of its API, and a secret key is made for one of them: a new project gets version 2
+keys only, and version 1 refuses those with a 403. The function works with either. It asks
+version 2 first and turns the answer into version 1's shape, so `handler.ts` keeps one set of
+rules:
+
+- Whether something is open is RevenueCat's `gives_access`, not the date. A refund closes it at
+  once; Apple's grace period keeps it open to the end RevenueCat gives
+  (`active_entitlements`), or for three days when it gives none.
+- A trial stays a trial until something was paid (`total_revenue_in_usd`) or Apple has already
+  renewed it.
+- Test purchases (TestFlight, App Review) are asked for by name, because RevenueCat can leave
+  them out otherwise. A real one that is open comes before a test one, and a purchase that does
+  not say it is real counts as a test.
+- An answer that can't be read is an error, never "nothing bought". When only a product's name
+  can't be read, the plan still opens and MTDRB is told.
+- A purchase whose product is attached to no entitlement opens nothing, and MTDRB is told which
+  product to attach.
+
+The addresses and fields were checked against types generated from RevenueCat's own description
+of version 2, and the whole function was run against a stand-in RevenueCat. **Confirm with
+*Send test event* and a TestFlight purchase before launch.**
 
 **Setup**
 
@@ -2828,8 +2842,9 @@ field defensively). **Confirm with a sandbox purchase before launch.**
 
    ```
    supabase secrets set \
-     REVENUECAT_SECRET_API_KEY=sk_... \
+     REVENUECAT_SECRET_API_KEY=... \
      REVENUECAT_WEBHOOK_AUTH="$(openssl rand -hex 32)"
+   # optional: REVENUECAT_PROJECT_ID - only for a key that can see more than one project
    # optional: REVENUECAT_ENTITLEMENT=pro (the default)
    # optional: REVENUECAT_ACCEPT_SANDBOX=false - leave it on (the default) until
    #   after App Review, which buys in the sandbox; while on, TestFlight testers'
@@ -2837,9 +2852,13 @@ field defensively). **Confirm with a sandbox purchase before launch.**
    supabase functions deploy apple-subscription-sync
    ```
 
-   Keep the webhook value: RevenueCat needs the same string.
-3. RevenueCat: add the App Store app (bundle id `com.app.trainercoachios`), import
-   the monthly and annual products, attach both to an entitlement named `pro`, put
+   Keep the webhook value: RevenueCat needs the same string. The secret key is made in
+   RevenueCat → Project settings → API keys → *+ New*: version **V2**, with *Customer
+   information* and *Project configuration* on read only and the rest on no access. (A
+   version 1 key, where a project still has one, works too.)
+3. RevenueCat: add the App Store app (bundle id `com.app.trainercoachios`) with its in-app
+   purchase key (App Store Connect → Users and Access → Integrations → In-App Purchase;
+   without it RevenueCat records no purchase), import the monthly and annual products, attach both to an entitlement named `pro`, put
    them in the current offering (the gym's `mtdrb_gym_month` and `mtdrb_gym_annual` go in
    entitlement `gym` and offering `gym`, `mtdrb_tracking_month` and `mtdrb_tracking_annual`
    in entitlement `tracking` and offering `tracking`), and add a webhook to
@@ -2850,7 +2869,8 @@ field defensively). **Confirm with a sandbox purchase before launch.**
      in natively with `signInWithIdToken`, so no Services ID secret is needed for it).
    - **Redirect URLs**: add `mtdrbgo://**` so confirmation and password-reset
      emails sent from the app open the app.
-5. Check with a sandbox purchase in TestFlight: within seconds the trainer's row in
+5. In RevenueCat press *Send test event* on the webhook: it is accepted when everything
+   above is in place. Then check with a sandbox purchase in TestFlight: within seconds the trainer's row in
    `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
    the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
