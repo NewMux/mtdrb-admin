@@ -1,6 +1,8 @@
+import { publicKeyProblem } from "./publicKey.mjs";
+
 const required = [
   ["VITE_SUPABASE_URL", "the Supabase project URL"],
-  ["VITE_SUPABASE_ANON_KEY", "the Supabase publishable/anon key"],
+  ["VITE_SUPABASE_ANON_KEY", "the project's publishable key (sb_publishable_...)"],
 ];
 
 const missing = required.filter(([name]) => !process.env[name]?.trim());
@@ -20,6 +22,16 @@ try {
 } catch {
   console.error("VITE_SUPABASE_URL must be a valid http(s) URL.");
   process.exit(1);
+}
+
+const keyProblem = publicKeyProblem(process.env.VITE_SUPABASE_ANON_KEY, process.env.VITE_SUPABASE_URL);
+if (keyProblem === "secret") {
+  console.error("VITE_SUPABASE_ANON_KEY is a secret key, and everybody who opens the website could read it.");
+  console.error("Use the project's publishable key (sb_publishable_...), and replace the secret one in Supabase if it was ever in a build.");
+  process.exit(1);
+}
+if (keyProblem === "old") {
+  console.warn("Warning: VITE_SUPABASE_ANON_KEY is Supabase's old public key, which stops working in early 2027. Put the project's publishable key in its place (DEPLOYMENT.md, \"Supabase's keys\").");
 }
 
 // No checkout settings to check: gyms subscribe in the MTDRB Go app (App Store),

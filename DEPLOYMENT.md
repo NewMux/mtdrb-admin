@@ -77,7 +77,7 @@ Hard-required in Vercel Production and/or a local `.env` — `npm run build:depl
 and the app throws at runtime outside dev if they're absent:
 
 - `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_ANON_KEY` — the project's **publishable** key ("Supabase's keys", below)
 
 Recommended, with safe built-in fallbacks (`src/config/runtimeConfig.ts`) —
 a missing value silently falls back rather than failing the build, so set
@@ -100,6 +100,24 @@ Optional:
 
 The MTDRB AI assistant, its browser integration, and its (separate, unrelated)
 Edge Function are not part of this deployment.
+
+### Supabase's keys
+
+Supabase ends its old keys, `anon` and `service_role` (long ones that start with `eyJ`), in early
+2027; it has given no day. The new kinds work beside them until then. The variables keep their
+names, only the values change:
+
+| Where | Which key | What makes sure |
+|---|---|---|
+| The website and `api/` | the publishable one (`sb_publishable_…`), in `VITE_SUPABASE_ANON_KEY` in Vercel | a build with the old one warns, and one with a secret key stops (`scripts/publicKey.mjs`) |
+| MTDRB Go | the publishable one, in `EXPO_PUBLIC_SUPABASE_ANON_KEY` at Expo | the key is part of the app people have, so a store build with any other kind stops (`mtdrb-go/app.config.js`) |
+| The Edge Functions | `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`, which Supabase fills in itself | nothing to do: on live they were already the new kinds in December 2026 |
+| The scheduled jobs | none, only their own secret from the Vault | nothing to do |
+
+Turn the old keys off in Supabase (Project Settings → API Keys) only when nothing uses them any
+more: every TestFlight build made before 25 December 2026 does. The live logs tell: in
+`edge_logs`, a request with an old key has `request.sb.jwt.apikey.payload.role`, and one with a new
+key has `request.sb.apikey.apikey.prefix`.
 
 ## Pricing and billing (App Store)
 

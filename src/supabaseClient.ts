@@ -63,7 +63,7 @@ ${missingVars.map((v) => `║    • ${v.padEnd(55)} ║`).join("\n")}
 ║                                                                ║
 ║  Example .env file:                                            ║
 ║    VITE_SUPABASE_URL=https://your-project.supabase.co         ║
-║    VITE_SUPABASE_ANON_KEY=your-anon-key-here                  ║
+║    VITE_SUPABASE_ANON_KEY=your-publishable-key                ║
 ║                                                                ║
 ║  The application cannot start without these variables.        ║
 ╚════════════════════════════════════════════════════════════════╝
