@@ -41,6 +41,8 @@ import {
 } from "./tool.ts";
 import { COACH_INSTRUCTIONS, COACH_TOOLS, runCoachTool } from "./coach.ts";
 
+import { SPORTS } from "./sports.ts";
+
 export { ToolInputError, workoutSets };
 export type { McpAccount, McpDeps, McpUser, RateDecision, RpcResult } from "./tool.ts";
 
@@ -84,6 +86,7 @@ const DEFAULT_VERSION = "2025-06-18";
 const INSTRUCTIONS = [
   "MTDRB Go is this person's training and food log (and their gym or coach memberships).",
   "Log each gym session with one log_workout call that lists every exercise and every set as done.",
+  "Log a sport (football, padel, swimming, kayaking, a run outside…) with log_sport instead: it takes the time played, and a distance or a score.",
   "Log food with log_food. For home-cooked or mixed food, list ingredients with grams and typical figures per 100 g;",
   "say your numbers are estimates. Use total calories only when the person gives them.",
   "Daily targets, projected dates, body-fat figures and calories used a day are estimates too: always call them estimates, and never present them as medical advice.",
@@ -92,7 +95,7 @@ const INSTRUCTIONS = [
   "Describe weight and calories neutrally: don't praise eating less or weighing less, and don't suggest going under the calorie target.",
   "Dates are YYYY-MM-DD in the person's own time; leave date out for today.",
   "Call get_day before answering questions about what they ate or trained, and never make data up.",
-  "log_workout and log_food return the entry's id, which delete_entry needs to remove a mistake; a weigh-in is corrected by logging that date again, and water by a negative amount.",
+  "log_workout, log_sport and log_food return the entry's id, which delete_entry needs to remove a mistake; a weigh-in is corrected by logging that date again, and water by a negative amount.",
   "If a call answers that there were too many requests, wait as long as it says and don't repeat it in a loop.",
 ].join(" ");
 
@@ -177,6 +180,58 @@ export const TOOLS = [
         notes: { type: "string", maxLength: 500 },
       },
       required: ["exercises"],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "log_sport",
+    title: "Log a sport",
+    description:
+      "Use this when the person played or did a sport rather than a gym session, e.g. “played padel for 90 minutes, won 6-4 6-3” or “swam 1.5 km in 40 minutes”. Ask how long it lasted if they didn't say.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sport: {
+          type: "string",
+          enum: SPORTS.map((s) => s.key),
+          description:
+            "Football is soccer. Use other, with name, for one that is not in the list.",
+        },
+        name: {
+          type: "string",
+          maxLength: 60,
+          description: "Only with other: what the sport is called.",
+        },
+        minutes: { type: "integer", minimum: 1, maximum: 600 },
+        distance_m: {
+          type: "integer",
+          minimum: 1,
+          maximum: 500000,
+          description:
+            `In metres, 5 km is 5000. Only for ${SPORTS.filter((s) => s.shape === "distance").map((s) => s.key).join(", ")} and other.`,
+        },
+        effort: {
+          type: "integer",
+          minimum: 1,
+          maximum: 10,
+          description:
+            "How hard it was, when they say: easy 3, moderate 5, hard 7, all out 9.",
+        },
+        score: {
+          type: "string",
+          maxLength: 40,
+          description:
+            "As they gave it, e.g. “6-4 6-3” or “3-2”. Only for games with one.",
+        },
+        date: DATE,
+        notes: { type: "string", maxLength: 500 },
+      },
+      required: ["sport", "minutes"],
     },
     annotations: {
       readOnlyHint: false,
@@ -439,7 +494,7 @@ export const TOOLS = [
     name: "delete_entry",
     title: "Delete a log entry",
     description:
-      "Use this to undo a mistake: deletes one food entry or one of the person's own workouts by its id (from log_workout, log_food or get_day), or a weigh-in by its date.",
+      "Use this to undo a mistake: deletes one food entry or one of the person's own workouts by its id (from log_workout, log_sport, log_food or get_day), or a weigh-in by its date.",
     inputSchema: {
       type: "object",
       properties: {
@@ -948,6 +1003,48 @@ export async function runTool(
           },
         );
       }
+      case "log_sport": {
+        const sport = SPORTS.find((s) => s.key === str(args.sport));
+        if (!sport) throw new ToolInputError("pick a sport from the list, or other with its name");
+        const name = sport.name || str(args.name).slice(0, 60);
+        if (!name) throw new ToolInputError("give the name of the sport");
+        const minutes = n(args.minutes);
+        if (minutes === null || !Number.isInteger(minutes) || minutes < 1 || minutes > 600)
+          throw new ToolInputError("minutes must be a whole number from 1 to 600");
+        const metres = n(args.distance_m);
+        if (metres !== null && (!Number.isInteger(metres) || metres < 1 || metres > 500000))
+          throw new ToolInputError("distance_m must be a whole number from 1 to 500000");
+        if (metres !== null && !["distance", "any"].includes(sport.shape))
+          throw new ToolInputError(`${name} has no distance; leave distance_m out`);
+        const score = str(args.score);
+        if (score.length > 40) throw new ToolInputError("keep the score under 40 characters");
+        if (score && !["match", "any"].includes(sport.shape))
+          throw new ToolInputError(`${name} has no score; leave score out`);
+        const effort = n(args.effort);
+        if (effort !== null && (effort < 1 || effort > 10))
+          throw new ToolInputError("effort must be 1 to 10");
+        const date = day(args, deps);
+        const id = await call(deps, token, "portal_sport_save", {
+          p_id: null,
+          p_day: date,
+          p_sport: sport.key,
+          p_minutes: minutes,
+          p_name: sport.name ? null : name,
+          p_distance_m: metres,
+          p_effort: effort,
+          p_score: score || null,
+          p_notes: str(args.notes).slice(0, 500) || null,
+          p_calories_burned: null,
+        });
+        const what = [effortText({ seconds: minutes * 60, distance_m: metres }), score].filter(Boolean).join(", ");
+        return ok(`Saved ${name} on ${date}: ${what}. Entry id ${String(id)}.`, {
+          id,
+          date,
+          sport: sport.key,
+          name,
+          minutes,
+        });
+      }
       case "log_food": {
         const meal = str(args.meal);
         if (!["breakfast", "lunch", "dinner", "snack"].includes(meal))
@@ -1276,6 +1373,8 @@ export async function runTool(
                 "Workouts:",
                 ...workouts.map((w) => {
                   const sets = arr(w.sets).map(rec);
+                  if (str(w.sport) && sets[0])
+                    return `- ${sets[0].exercise}: ${[effortText(sets[0]), str(w.score)].filter(Boolean).join(", ")} (${w.source ? `logged by ${w.source}; ` : ""}id ${w.id})`;
                   const names = [
                     ...new Set(sets.map((s) => String(s.exercise))),
                   ];

@@ -5,6 +5,7 @@ import { FiActivity } from "react-icons/fi";
 import {
   deleteMemberWorkout,
   fetchMemberFitness,
+  saveMemberSport,
   saveMemberWorkout,
   type MemberFitness,
   type Workout,
@@ -26,6 +27,8 @@ import {
   secondaryButton,
   shiftDay,
 } from "./goalFormat";
+import SportForm from "../sports/SportForm";
+import { sportLine, sportName } from "../sports/sportText";
 import WatchWorkoutLine from "./WatchWorkoutLine";
 
 // The member's training log (member_fitness): sessions the business logged, which
@@ -45,7 +48,7 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
   const [range, setRange] = React.useState<(typeof RANGES)[number]>(30);
   const [data, setData] = React.useState<MemberFitness | null>(null);
   const [failed, setFailed] = React.useState(false);
-  const [editing, setEditing] = React.useState<Workout | "new" | null>(null);
+  const [editing, setEditing] = React.useState<Workout | "new" | "sport" | null>(null);
   const [busy, setBusy] = React.useState(false);
   const rangeId = React.useId();
 
@@ -127,11 +130,23 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
           )}
 
           {canManage && editing === null && (
-            <button type="button" className={primaryButton} onClick={() => setEditing("new")}>
-              {t("memberGoals.log.logSession")}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={primaryButton} onClick={() => setEditing("new")}>
+                {t("memberGoals.log.logSession")}
+              </button>
+              <button type="button" className={secondaryButton} onClick={() => setEditing("sport")}>{t("sports.log")}</button>
+            </div>
           )}
-          {editing !== null && (
+          {editing === "sport" || (editing !== null && editing !== "new" && editing.sport) ? (
+            <SportForm
+              entry={editing === "sport" ? null : (editing.sport ?? null)}
+              day={today} today={today} askDay busy={busy} primary={primaryButton} secondary={secondaryButton}
+              onCancel={() => setEditing(null)}
+              onSave={async (input) => {
+                if (await run(() => saveMemberSport(memberId, input), "toasts.sessionSaved")) setEditing(null);
+              }}
+            />
+          ) : editing !== null && (
             <SessionForm
               workout={editing === "new" ? null : editing}
               suggestions={data.recentExercises}
@@ -155,7 +170,7 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
                 <li key={w.id} className="rounded-lg bg-gray-50 p-3 dark:bg-white/[0.04]" data-testid="log-workout">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">{w.title || t("memberGoals.log.untitled")}</p>
+                      <p className="text-sm font-medium text-gray-900 dark:text-white">{w.sport ? sportName(w.sport.sport, w.sport.name, t) : w.title || t("memberGoals.log.untitled")}</p>
                       <p className="text-xs text-gray-600 dark:text-gray-400">
                         {formatDay(w.day, i18n.language)} ·{" "}
                         {w.source ? t("memberGoals.log.byBusiness", { name: w.source }) : t("memberGoals.log.ownWorkout")}
@@ -179,7 +194,9 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
                       </div>
                     )}
                   </div>
-                  {w.sets.length > 0 && (
+                  {w.sport ? (
+                    <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{sportLine(w.sport, t, (v) => formatNumber(v, i18n.language, 2))}</p>
+                  ) : w.sets.length > 0 && (
                     <ul className="mt-2 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
                       {w.sets.map((s, i) => (
                         <li key={i}>

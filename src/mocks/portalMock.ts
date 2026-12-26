@@ -16,6 +16,7 @@
 
 import { addDays, isoDay, weekStart } from "./memberGoalsMock";
 import { DEMO_ACCOUNT_KEY } from "./oauthMock";
+import { demoSport, demoSportTotals } from "./sportsMock";
 
 type Row = Record<string, unknown>;
 type MockError = { message: string; code?: string; hint?: string };
@@ -61,6 +62,8 @@ interface DemoState {
   measurements: Record<string, Record<string, number | null>>;
   checkins: string[];
   workouts: string[];
+  /** Sports they logged, as fitness_workout_json() sends them. */
+  sports: Row[];
   /** What came from Apple Health, or null for somebody who never connected it in the app. */
   health: DemoHealth | null;
   decisions: Record<string, { accepted: boolean; suggested: number; previous: number | null; tdee: number }>;
@@ -188,7 +191,7 @@ const REFUSALS: Record<string, string> = {
 function seed(who: string): DemoState {
   const empty: DemoState = {
     profile: null, goal: null, weeklyWorkouts: null, history: [], weights: {}, food: [], water: {}, measurements: {}, checkins: [],
-    workouts: [], health: null, decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
+    workouts: [], sports: [], health: null, decisions: {}, connected: false, shared: false, bookings: [], waiting: [], strikes: 0, requests: [],
     // One friend has done their days: 30 are waiting for whoever has no subscription.
     friends: { saved: who === "free" ? [30] : [], until: null, used: false },
   };
@@ -220,6 +223,15 @@ function seed(who: string): DemoState {
     });
     state.water[day] = back === 0 ? 1000 : 1750 + ((back * 5) % 4) * 250;
     if (back > 0 && [0, 2, 5].includes(back % 7)) state.workouts.push(day);
+  }
+  // Padel after the gym once a week, and one swim.
+  for (const [back, sport] of [
+    [7, { p_sport: "padel", p_minutes: 90, p_effort: 7, p_score: "6-4 6-3" }],
+    [9, { p_sport: "swim", p_minutes: 40, p_distance_m: 1500, p_effort: 5 }],
+    [14, { p_sport: "padel", p_minutes: 60, p_effort: 5, p_score: "4-6 6-7" }],
+  ] as const) {
+    const made = demoSport(sport);
+    if (typeof made !== "string") state.sports.push({ id: `demo-sport-${back}`, day: addDays(today(), -back), source: "", notes: "", calories_burned: null, ...made });
   }
   state.health = { connected: true, synced_at: new Date().toISOString(), days: {}, workouts: [] };
   for (let back = 27; back >= 0; back -= 1) {
@@ -426,7 +438,7 @@ function watchJson(state: DemoState, day: string): Row[] {
 
 /** Every day somebody trained: logged, checked in, or recorded by their watch. */
 const trainedDays = (state: DemoState): string[] =>
-  [...new Set([...state.workouts, ...state.checkins, ...watched(state).filter((w) => longEnough(w) && !sameSession(state, w)).map((w) => w.day)])];
+  [...new Set([...state.workouts, ...state.sports.map((w) => String(w.day)), ...state.checkins, ...watched(state).filter((w) => longEnough(w) && !sameSession(state, w)).map((w) => w.day)])];
 
 function activeDays(state: DemoState, from: string, to: string): number {
   return trainedDays(state).filter((d) => d >= from && d <= to).length;
@@ -648,7 +660,7 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
         steps_target: state.goal?.steps_target ?? null,
         water_ml: state.water[day] ?? 0, weight: w ? { ...w, trend_kg: trendAt(state, day) } : null,
         food: state.food.filter((f) => f.day === day),
-        workouts: state.workouts.includes(day) ? [{ id: `demo-workout-${day}`, title: "Full body", duration_min: 55, source: "", sets: [{}, {}, {}, {}, {}, {}] }] : [],
+        workouts: state.workouts.includes(day) ? [{ id: `demo-workout-${day}`, title: "Full body", duration_min: 55, source: "", sets: [{}, {}, {}, {}, {}, {}] }, ...state.sports.filter((w) => w.day === day)] : state.sports.filter((w) => w.day === day),
         health: state.health && {
           connected: state.health.connected, steps: state.health.days[day]?.steps ?? null, active_kcal: state.health.days[day]?.active_kcal ?? null,
           adds_workouts: watchJson(state, day).some((x) => x.counts && !x.same_session) ? 1 : 0, adds_kcal: 0, workouts: watchJson(state, day),
@@ -672,6 +684,22 @@ function answer(name: string, a: Record<string, unknown>, state: DemoState): unk
       found.removed = true;
       return null;
     }
+    case "portal_sports":
+      return demoSportTotals(state.sports, day);
+    case "portal_sport_save": {
+      const kept = state.sports.find((w) => w.id === a.p_id);
+      if (a.p_id && !kept) throw new Refusal("Workout not found", "P0002");
+      gate(!kept);
+      const made = demoSport(a);
+      if (typeof made === "string") throw new Refusal(made, "22023");
+      const id = kept?.id ?? `demo-sport-${Date.now()}`;
+      const row = { id, day, source: "", notes: a.p_notes ?? "", calories_burned: a.p_calories_burned ?? null, ...made };
+      state.sports = kept ? state.sports.map((w) => (w === kept ? row : w)) : [...state.sports, row];
+      return id;
+    }
+    case "portal_workout_delete":
+      state.sports = state.sports.filter((w) => w.id !== a.p_id);
+      return null;
     case "portal_food_add": {
       gate(true);
       const id = `demo-food-${Date.now()}-${state.food.length}`;

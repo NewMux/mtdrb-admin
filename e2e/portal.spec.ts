@@ -137,6 +137,41 @@ test("what a watch recorded is in the log, and is stopped and deleted from the a
   await expect(page.getByRole("heading", { name: "Steps", exact: true })).toHaveCount(0);
 });
 
+test("a customer logs a sport, changes it and sees what it adds up to", async ({ page }) => {
+  await useDemoAccount(page, "customer");
+  await openPage(page, "/me/log");
+  await page.getByRole("button", { name: "Log a sport" }).click();
+  const form = page.getByRole("form", { name: "Log a sport" });
+  await expect(form.getByRole("button", { name: "Save sport" })).toBeDisabled();
+  await form.getByLabel("Sport", { exact: true }).selectOption("kayak");
+  await expect(form.getByLabel("Score (optional)")).toHaveCount(0);
+  await form.getByLabel("Minutes").fill("60");
+  await form.getByLabel("Distance (km)").fill("6");
+  await expect(form).toContainText("10:00 per 1 km");
+  expect(await scan(page)).toEqual([]);
+  await form.getByLabel("How hard it was").selectOption("hard");
+  await form.getByRole("button", { name: "Save sport" }).click();
+  const kayak = page.getByTestId("sport").filter({ hasText: "Kayaking" });
+  await expect(kayak).toContainText("60 min, 6 km · 10:00 per 1 km · Hard");
+  await expect(page.getByTestId("sport-totals")).toContainText("1 time this month · 1 h · 6 km");
+
+  await kayak.getByRole("button", { name: "Edit Kayaking" }).click();
+  await page.getByLabel("Minutes").fill("50");
+  await page.getByRole("button", { name: "Save sport" }).click();
+  await expect(kayak).toContainText("50 min, 6 km");
+  expect(await scan(page)).toEqual([]);
+  page.once("dialog", (d) => void d.accept());
+  await kayak.getByRole("button", { name: "Delete Kayaking" }).click();
+  await expect(kayak).toHaveCount(0);
+});
+
+test("without the tracker a sport can be read but not added", async ({ page }) => {
+  await useDemoAccount(page, "free");
+  await openPage(page, "/me/log");
+  await expect(page.getByTestId("sport-totals")).toContainText("Padel");
+  await expect(page.getByRole("button", { name: "Log a sport" })).toHaveCount(0);
+});
+
 test("a customer downloads their own data from the account page", async ({ page }) => {
   await useDemoAccount(page, "customer");
   await openPage(page, "/me/account");

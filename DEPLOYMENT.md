@@ -3090,7 +3090,7 @@ connector: personal trainers", below). Three pieces:
 
 - **`supabase/functions/mtdrb-mcp`**: the connector (Model Context Protocol over
   streamable HTTP, answered as plain JSON). Its address is
-  `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`,
+  `https://<project-ref>.supabase.co/functions/v1/mtdrb-mcp`. Tools: `log_workout`, `log_sport`,
   `log_food` (ingredients with grams and per-100 g figures go to `portal_food_save`,
   so the database works the totals out; calories-only items go to `portal_food_add`),
   `log_weight`, `log_water`, `get_goal`, `preview_goal`, `set_goal`,
@@ -3254,6 +3254,19 @@ the app that use them):
     `reps_max` then count.
   - Go live in this order: this migration, then `mtdrb-mcp`, the website and the app. Before the
     migration the database would drop a time without a word.
+- **`20270129090000_sports.sql`**: "Log a sport". A match, a swim or a climb is a workout of one timed
+  set, with `fitness_workouts.sport` (its key) and `score`, so streaks, points, challenges and records
+  count it like any session.
+  - `fitness_sports()` is the list: each sport's English name, whether it has a score, a distance or
+    only a time, and the distance of its best time. `mtdrb-go/lib/sports.ts`, `src/utils/sports.ts` and
+    `supabase/functions/mtdrb-mcp/sports.ts` hold the same one: change the four together
+    (`sports.test.ts` here and in the app).
+  - A person saves with `portal_sport_save()` (behind the tracking gate, like any new workout), a coach
+    with `member_sport_save()`. `portal_sports()` adds up each sport: the month, the longest, the
+    fastest. A session changed into something else in an older app stops being a sport.
+  - In an AI app it is the `log_sport` tool. In the app, Log by chat reads "played padel for 90
+    minutes, won 6-4 6-3" with fixed rules.
+  - Go live in this order: this migration, then `mtdrb-mcp`, the website and the app.
 - **`20261228090000_client_file.sql`**: notes, injuries (with movements to avoid), tags, goals,
   measurements, the seven-question health questionnaire and a waiver worded by the admin.
   Customers fill in and sign their own. This is health data: say so in the privacy policy, and

@@ -13,6 +13,7 @@ import {
 } from "../utils/customerPlan";
 import type { Units } from "../utils/bodyUnits";
 import { parseBookingRules, type BookingRules } from "../utils/bookingRules";
+import { parseLoggedSport, parseSportTotals, sportArgs, type LoggedSport, type SportInput, type SportTotals } from "../utils/sports";
 import { parseWatchWorkouts, type WatchWorkout } from "../utils/watchWorkouts";
 
 export class PortalError extends Error {
@@ -424,7 +425,7 @@ export interface DayLog {
   bodyFatPct: number | null;
   food: FoodEntry[];
   /** The person's own, and the sessions a gym or trainer logged for them (`source` names it). */
-  workouts: Array<{ id: string; title: string; sets: number; minutes: number | null; source: string | null }>;
+  workouts: Array<{ id: string; title: string; sets: number; minutes: number | null; source: string | null; sport: LoggedSport | null }>;
   /** What came from Apple Health; empty for somebody who never connected it in the app. */
   health: { steps: number | null; activeKcal: number | null; workouts: WatchWorkout[] };
   sharedMemberIds: string[];
@@ -462,6 +463,7 @@ export function parseDay(v: unknown, day: string): DayLog {
       id: String(w.id ?? ""), title: str(w.title) ?? "", sets: Array.isArray(w.sets) ? w.sets.length : count(w.sets),
       minutes: num(w.duration_min),
       source: str(w.source),
+      sport: parseLoggedSport(w),
     })),
     health: { steps: num(health.steps), activeKcal: num(health.active_kcal), workouts: parseWatchWorkouts(health.workouts) },
     sharedMemberIds: strings(r.shared_member_ids),
@@ -492,6 +494,11 @@ export const addFood = async (day: string, food: FoodInput): Promise<void> => {
   });
 };
 export const deleteFood = async (id: string): Promise<void> => { await call("portal_food_delete", { p_id: id }); };
+/** A match, a swim, a paddle: "Log a sport". */
+export const saveSport = async (input: SportInput): Promise<void> => { await call("portal_sport_save", sportArgs(input)); };
+export const deleteWorkout = async (id: string): Promise<void> => { await call("portal_workout_delete", { p_id: id }); };
+/** What each sport they play adds up to: the month of `day`, and their bests. */
+export const fetchSports = async (day: string): Promise<SportTotals[]> => parseSportTotals(await call("portal_sports", { p_day: day }));
 export const addWater = async (day: string, ml: number): Promise<void> => {
   await call("portal_water_add", { p_day: day, p_delta_ml: ml });
 };
@@ -1074,6 +1081,7 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Weight is 30/, "weight"],
   [/^A target weight is/, "weight"],
   [/^A session is 15/, "minutes"],
+  [/^(Pick a sport|Name the sport|A sport lasts|This sport has no|Keep the score)/, "sport"],
   [/^Sign in first/, "signIn"],
 ];
 

@@ -220,6 +220,7 @@ describe("JSON-RPC", () => {
     const { result } = await res.json();
     expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
       "log_workout",
+      "log_sport",
       "log_food",
       "log_weight",
       "log_water",
@@ -392,6 +393,44 @@ describe("log_workout", () => {
         },
       ],
     });
+  });
+});
+
+describe("log_sport", () => {
+  const say = async (args: Record<string, unknown>, deps = makeDeps()) => ({
+    deps,
+    result: (await (await createMcpHandler(deps)(callTool("log_sport", args))).json()).result,
+  });
+
+  it("saves the time, the score and how hard it was", async () => {
+    const { deps, result } = await say({ sport: "padel", minutes: 90, score: " 6-4 6-3 ", effort: 7 });
+    expect(result.content[0].text).toMatch(/^Saved Padel on 2026-12-14: 90 min, 6-4 6-3\. Entry id /);
+    expect(deps.rpc).toHaveBeenCalledWith("good", "portal_sport_save", {
+      p_id: null, p_day: "2026-12-14", p_sport: "padel", p_minutes: 90, p_name: null, p_distance_m: null,
+      p_effort: 7, p_score: "6-4 6-3", p_notes: null, p_calories_burned: null,
+    });
+  });
+
+  it("takes a distance where there is one, and any other sport by its name", async () => {
+    expect((await say({ sport: "swim", minutes: 40, distance_m: 1500 })).result.content[0].text).toContain("40 min 1.5 km");
+    const { deps } = await say({ sport: "other", name: "Fencing", minutes: 30, score: "15-12" });
+    expect(deps.rpc).toHaveBeenCalledWith("good", "portal_sport_save", expect.objectContaining({ p_sport: "other", p_name: "Fencing" }));
+  });
+
+  it("refuses what makes no sense without calling the database", async () => {
+    for (const [args, words] of [
+      [{ sport: "chess", minutes: 30 }, "pick a sport"],
+      [{ sport: "other", minutes: 30 }, "name of the sport"],
+      [{ sport: "football" }, "minutes"],
+      [{ sport: "football", minutes: 60, distance_m: 9000 }, "no distance"],
+      [{ sport: "swim", minutes: 60, score: "3-0" }, "no score"],
+      [{ sport: "tennis", minutes: 60, effort: 12 }, "effort"],
+    ] as const) {
+      const { deps, result } = await say(args);
+      expect(result.isError, words).toBe(true);
+      expect(result.content[0].text).toContain(words);
+      expect(deps.rpc).not.toHaveBeenCalled();
+    }
   });
 });
 

@@ -1,14 +1,17 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
-import { FiChevronLeft, FiChevronRight, FiTrash2 } from "react-icons/fi";
+import { FiChevronLeft, FiChevronRight, FiEdit2, FiTrash2 } from "react-icons/fi";
 import {
-  addFood, deleteFood, deleteMeasurements, deleteWeight, fetchDay, fetchMeasurements, fetchWeightTrend, MEALS, MEASUREMENT_FIELDS,
-  MEASUREMENT_LIMITS, removeWatchWorkout, saveMeasurements, type DayLog, type Meal, type MeasurementDay, type MeasurementValues,
+  addFood, deleteFood, deleteMeasurements, deleteWeight, deleteWorkout, fetchDay, fetchMeasurements, fetchSports, fetchWeightTrend, MEALS, MEASUREMENT_FIELDS,
+  MEASUREMENT_LIMITS, removeWatchWorkout, saveMeasurements, saveSport, type DayLog, type Meal, type MeasurementDay, type MeasurementValues,
 } from "../../api/portal";
 import { useRemoteData } from "../../hooks/useRemoteData";
 import { shiftDay } from "../../components/members/goalFormat";
 import WatchWorkoutLine from "../../components/members/WatchWorkoutLine";
+import SportForm from "../../components/sports/SportForm";
+import { sportLine, sportName, sportTotalLines } from "../../components/sports/sportText";
+import type { LoggedSport, SportInput } from "../../utils/sports";
 import { inLimits, LIMITS } from "../../utils/customerPlan";
 import Loadable from "../../components/portal/Loadable";
 import LogWeightForm from "../../components/portal/LogWeightForm";
@@ -37,6 +40,10 @@ export default function Log() {
   const log = useRemoteData(() => fetchDay(day), [day]);
   const weights = useRemoteData(() => fetchWeightTrend(shiftDay(today, -364), today), [today]);
   const body = useRemoteData(() => fetchMeasurements(shiftDay(today, -364), today), [today]);
+  const sports = useRemoteData(() => fetchSports(day), [day]);
+  /** The sport form: a new one, one being changed, or closed. It belongs to the day it was opened on. */
+  const [sportForm, setSportForm] = useState<{ day: string; entry: LoggedSport | null } | null>(null);
+  const [savingSport, setSavingSport] = useState(false);
   // While the next day loads, the previous one's entries must not look like its own.
   const state = { ...log, data: log.data?.day === day ? log.data : null };
 
@@ -48,6 +55,21 @@ export default function Log() {
       reload.forEach((fn) => fn());
     } catch (err) {
       toast.error(describe(err));
+    }
+  };
+
+  const keepSport = async (input: SportInput) => {
+    setSavingSport(true);
+    try {
+      await saveSport(input);
+      toast.success(t("toasts.portalSaved"));
+      setSportForm(null);
+      log.refresh();
+      sports.refresh();
+    } catch (err) {
+      toast.error(describe(err));
+    } finally {
+      setSavingSport(false);
     }
   };
 
@@ -107,12 +129,19 @@ export default function Log() {
 
       <Card title={t("portal.workouts.title")}>
         <Loadable state={state}>
-          {(d) =>
-            d.workouts.length + d.health.workouts.length === 0 ? (
+          {(d) => (
+            <div className="space-y-4">
+            {d.workouts.length + d.health.workouts.length === 0 ? (
               <p className={mutedClass}>{t("portal.workouts.empty")}</p>
             ) : (
               <ul className="space-y-2">
-                {d.workouts.map((w) => (
+                {d.workouts.map((w) => w.sport ? (
+                  <SportItem
+                    key={w.id} sport={w.sport} source={w.source}
+                    onEdit={(entry) => setSportForm({ day, entry })}
+                    onDelete={() => void run(() => deleteWorkout(w.id), log.refresh, sports.refresh)}
+                  />
+                ) : (
                   <li key={w.id} className="text-sm text-gray-900 dark:text-white">
                     <span className="font-medium">{w.title || t("portal.workouts.untitled")}</span>
                     <span className={`block ${mutedClass}`}>
@@ -138,10 +167,32 @@ export default function Log() {
                   </li>
                 ))}
               </ul>
-            )
-          }
+            )}
+            {sportForm?.day === day ? (
+              <SportForm
+                key={sportForm.entry?.id ?? "new"} entry={sportForm.entry} day={day} today={today} busy={savingSport}
+                primary={primaryButton} secondary={secondaryButton} onSave={(input) => void keepSport(input)} onCancel={() => setSportForm(null)}
+              />
+            ) : tracking.unlocked && (
+              <button type="button" className={secondaryButton} onClick={() => setSportForm({ day, entry: null })}>{t("sports.log")}</button>
+            )}
+            </div>
+          )}
         </Loadable>
       </Card>
+
+      {sports.data && sports.data.length > 0 && (
+        <Card title={t("sports.yours")}>
+          <ul className="space-y-3" data-testid="sport-totals">
+            {sports.data.map((s) => (
+              <li key={`${s.sport}-${s.name}`} className="text-sm">
+                <p className="font-medium text-gray-900 dark:text-white">{sportName(s.sport, s.name, t)}</p>
+                {sportTotalLines(s, t, (v) => format.number(v, 2), format.day, day.slice(0, 7) === today.slice(0, 7)).map((line, i) => <p key={i} className={mutedClass}>{line}</p>)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card title={t("portal.weight.title")}>
         <Loadable state={state}>
@@ -249,6 +300,30 @@ export default function Log() {
         </Loadable>
       </Card>
     </div>
+  );
+}
+
+/** A sport on the day; one a gym or coach logged is theirs to change. */
+function SportItem({ sport, source, onEdit, onDelete }: { sport: LoggedSport; source: string | null; onEdit: (entry: LoggedSport) => void; onDelete: () => void }) {
+  const { t } = useTranslation();
+  const format = useBodyFormat("metric");
+  const name = sportName(sport.sport, sport.name, t);
+  return (
+    <li className="flex items-start justify-between gap-3 text-sm" data-testid="sport">
+      <div className="min-w-0">
+        <p className="font-medium text-gray-900 dark:text-white">{name}</p>
+        <p className={mutedClass}>{[sportLine(sport, t, (v) => format.number(v, 2)), source].filter(Boolean).join(" · ")}</p>
+        {sport.notes && <p className={mutedClass}>{sport.notes}</p>}
+      </div>
+      {!source && (
+        <div className="flex">
+          <button type="button" className={iconButton} aria-label={t("sports.editNamed", { name })} onClick={() => onEdit(sport)}><FiEdit2 className="h-4 w-4" aria-hidden="true" /></button>
+          <button type="button" className={iconButton} aria-label={t("sports.deleteNamed", { name })} onClick={() => { if (window.confirm(t("sports.deleteConfirm", { name }))) onDelete(); }}>
+            <FiTrash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 

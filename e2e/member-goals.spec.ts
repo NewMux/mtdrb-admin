@@ -141,6 +141,24 @@ test.describe("member goals", () => {
     await expect(session).toContainText("Assault Bike: 12:30 min, 6.2 km");
   });
 
+  test("logs a match with its score, and opens it again as a sport", async ({ page }) => {
+    const log = (await openProfile(page, "youssef")).getByTestId("training-log");
+    await log.getByRole("button", { name: "Log a sport" }).click();
+    await log.getByLabel("Sport", { exact: true }).selectOption("padel");
+    await expect(log.getByLabel("Distance (km)")).toHaveCount(0);
+    await log.getByLabel("Minutes").fill("90");
+    await log.getByLabel("Score (optional)").fill("6-4 6-3");
+    await log.getByLabel("How hard it was").selectOption("hard");
+    await log.getByRole("button", { name: "Save sport" }).click();
+    const match = log.getByTestId("log-workout");
+    await expect(match).toContainText("Padel");
+    await expect(match).toContainText("90 min · 6-4 6-3 · Hard");
+    await match.getByRole("button", { name: "Edit" }).click();
+    await expect(log.getByLabel("Score (optional)")).toHaveValue("6-4 6-3");
+    await log.getByRole("button", { name: "Save sport" }).click();
+    await expect(match).toHaveCount(1);
+  });
+
   test("logs, changes and deletes a session", async ({ page }) => {
     const dialog = await openProfile(page, "youssef");
     const log = dialog.getByTestId("training-log");

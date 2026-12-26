@@ -6,7 +6,7 @@
 export const WATCH_KINDS = [
   "walk", "run", "cycle", "swim", "row", "elliptical", "stairs", "hike", "strength", "core", "hiit", "cross", "cardio", "yoga", "pilates",
   "barre", "stretch", "mind", "dance", "football", "basketball", "volleyball", "handball", "cricket", "tennis", "table_tennis", "badminton",
-  "squash", "martial", "boxing", "golf", "riding", "climbing", "wheelchair", "sport", "other",
+  "squash", "pickleball", "paddle", "martial", "boxing", "golf", "riding", "climbing", "wheelchair", "sport", "other",
 ] as const;
 export type WatchKind = (typeof WATCH_KINDS)[number];
 

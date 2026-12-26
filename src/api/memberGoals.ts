@@ -13,6 +13,7 @@ import { isTimed } from "../utils/exerciseMeasure";
 import { supabase } from "../supabaseClient";
 
 import { isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
+import { parseLoggedSport, sportArgs, type LoggedSport, type SportInput } from "../utils/sports";
 import { parseWatchWorkouts, type WatchWorkout } from "../utils/watchWorkouts";
 
 export { MEMBER_GOAL_TYPES, WEIGHT_GOALS, isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
@@ -307,6 +308,8 @@ export interface Workout {
   source: string;
   editable: boolean;
   sets: WorkoutSet[];
+  /** Set when it is a sport, logged with "Log a sport", and not a gym session. */
+  sport?: LoggedSport;
 }
 
 export interface FitnessDay {
@@ -371,7 +374,9 @@ export interface MemberFitness {
 
 function parseWorkout(v: unknown): Workout | null {
   if (!isRecord(v) || !str(v.id) || !str(v.day)) return null;
+  const sport = parseLoggedSport(v);
   return {
+    ...(sport ? { sport } : null),
     id: String(v.id),
     day: String(v.day),
     title: typeof v.title === "string" ? v.title : "",
@@ -498,6 +503,11 @@ export async function saveMemberWorkout(memberId: string, input: WorkoutInput): 
   return String(id);
 }
 
+/** A sport the member did with their coach: a match, a swim. */
+export async function saveMemberSport(memberId: string, input: SportInput): Promise<string> {
+  return String(await call("member_sport_save", { p_member_id: memberId, ...sportArgs(input) }));
+}
+
 export async function deleteMemberWorkout(id: string): Promise<void> {
   await call("member_workout_delete", { p_id: id });
 }
@@ -523,6 +533,8 @@ const KNOWN_REFUSALS: Array<[RegExp, string]> = [
   [/^Add at least one set$/, "noSets"],
   [/^Time is 1 second to 10 hours$/, "timeRange"],
   [/^Distance is 1 metre to 500 km$/, "distanceRange"],
+  [/^A sport lasts 1 minute to 10 hours$/, "sportRange"],
+  [/^Name the sport/, "sportName"],
   [/^Training logs require permission to manage members$/, "noPermission"],
 ];
 

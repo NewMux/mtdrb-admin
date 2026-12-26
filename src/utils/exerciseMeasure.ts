@@ -10,6 +10,9 @@ const CARRY = /\b(carry|carries|farmer'?s?|yoke)\b|حمل المزارع|حمل 
 const LIFT = /\b(lunges?|squats?|press|curls?|raises?|cleans?|snatch(es)?|crunch(es)?|push.?ups?|pull.?(ups?|downs?)|rows?|barbell|dumbbells?|kettlebells?|cable|band(ed)?|monster|crab|lateral)\b|طعن|سكوات|ضغط|رفع|بار|دمبل|كيبل/;
 const CARDIO =
   /\b(rowing machine|rower|rowerg|ski ?erg|bikes?|biking|cycling|cycle|spinning|treadmill|elliptical|cross.?trainer|stair ?(master|climber)s?|stairs|runs?|running|jog|jogging|walks?|walking|hike|hiking|swim|swimming|jump(ing)? rope|skipping|cardio)\b|دراجة|دراجه|جري|ركض|هرولة|هروله|مشي|سباحة|سباحه|سير كهربائي|آلة التجديف|جهاز التجديف|نط الحبل|كارديو/;
+// A sport typed as an exercise (sports.ts has the ones with a button). Not "mountain climbers".
+const SPORT =
+  /\b(football|soccer|futsal|padel|paddle|tennis(?! ball)|basketball|volleyball|handball|badminton|table tennis|squash|pickle.?ball|cricket|golf|kayak(ing)?|canoe(ing)?|paddle.?board(ing)?|boxing|kick.?boxing|martial arts|karate|judo|taekwondo|jiu.?jitsu|bjj|mma|muay thai|bouldering|horse.?riding|yoga(?! (ball|block|mat))|pilates|dancing|skating|surfing|sailing|diving)\b|^(rock |indoor |wall )?climbing$|^rowing$|كرة القدم|كره القدم|بادل|تنس|كرة السلة|كره السله|كرة الطائرة|كره الطائره|الكرة الطائرة|كرة اليد|كره اليد|كريكيت|جولف|غولف|سكواش|كاياك|ملاكمة|ملاكمه|فنون قتالية|كاراتيه|جودو|ركوب الخيل|فروسية|يوغا|يوجا|بيلاتس|غوص/;
 const HOLD = /\b(planks?|hold|wall.?sit|(dead|active|passive) hang|l.?sit|stretch(es|ing)?|battle ropes?)\b|بلانك|تمدد|إطالة|اطالة|اطاله|حبال القتال|حبال المعركة|ثبات/;
 
 /** By its English or Arabic name, from the library or as somebody typed it. */
@@ -17,7 +20,7 @@ export function measureOf(name: string): Measure {
   const n = name.trim().toLowerCase().replace(/[’]/g, "'");
   if (CARRY.test(n)) return "carry";
   if (LIFT.test(n)) return "reps";
-  if (CARDIO.test(n)) return "cardio";
+  if (CARDIO.test(n) || SPORT.test(n)) return "cardio";
   return HOLD.test(n) ? "hold" : "reps";
 }
 

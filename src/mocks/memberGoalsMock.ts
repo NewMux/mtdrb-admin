@@ -12,6 +12,7 @@
  * constant); scripts/check-dist-no-mock.mjs enforces that.
  */
 
+import { demoSport } from "./sportsMock";
 import type { MockTables } from "./posMock";
 
 type Row = Record<string, unknown>;
@@ -237,7 +238,7 @@ function memberFitness(tables: MockTables, member: Row, from: string, to: string
     .filter((w) => w.member_id === member.id && String(w.performed_on) >= from && String(w.performed_on) <= to)
     .map((w) => ({
       id: w.id, day: w.performed_on, title: w.title ?? "", notes: w.notes ?? "", duration_min: w.duration_min ?? null,
-      calories_burned: w.calories_burned ?? null, source: "MTDRB Fitness", editable: true, sets: w.sets ?? [], created_at: w.created_at ?? "",
+      calories_burned: w.calories_burned ?? null, source: "MTDRB Fitness", editable: true, sets: w.sets ?? [], sport: w.sport ?? null, score: w.score ?? "", created_at: w.created_at ?? "",
     }));
   const own = shared
     ? sharedOwnWorkouts(today)
@@ -477,6 +478,26 @@ export function mockMemberGoalsRpc(name: string, args: Record<string, unknown> =
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > addDays(today, 1)) return fail("Pick a date that is not in the future", "22023");
       const rows = tables.rows("fitness_workouts");
       const values = { performed_on: day, title, notes: typeof args.p_notes === "string" ? args.p_notes : "", duration_min: args.p_duration_min ?? null, calories_burned: args.p_calories_burned ?? null, sets };
+      let row = typeof args.p_id === "string" ? rows.find((w) => w.id === args.p_id && w.member_id === m.id) : undefined;
+      if (typeof args.p_id === "string" && !row) return fail("Workout not found", "P0002");
+      if (row) Object.assign(row, values);
+      else {
+        row = { id: crypto.randomUUID(), tenant_id: m.tenant_id, member_id: m.id, ...values, created_at: new Date().toISOString() };
+        rows.push(row);
+      }
+      tables.persist();
+      return ok(row.id);
+    }
+
+    case "member_sport_save": {
+      const m = member();
+      if (!m) return fail("Member not found", "P0002");
+      const day = String(args.p_day ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > addDays(today, 1)) return fail("Pick a date that is not in the future", "22023");
+      const made = demoSport(args);
+      if (typeof made === "string") return fail(made, "22023");
+      const rows = tables.rows("fitness_workouts");
+      const values = { performed_on: day, notes: typeof args.p_notes === "string" ? args.p_notes : "", calories_burned: args.p_calories_burned ?? null, ...made };
       let row = typeof args.p_id === "string" ? rows.find((w) => w.id === args.p_id && w.member_id === m.id) : undefined;
       if (typeof args.p_id === "string" && !row) return fail("Workout not found", "P0002");
       if (row) Object.assign(row, values);

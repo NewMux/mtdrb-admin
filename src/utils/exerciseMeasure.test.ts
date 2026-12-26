@@ -29,4 +29,9 @@ describe("what an exercise is counted in", () => {
     expect(effortText({ seconds: 45 }, t, String)).toBe("45 seconds");
     expect(effortText({ metres: 500 }, t, String)).toBe("500 metres");
   });
+
+  it("counts a sport typed as an exercise in minutes, and leaves lifts alone", () => {
+    for (const name of ["Padel", "soccer", "Kayaking", "Table tennis", "Kickboxing", "كرة القدم", "بادل"]) expect(measureOf(name), name).toBe("cardio");
+    for (const name of ["Mountain Climber", "Box Jump", "Tennis ball squeeze", "Barbell rowing", "Yoga ball pass"]) expect(measureOf(name), name).toBe("reps");
+  });
 });
