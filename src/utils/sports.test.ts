@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { SPORTS as CONNECTOR } from "../../supabase/functions/mtdrb-mcp/sports";
 import { EFFORTS, SPORTS, effortOf } from "./sports";
 
 describe("the sports people can log", () => {
@@ -12,7 +11,10 @@ describe("the sports people can log", () => {
     }));
     expect(rows.length).toBeGreaterThan(30);
     expect(SPORTS).toEqual(rows);
-    expect(CONNECTOR).toEqual(rows.map(({ key, name, shape }) => ({ key, name, shape })));
+    // Read, not imported: Vercel type-checks this file without the supabase folder (.vercelignore).
+    const connector = readFileSync("supabase/functions/mtdrb-mcp/sports.ts", "utf8");
+    const theirs = [...connector.matchAll(/\{ key: "(\w+)", name: "([^"]*)", shape: "(\w+)" \}/g)].map(([, key, name, shape]) => ({ key, name, shape }));
+    expect(theirs).toEqual(rows.map(({ key, name, shape }) => ({ key, name, shape })));
   });
 
   it("keep how hard it was as one of four", () => {
