@@ -41,10 +41,13 @@ export default function Discover() {
   };
   useEffect(() => {
     if (typed.trim() === query) return;
-    const id = setTimeout(() => choose("q", typed.trim()), 300);
+    const here = window.location.pathname;
+    // Not once somebody has opened a page from the list: it would bring them back here.
+    const id = setTimeout(() => { if (window.location.pathname === here) choose("q", typed.trim()); }, 300);
     return () => clearTimeout(id);
+    // Again when the address changes, or the wait would end by putting the old filters back.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- typing is what starts a search
-  }, [typed]);
+  }, [typed, params]);
 
   const cities = useRemoteData(fetchDirectoryCities, []).data ?? [];
   const { data, error, loading, refresh } = useRemoteData(async () => {

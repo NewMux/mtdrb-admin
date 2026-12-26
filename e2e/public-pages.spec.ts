@@ -115,6 +115,19 @@ test.describe("finding one", () => {
     await cards.filter({ hasText: "Coach Sara" }).getByRole("link").click();
     await expect(page).toHaveURL(/\/go\/coach-sara$/);
   });
+
+  test("clearing a search keeps the old filters away, and a page opened while typing stays open", async ({ page }) => {
+    await openPage(page, "/discover?kind=trainer&city=Doha&q=nobody");
+    await page.getByRole("button", { name: "Clear the search" }).click();
+    // Longer than the wait after typing.
+    await page.waitForTimeout(700);
+    await expect(page).toHaveURL(/\/discover$/);
+    await expect(page.getByTestId("discover-card")).toHaveCount(4);
+    await page.getByRole("searchbox").fill("coach");
+    await page.getByTestId("discover-card").filter({ hasText: "Coach Sara" }).getByRole("link").click();
+    await page.waitForTimeout(700);
+    await expect(page).toHaveURL(/\/go\/coach-sara$/);
+  });
 });
 
 test.describe("your page", () => {
