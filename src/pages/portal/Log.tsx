@@ -87,7 +87,7 @@ export default function Log() {
           {(d) => (
             <div className="space-y-3">
               <TargetBar label={t("portal.water.drunk")} value={d.waterMl} target={d.waterTargetMl} format={format.litres} />
-              {tracking.unlocked && <WaterButtons day={day} waterMl={d.waterMl} onSaved={log.refresh} />}
+              {tracking.unlocked && <WaterButtons day={day} ownMl={d.waterMl - d.waterFoodMl} onSaved={log.refresh} />}
             </div>
           )}
         </Loadable>

@@ -418,6 +418,8 @@ export interface DayLog {
   waterTargetMl: number | null;
   stepsTarget: number | null;
   waterMl: number;
+  /** The part of it logged as food, which the water buttons cannot take back. */
+  waterFoodMl: number;
   weightKg: number | null;
   bodyFatPct: number | null;
   food: FoodEntry[];
@@ -452,6 +454,7 @@ export function parseDay(v: unknown, day: string): DayLog {
     waterTargetMl: num(r.water_target_ml),
     stepsTarget: num(r.steps_target),
     waterMl: count(r.water_ml),
+    waterFoodMl: count(r.water_food_ml),
     weightKg: num(weight.weight_kg),
     bodyFatPct: num(weight.body_fat_pct),
     food,

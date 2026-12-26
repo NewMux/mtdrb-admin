@@ -2685,6 +2685,9 @@ Migration `20261211090000_trainers_portal_marketplace.sql` and the Edge Function
     target is the goal's `water_target_ml` (35 ml per kg for `auto` goals, or the
     person's own), else 35 ml per kg of the profile's weight. `portal_fitness_day` has
     `water_ml` and `water_target_ml`; `portal_fitness_range` days have `water_ml`.
+    Water logged as food counts too (`20270127090000_water_logged_as_food.sql`): the day's
+    water is always `fitness_water_days()`, never `fitness_water` alone, and an entry counts
+    when it is only water. `water_food_ml` is that part, which the water buttons cannot take back.
   - **The week in numbers.** `portal_week_summary(any day of the week)` gives the Monday
     to Sunday week: `food` (days logged, average calories / protein / carbs / fat over the
     days with food, and `days_within_10pct` of the calorie target), `targets`, `workouts`

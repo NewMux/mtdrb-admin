@@ -5,8 +5,8 @@ import { addWater } from "../../api/portal";
 import { useBodyFormat, usePortalError } from "./portalContext";
 import { secondaryButton } from "./styles";
 
-/** Adds a glass or a bottle; the minus takes a glass back. */
-export default function WaterButtons({ day, waterMl, onSaved }: { day: string; waterMl: number; onSaved: () => void }) {
+/** Adds a glass or a bottle; the minus takes a glass back, of what these buttons added (`ownMl`). */
+export default function WaterButtons({ day, ownMl, onSaved }: { day: string; ownMl: number; onSaved: () => void }) {
   const { t } = useTranslation();
   const format = useBodyFormat("metric");
   const describe = usePortalError();
@@ -29,8 +29,8 @@ export default function WaterButtons({ day, waterMl, onSaved }: { day: string; w
           {t("portal.water.add", { amount: format.litres(ml) })}
         </button>
       ))}
-      <button type="button" className={secondaryButton} disabled={busy || waterMl === 0} onClick={() => void add(-Math.min(250, waterMl))}>
-        {t("portal.water.remove", { amount: format.litres(Math.min(250, waterMl || 250)) })}
+      <button type="button" className={secondaryButton} disabled={busy || ownMl === 0} onClick={() => void add(-Math.min(250, ownMl))}>
+        {t("portal.water.remove", { amount: format.litres(Math.min(250, ownMl || 250)) })}
       </button>
     </div>
   );

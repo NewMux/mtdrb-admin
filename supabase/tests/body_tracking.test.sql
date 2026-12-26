@@ -262,6 +262,25 @@ SELECT test.expect_err($q$SELECT public.portal_water_add(current_date, 0)$q$, '2
 SELECT test.expect_err($q$SELECT public.portal_water_add(current_date, 6000)$q$, '22023', 'up to 5000 ml', 'and more than 5 litres at once');
 SELECT test.ok((SELECT (d ->> 'water_ml')::integer FROM jsonb_array_elements(public.portal_fitness_range(current_date, current_date) -> 'days') AS d) = 10000
            AND (public.portal_fitness_range(current_date, current_date) ->> 'water_target_ml')::integer > 0, 'the range view has water and its target');
+
+-- Water logged as food counts too, on a day of its own.
+SELECT public.portal_food_save(NULL, current_date - 2, 'breakfast', 'Water', '[{"name":"Water","amount":600,"unit":"ml","kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0}]');
+SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 600
+           AND (public.portal_fitness_day(current_date - 2) ->> 'water_food_ml')::integer = 600, 'a glass logged as food is water');
+SELECT test.ok((public.portal_water_add(current_date - 2, 250) ->> 'ml')::integer = 850
+           AND (public.portal_water_add(current_date - 2, -1000) ->> 'ml')::integer = 600, 'with the buttons'' water added to it; they take back only their own');
+SELECT public.portal_food_save(NULL, current_date - 2, 'lunch', 'ماء', '[{"name":"ماء","amount":250,"unit":"ml","kcal":0}]');
+SELECT public.portal_food_save(NULL, current_date - 2, 'lunch', 'Bottle', '[{"name":"Mineral water, sparkling","amount":500,"unit":"ml","kcal":0}]');
+SELECT public.portal_food_save(NULL, current_date - 2, 'lunch', 'Not water', x.i) FROM (VALUES
+  ('[{"name":"Coconut water","amount":330,"unit":"ml","kcal":18}]'::jsonb), ('[{"name":"Watermelon","amount":100,"unit":"g","kcal":30}]'),
+  ('[{"name":"ماء ورد","amount":10,"unit":"ml","kcal":0}]'), ('[{"name":"Diet cola","amount":330,"unit":"ml","kcal":0}]'),
+  ('[{"name":"Water","amount":300,"unit":"ml","kcal":0},{"name":"Whey","amount":30,"unit":"g","kcal":380}]')) AS x(i);
+SELECT public.portal_food_add(current_date - 2, 'snack', 'Water', 0);
+SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 1350, 'Arabic and bottled water count; other drinks, recipes and entries with no amount do not');
+SELECT test.ok((SELECT (d ->> 'water_ml')::integer FROM jsonb_array_elements(public.portal_fitness_range(current_date - 2, current_date - 2) -> 'days') AS d) = 1350
+           AND (public.portal_week_summary(current_date - 2) -> 'water' ->> 'days_logged')::integer >= 1, 'the range and the week say the same');
+SELECT public.portal_food_delete((f ->> 'id')::uuid) FROM jsonb_array_elements(public.portal_fitness_day(current_date - 2) -> 'food') AS f;
+SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 0, 'and deleting the entries takes the water back');
 -- Without a chosen target: 35 ml per kg of the profile's weight.
 SELECT test.become('00000000-0000-0000-0000-0000000000c3');
 SELECT public.portal_fitness_profile_save('female', (current_date - interval '25 years')::date, 165, 60, 'light');

@@ -62,7 +62,7 @@ export default function Home() {
                 <TargetBar label={t("portal.food.fat")} value={d.eaten.fatG} target={d.fatTargetG} format={format.grams} />
               </div>
               <TargetBar label={t("portal.water.title")} value={d.waterMl} target={d.waterTargetMl} format={format.litres} />
-              {tracking.unlocked && <WaterButtons day={today} waterMl={d.waterMl} onSaved={() => { day.refresh(); thisWeek.refresh(); }} />}
+              {tracking.unlocked && <WaterButtons day={today} ownMl={d.waterMl - d.waterFoodMl} onSaved={() => { day.refresh(); thisWeek.refresh(); }} />}
               {d.health.steps !== null && <TargetBar label={t("watch.steps")} value={d.health.steps} target={d.stepsTarget} format={format.number} />}
               {d.calorieTarget !== null && <HealthDisclaimer />}
             </div>
