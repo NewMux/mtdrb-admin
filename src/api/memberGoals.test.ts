@@ -100,6 +100,13 @@ describe("reading answers", () => {
       { exercise: "Plank", reps: 0, weightKg: null },
     ])).toEqual([{ exercise: "Squat", reps: 5, weight_kg: 100 }]);
   });
+
+  it("keeps a time and a distance, so an edit never loses them", () => {
+    const sets = [{ exercise: "Assault Bike", reps: 1, weight_kg: null, seconds: 750, distance_m: 6200 }];
+    const read = parseMemberFitness({ workouts: [{ id: "w", day: "2026-12-20", sets: [...sets, { exercise: "Squat", reps: 5, weight_kg: 100, seconds: null, distance_m: null }] }] }).workouts[0]!.sets;
+    expect(read).toEqual([{ exercise: "Assault Bike", reps: 1, weightKg: null, seconds: 750, metres: 6200 }, { exercise: "Squat", reps: 5, weightKg: 100 }]);
+    expect(cleanSets(read)).toEqual([...sets, { exercise: "Squat", reps: 5, weight_kg: 100 }]);
+  });
 });
 
 describe("refusals", () => {

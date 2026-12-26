@@ -12,6 +12,7 @@ import {
 } from "../../api/memberGoals";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBusinessToday } from "../../hooks/useBusinessToday";
+import { effortText, isTimed, measureOf, measureOfSet, minutesText, parseMinutes, type Measure } from "../../utils/exerciseMeasure";
 import type { WatchWorkout } from "../../utils/watchWorkouts";
 import {
   STATUS_STYLES,
@@ -182,7 +183,12 @@ export default function MemberTrainingLog({ memberId }: { memberId: string }) {
                     <ul className="mt-2 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
                       {w.sets.map((s, i) => (
                         <li key={i}>
-                          {s.weightKg !== null
+                          {isTimed(s)
+                            ? t("memberGoals.log.setTimed", {
+                                exercise: s.exercise,
+                                what: [effortText(s, t, (v) => formatNumber(v, i18n.language, 2)), s.weightKg ? t("memberGoals.kg", { value: formatNumber(s.weightKg, i18n.language, 2) }) : ""].filter(Boolean).join(" × "),
+                              })
+                            : s.weightKg !== null
                             ? t("memberGoals.log.setWithWeight", { exercise: s.exercise, count: s.reps, kg: formatNumber(s.weightKg, i18n.language, 2) })
                             : t("memberGoals.log.setLine", { exercise: s.exercise, count: s.reps })}
                         </li>
@@ -276,7 +282,31 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-type SetDraft = { exercise: string; reps: string; kg: string };
+/** `measure` is what a saved set was counted in, until its exercise is changed. Time is typed in minutes for cardio. */
+type SetDraft = { exercise: string; reps: string; kg: string; time: string; km: string; measure?: Measure };
+const blankSet = (exercise = ""): SetDraft => ({ exercise, reps: "", kg: "", time: "", km: "" });
+const measureOfDraft = (s: SetDraft): Measure => s.measure ?? measureOf(s.exercise);
+
+function draftOf(s: WorkoutSet): SetDraft {
+  const measure = measureOfSet(s);
+  return {
+    exercise: s.exercise,
+    measure,
+    reps: measure === "reps" ? String(s.reps) : "",
+    kg: s.weightKg?.toString() ?? "",
+    time: !s.seconds ? "" : measure === "cardio" ? minutesText(s.seconds) : String(s.seconds),
+    km: s.metres ? String(s.metres / 1000) : "",
+  };
+}
+
+function setOf(s: SetDraft): WorkoutSet {
+  const measure = measureOfDraft(s);
+  const weightKg = parseOptionalNumber(s.kg);
+  if (measure === "reps") return { exercise: s.exercise, reps: parseOptionalNumber(s.reps) ?? 0, weightKg };
+  const seconds = measure === "cardio" ? parseMinutes(s.time) : parseOptionalNumber(s.time);
+  const metres = Math.round((parseOptionalNumber(s.km) ?? 0) * 1000);
+  return { exercise: s.exercise, reps: seconds || metres ? 1 : 0, weightKg, ...(seconds ? { seconds } : null), ...(metres ? { metres } : null) };
+}
 
 function SessionForm({
   workout,
@@ -300,9 +330,15 @@ function SessionForm({
   const [notes, setNotes] = React.useState(workout?.notes ?? "");
   const [sets, setSets] = React.useState<SetDraft[]>(
     workout?.sets.length
-      ? workout.sets.map((s) => ({ exercise: s.exercise, reps: String(s.reps), kg: s.weightKg?.toString() ?? "" }))
-      : [{ exercise: "", reps: "", kg: "" }],
+      ? workout.sets.map(draftOf)
+      : [blankSet()],
   );
+  /** Another exercise may be counted in something else; figures that mean nothing for it go. */
+  const rename = (i: number, exercise: string) => {
+    const from = measureOfDraft(sets[i]!);
+    const to = measureOf(exercise);
+    update(i, { exercise, measure: undefined, ...(from === to ? null : { reps: "", time: "", km: "", ...(to === "reps" || to === "carry" ? null : { kg: "" }) }) });
+  };
   const update = (i: number, patch: Partial<SetDraft>) => setSets((prev) => prev.map((s, j) => (j === i ? { ...s, ...patch } : s)));
 
   return (
@@ -311,11 +347,7 @@ function SessionForm({
       aria-label={workout ? t("memberGoals.log.editSession") : t("memberGoals.log.logSession")}
       onSubmit={(e) => {
         e.preventDefault();
-        const clean: WorkoutSet[] = sets.map((s) => ({
-          exercise: s.exercise,
-          reps: parseOptionalNumber(s.reps) ?? 0,
-          weightKg: parseOptionalNumber(s.kg),
-        }));
+        const clean: WorkoutSet[] = sets.map(setOf);
         onSave({ id: workout?.id ?? null, day, title, notes, durationMin: parseOptionalNumber(minutes), caloriesBurned: workout?.caloriesBurned ?? null, sets: clean });
       }}
     >
@@ -340,20 +372,32 @@ function SessionForm({
       </datalist>
       <fieldset className="space-y-2">
         <legend className={labelClass}>{t("memberGoals.log.sets")}</legend>
-        {sets.map((s, i) => (
+        {sets.map((s, i) => {
+          const measure = measureOfDraft(s);
+          const named = s.exercise.trim() !== "";
+          return (
           <div key={i} className="grid grid-cols-[1fr_5rem_5rem_auto] items-end gap-2">
             <div>
               <label htmlFor={`${id}-ex-${i}`} className="sr-only">{t("memberGoals.log.exerciseN", { n: i + 1 })}</label>
-              <input id={`${id}-ex-${i}`} className={inputClass} list={`${id}-exercises`} maxLength={60} placeholder={t("memberGoals.log.exercise")} required={s.reps !== "" || s.kg !== ""} value={s.exercise} onChange={(e) => update(i, { exercise: e.target.value })} />
+              <input id={`${id}-ex-${i}`} className={inputClass} list={`${id}-exercises`} maxLength={60} placeholder={t("memberGoals.log.exercise")} required={Boolean(s.reps || s.kg || s.time || s.km)} value={s.exercise} onChange={(e) => rename(i, e.target.value)} />
             </div>
-            <div>
+            {measure === "reps" ? <div>
               <label htmlFor={`${id}-reps-${i}`} className="sr-only">{t("memberGoals.log.repsN", { n: i + 1 })}</label>
               <input id={`${id}-reps-${i}`} className={inputClass} type="number" min={1} max={1000} placeholder={t("memberGoals.log.reps")} required={s.exercise.trim() !== ""} value={s.reps} onChange={(e) => update(i, { reps: e.target.value })} />
-            </div>
-            <div>
+            </div> : measure === "cardio" ? <div>
+              <label htmlFor={`${id}-time-${i}`} className="sr-only">{t("memberGoals.log.minutesN", { n: i + 1 })}</label>
+              <input id={`${id}-time-${i}`} className={inputClass} type="text" dir="ltr" maxLength={6} pattern="\d{1,3}([.]\d+)?|\d{0,3}:[0-5]\d" title={t("memberGoals.log.minutesHint")} placeholder={t("memberGoals.log.minutesShort")} required={named && s.km === ""} value={s.time} onChange={(e) => update(i, { time: e.target.value })} />
+            </div> : <div>
+              <label htmlFor={`${id}-time-${i}`} className="sr-only">{t("memberGoals.log.secondsN", { n: i + 1 })}</label>
+              <input id={`${id}-time-${i}`} className={inputClass} type="number" min={1} max={36000} placeholder={t("memberGoals.log.secondsShort")} required={named && s.km === ""} value={s.time} onChange={(e) => update(i, { time: e.target.value })} />
+            </div>}
+            {measure === "cardio" ? <div>
+              <label htmlFor={`${id}-km-${i}`} className="sr-only">{t("memberGoals.log.kmN", { n: i + 1 })}</label>
+              <input id={`${id}-km-${i}`} className={inputClass} type="number" min={0.001} max={500} step="any" placeholder={t("memberGoals.log.kmShort")} value={s.km} onChange={(e) => update(i, { km: e.target.value })} />
+            </div> : measure === "hold" ? <div /> : <div>
               <label htmlFor={`${id}-kg-${i}`} className="sr-only">{t("memberGoals.log.kgN", { n: i + 1 })}</label>
               <input id={`${id}-kg-${i}`} className={inputClass} type="number" min={0} max={1000} step="any" placeholder={t("memberGoals.log.kgShort")} value={s.kg} onChange={(e) => update(i, { kg: e.target.value })} />
-            </div>
+            </div>}
             <button
               type="button"
               className="min-h-6 min-w-6 rounded px-2 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-700"
@@ -364,12 +408,13 @@ function SessionForm({
               ×
             </button>
           </div>
-        ))}
+          );
+        })}
         <button
           type="button"
           className={secondaryButton}
           disabled={sets.length >= 100}
-          onClick={() => setSets((prev) => [...prev, { exercise: prev[prev.length - 1]?.exercise ?? "", reps: "", kg: "" }])}
+          onClick={() => setSets((prev) => [...prev, { ...blankSet(prev[prev.length - 1]?.exercise), measure: prev[prev.length - 1]?.measure }])}
         >
           {t("memberGoals.log.addSet")}
         </button>

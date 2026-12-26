@@ -108,6 +108,47 @@ export interface WorkoutSet {
   reps: number;
   weight_kg: number | null;
   rpe?: number;
+  /** A bike, a run or a plank is counted in time or distance; its reps are then 1. */
+  seconds?: number;
+  distance_m?: number;
+}
+
+/** What a set is counted in, for the tools that log one. */
+export const EFFORT = {
+  reps: {
+    type: "integer",
+    minimum: 1,
+    maximum: 1000,
+    description: "For anything counted in repetitions. Leave out for a timed set.",
+  },
+  seconds: {
+    type: "integer",
+    minimum: 1,
+    maximum: 36000,
+    description:
+      "Instead of reps, for a bike, rower, run, plank, stretch or carry: 20 minutes is 1200.",
+  },
+  distance_m: {
+    type: "integer",
+    minimum: 1,
+    maximum: 500000,
+    description: "In metres, with seconds or alone: 5 km is 5000.",
+  },
+};
+
+/** “20 min 5 km”, “45 sec”. "" for a set counted in reps. */
+export function effortText(set: Args): string {
+  const s = n(set.seconds);
+  const m = n(set.distance_m);
+  const rest = s === null ? 0 : s % 60;
+  return [
+    s === null
+      ? ""
+      : s < 60
+      ? `${s} sec`
+      : `${Math.floor(s / 60)}${rest ? `:${String(rest).padStart(2, "0")}` : ""} min`,
+    m === null ? "" : m < 1000 ? `${m} m` : `${m / 1000} km`,
+  ].filter(Boolean).join(" ");
 }
 
 /** Turns a tool's exercises, each with its sets, into the database's list of sets. */
@@ -126,9 +167,26 @@ export function workoutSets(
       const set = rec(s);
       const reps = n(set.reps);
       const kg = n(set.weight_kg);
-      if (reps === null || !Number.isInteger(reps) || reps < 1 || reps > 1000)
+      const seconds = n(set.seconds);
+      const metres = n(set.distance_m);
+      if (
+        seconds !== null &&
+        (!Number.isInteger(seconds) || seconds < 1 || seconds > 36000)
+      )
         throw new ToolInputError(
-          `reps for ${name} must be a whole number from 1 to 1000`,
+          `seconds for ${name} must be a whole number from 1 to 36000`,
+        );
+      if (
+        metres !== null &&
+        (!Number.isInteger(metres) || metres < 1 || metres > 500000)
+      )
+        throw new ToolInputError(
+          `distance_m for ${name} must be a whole number from 1 to 500000`,
+        );
+      const timed = seconds !== null || metres !== null;
+      if (!timed && (reps === null || !Number.isInteger(reps) || reps < 1 || reps > 1000))
+        throw new ToolInputError(
+          `reps for ${name} must be a whole number from 1 to 1000; give seconds or distance_m for a timed exercise`,
         );
       if (kg !== null && (kg < 0 || kg > 1000))
         throw new ToolInputError(`weight for ${name} must be 0 to 1000 kg`);
@@ -137,8 +195,10 @@ export function workoutSets(
         throw new ToolInputError(`effort for ${name} must be 1 to 10`);
       sets.push({
         exercise: name,
-        reps,
+        reps: timed ? 1 : reps!,
         weight_kg: kg,
+        ...(seconds === null ? {} : { seconds }),
+        ...(metres === null ? {} : { distance_m: metres }),
         ...(rpe === null ? {} : { rpe }),
       });
     }

@@ -5,7 +5,7 @@ export interface SharedWorkout {
   title: string;
   duration_min: number | null;
   notes: string;
-  sets: { exercise: string; reps: number; weight_kg: number | null; record: boolean }[];
+  sets: { exercise: string; reps: number; weight_kg: number | null; record: boolean; seconds?: number | null; distance_m?: number | null }[];
 }
 export interface SharedMonth {
   /** yyyy-mm */

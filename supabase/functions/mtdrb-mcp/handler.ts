@@ -19,10 +19,12 @@
 
 import {
   DATE,
+  EFFORT,
   ToolInputError,
   arr,
   call,
   day,
+  effortText,
   fail,
   isDate,
   n,
@@ -157,7 +159,7 @@ export const TOOLS = [
                 items: {
                   type: "object",
                   properties: {
-                    reps: { type: "integer", minimum: 1, maximum: 1000 },
+                    ...EFFORT,
                     weight_kg: {
                       type: "number",
                       minimum: 0,
@@ -165,7 +167,6 @@ export const TOOLS = [
                       description: "Leave out for bodyweight.",
                     },
                   },
-                  required: ["reps"],
                 },
               },
             },
@@ -1350,7 +1351,7 @@ export async function runTool(
           return ok(`No ${exercise} logged yet.`, { exercise, sessions: [] });
         const lines = [
           n(best.weight_kg) !== null
-            ? `Best: ${best.weight_kg} kg x ${best.reps} on ${best.day}.`
+            ? `Best: ${best.weight_kg} kg x ${effortText(best) || best.reps} on ${best.day}.`
             : "",
           ...sessions.slice(0, 6).map(
             (s) =>
@@ -1358,7 +1359,7 @@ export async function runTool(
                 .map(rec)
                 .map(
                   (x) =>
-                    `${x.reps}${n(x.weight_kg) !== null ? ` x ${x.weight_kg} kg` : ""}`,
+                    `${effortText(x) || x.reps}${n(x.weight_kg) !== null ? ` x ${x.weight_kg} kg` : ""}`,
                 )
                 .join(", ")}`,
           ),

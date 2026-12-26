@@ -203,7 +203,7 @@ function sharedOwnWorkouts(today: string): Array<{ id: string; day: string; titl
     title: n % 2 === 0 ? "Upper body" : "Run",
     sets: n % 2 === 0
       ? [{ exercise: "Bench press", reps: 5, weight_kg: 70 }, { exercise: "Pull-up", reps: 8, weight_kg: null }]
-      : [{ exercise: "Run 5 km", reps: 1, weight_kg: null }],
+      : [{ exercise: "Run 5 km", reps: 1, weight_kg: null, seconds: 1650, distance_m: 5000 }],
   }));
 }
 

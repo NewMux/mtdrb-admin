@@ -9,7 +9,8 @@ const pages: Record<string, { kind: string; page: unknown }> = {
       sets: [
         { exercise: "Back Squat", reps: 8, weight_kg: 80, record: false },
         { exercise: "Back Squat", reps: 5, weight_kg: 92.5, record: true },
-        { exercise: "Plank", reps: 1, weight_kg: null, record: false },
+        { exercise: "Assault Bike", reps: 1, weight_kg: null, record: false, seconds: 750, distance_m: 6200 },
+        { exercise: "Plank", reps: 1, weight_kg: null, record: false, seconds: 45 },
       ],
     },
   },

@@ -9,6 +9,7 @@
 // Progress (on track, behind, ...) is worked out by the database; this file only
 // calls it and reads what comes back.
 
+import { isTimed } from "../utils/exerciseMeasure";
 import { supabase } from "../supabaseClient";
 
 import { isMemberGoalType, type MemberGoalType } from "../utils/memberGoalTypes";
@@ -288,8 +289,11 @@ export async function fetchGoalSummary(): Promise<GoalSummary> {
 
 export interface WorkoutSet {
   exercise: string;
+  /** 1 for a set that is counted in time or distance (utils/exerciseMeasure.ts). */
   reps: number;
   weightKg: number | null;
+  seconds?: number;
+  metres?: number;
 }
 
 export interface Workout {
@@ -378,7 +382,7 @@ function parseWorkout(v: unknown): Workout | null {
     editable: v.editable === true,
     sets: list(v.sets)
       .filter(isRecord)
-      .map((s) => ({ exercise: typeof s.exercise === "string" ? s.exercise : "", reps: num(s.reps) ?? 0, weightKg: num(s.weight_kg) })),
+      .map((s) => ({ exercise: typeof s.exercise === "string" ? s.exercise : "", reps: num(s.reps) ?? 0, weightKg: num(s.weight_kg), ...(num(s.seconds) ? { seconds: num(s.seconds)! } : null), ...(num(s.distance_m) ? { metres: num(s.distance_m)! } : null) })),
   };
 }
 
@@ -473,10 +477,10 @@ export interface WorkoutInput {
   sets: WorkoutSet[];
 }
 
-/** The sets the database accepts: a named exercise with 1-1000 reps; blank rows are dropped. */
-export function cleanSets(sets: WorkoutSet[]): Array<{ exercise: string; reps: number; weight_kg: number | null }> {
+/** The sets the database accepts: a named exercise with 1-1000 reps, or a time or a distance; blank rows are dropped. */
+export function cleanSets(sets: WorkoutSet[]): Array<{ exercise: string; reps: number; weight_kg: number | null; seconds?: number; distance_m?: number }> {
   return sets
-    .map((s) => ({ exercise: s.exercise.trim(), reps: Math.round(s.reps), weight_kg: s.weightKg ?? null }))
+    .map((s) => ({ exercise: s.exercise.trim(), reps: isTimed(s) ? 1 : Math.round(s.reps), weight_kg: s.weightKg ?? null, ...(s.seconds ? { seconds: Math.round(s.seconds) } : null), ...(s.metres ? { distance_m: Math.round(s.metres) } : null) }))
     .filter((s) => s.exercise.length > 0 && s.reps >= 1);
 }
 
@@ -517,6 +521,8 @@ const KNOWN_REFUSALS: Array<[RegExp, string]> = [
   [/^Pick a date that is not in the future$/, "futureDate"],
   [/^An active subscription is required$/, "noPlan"],
   [/^Add at least one set$/, "noSets"],
+  [/^Time is 1 second to 10 hours$/, "timeRange"],
+  [/^Distance is 1 metre to 500 km$/, "distanceRange"],
   [/^Training logs require permission to manage members$/, "noPermission"],
 ];
 

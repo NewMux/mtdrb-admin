@@ -3235,13 +3235,25 @@ same thing PostgREST does), then connect with `@modelcontextprotocol/sdk`'s
 
 ### Coaching and business tools
 
-Trainers' tools in MTDRB Go, in three migrations (apply in order, before the website and
+Trainers' tools in MTDRB Go, in three migrations and a later one (apply in order, before the website and
 the app that use them):
 
 - **`20261227090000_programmes_and_logger.sql`**: workout programmes (blocks of weeks, training
   days, exercises), one running programme per client, and the sessions done, in order, so a
   missed week skips nothing. Sets in the logger gain effort (RPE), a warm-up mark, a note and
   the exercise they were swapped from; apps that don't send them keep working.
+- **`20270128090000_timed_sets.sql`**: sets counted in time and distance. A bike, a rower or a run
+  has minutes and kilometres, a plank or a stretch has seconds, a carry has seconds and a weight;
+  everything else keeps reps and a weight. What an exercise is counted in comes from its name:
+  `mtdrb-go/lib/measure.ts` and `src/utils/exerciseMeasure.ts` hold the same rules and the same
+  test examples, so change the two together.
+  - `fitness_sets.seconds` and `distance_m` are optional, and `reps` is 1 for a timed set, so
+    records, totals and older apps keep working. Nothing already saved was changed: a bike logged
+    in reps still reads in reps.
+  - A programme's exercise has an optional `unit` (`seconds` or `metres`), which `reps_min` and
+    `reps_max` then count.
+  - Go live in this order: this migration, then `mtdrb-mcp`, the website and the app. Before the
+    migration the database would drop a time without a word.
 - **`20261228090000_client_file.sql`**: notes, injuries (with movements to avoid), tags, goals,
   measurements, the seven-question health questionnaire and a waiver worded by the admin.
   Customers fill in and sign their own. This is health data: say so in the privacy policy, and

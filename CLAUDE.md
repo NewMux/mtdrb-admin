@@ -526,6 +526,9 @@ trainers, customer app and marketplace"). When touching it:
   check-in (`portal_checkin`) stay free. A check-in or a gym visit counts as one workout on a
   day with nothing logged (`fitness_workout_days`), so free members can take part in
   challenges; the subscription buys the editors, never XP (XP still comes from the log).
+- What a set is counted in (reps, time, distance) comes from the exercise's name, in
+  `src/utils/exerciseMeasure.ts` and `mtdrb-go/lib/measure.ts`: change the two together. A timed set
+  has `seconds` and/or `distance_m` and its `reps` are 1; show those, never "1 rep".
 - Coaching tools (`DEPLOYMENT.md`, "Coaching and business tools"): `programme_*`,
   `member_file` and its tables, `recurring_invoices`, `share_links`, `calendar_feeds`. Every
   table is closed; staff functions start with `fitness_staff_tenant()` (trainer tier +

@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import i18n from "../i18n";
 import { formatMoney } from "../utils/formatMoney";
+import { effortText, isTimed } from "../utils/exerciseMeasure";
 import { isShared, type SharedInvoice, type SharedMonth, type SharedWorkout, type Shared } from "../utils/sharedPage";
 
 // ===== A PAGE SENT TO A CLIENT (/s/<token>) =====
@@ -122,6 +123,9 @@ function Row({ label, value, strong }: { label: React.ReactNode; value: React.Re
   );
 }
 
+const effortOf = (set: SharedWorkout["sets"][number]) => ({ seconds: set.seconds, metres: set.distance_m });
+const timeText = (set: SharedWorkout["sets"][number], lang: string, t: T) => effortText(effortOf(set), t, (value) => number(value, lang));
+
 function Workout({ page, name, lang, t }: PageProps<SharedWorkout>) {
   // Sets of the same exercise in a row read as one block, as they were done.
   const groups: { exercise: string; sets: SharedWorkout["sets"] }[] = [];
@@ -147,7 +151,9 @@ function Workout({ page, name, lang, t }: PageProps<SharedWorkout>) {
                 </>
               }
               value={
-                set.weight_kg === null
+                isTimed(effortOf(set))
+                  ? set.weight_kg ? t("sharedPage.weightTime", { kg: number(set.weight_kg, lang), time: timeText(set, lang, t) }) : timeText(set, lang, t)
+                  : set.weight_kg === null
                   ? t("sharedPage.reps", { reps: number(set.reps, lang) })
                   : t("sharedPage.weightReps", { kg: number(set.weight_kg, lang), reps: number(set.reps, lang) })
               }

@@ -262,6 +262,17 @@ describe("writing", () => {
     expect(text).toBe("MTDRB Go couldn't do that: Client not found");
   });
 
+  it("logs and reads back what is counted in time and distance", async () => {
+    const deps = makeDeps({ coach_ai_log_session: { first_name: "Sara", session_id: PROGRAMME } });
+    await use(deps, "log_client_session", { client_id: SARA, exercises: [{ name: "Assault Bike", sets: [{ seconds: 1200, distance_m: 8000 }] }, { name: "Plank", sets: [{ seconds: 45 }] }] });
+    const saved = deps.rpc.mock.calls.map((c) => c[2] as { p_sets?: unknown }).find((a) => a.p_sets)?.p_sets;
+    expect(saved).toEqual([
+      { exercise: "Assault Bike", reps: 1, weight_kg: null, seconds: 1200, distance_m: 8000 },
+      { exercise: "Plank", reps: 1, weight_kg: null, seconds: 45 },
+    ]);
+    expect(setsText([...(saved as unknown[]), { exercise: "Farmer's Carry", reps: 1, weight_kg: 24, seconds: 90 }])).toBe("Assault Bike x 20 min 8 km; Plank x 45 sec; Farmer's Carry 24 kg x 1:30 min");
+  });
+
   it("refuses an effort outside 1 to 10", async () => {
     expect((await use(makeDeps(), "log_client_session", { client_id: SARA, exercises: [{ name: "Row", sets: [{ reps: 8, rpe: 12 }] }] })).text).toContain("effort for Row must be 1 to 10");
   });

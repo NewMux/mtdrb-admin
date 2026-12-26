@@ -9,10 +9,12 @@
 
 import {
   DATE,
+  EFFORT,
   ToolInputError,
   arr,
   call,
   day,
+  effortText,
   fail,
   isDate,
   n,
@@ -174,11 +176,17 @@ export const COACH_TOOLS = [
                         properties: {
                           name: { type: "string", minLength: 1, maxLength: 60 },
                           sets: { type: "integer", minimum: 1, maximum: 20 },
-                          reps_min: { type: "integer", minimum: 1, maximum: 1000 },
+                          unit: {
+                            type: "string",
+                            enum: ["reps", "seconds", "metres"],
+                            description:
+                              "What reps_min and reps_max count; reps when left out. Use seconds for a bike, rower, run, plank, stretch or carry (10 minutes is 600), or metres for a distance.",
+                          },
+                          reps_min: { type: "integer", minimum: 1, maximum: 500000 },
                           reps_max: {
                             type: "integer",
                             minimum: 1,
-                            maximum: 1000,
+                            maximum: 500000,
                             description: "The same as reps_min for an exact number.",
                           },
                           weight_kg: {
@@ -242,7 +250,7 @@ export const COACH_TOOLS = [
                 items: {
                   type: "object",
                   properties: {
-                    reps: { type: "integer", minimum: 1, maximum: 1000 },
+                    ...EFFORT,
                     weight_kg: {
                       type: "number",
                       minimum: 0,
@@ -251,7 +259,6 @@ export const COACH_TOOLS = [
                     },
                     rpe: { type: "number", minimum: 1, maximum: 10 },
                   },
-                  required: ["reps"],
                 },
               },
             },
@@ -318,17 +325,17 @@ function clientLine(value: unknown): string {
 
 /** “Back Squat 80 kg x 8, 8, 6”, in the order the sets were done. */
 export function setsText(value: unknown): string {
-  const groups: { name: string; weight: number | null; reps: number[] }[] = [];
+  const groups: { name: string; weight: number | null; done: (string | number)[] }[] = [];
   for (const row of arr(value)) {
     const s = rec(row);
     const name = `${str(s.exercise)}${s.warmup === true ? " (warm-up)" : ""}`;
     const weight = n(s.weight_kg);
     const last = groups[groups.length - 1];
-    if (last && last.name === name && last.weight === weight) last.reps.push(n(s.reps) ?? 0);
-    else groups.push({ name, weight, reps: [n(s.reps) ?? 0] });
+    if (last && last.name === name && last.weight === weight) last.done.push(effortText(s) || (n(s.reps) ?? 0));
+    else groups.push({ name, weight, done: [effortText(s) || (n(s.reps) ?? 0)] });
   }
   return groups
-    .map((g) => `${g.name}${g.weight === null ? "" : ` ${g.weight} kg`} x ${g.reps.join(", ")}`)
+    .map((g) => `${g.name}${g.weight === null ? "" : ` ${g.weight} kg`} x ${g.done.join(", ")}`)
     .join("; ");
 }
 
@@ -336,6 +343,7 @@ function exerciseText(value: unknown): string {
   const e = rec(value);
   const min = n(e.reps_min);
   const max = n(e.reps_max);
+  const unit = e.unit === "seconds" ? " sec" : e.unit === "metres" ? " m" : "";
   const reps = min !== null && max !== null && min !== max ? `${min}-${max}` : (min ?? max);
   const extra = [
     n(e.rpe) === null ? "" : `effort ${n(e.rpe)}`,
@@ -344,7 +352,7 @@ function exerciseText(value: unknown): string {
     str(e.superset) ? `superset ${str(e.superset)}` : "",
     str(e.notes),
   ].filter(Boolean);
-  return `${str(e.name)} ${n(e.sets) ?? 3}${reps === null ? " sets" : `x${reps}`}${kg(e.weight_kg)}${extra.length ? ` (${extra.join(", ")})` : ""}`;
+  return `${str(e.name)} ${n(e.sets) ?? 3}${reps === null ? " sets" : `x${reps}${unit}`}${kg(e.weight_kg)}${extra.length ? ` (${extra.join(", ")})` : ""}`;
 }
 
 function dayText(value: unknown): string {
@@ -468,6 +476,7 @@ export function programmeBlocks(value: unknown): Args[] {
             return {
               name: str(x.name),
               sets: n(x.sets),
+              ...(x.unit === "seconds" || x.unit === "metres" ? { unit: x.unit } : {}),
               reps_min: min ?? max,
               reps_max: max ?? min,
               weight_kg: n(x.weight_kg),

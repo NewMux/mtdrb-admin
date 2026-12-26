@@ -343,6 +343,9 @@ describe("log_workout", () => {
     expect(() =>
       workoutSets({ exercises: [{ name: "Squat", sets: [{ reps: 0 }] }] }),
     ).toThrow(/reps/);
+    expect(workoutSets({ exercises: [{ name: "Bike", sets: [{ seconds: 1200 }] }] })).toEqual([{ exercise: "Bike", reps: 1, weight_kg: null, seconds: 1200 }]);
+    expect(() => workoutSets({ exercises: [{ name: "Bike", sets: [{ seconds: 0 }] }] })).toThrow(/seconds/);
+    expect(() => workoutSets({ exercises: [{ name: "Bike", sets: [{ distance_m: 1.5 }] }] })).toThrow(/distance_m/);
     expect(() =>
       workoutSets({ exercises: [{ name: "Squat", sets: [{ reps: 2.5 }] }] }),
     ).toThrow(/whole number/);

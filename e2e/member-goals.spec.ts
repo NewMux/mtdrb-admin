@@ -118,6 +118,29 @@ test.describe("member goals", () => {
     await expect(log.getByTestId("log-workout")).toHaveCount(0);
   });
 
+  test("a bike is logged in time and distance, a plank in seconds, and neither asks for a weight", async ({ page }) => {
+    const log = (await openProfile(page, "youssef")).getByTestId("training-log");
+    await log.getByRole("button", { name: "Log a session" }).click();
+    await log.getByLabel("Exercise, set 1").fill("Assault Bike");
+    await expect(log.getByLabel("Reps, set 1")).toHaveCount(0);
+    await expect(log.getByLabel("Weight in kg, set 1")).toHaveCount(0);
+    await log.getByLabel("Minutes, set 1").fill("12:30");
+    await log.getByLabel("Distance in km, set 1").fill("6.2");
+    await log.getByRole("button", { name: "Add set" }).click();
+    await log.getByLabel("Exercise, set 2").fill("Plank");
+    await log.getByLabel("Seconds, set 2").fill("45");
+    await log.getByRole("button", { name: "Save session" }).click();
+    const session = log.getByTestId("log-workout");
+    await expect(session).toContainText("Assault Bike: 12:30 min, 6.2 km");
+    await expect(session).toContainText("Plank: 45 sec");
+
+    await session.getByRole("button", { name: "Edit" }).click();
+    await expect(log.getByLabel("Minutes, set 1")).toHaveValue("12:30");
+    await expect(log.getByLabel("Seconds, set 2")).toHaveValue("45");
+    await log.getByRole("button", { name: "Save session" }).click();
+    await expect(session).toContainText("Assault Bike: 12:30 min, 6.2 km");
+  });
+
   test("logs, changes and deletes a session", async ({ page }) => {
     const dialog = await openProfile(page, "youssef");
     const log = dialog.getByTestId("training-log");
