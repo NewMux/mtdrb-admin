@@ -2937,7 +2937,9 @@ Oura, WHOOP and most smart scales. There is no connection to any of those brands
 - **What counts** (one rule each; never work it out again in a screen):
   - `fitness_health_counts()`: from 10 minutes, a walk from 30.
   - `fitness_health_same()`: whether it is a session that was logged the same day as well. Then the
-    two are one workout, and calories typed for the session win.
+    two are one workout, and calories typed for the session win. It knows the app's machines by their
+    English names (`20270130090000_health_same_machines.sql` has the latest list): a new one in
+    `mtdrb-go/lib/i18n-library.ts` that a watch records too is added there.
   - `fitness_health_extra()`: what a day gains, one workout at most. Streaks, XP, goals and
     challenges read it, for a workout brought in within the 7 days any entry has. Steps and
     calories never earn anything.

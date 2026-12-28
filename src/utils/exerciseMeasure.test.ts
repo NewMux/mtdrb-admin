@@ -6,8 +6,8 @@ const t = (key: string, v: Record<string, string>) => (key.endsWith("and") ? ", 
 describe("what an exercise is counted in", () => {
   // The same examples as mtdrb-go/tests/measure.test.ts.
   it("comes from its name, in either language", () => {
-    for (const name of ["Rowing Machine", "Assault Bike", "Treadmill Run", "bike", "Run 5 km", "swimming", "دراجة", "ركض", "مشي"]) expect(measureOf(name), name).toBe("cardio");
-    for (const name of ["Battle Ropes", "Plank", "Side Plank", "Couch Stretch", "90/90 Hip Stretch", "Wall sit", "بلانك"]) expect(measureOf(name), name).toBe("hold");
+    for (const name of ["Rowing Machine", "Assault Bike", "Treadmill Run", "Indoor Walking", "Incline Walking", "Elliptical", "Stair Climber", "Stationary Bike", "Recumbent Bike", "Spin Bike", "Ski Erg", "Jump Rope", "bike", "Run 5 km", "swimming", "دراجة", "ركض", "مشي"]) expect(measureOf(name), name).toBe("cardio");
+    for (const name of ["Battle Ropes", "Plank", "Side Plank", "Couch Stretch", "90/90 Hip Stretch", "Dead Hang", "Quad Stretch", "Wall sit", "بلانك"]) expect(measureOf(name), name).toBe("hold");
     for (const name of ["Farmer's Carry", "Suitcase Carry"]) expect(measureOf(name), name).toBe("carry");
     for (const name of ["Back Squat", "Walking lunges", "Hang clean", "Hanging leg raise", "Bent over row", "Cable row", "Bicycle crunch", "تجديف بالبار", ""]) expect(measureOf(name), name).toBe("reps");
   });

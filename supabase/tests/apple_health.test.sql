@@ -229,6 +229,22 @@ SELECT test.ok((test.day(current_date - 1) ->> 'workouts')::integer = 1 AND (tes
            AND public.portal_fitness_day(current_date - 1) -> 'health' -> 'workouts' -> 0 ->> 'same_session' = 'true', 'the treadmill run that was logged is the watch''s run');
 SELECT test.ok(test.adds_up(), 'and with a run that was');
 RESET ROLE;
+-- Each machine by its name in the app's list, and never another one.
+CREATE FUNCTION test.watch_calls(p_exercise text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v_id uuid; v_kinds text;
+BEGIN
+  INSERT INTO public.fitness_workouts (user_id, performed_on) VALUES ('00000000-0000-0000-0000-0000000000c1', current_date - 3) RETURNING id INTO v_id;
+  INSERT INTO public.fitness_sets (workout_id, position, exercise, reps, seconds) VALUES (v_id, 1, p_exercise, 1, 1200);
+  SELECT string_agg(k, ',' ORDER BY k) INTO v_kinds
+  FROM unnest(ARRAY['run', 'walk', 'row', 'cycle', 'elliptical', 'stairs', 'cardio', 'swim', 'yoga']) AS k WHERE public.fitness_health_same(k, v_id);
+  DELETE FROM public.fitness_workouts WHERE id = v_id;
+  RETURN COALESCE(v_kinds, 'nothing');
+END;
+$$;
+SELECT test.ok(test.watch_calls(v.exercise) = v.kinds, v.exercise || ' is what the watch calls ' || v.kinds)
+FROM (VALUES ('Indoor Walking', 'walk'), ('Incline Walking', 'walk'), ('Treadmill Run', 'run,walk'), ('Rowing Machine', 'row'), ('Assault Bike', 'cycle'),
+             ('Stationary Bike', 'cycle'), ('Recumbent Bike', 'cycle'), ('Spin Bike', 'cycle'), ('Elliptical', 'elliptical'), ('Stair Climber', 'stairs'),
+             ('Jump Rope', 'cardio'), ('Ski Erg', 'cardio'), ('Walking Lunge', 'nothing'), ('Bench Press', 'nothing')) AS v(exercise, kinds);
 SELECT test.ok(public.fitness_health_counts('walk', 30) AND NOT public.fitness_health_counts('walk', 29) AND public.fitness_health_counts('run', 10) AND NOT public.fitness_health_counts('yoga', 9),
                'ten minutes, and thirty for a walk');
 
