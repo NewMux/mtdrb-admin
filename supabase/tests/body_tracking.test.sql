@@ -263,7 +263,9 @@ SELECT test.expect_err($q$SELECT public.portal_water_add(current_date, 6000)$q$,
 SELECT test.ok((SELECT (d ->> 'water_ml')::integer FROM jsonb_array_elements(public.portal_fitness_range(current_date, current_date) -> 'days') AS d) = 10000
            AND (public.portal_fitness_range(current_date, current_date) ->> 'water_target_ml')::integer > 0, 'the range view has water and its target');
 
--- Water logged as food counts too, on a day of its own.
+-- Water logged as food counts too. What that day already held stays: on a Monday or a Tuesday
+-- it belongs to the last finished week, which the week summary below counts.
+SELECT test.put('food_before', public.portal_fitness_day(current_date - 2) -> 'food');
 SELECT public.portal_food_save(NULL, current_date - 2, 'breakfast', 'Water', '[{"name":"Water","amount":600,"unit":"ml","kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0}]');
 SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 600
            AND (public.portal_fitness_day(current_date - 2) ->> 'water_food_ml')::integer = 600, 'a glass logged as food is water');
@@ -279,7 +281,8 @@ SELECT public.portal_food_add(current_date - 2, 'snack', 'Water', 0);
 SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 1350, 'Arabic and bottled water count; other drinks, recipes and entries with no amount do not');
 SELECT test.ok((SELECT (d ->> 'water_ml')::integer FROM jsonb_array_elements(public.portal_fitness_range(current_date - 2, current_date - 2) -> 'days') AS d) = 1350
            AND (public.portal_week_summary(current_date - 2) -> 'water' ->> 'days_logged')::integer >= 1, 'the range and the week say the same');
-SELECT public.portal_food_delete((f ->> 'id')::uuid) FROM jsonb_array_elements(public.portal_fitness_day(current_date - 2) -> 'food') AS f;
+SELECT public.portal_food_delete((f ->> 'id')::uuid) FROM jsonb_array_elements(public.portal_fitness_day(current_date - 2) -> 'food') AS f
+ WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(test.v('food_before')) AS b WHERE b ->> 'id' = f ->> 'id');
 SELECT test.ok((public.portal_fitness_day(current_date - 2) ->> 'water_ml')::integer = 0, 'and deleting the entries takes the water back');
 -- Without a chosen target: 35 ml per kg of the profile's weight.
 SELECT test.become('00000000-0000-0000-0000-0000000000c3');
@@ -325,7 +328,9 @@ SELECT test.ok(public.portal_week_summary(current_date) -> 'checkin' = 'null'::j
 SELECT test.ok(public.portal_week_summary(test.ws() - 35) -> 'checkin' ->> 'reason' = 'not_enough_food_days', 'too few food days: no estimate, and why');
 SELECT test.expect_err($q$SELECT public.portal_week_summary(current_date + 9)$q$, '22023', NULL, 'a week that has not started is refused');
 
-SELECT test.expect_err($q$SELECT public.portal_week_checkin_decide(date_trunc('week', current_date)::date, true)$q$, '22023', 'last two finished weeks', 'the current week cannot be answered');
+-- On a Sunday a phone ahead of the server may already be in Monday, so the week that cannot be
+-- answered is the one tomorrow is in.
+SELECT test.expect_err($q$SELECT public.portal_week_checkin_decide(date_trunc('week', current_date + 1)::date, true)$q$, '22023', 'last two finished weeks', 'the current week cannot be answered');
 SELECT test.expect_err($q$SELECT public.portal_week_checkin_decide(test.ws() - 35, true)$q$, '22023', 'last two finished weeks', 'nor an old one');
 SELECT test.put('d', public.portal_week_checkin_decide(test.ws(), true));
 SELECT test.ok((test.v('d') -> 'checkin' ->> 'decided')::boolean AND (test.v('d') -> 'checkin' ->> 'accepted')::boolean,
