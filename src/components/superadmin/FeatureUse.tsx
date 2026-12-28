@@ -39,7 +39,7 @@ const BUSINESS_FEATURES: Record<BusinessFeatureKey, string> = {
   custom_roles: "Their own staff roles",
   door_readers: "Door readers",
   calendar: "Calendar link",
-  ai_apps: "ChatGPT or Claude connected",
+  ai_apps: "AI app connected",
   invite_link: "Their own invite link",
 };
 

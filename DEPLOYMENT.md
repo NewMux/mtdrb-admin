@@ -2070,7 +2070,7 @@ adds, on a business's page in the console:
   `marketplace_blocks`, which `marketplace_is_listed()` checks; the business reads the
   reason above its listing editor (`marketplace_listing_notice()`) and cannot undo it.
 - **Controls → Switches** (`platform_switches`): new gyms, new personal trainers, the
-  marketplace, communities, ChatGPT and Claude, and automatic reminders (`reminders`,
+  marketplace, communities, AI apps, and automatic reminders (`reminders`,
   checked by `automation_allowed()`: nothing is made or sent, and Settings → Automations says
   so). The database refuses a paused part
   with the hint `paused` (`tenants_signups_guard`, `community_me()`,
@@ -3106,8 +3106,10 @@ connector: personal trainers", below). Three pieces:
   This dashboard's supabase-js has no `auth.oauth` methods and newer versions do
   not fit its hand-written database types, so `src/api/oauthConsent.ts` makes the
   same three Auth requests itself.
-- **MTDRB Go → You → ChatGPT and Claude** (a trainer: **More → AI apps**): the address to
-  copy, steps for Claude and ChatGPT, and the connected apps with Disconnect (Supabase's grants).
+- **MTDRB Go → You → AI apps** (a trainer: **More → AI apps**): the address to copy, the
+  steps, where ChatGPT, Claude, Muse, Grok and Perplexity keep it, and the connected apps
+  with Disconnect (Supabase's grants). Any app that takes a connector's address and signs
+  people in can connect: name some of them, never as if they were the only ones.
 
 **Goals, weight, water and the week.**
 
@@ -3138,7 +3140,7 @@ itself fails, the request goes through and the fault is recorded in
 `platform_function_errors`. If the account can't be checked the answer is 503, not 401,
 so the AI app doesn't ask the person to sign in again.
 
-**The owner's switch.** While *ChatGPT and Claude* is paused in the owner console, every
+**The owner's switch.** While *AI apps* is paused in the owner console, every
 request gets 503 with `Retry-After` and nothing runs (`PAUSED_REFUSAL`); it is not a 401
 or 403, so connections are kept and work again when it is turned on. `/oauth/consent`
 says the same instead of offering to connect.
@@ -3208,7 +3210,7 @@ Each runs a `coach_ai_*` function (`20270114090000_trainer_ai_tools.sql`):
 2. Supabase Dashboard → Authentication → **OAuth Server**: turn it on, set the
    authorization path to `/oauth/consent` (with the Site URL `https://mtdrb.net`
    that is `https://mtdrb.net/oauth/consent`), and allow **dynamic client
-   registration** (Claude and ChatGPT register themselves). The feature is in beta.
+   registration** (the AI apps register themselves). The feature is in beta.
 3. Authentication → URL Configuration → Redirect URLs: add
    `https://mtdrb.net/oauth/consent` (the page's "Email me a sign-in link" returns
    there, for people who signed up with Apple and have no password).
@@ -3218,9 +3220,9 @@ Each runs a `coach_ai_*` function (`20270114090000_trainer_ai_tools.sql`):
    (the rate limit uses the service-role key Supabase provides). AI apps connected
    before a new tool was added show it after they refresh the connector.
 5. Deploy this dashboard so `/oauth/consent` exists.
-6. Try it: in Claude, Settings → Connectors → Add custom connector with the
-   address; in ChatGPT (web, a paid plan), Settings → Apps and Connectors →
-   Advanced → Developer mode, then Create with the address and OAuth. Sign in as
+6. Try it: in Claude, Connectors → Add → Add custom connector with the
+   address; in ChatGPT (web; not every plan has it), Plugins → + → Add custom MCP server
+   with the address and OAuth. Sign in as
    a customer account, allow, and say "log pull day: lat pulldown 3x10 at 50 kg".
    A gym's staff login should get "Use a personal account". As a personal trainer, ask
    "who needs attention?" and "write Sara a 4-week strength programme", then check that the

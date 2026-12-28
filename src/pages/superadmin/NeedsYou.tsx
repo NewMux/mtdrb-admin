@@ -37,7 +37,7 @@ const FUNCTION_PURPOSE: Readonly<Record<string, string>> = {
   "delete-account": "Account deletion",
   "invite-staff": "Gym staff invites",
   "member-automations": "Automatic reminders by email",
-  "mtdrb-mcp": "ChatGPT and Claude connector",
+  "mtdrb-mcp": "AI apps connector",
   "platform-delete-business": "Delete a business and its files",
   "platform-invite-gym": "Invite a gym or trainer",
   "platform-alerts": "These checks and alert emails",

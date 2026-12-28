@@ -40,6 +40,6 @@ describe("the friend offer", () => {
 });
 
 it("names a switch this version doesn't know by its key", () => {
-  expect(switchLabel("ai_connector")).toBe("ChatGPT and Claude");
+  expect(switchLabel("ai_connector")).toBe("AI apps");
   expect(switchLabel("something_new")).toBe("something_new");
 });

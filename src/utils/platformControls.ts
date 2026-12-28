@@ -32,7 +32,7 @@ export const SWITCHES: SwitchInfo[] = [
   },
   {
     key: "ai_connector",
-    label: "ChatGPT and Claude",
+    label: "AI apps",
     whenOff: "Connected AI apps get no data and can log nothing. People’s connections are kept.",
   },
   {
