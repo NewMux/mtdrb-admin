@@ -54,7 +54,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
               to="/"
               className="flex items-center gap-x-2 text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent"
             >
-              <span>MTDRB / إدراة</span>
+              <span>MTDRB / إدارة</span>
             </Link>
             <Link
               to="/signup"
@@ -128,7 +128,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
                   <p>
                     {isArabic
-                      ? "مرحبًا بكم في منصة إدراة / MTDRB (المشار إليها بـ \"المنصة\" أو \"الخدمة\"). باستخدامك لخدماتنا أو تسجيل حساب جديد، فإنك توافق على الالتزام الكامل بهذه الشروط والأحكام. تُشغَّل المنصة بواسطة شركة MTDRB المؤسسة في مملكة البحرين (\"MTDRB\" أو \"نحن\")."
+                      ? "مرحبًا بكم في منصة إدارة / MTDRB (المشار إليها بـ \"المنصة\" أو \"الخدمة\"). باستخدامك لخدماتنا أو تسجيل حساب جديد، فإنك توافق على الالتزام الكامل بهذه الشروط والأحكام. تُشغَّل المنصة بواسطة شركة MTDRB المؤسسة في مملكة البحرين (\"MTDRB\" أو \"نحن\")."
                       : "Welcome to MTDRB / Idara (the \"Platform\" or \"Service\"). By using our services or creating an account, you agree to comply with and be bound by these Terms of Service. The Platform is operated by MTDRB, a company established in the Kingdom of Bahrain (\"MTDRB\", \"we\", \"us\")."}
                   </p>
 
@@ -182,8 +182,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "يمكن لمسؤول النادي في أي وقت تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية. يحذف ذلك بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده، ولا يمكن التراجع عنه. ولا يُلغي الحذف اشتراك App Store: ألغِه أولاً من إعدادات حساب Apple حتى لا يتجدد. وتتولى Apple الاسترداد (راجع سياسة الاسترجاع والإلغاء)."
-                      : "A gym admin can at any time download the gym's data and permanently delete the gym from Settings → Data & privacy. This removes the gym's data, uploaded files and the accounts of staff who belong to no other gym, and cannot be undone. Deleting does not cancel an App Store subscription: cancel it first in your Apple Account settings so it doesn't renew. Refunds are made by Apple (see Refund & Cancellation)."}
+                      ? "ما دام اشتراك النادي سارياً، يمكن لمسؤول النادي تنزيل بيانات ناديه وحذف النادي نهائياً من الإعدادات ← البيانات والخصوصية على هذا الموقع. وتُغلق لوحة التحكم بعد انتهاء الاشتراك، فنزّل ما تحتاج إليه قبل ذلك، ويبقى بإمكان المسؤول حذف النادي في أي وقت من تطبيق MTDRB Go ← الحساب ← حذف الحساب. يحذف ذلك بيانات النادي والملفات المرفوعة وحسابات الموظفين المرتبطة بهذا النادي وحده، ولا يمكن التراجع عنه. ولا يُلغي الحذف اشتراك App Store: ألغِه أولاً من إعدادات حساب Apple حتى لا يتجدد. وتتولى Apple الاسترداد (راجع سياسة الاسترجاع والإلغاء)."
+                      : "While the gym's plan is active, a gym admin can download the gym's data and permanently delete the gym from Settings → Data & privacy on this website. Once the plan has ended the dashboard is closed, so download what you need before then; the admin can still delete the gym at any time in MTDRB Go → Account → Delete account. Deleting removes the gym's data, uploaded files and the accounts of staff who belong to no other gym, and cannot be undone. Deleting does not cancel an App Store subscription: cancel it first in your Apple Account settings so it doesn't renew. Refunds are made by Apple (see Refund & Cancellation)."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
@@ -210,7 +210,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
                   <p>
                     {isArabic
-                      ? "نحن نولي خصوصية بياناتكم وأمن معلومات أعضائكم أهمية قصوى. توضح هذه السياسة كيفية جمع البيانات، استخدامها، وحمايتها داخل منصة إدراة. تقدّم المنصة شركة MTDRB المؤسسة في مملكة البحرين."
+                      ? "نحن نولي خصوصية بياناتكم وأمن معلومات أعضائكم أهمية قصوى. توضح هذه السياسة كيفية جمع البيانات، استخدامها، وحمايتها داخل منصة إدارة. تقدّم المنصة شركة MTDRB المؤسسة في مملكة البحرين."
                       : "We are committed to protecting the privacy of your business data and your members' information. This Privacy Policy details how we collect, process, and protect information within the MTDRB application. The Platform is provided by MTDRB, a company established in the Kingdom of Bahrain."}
                   </p>
 
@@ -261,8 +261,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </h2>
                   <p>
                     {isArabic
-                      ? "نبني المنصة لتدعم التزامات أصحاب الصالات بموجب قوانين حماية البيانات مثل قانون حماية البيانات الشخصية في مملكة البحرين (القانون رقم 30 لسنة 2018) واللائحة الأوروبية والبريطانية العامة لحماية البيانات وما يماثلها. يمكنك في أي وقت تصدير بياناتك أو حذف حسابك نهائياً من الإعدادات ← البيانات والخصوصية، أو من حسابي ← الحساب إذا كان حسابك شخصيًا."
-                      : "We build the Platform to support gym owners' obligations under data protection laws such as Bahrain's Personal Data Protection Law (Law No. 30 of 2018), the EU and UK GDPR and similar laws. You can export your data or permanently delete your account at any time from Settings → Data & privacy, or from My account → Account if yours is a personal account."}
+                      ? "نبني المنصة لتدعم التزامات أصحاب الصالات بموجب قوانين حماية البيانات مثل قانون حماية البيانات الشخصية في مملكة البحرين (القانون رقم 30 لسنة 2018) واللائحة الأوروبية والبريطانية العامة لحماية البيانات وما يماثلها. يمكن لمسؤول النادي تصدير بيانات ناديه من الإعدادات ← البيانات والخصوصية ما دام اشتراك النادي سارياً، وحذف النادي في أي وقت من تطبيق MTDRB Go ← الحساب. وإذا كان حسابك شخصيًا، فيمكنك الأمران في أي وقت من حسابي ← الحساب."
+                      : "We build the Platform to support gym owners' obligations under data protection laws such as Bahrain's Personal Data Protection Law (Law No. 30 of 2018), the EU and UK GDPR and similar laws. A gym admin can export the gym's data from Settings → Data & privacy while the gym's plan is active, and can delete the gym at any time in MTDRB Go → Account. If yours is a personal account, you can do both at any time from My account → Account."}
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">

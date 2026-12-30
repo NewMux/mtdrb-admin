@@ -163,7 +163,7 @@ export default function Insights() {
           {
             label: t("classActivity.fillRate"),
             value: `${number(now.fillRate)}%`,
-            detail: before.held > 0 ? t("classActivity.changePoints", { value: signed(now.fillRate - before.fillRate) }) : undefined,
+            detail: before.held > 0 ? t("classActivity.changePoints", { value: signed(now.fillRate - before.fillRate), count: Math.round(now.fillRate - before.fillRate) }) : undefined,
           },
           {
             label: t("classActivity.attendance"),

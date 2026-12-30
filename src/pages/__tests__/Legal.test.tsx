@@ -33,6 +33,22 @@ describe("Legal pages", () => {
     expect(text).toMatch(/provided by MTDRB, a company established in the Kingdom of Bahrain/);
   });
 
+  it("spells the company's Arabic name right, and says the download needs an active plan while deleting does not", () => {
+    for (const [lang, tab, said] of [
+      ["en", "terms", ["While the gym's plan is active, a gym admin can download", "delete the gym at any time in MTDRB Go"]],
+      ["en", "privacy", ["while the gym's plan is active", "delete the gym at any time in MTDRB Go"]],
+      ["ar", "terms", ["منصة إدارة / MTDRB", "ما دام اشتراك النادي سارياً"]],
+      ["ar", "privacy", ["ما دام اشتراك النادي سارياً"]],
+    ] as const) {
+      h.language = lang;
+      page(`/${tab}`, tab);
+      const text = document.body.textContent ?? "";
+      for (const words of said) expect(text, words).toContain(words);
+      expect(text).not.toContain("إدراة");
+      cleanup();
+    }
+  });
+
   it("privacy: tells people who train what is kept, who sees it and how to take or delete it", () => {
     h.language = "en";
     page("/privacy", "privacy");

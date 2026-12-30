@@ -132,7 +132,7 @@ export default function Analytics() {
 
   const percent = (value: number | null) => (value === null ? "–" : `${formatNumber(value, lang, 0)}%`);
   const signed = (value: number) => `${value > 0 ? "+" : ""}${formatNumber(value, lang, 0)}`;
-  const points = (now: number | null, before: number | null) => (now === null || before === null ? undefined : t("classActivity.changePoints", { value: signed(now - before) }));
+  const points = (now: number | null, before: number | null) => (now === null || before === null ? undefined : t("classActivity.changePoints", { value: signed(now - before), count: Math.round(now - before) }));
 
   const body = () => {
     // Classes have their own period, trainer and type.

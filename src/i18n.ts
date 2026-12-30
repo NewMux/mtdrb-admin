@@ -1371,7 +1371,8 @@ const resources = {
         average: "Average per class",
         fillRate: "Places taken",
         change: "{{value}}% on the period before",
-        changePoints: "{{value}} points on the period before",
+        changePoints_one: "{{value}} point on the period before",
+        changePoints_other: "{{value}} points on the period before",
         members: "Members who came",
         repeat: "{{more}} more than once, {{once}} once",
         showUp: "Came to what they booked",
@@ -4670,7 +4671,7 @@ const resources = {
         },
         water: {
           title: "Water",
-          drunk: "Drunk",
+          drunk: "Logged",
           add: "Add {{amount}}",
           remove: "Take back {{amount}}",
         },

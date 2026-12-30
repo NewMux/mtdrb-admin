@@ -97,7 +97,7 @@ export default function BusinessFiguresStrip({ range, refreshKey }: { range: Das
             t("dashboard.classAttendance"),
             showUp.now,
             (value) => `${number(value)}%`,
-            showUp.now !== null && showUp.before !== null ? t("classActivity.changePoints", { value: signed(showUp.now - showUp.before) }) : t("analytics.kpi.attendanceHint"),
+            showUp.now !== null && showUp.before !== null ? t("classActivity.changePoints", { value: signed(showUp.now - showUp.before), count: Math.round(showUp.now - showUp.before) }) : t("analytics.kpi.attendanceHint"),
             targets.classAttendance,
           ),
           stat(t("dashboard.newSignups"), joined.now, number, t("dashboard.before", { value: number(joined.before ?? 0) })),

@@ -196,7 +196,7 @@ export default function ClassActivityReport({ view, refreshKey = 0 }: { view: "c
     const is = now[key];
     if (typeof was !== "number" || typeof is !== "number" || was === 0) return undefined;
     const moved = points ? is - was : ((is - was) / was) * 100;
-    return t(points ? "classActivity.changePoints" : "classActivity.change", { value: `${moved > 0 ? "+" : ""}${number(moved)}` });
+    return t(points ? "classActivity.changePoints" : "classActivity.change", { value: `${moved > 0 ? "+" : ""}${number(moved)}`, count: Math.round(moved) });
   };
   const nothing = now.held === 0 && now.cancelled === 0;
   const trainerRows = report.trainers.map((g) => {
