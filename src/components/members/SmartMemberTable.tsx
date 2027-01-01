@@ -433,7 +433,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                           </div>
                         )}
                         {visits?.nextClassAt && (
-                          <div className="text-xs text-gray-600 dark:text-gray-400">
+                          <div className="max-w-[13rem] whitespace-normal text-xs text-gray-600 dark:text-gray-400">
                             {t("members.activity.nextClass", { name: visits.nextClassName, time: showTime(visits.nextClassAt) })}
                           </div>
                         )}
