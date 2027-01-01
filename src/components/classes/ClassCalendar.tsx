@@ -34,7 +34,7 @@ type View = "timeGridDay" | "timeGridWeek" | "dayGridMonth";
 
 /** How far back the calendar goes. */
 const PAST_DAYS = 60;
-const FIELD = "rounded-lg border-0 bg-gray-100 py-1.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-gray-100";
+const FIELD = "rounded-lg border-0 bg-gray-100 py-1.5 text-sm text-gray-900 focus:ring-2 focus:ring-accent dark:bg-gray-700 dark:text-gray-100";
 
 /**
  * The timetable, on the business's own clock whatever the computer's: the calendar is given

@@ -23,7 +23,7 @@ interface MemberFilterPanelProps {
 }
 
 const SELECT =
-  "w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100";
+  "w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100";
 
 /** The members list by plan and by trainer. A trainer's own business has one coach, so only the package. */
 export default function MemberFilterPanel({ isOpen, onClose, planId, trainerId, onApply }: MemberFilterPanelProps) {

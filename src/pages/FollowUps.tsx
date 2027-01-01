@@ -107,7 +107,7 @@ export default function FollowUps() {
         <p className={`mt-1 ${muted}`}>{t(l.activeRules > 0 ? "followUps.emptyHint" : isAdmin ? "followUps.noRules" : "followUps.noRulesStaff")}</p>
       )}
       {view === "open" && isAdmin && (
-        <Link to="/dashboard/settings?tab=automations" className="mt-3 inline-block text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">{t("followUps.settings")}</Link>
+        <Link to="/dashboard/settings?tab=automations" className="mt-3 inline-block text-sm font-medium text-accent hover:underline">{t("followUps.settings")}</Link>
       )}
     </div>
   );
@@ -146,7 +146,7 @@ export default function FollowUps() {
         ) : error ? (
           <div role="alert" className="p-6">
             <p className="text-sm text-red-700 dark:text-red-300">{t("followUps.loadFailed")}</p>
-            <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+            <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
           </div>
         ) : (
           <p className={`p-6 ${muted}`}>{t("common.loading")}</p>

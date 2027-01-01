@@ -219,7 +219,7 @@ const cellMuted = "text-gray-700 dark:text-gray-300";
 const headCell = "px-2 py-2 text-xs font-medium text-gray-600 dark:text-gray-400";
 const bodyCell = "px-2 py-2";
 const rowBorder = "border-t border-gray-100 dark:border-gray-700";
-const linkClass = "text-sky-700 hover:underline dark:text-sky-400";
+const linkClass = "text-accent hover:underline";
 
 function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
@@ -602,7 +602,7 @@ function RunningCosts({
     );
   }
   const actionClass =
-    "inline-flex min-h-[28px] min-w-[28px] items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500";
+    "inline-flex min-h-[28px] min-w-[28px] items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
   return (
     <div className="relative overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -631,7 +631,7 @@ function RunningCosts({
                   type="button"
                   onClick={() => onEdit(cost)}
                   aria-label={`Edit ${cost.name}`}
-                  className={`${actionClass} text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-900/30`}
+                  className={`${actionClass} text-accent hover:bg-accent/5`}
                 >
                   <FiEdit2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit

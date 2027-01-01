@@ -220,7 +220,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
                       {canAddLocations && (
                         <>
                           {" · "}
-                          <Link to="/dashboard/branches" className="text-blue-700 underline dark:text-blue-300">
+                          <Link to="/dashboard/branches" className="text-accent underline">
                             {t("billingTab.addLocations")}
                           </Link>
                         </>
@@ -377,7 +377,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ info, isAdmin, businessKind, re
                                 onClick={() => void handleDownload(invoice)}
                                 disabled={downloading === invoice.id}
                                 aria-label={t("billingTab.downloadAria", { number: invoice.number ?? invoice.id })}
-                                className="inline-flex min-h-[24px] items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-900/20"
+                                className="inline-flex min-h-[24px] items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-accent hover:bg-accent/5 disabled:opacity-50"
                               >
                                 <FiDownload className="h-4 w-4" aria-hidden="true" />
                                 {t("billingTab.download")}

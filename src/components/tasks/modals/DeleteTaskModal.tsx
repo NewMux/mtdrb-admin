@@ -32,8 +32,8 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({ open, onClose,
 
   const option = (value: boolean, Icon: typeof FiArchive, title: string, hint: string) => (
     <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-gray-300 dark:border-gray-600">
-      <input type="radio" name="deleteType" checked={archive === value} onChange={() => setArchive(value)} className="text-blue-600 focus:ring-blue-500" />
-      <Icon className={`h-4 w-4 shrink-0 ${value ? "text-blue-600 dark:text-blue-400" : "text-red-600 dark:text-red-400"}`} aria-hidden="true" />
+      <input type="radio" name="deleteType" checked={archive === value} onChange={() => setArchive(value)} className="text-accent focus:ring-accent" />
+      <Icon className={`h-4 w-4 shrink-0 ${value ? "text-accent" : "text-red-600 dark:text-red-400"}`} aria-hidden="true" />
       <span>
         <span className="block text-sm font-medium text-gray-900 dark:text-white">{title}</span>
         <span className="block text-xs text-gray-600 dark:text-gray-400">{hint}</span>

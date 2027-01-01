@@ -1,4 +1,5 @@
 import React from "react";
+import { GoMark } from "../components/GoMark";
 import { useTranslation } from "react-i18next";
 import { m as motion } from "framer-motion";
 import LanguageSwitcher from "../components/LanguageSwitcher";
@@ -84,7 +85,7 @@ export default function Login() {
   if (isLoading) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
       </div>
     );
   }
@@ -156,12 +157,12 @@ export default function Login() {
   return (
     <div className="min-h-screen w-full flex">
       {/* ===== LEFT COLUMN - BRAND VISUALS ===== */}
-      <div className="hidden lg:flex lg:w-1/2 bg-blue-600 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 bg-carbon relative overflow-hidden">
         {/* Background Pattern */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-20 left-20 w-96 h-96 bg-white rounded-full blur-3xl"></div>
-          <div className="absolute bottom-20 right-20 w-64 h-64 bg-blue-300 rounded-full blur-2xl"></div>
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-400 rounded-full blur-2xl"></div>
+          <div className="absolute bottom-20 right-20 w-64 h-64 bg-sand rounded-full blur-2xl"></div>
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-sand rounded-full blur-2xl"></div>
         </div>
 
         {/* Content */}
@@ -172,33 +173,29 @@ export default function Login() {
             transition={{ duration: 0.8 }}
           >
             <div className="mb-8">
-              <img 
-                src="/mtdrb-logo.svg" 
-                alt="MTDRB" 
-                className="h-12 w-auto filter brightness-0 invert"
-              />
+              <GoMark className="h-10 text-sand" />
             </div>
             
             <h1 className="text-4xl font-bold mb-4">
               {t("auth.welcomeBack")}
             </h1>
-            <p className="text-xl text-blue-100 mb-8 leading-relaxed">
+            <p className="text-xl text-white/80 mb-8 leading-relaxed">
               {t("auth.welcomeMessage")}
             </p>
 
             {/* Feature Highlights */}
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full flex-shrink-0"></div>
-                <span className="text-blue-100 text-start">{t("auth.feature1")}</span>
+                <div className="w-2 h-2 bg-sand rounded-full flex-shrink-0"></div>
+                <span className="text-white/80 text-start">{t("auth.feature1")}</span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full flex-shrink-0"></div>
-                <span className="text-blue-100 text-start">{t("auth.feature2")}</span>
+                <div className="w-2 h-2 bg-sand rounded-full flex-shrink-0"></div>
+                <span className="text-white/80 text-start">{t("auth.feature2")}</span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full flex-shrink-0"></div>
-                <span className="text-blue-100 text-start">{t("auth.feature3")}</span>
+                <div className="w-2 h-2 bg-sand rounded-full flex-shrink-0"></div>
+                <span className="text-white/80 text-start">{t("auth.feature3")}</span>
               </div>
             </div>
           </motion.div>
@@ -250,7 +247,7 @@ export default function Login() {
                   <input
                     type="email"
                     id="email"
-                    className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
+                    className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.email")}
                     autoComplete="email"
                     required
@@ -274,7 +271,7 @@ export default function Login() {
                   <input
                     type={showPassword ? "text" : "password"}
                     id="password"
-                    className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
+                    className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                     placeholder={t("auth.password")}
                     autoComplete="current-password"
                     required
@@ -306,7 +303,7 @@ export default function Login() {
                     id="remember-me"
                     name="remember-me"
                     type="checkbox"
-                    className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 border-gray-300 rounded"
+                    className="h-4 w-4 text-accent focus:ring-accent border-gray-300 rounded"
                   />
                   <label htmlFor="remember-me" className="ms-2 block text-sm text-gray-700 dark:text-gray-300">
                     {t("auth.rememberMe")}
@@ -314,7 +311,7 @@ export default function Login() {
                 </div>
                 <Link
                   to="/forgot-password"
-                  className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 transition-colors"
+                  className="text-sm font-medium text-accent hover:text-accent-hover transition-colors"
                 >
                   {t("auth.forgotPassword")}
                 </Link>
@@ -341,7 +338,7 @@ export default function Login() {
               {/* Login Button */}
               <motion.button
                 type="submit"
-                className="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
+                className="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-on-accent bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
                 whileHover={{ scale: loading || isLocked ? 1 : 1.02 }}
                 whileTap={{ scale: loading || isLocked ? 1 : 0.98 }}
                 disabled={loading || isLocked || captcha.pending}
@@ -375,7 +372,7 @@ export default function Login() {
                 {t("auth.dontHaveAccount")}{" "}
                 <Link
                   to="/signup"
-                  className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 transition-colors"
+                  className="font-medium text-accent hover:text-accent-hover transition-colors"
                 >
                   {t("auth.signUp")}
                 </Link>

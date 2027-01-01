@@ -21,7 +21,7 @@ const hint = "mt-1 text-xs text-gray-600 dark:text-gray-400";
 const muted = "text-sm text-gray-600 dark:text-gray-400";
 const button =
   "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600";
-const primary = "rounded-xl bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50";
+const primary = "rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50";
 const TONE: Record<PageState, string> = {
   live: "bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200",
   none: "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100",
@@ -72,7 +72,7 @@ export default function PublicPageCard({ version = 0 }: { version?: number }) {
     return (
       <Shell>
         <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{t("pageCard.loadFailed")}</p>
-        <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+        <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
       </Shell>
     );
   }
@@ -159,7 +159,7 @@ export default function PublicPageCard({ version = 0 }: { version?: number }) {
         <div className="min-w-0 space-y-5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <a href={pageLink(handle)} target="_blank" rel="noopener noreferrer" dir="ltr" className="min-w-0 break-all text-lg font-semibold text-sky-700 hover:underline dark:text-sky-400" data-testid="page-link">
+              <a href={pageLink(handle)} target="_blank" rel="noopener noreferrer" dir="ltr" className="min-w-0 break-all text-lg font-semibold text-accent hover:underline" data-testid="page-link">
                 {shortLink(handle)}
               </a>
             </div>
@@ -244,7 +244,7 @@ function NameField({ value, onChange, disabled, invalid }: { value: string; onCh
   return (
     <div>
       <label htmlFor="page-name" className={labelClass}>{t("pageCard.name")}</label>
-      <div dir="ltr" className="mt-1 flex items-center rounded-xl border border-gray-300 bg-white focus-within:ring-2 focus-within:ring-sky-500 dark:border-gray-600 dark:bg-gray-900">
+      <div dir="ltr" className="mt-1 flex items-center rounded-xl border border-gray-300 bg-white focus-within:ring-2 focus-within:ring-accent dark:border-gray-600 dark:bg-gray-900">
         <span className="ps-3 text-sm text-gray-600 dark:text-gray-400">{shortLink("")}</span>
         <input
           id="page-name" className="min-w-0 flex-1 rounded-e-xl border-0 bg-transparent py-2 pe-3 ps-0.5 text-sm text-gray-900 focus:outline-none focus:ring-0 dark:text-white"
@@ -260,7 +260,7 @@ function NameField({ value, onChange, disabled, invalid }: { value: string; onCh
 function Tick({ checked, onChange, label, hint: note }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint: string }) {
   return (
     <label className="flex items-start gap-3">
-      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 dark:border-gray-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent dark:border-gray-600" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
         <span className="text-sm text-gray-900 dark:text-white">{label}</span>
         <span className={`block ${hint}`}>{note}</span>

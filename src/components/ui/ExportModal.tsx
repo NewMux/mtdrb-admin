@@ -27,7 +27,7 @@ interface ExportModalProps {
 }
 
 const FORMATS: ExportFormat[] = ["excel", "csv", "print"];
-const SELECT = "w-full rounded-lg border border-gray-300 bg-white py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+const SELECT = "w-full rounded-lg border border-gray-300 bg-white py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
 
 /** Choose a report, a period when it has one and a format, and get the file. */
 export default function ExportModal({ isOpen, onClose, title, subtitle, reports }: ExportModalProps) {
@@ -86,7 +86,7 @@ export default function ExportModal({ isOpen, onClose, title, subtitle, reports 
             <legend className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">{t("exports.report")}</legend>
             {reports.map((r) => (
               <label key={r.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3 hover:border-gray-300 dark:border-gray-600">
-                <input type="radio" name={group} checked={chosen === r.id} onChange={() => setChosen(r.id)} className="mt-1 text-blue-600 focus:ring-blue-500" />
+                <input type="radio" name={group} checked={chosen === r.id} onChange={() => setChosen(r.id)} className="mt-1 text-accent focus:ring-accent" />
                 <span>
                   <span className="block text-sm font-medium text-gray-900 dark:text-white">{r.name}</span>
                   <span className="block text-sm text-gray-600 dark:text-gray-400">{r.description}</span>

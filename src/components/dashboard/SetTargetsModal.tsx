@@ -124,7 +124,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
         variant="primary"
         onClick={handleSubmit}
         loading={loading}
-        className="bg-blue-600 hover:bg-blue-700"
+        className="bg-accent hover:bg-accent-hover"
       >
         <FiSave className="w-4 h-4 me-2" />
         {t("common.save")}
@@ -169,7 +169,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   placeholder="0"
                   min="0"
                   step="100"
-                  className="w-full px-4 py-3 pe-16 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-16 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.totalRevenue")}
                 />
                 <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
@@ -205,7 +205,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   min="0"
                   max="100"
                   step="1"
-                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.classAttendance")}
                 />
                 <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
@@ -227,7 +227,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
                   min="0"
                   max="5"
                   step="0.1"
-                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full px-4 py-3 pe-12 text-base font-medium text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent focus:shadow-md transition-all duration-300 ease-in-out placeholder:text-gray-400 dark:placeholder:text-gray-500"
                   aria-label={t("dashboard.trainerRating")}
                 />
                 <span className="absolute end-4 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 font-medium text-sm">
@@ -240,7 +240,7 @@ export const SetTargetsModal: React.FC<SetTargetsModalProps> = ({
 
         {/* Info Note */}
         <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800">
-          <p className="text-sm text-blue-800 dark:text-blue-300">
+          <p className="text-sm text-accent">
             <strong>{t("dashboard.targets.note")}:</strong> {t("dashboard.targets.noteDesc")}
           </p>
         </div>

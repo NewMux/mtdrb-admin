@@ -382,7 +382,7 @@ function SessionWeeks({ weeks, target }: { weeks: MemberProgress["weeks"]; targe
             <span className="text-xs text-gray-700 dark:text-gray-300" aria-hidden="true">{w.sessions}</span>
             <div
               aria-hidden="true"
-              className={`w-full rounded-t ${target !== null && w.sessions >= target ? "bg-emerald-600 dark:bg-emerald-400" : "bg-sky-600 dark:bg-sky-400"}`}
+              className={`w-full rounded-t ${target !== null && w.sessions >= target ? "bg-emerald-600 dark:bg-emerald-400" : "bg-accent"}`}
               style={{ height: `${Math.max(4, (w.sessions / max) * 70)}%` }}
             />
             <span className="sr-only">{t("memberGoals.weekOf", { date: formatDay(w.start, i18n.language), count: w.sessions })}</span>
@@ -543,7 +543,7 @@ function Measurements({
                     {canManage && (
                       <button
                         type="button"
-                        className="min-h-6 min-w-6 rounded px-2 text-xs text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-900/30"
+                        className="min-h-6 min-w-6 rounded px-2 text-xs text-accent hover:bg-accent/5"
                         disabled={busy}
                         onClick={() => openOn(r.day)}
                         aria-label={t("memberGoals.measurements.edit", { date: formatDay(r.day, lang) })}

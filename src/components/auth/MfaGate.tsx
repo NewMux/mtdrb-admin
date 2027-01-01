@@ -177,7 +177,7 @@ export default function MfaGate({ onVerified, copy = ownerMfaCopy(), onCancel }:
 
         {step.kind === "starting" && (
           <div className="mt-8 flex justify-center" role="status" aria-label={copy.loading}>
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
           </div>
         )}
 
@@ -187,7 +187,7 @@ export default function MfaGate({ onVerified, copy = ownerMfaCopy(), onCancel }:
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium"
+              className="mt-4 px-4 py-2 bg-accent text-on-accent rounded-lg hover:bg-accent-hover transition-colors text-sm font-medium"
             >
               {copy.reload}
             </button>
@@ -235,7 +235,7 @@ export default function MfaGate({ onVerified, copy = ownerMfaCopy(), onCancel }:
                 onChange={(e) => setCode(e.target.value)}
                 disabled={submitting || coolingDown}
                 autoFocus
-                className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-lg tracking-widest text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-lg tracking-widest text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -253,7 +253,7 @@ export default function MfaGate({ onVerified, copy = ownerMfaCopy(), onCancel }:
             <button
               type="submit"
               disabled={submitting || coolingDown}
-              className="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2.5 bg-accent text-on-accent rounded-lg hover:bg-accent-hover transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? copy.submitting : step.kind === "enroll" ? copy.turnOn : copy.verify}
             </button>

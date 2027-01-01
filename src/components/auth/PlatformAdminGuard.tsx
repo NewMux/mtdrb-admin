@@ -8,7 +8,7 @@ import MfaGate from "./MfaGate";
 function Spinner() {
   return (
     <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
     </div>
   );
 }
@@ -51,7 +51,7 @@ export default function PlatformAdminGuard({ children }: { children: React.React
             <button
               type="button"
               onClick={() => void refresh()}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 bg-accent text-on-accent rounded-lg hover:bg-accent-hover transition-colors"
             >
               Try again
             </button>

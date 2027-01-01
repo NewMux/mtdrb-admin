@@ -89,7 +89,7 @@ export default function NoticeBell({ side, linkFor, timeZone, buttonClassName, w
             <div className="flex items-center justify-between gap-3 border-b border-black/5 px-3 py-2 dark:border-white/10">
               <h2 className="text-start text-sm font-semibold text-gray-900 dark:text-gray-100">{t("bell.title")}</h2>
               {unread > 0 && (
-                <button type="button" onClick={() => read()} className="min-h-[24px] rounded text-xs font-medium text-blue-700 hover:underline dark:text-blue-300">
+                <button type="button" onClick={() => read()} className="min-h-[24px] rounded text-xs font-medium text-accent hover:underline">
                   {t("bell.readAll")}
                 </button>
               )}
@@ -114,7 +114,7 @@ export default function NoticeBell({ side, linkFor, timeZone, buttonClassName, w
                         <span className={`min-w-0 flex-1 break-words text-sm text-gray-900 dark:text-gray-100 ${notice.read ? "" : "font-semibold"}`}>{notice.title}</span>
                         {!notice.read && (
                           <>
-                            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />
+                            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" />
                             <span className="sr-only">{t("bell.new")}</span>
                           </>
                         )}

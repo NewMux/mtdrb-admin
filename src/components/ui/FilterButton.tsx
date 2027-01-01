@@ -21,7 +21,7 @@ const FilterButton: React.FC<FilterButtonProps> = ({ active, className, ...props
     variant={active ? "primary" : "ghost"}
     size="sm"
     icon={<FiFilter className="w-5 h-5" />}
-    className={`p-2 ${active ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400" : ""} ${className || ""}`}
+    className={`p-2 ${className || ""}`}
     {...props}
     aria-label={i18n.t("common.filter")}
   />

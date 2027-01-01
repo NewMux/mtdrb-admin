@@ -8,6 +8,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        // The one main colour: Carbon on light, white on dark (the variables are in index.css).
+        // Blue is left for what means something: a state, or a bar in a chart.
+        accent: { DEFAULT: 'rgb(var(--accent) / <alpha-value>)', hover: 'rgb(var(--accent-hover) / <alpha-value>)' },
+        'on-accent': 'rgb(var(--on-accent) / <alpha-value>)',
+        // The same whatever the theme: for surfaces that are always dark, or always light.
+        carbon: '#1A1918',
+        sand: '#F1CDB6',
         // macOS neutral grays (no blue cast, unlike Tailwind's default gray).
         // Light: window #F6F6F6, separators #E0E0E0, label #1D1D1F.
         // Dark: window #1D1D1F, content #2C2C2E, separators #3A3A3C.
@@ -276,9 +283,9 @@ export default {
       // feel like a Mac app (Finder/Mail/System Settings), so these mirror
       // AppKit metrics rather than marketing-site proportions.
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
-        arabic: ['"SF Arabic"', '"Geeza Pro"', 'Cairo', 'system-ui', 'sans-serif'],
-        apple: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"Helvetica Neue"', 'system-ui', 'sans-serif'],
+        sans: ['"Host Grotesk"', 'Alexandria', '-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        arabic: ['"Host Grotesk"', 'Alexandria', '"SF Arabic"', '"Geeza Pro"', 'Cairo', 'system-ui', 'sans-serif'],
+        apple: ['"Host Grotesk"', 'Alexandria', '-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"Helvetica Neue"', 'system-ui', 'sans-serif'],
         mono: ['"SF Mono"', 'ui-monospace', 'Menlo', 'monospace'],
       },
 
@@ -319,7 +326,7 @@ export default {
         xl: '0 0 0 0.5px rgba(0,0,0,0.1), 0 12px 32px rgba(0,0,0,0.16)',
         '2xl': '0 0 0 0.5px rgba(0,0,0,0.12), 0 22px 70px 4px rgba(0,0,0,0.28)',
         // Accent focus halo, as drawn around focused AppKit controls.
-        focus: '0 0 0 3px rgba(0,122,255,0.4)',
+        focus: '0 0 0 3px rgb(var(--accent) / 0.45)',
       },
 
       animation: {

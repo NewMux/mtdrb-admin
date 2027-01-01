@@ -29,7 +29,7 @@ export default function TourOffer() {
       className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800"
     >
       <div className="flex min-w-0 items-start gap-3 text-start">
-        <FiCompass className="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+        <FiCompass className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
         <div>
           <h2 id="tour-offer-title" className="text-base font-semibold text-gray-900 dark:text-white">{t("tour.offerTitle")}</h2>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("tour.offerBody")}</p>

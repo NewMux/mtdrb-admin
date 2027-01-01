@@ -81,7 +81,7 @@ export default function ListingStep({ tenantId, onContinue }: StepProps) {
             type="checkbox"
             checked={profile.published}
             onChange={(e) => set("published", e.target.checked)}
-            className="mt-0.5 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600"
+            className="mt-0.5 h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent dark:border-gray-600"
           />
           <span>
             <span className="block text-sm font-medium text-gray-900 dark:text-white">{t("customers.marketplace.published")}</span>

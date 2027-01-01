@@ -207,7 +207,7 @@ export default function AssignClassesModal({
         {/* Available Classes */}
         <div>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <FiCalendar className="text-blue-500" />
+            <FiCalendar className="text-accent" />
             {t("trainers.assignClasses.available")}
           </h3>
           <div className="space-y-3 max-h-64 overflow-y-auto">
@@ -228,7 +228,7 @@ export default function AssignClassesModal({
                   classItem.assigned
                     ? "border-green-200 bg-green-50 cursor-default dark:border-green-800 dark:bg-green-900/20"
                     : selectedClasses.includes(classItem.id)
-                      ? "border-blue-500 bg-blue-50 cursor-pointer dark:bg-blue-900/20"
+                      ? "border-accent bg-accent/5 cursor-pointer"
                       : "border-gray-200 hover:border-gray-300 cursor-pointer dark:border-gray-600"
                 }`}
               >
@@ -241,7 +241,7 @@ export default function AssignClassesModal({
                     }
                     disabled={classItem.assigned}
                     onChange={() => handleToggleClass(classItem.id)}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 disabled:opacity-60"
+                    className="w-4 h-4 text-accent border-gray-300 rounded focus:ring-accent disabled:opacity-60"
                   />
                   <span className="text-start">
                     <span className="block font-medium text-gray-900 dark:text-white">{classItem.name}</span>
@@ -269,17 +269,17 @@ export default function AssignClassesModal({
 
         {/* Summary */}
         <div className="bg-blue-50 rounded-lg p-4 text-start dark:bg-blue-900/20">
-          <h4 className="font-medium text-blue-900 mb-2 dark:text-blue-200">{t("trainers.assignClasses.summary")}</h4>
+          <h4 className="font-medium text-accent mb-2">{t("trainers.assignClasses.summary")}</h4>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="text-blue-700 dark:text-blue-300">{t("trainers.assignClasses.selected")}</span>
-              <span className="font-medium text-blue-900 ms-2 dark:text-blue-100">
+              <span className="text-accent">{t("trainers.assignClasses.selected")}</span>
+              <span className="font-medium text-accent ms-2">
                 {selectedClasses.length}
               </span>
             </div>
             <div>
-              <span className="text-blue-700 dark:text-blue-300">{t("trainers.assignClasses.hours")}</span>
-              <span className="font-medium text-blue-900 ms-2 dark:text-blue-100">
+              <span className="text-accent">{t("trainers.assignClasses.hours")}</span>
+              <span className="font-medium text-accent ms-2">
                 {new Intl.NumberFormat(lang.language, { maximumFractionDigits: 1 }).format(
                   classes.filter((c) => selectedClasses.includes(c.id)).reduce((sum, c) => sum + c.minutes, 0) / 60,
                 )}

@@ -41,7 +41,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           disabled={disabled}
           className={`
             w-full px-3 py-2 border rounded-lg transition-colors duration-200
-            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+            focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent
             ${
               error
                 ? "border-red-300 dark:border-red-500 bg-red-50 dark:bg-red-900/20"
@@ -106,7 +106,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
           disabled={disabled}
           className={`
             w-full ps-3 pe-9 py-2 border rounded-lg appearance-none transition-colors duration-200
-            focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+            focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent
             ${
               error
                 ? "border-red-300 dark:border-red-500 bg-red-50 dark:bg-red-900/20"
@@ -175,7 +175,7 @@ export const TextAreaField: React.FC<TextAreaFieldProps> = ({
         disabled={disabled}
         className={`
           w-full px-3 py-2 border rounded-lg transition-colors duration-200 resize-none
-          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+          focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent
           ${
             error
               ? "border-red-300 dark:border-red-500 bg-red-50 dark:bg-red-900/20"
@@ -221,7 +221,7 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         disabled={disabled}
-        className="mt-1 h-4 w-4 text-blue-600 dark:text-blue-400 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:bg-gray-700"
+        className="mt-1 h-4 w-4 text-accent border-gray-300 dark:border-gray-600 rounded focus:ring-accent dark:bg-gray-700"
       />
       <div className="flex-1">
         <label htmlFor={fieldId} className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>

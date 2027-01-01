@@ -33,7 +33,6 @@ import {
   MemberListError,
   fetchMemberCounts,
   fetchMemberPage,
-  fetchRecentMembers,
   memberSearchClauses,
 } from "./memberList";
 
@@ -164,15 +163,6 @@ describe("fetchMemberPage", () => {
   it("treats a missing count as zero", async () => {
     result = { data: null, error: null, count: null };
     expect(await fetchMemberPage({ tenantId: "t1", page: 1, pageSize: 10, search: "", filter: "all", ...days })).toEqual({ rows: [], total: 0 });
-  });
-});
-
-describe("fetchRecentMembers", () => {
-  it("returns the newest members first", async () => {
-    result = { data: [row()], error: null, count: null };
-    expect(await fetchRecentMembers("t1", 5)).toHaveLength(1);
-    expect(args("order")[0]).toEqual(["created_at", { ascending: false }]);
-    expect(args("limit")).toEqual([[5]]);
   });
 });
 

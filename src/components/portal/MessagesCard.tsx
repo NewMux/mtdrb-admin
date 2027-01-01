@@ -57,7 +57,7 @@ export default function MessagesCard({ time }: { time: (iso: string) => string }
               <p className="font-medium text-gray-900 dark:text-white">
                 <span lang={m.language}>{m.title}</span>
                 {(!m.read || told.current.has(m.id)) && (
-                  <span className="ms-2 rounded-full bg-blue-700 px-2 py-0.5 text-xs font-medium text-white">{t("portal.messages.new")}</span>
+                  <span className="ms-2 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-on-accent">{t("portal.messages.new")}</span>
                 )}
               </p>
               <p dir={m.language === "ar" ? "rtl" : "ltr"} lang={m.language} className="mt-1 whitespace-pre-line text-gray-800 dark:text-gray-200">{m.body}</p>
@@ -72,7 +72,7 @@ export default function MessagesCard({ time }: { time: (iso: string) => string }
           <label key={r.memberId} className="flex items-center gap-3 text-sm text-gray-900 dark:text-white">
             <input
               type="checkbox" checked={r.on} disabled={busy} onChange={(e) => void toggle(r.memberId, e.target.checked)}
-              className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              className="h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent"
             />
             {t("portal.messages.allow", { business: r.business })}
           </label>

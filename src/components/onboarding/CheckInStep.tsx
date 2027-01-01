@@ -22,7 +22,7 @@ export default function CheckInStep({ tenantId, onContinue }: StepProps) {
       <ul className="grid gap-3 md:grid-cols-3">
         {ways.map(({ id, icon: Icon }) => (
           <li key={id} className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-            <Icon className="mb-2 h-5 w-5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <Icon className="mb-2 h-5 w-5 text-accent" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t(`onboarding.checkIn.${id}.title`)}</h3>
             <p className={`${hintClass} mt-1`}>{t(`onboarding.checkIn.${id}.body`)}</p>
           </li>

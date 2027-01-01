@@ -225,7 +225,7 @@ const Attendance: React.FC = () => {
                 {t("attendance.kioskDescription", "Use this desk for QR, PIN, passkey, or staff-assisted attendance.")}
               </p>
             </div>
-            <div className="text-sky-600 dark:text-sky-300">
+            <div className="text-accent">
               <FiShield className="h-5 w-5" />
             </div>
           </div>
@@ -238,7 +238,7 @@ const Attendance: React.FC = () => {
                 <select
                   value={selectedBranchId}
                   onChange={(event) => setSelectedBranchId(event.target.value)}
-                  className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-10 py-3 text-sm text-gray-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-sky-900/30"
+                  className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-10 py-3 text-sm text-gray-900 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 >
                   {(snapshot?.branches ?? []).map((branch, index) => (
                     <option key={`${branch.id}-${index}`} value={branch.id}>{branch.name}</option>
@@ -252,7 +252,7 @@ const Attendance: React.FC = () => {
               <select
                 value={method}
                 onChange={(event) => setMethod(event.target.value as AttendanceMethod)}
-                className="mt-2 w-full rounded-xl border border-gray-200 bg-white ps-4 pe-9 py-3 text-sm text-gray-900 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-sky-900/30"
+                className="mt-2 w-full rounded-xl border border-gray-200 bg-white ps-4 pe-9 py-3 text-sm text-gray-900 outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
               >
                 {methodOptions.map((option, index) => (
                   <option key={`${option.value}-${index}`} value={option.value}>{t(`attendance.methods.${option.value}.label`)} — {t(`attendance.methods.${option.value}.description`)}</option>
@@ -281,7 +281,7 @@ const Attendance: React.FC = () => {
                     setSelectedMemberId("");
                   }}
                   placeholder={t("attendance.searchPlaceholder", "Search name, email, phone, or member ID")}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-10 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:ring-sky-900/30"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-10 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 />
               </div>
             </label>
@@ -299,11 +299,11 @@ const Attendance: React.FC = () => {
                     key={member.id}
                     onClick={() => selectMember(member.id)}
                     disabled={!mayEnter}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-start transition ${isSelected ? "bg-sky-600 text-white shadow-sm" : "bg-white text-gray-800 enabled:hover:bg-sky-50 dark:bg-gray-900 dark:text-gray-100 dark:enabled:hover:bg-gray-800"}`}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-start transition ${isSelected ? "bg-accent text-on-accent shadow-sm" : "bg-white text-gray-800 enabled:hover:bg-accent/5 dark:bg-gray-900 dark:text-gray-100 dark:enabled:hover:bg-gray-800"}`}
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{buildMemberName(member)}</span>
-                      <span className={`block truncate text-xs ${isSelected ? "text-sky-100" : "text-gray-500 dark:text-gray-400"}`}>{member.email}</span>
+                      <span className={`block truncate text-xs ${isSelected ? "text-accent/70" : "text-gray-500 dark:text-gray-400"}`}>{member.email}</span>
                     </span>
                     <span className={`ms-3 shrink-0 rounded-full px-2 py-1 text-[11px] font-bold ${isSelected ? "bg-white/15 text-white" : mayEnter ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300" : "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200"}`}>
                       {t(`members.${standing}`)}
@@ -317,7 +317,7 @@ const Attendance: React.FC = () => {
               {selectedMember ? (
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">{t("attendance.selectedMember", "Selected member")}</p>
+                    <p className="text-xs font-semibold text-accent">{t("attendance.selectedMember", "Selected member")}</p>
                     <p className="mt-1 text-lg font-bold text-gray-900 dark:text-white">{buildMemberName(selectedMember)}</p>
                     <p className="text-sm text-gray-500 dark:text-gray-400"><bdi dir="ltr">{selectedMember.email || selectedMember.phone}</bdi></p>
                   </div>
@@ -357,7 +357,7 @@ const Attendance: React.FC = () => {
                 <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t("attendance.integrationTitle", "Integration readiness")}</h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("attendance.integrationDescription", "Start with universal methods. Add vendor connectors when your gym needs them.")}</p>
               </div>
-              <FiWifi className="h-6 w-6 text-sky-500" />
+              <FiWifi className="h-6 w-6 text-accent" />
             </div>
             <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-gray-50 p-4 dark:bg-gray-800/70">

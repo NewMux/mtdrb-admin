@@ -119,7 +119,7 @@ export default function ImportMembersModal({ onClose, onImported }: { onClose: (
     >
       <div className="space-y-5 text-start text-sm text-gray-700 dark:text-gray-300">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-blue-500">
+          <label className="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-accent">
             <FiUpload className="h-4 w-4" aria-hidden="true" />
             {t("common.chooseFile")}
             <input

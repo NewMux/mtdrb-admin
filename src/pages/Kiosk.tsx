@@ -120,7 +120,7 @@ export default function Kiosk() {
             inputMode="none"
             placeholder={t("accessControl.scanHere")}
             aria-label={t("accessControl.scanHere")}
-            className="w-full rounded-2xl border-2 border-sky-300 bg-white px-6 py-5 text-center text-2xl text-gray-900 outline-none focus:border-sky-500 dark:border-sky-700 dark:bg-gray-800 dark:text-white"
+            className="w-full rounded-2xl border-2 border-accent/25 bg-white px-6 py-5 text-center text-2xl text-gray-900 outline-none focus:border-accent dark:bg-gray-800 dark:text-white"
           />
         </form>
 

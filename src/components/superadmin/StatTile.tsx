@@ -57,7 +57,7 @@ export default function StatTile({ label, value, hint, to, delta, children }: St
   );
   const frame = "block rounded-xl border border-gray-200 bg-white p-4 text-start dark:border-gray-700 dark:bg-gray-800";
   return to ? (
-    <Link to={to} className={`${frame} transition-colors hover:border-sky-400`}>
+    <Link to={to} className={`${frame} transition-colors hover:border-accent`}>
       {body}
     </Link>
   ) : (

@@ -150,7 +150,7 @@ function Section<T>({
   return <>{children(remote.data)}</>;
 }
 
-const cardLink = "text-sm text-sky-700 hover:underline dark:text-sky-400";
+const cardLink = "text-sm text-accent hover:underline";
 
 // ---------------------------------------------------------------------------
 // Needs you

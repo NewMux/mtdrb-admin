@@ -144,7 +144,7 @@ export default function Leads() {
             </button>
           )}
           {lead.memberId && (
-            <Link to={`/dashboard/members?search=${encodeURIComponent(lead.name)}`} className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">{t("leads.openMember")}</Link>
+            <Link to={`/dashboard/members?search=${encodeURIComponent(lead.name)}`} className="text-sm font-medium text-accent hover:underline">{t("leads.openMember")}</Link>
           )}
           <button type="button" className={secondary} aria-label={t("leads.editNamed", { name: lead.name })} onClick={() => setEditing(lead)}>
             <FiEdit2 className="h-4 w-4" aria-hidden="true" />{t("common.edit")}
@@ -227,7 +227,7 @@ export default function Leads() {
         ) : error ? (
           <div role="alert" className="p-6">
             <p className="text-sm text-red-700 dark:text-red-300">{t("leads.loadFailed")}</p>
-            <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+            <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
           </div>
         ) : (
           <p role="status" className={`p-6 ${muted}`}>{t("common.loading")}</p>

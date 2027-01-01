@@ -327,7 +327,7 @@ export default function SmartClassManagement() {
                 </h2>
                 <button
                   onClick={() => setActiveView("management")}
-                  className="text-blue-600 dark:text-blue-400 text-sm font-medium hover:text-blue-700 dark:hover:text-blue-300"
+                  className="text-accent text-sm font-medium hover:text-accent-hover"
                 >
                   {t("classes.viewAllClasses")}
                 </button>
@@ -405,7 +405,7 @@ export default function SmartClassManagement() {
             <Suspense
               fallback={
                 <div className="flex h-full items-center justify-center" role="status" aria-label={t("classes.loadingCalendar")}>
-                  <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-sky-600" />
+                  <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
                 </div>
               }
             >
@@ -461,7 +461,7 @@ export default function SmartClassManagement() {
               placeholder={t("classes.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -472,7 +472,7 @@ export default function SmartClassManagement() {
               aria-label={t("common.filter")}
               value={selectedFilter}
               onChange={(e) => setSelectedFilter(e.target.value)}
-              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             >
               {filters.map((filter) => (
@@ -486,7 +486,7 @@ export default function SmartClassManagement() {
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               className={`p-2 rounded-lg transition-colors ${
                 showAdvancedFilters
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
+                  ? "bg-accent text-on-accent"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
               aria-label={t("classes.advancedFilters")}
@@ -604,7 +604,7 @@ export default function SmartClassManagement() {
           </label>
           <select
             id="class-filter-type"
-            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
+            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
             dir={isRTL ? "rtl" : "ltr"}
             value={advancedFilters.type}
             onChange={(e) =>
@@ -625,7 +625,7 @@ export default function SmartClassManagement() {
           </label>
           <select
             id="class-filter-trainer"
-            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
+            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
             dir={isRTL ? "rtl" : "ltr"}
             value={advancedFilters.trainerId}
             onChange={(e) =>
@@ -649,7 +649,7 @@ export default function SmartClassManagement() {
           <div className="grid grid-cols-2 gap-2">
             <input
               type="date"
-              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
+              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
               aria-label={t("classes.from")}
               dir={isRTL ? "rtl" : "ltr"}
               value={advancedFilters.dateFrom}
@@ -659,7 +659,7 @@ export default function SmartClassManagement() {
             />
             <input
               type="date"
-              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
+              className="w-full px-4 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all"
               aria-label={t("classes.to")}
               dir={isRTL ? "rtl" : "ltr"}
               value={advancedFilters.dateTo}
@@ -679,7 +679,7 @@ export default function SmartClassManagement() {
             id="class-filter-spots"
             value={advancedFilters.spots}
             onChange={(e) => setAdvancedFilters((prev) => ({ ...prev, spots: e.target.value }))}
-            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("classes.anyCapacity")}</option>
             <option value="underbooked">{t("classes.underbookedLess50")}</option>
             <option value="full">{t("classes.full100")}</option>
@@ -696,7 +696,7 @@ export default function SmartClassManagement() {
             id="class-filter-status"
             value={advancedFilters.status}
             onChange={(e) => setAdvancedFilters((prev) => ({ ...prev, status: e.target.value }))}
-            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+            className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("classes.allStatuses")}</option>
             {["scheduled", "in_progress", "completed", "cancelled"].map((status) => (
               <option key={status} value={status}>{t(`classes.form.statuses.${status}`)}</option>

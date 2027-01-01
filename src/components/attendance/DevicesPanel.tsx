@@ -33,7 +33,7 @@ const DEVICE_TYPES: DeviceType[] = ["terminal", "qr", "nfc", "gateway", "kiosk",
 const DIRECTIONS: DeviceDirection[] = ["check_in", "check_out", "auto"];
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white";
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white";
 
 // Check-in points: entry and exit readers, turnstile controllers, gateways. Each one
 // gets its own secret key, which is shown ONCE when it is created.

@@ -113,7 +113,7 @@ export default function BusinessFiguresStrip({ range, refreshKey }: { range: Das
           <button
             type="button"
             onClick={() => setShowTargets(true)}
-            className="inline-flex min-h-6 items-center gap-1.5 rounded px-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-300"
+            className="inline-flex min-h-6 items-center gap-1.5 rounded px-1 text-sm font-medium text-accent hover:underline"
           >
             <FiTarget className="h-4 w-4" aria-hidden="true" />
             {t("dashboard.targets.setTargets")}

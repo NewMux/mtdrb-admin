@@ -106,7 +106,7 @@ export default function VatDashboard({ refreshKey }: { refreshKey: number }) {
   if (!data || !shown)
     return (
       <div className="flex h-64 items-center justify-center" role="status" aria-label={t("common.loading")}>
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
       </div>
     );
 
@@ -168,7 +168,7 @@ export default function VatDashboard({ refreshKey }: { refreshKey: number }) {
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as CalendarPeriod)}
-            className="rounded-lg border border-gray-300 py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            className="rounded-lg border border-gray-300 py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
           >
             {CALENDAR_PERIODS.map((p) => (
               <option key={p} value={p}>

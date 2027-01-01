@@ -27,6 +27,7 @@ const Layout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [touring, setTouring] = React.useState(false);
   const location = useLocation();
+  const [scrolled, setScrolled] = React.useState(false);
   // Read once here for the bell, both sidebars and the Members page.
   const pendingRequests = usePendingRequests();
   const followUps = useStaffPoll(fetchFollowUpsWaiting, 0, FOLLOW_UPS_CHANGED_EVENT);
@@ -42,6 +43,7 @@ const Layout: React.FC = () => {
   // closes it via its own onClose prop).
   React.useEffect(() => {
     setSidebarOpen(false);
+    setScrolled(false);
   }, [location.pathname]);
 
   // Opt the signed-in shell into desktop (AppKit-like) type density; see
@@ -59,7 +61,7 @@ const Layout: React.FC = () => {
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:rounded-lg focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
       >
         {t("topbar.skipToContent")}
       </a>
@@ -101,12 +103,12 @@ const Layout: React.FC = () => {
         {/* Main Content */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Unified toolbar */}
-          <TopBar pendingRequests={pendingRequests} onMenuClick={() => setSidebarOpen(true)} />
+          <TopBar titleShown={scrolled} pendingRequests={pendingRequests} onMenuClick={() => setSidebarOpen(true)} />
           <PaymentFailedBanner />
           <AnnouncementBanner />
           {/* Page Content. A plain fade on navigation, like switching
               panes in a Mac app; no slide. */}
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto bg-white dark:bg-gray-900 focus:outline-none">
+          <main id="main-content" tabIndex={-1} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 56)} className="flex-1 overflow-y-auto bg-white dark:bg-gray-900 focus:outline-none">
             <div
               key={location.pathname}
               className="px-4 py-5 sm:px-6 lg:px-8 max-w-7xl mx-auto animate-window-in"

@@ -66,7 +66,7 @@ export default function EmailLinkSignIn({ email, captcha, isLocked, registerFail
         type="button"
         onClick={() => void send()}
         disabled={busy || isLocked || captcha.pending}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-6 py-3 text-base font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-800"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 px-6 py-3 text-base font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-800"
       >
         <FiMail className="h-4 w-4" aria-hidden="true" />
         {busy ? t("common.loading") : t("auth.emailLink")}

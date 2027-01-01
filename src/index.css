@@ -2,18 +2,72 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
+/* MTDRB Go's own typefaces: Host Grotesk, and Alexandria for Arabic (src/assets/fonts). */
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("./assets/fonts/host-grotesk-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+2000-206F, U+20A0-20CF, U+2122, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("./assets/fonts/host-grotesk-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+2000-206F, U+20A0-20CF, U+2122, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("./assets/fonts/host-grotesk-semibold.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+0000-024F, U+2000-206F, U+20A0-20CF, U+2122, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Alexandria";
+  src: url("./assets/fonts/alexandria-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+@font-face {
+  font-family: "Alexandria";
+  src: url("./assets/fonts/alexandria-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+@font-face {
+  font-family: "Alexandria";
+  src: url("./assets/fonts/alexandria-semibold.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+
 /* ===== GLOBAL STYLES ===== */
+:root {
+  --accent: 26 25 24;
+  --accent-hover: 57 54 51;
+  --on-accent: 255 255 255;
+}
+.dark {
+  --accent: 245 245 247;
+  --accent-hover: 217 217 220;
+  --on-accent: 26 25 24;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
   }
 
   html {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
+    font-family: "Host Grotesk", Alexandria, -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    font-feature-settings: "cv11", "ss01";
   }
 
   body {
@@ -60,26 +114,26 @@
 
   *:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.4);
+    box-shadow: 0 0 0 3px rgb(var(--accent) / 0.45);
   }
 
   .dark *:focus-visible {
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.5);
+    box-shadow: 0 0 0 3px rgb(var(--accent) / 0.55);
   }
 
   /* Selection uses the accent at low alpha, like NSTextView. */
   ::selection {
-    background-color: rgba(0, 122, 255, 0.22);
+    background-color: rgb(var(--accent) / 0.16);
   }
 
   .dark ::selection {
-    background-color: rgba(10, 132, 255, 0.4);
+    background-color: rgb(var(--accent) / 0.28);
   }
 
   /* Native controls (checkboxes, radios, range, date pickers) follow the
      accent instead of the browser default. */
   :root {
-    accent-color: #007aff;
+    accent-color: rgb(var(--accent));
   }
 
   /* Desktop density: AppKit body text is 13pt, so the signed-in app shell
@@ -101,18 +155,18 @@
 
 /* Native Arabic reading rhythm for RTL screens. */
 html[dir="rtl"] {
-  font-family: "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: "Host Grotesk", Alexandria, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
 }
 
 /* ===== COMPONENT STYLES ===== */
 @layer components {
   /* Text fields: 1px hairline border, 6px radius, accent halo on focus. */
   .form-input {
-    @apply w-full px-2.5 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 shadow-sm focus:border-blue-600 focus:ring-0 focus:shadow-focus transition-shadow;
+    @apply w-full px-2.5 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 shadow-sm focus:border-accent focus:ring-0 focus:shadow-focus transition-shadow;
   }
 
   .form-select {
-    @apply px-2.5 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-600 focus:ring-0 focus:shadow-focus transition-shadow;
+    @apply px-2.5 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 shadow-sm focus:border-accent focus:ring-0 focus:shadow-focus transition-shadow;
   }
 
   /* Grouped section, as in System Settings: a quiet fill on the content
@@ -128,7 +182,7 @@ html[dir="rtl"] {
   }
 
   .btn-primary {
-    @apply bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm;
+    @apply bg-accent hover:bg-accent-hover text-on-accent shadow-sm;
   }
 
   .btn-secondary {
@@ -231,7 +285,7 @@ html[dir="rtl"] {
   }
 
   .progress-bar-fill {
-    @apply h-1.5 bg-blue-600 dark:bg-blue-500 rounded-full transition-all duration-300;
+    @apply h-1.5 bg-accent rounded-full transition-all duration-300;
   }
 
   /* Tooltips */
@@ -245,7 +299,7 @@ html[dir="rtl"] {
   }
 
   .dropdown-item {
-    @apply block w-full px-2 py-1 rounded text-sm text-start text-gray-900 dark:text-gray-100 hover:bg-blue-600 hover:text-white;
+    @apply block w-full px-2 py-1 rounded text-sm text-start text-gray-900 dark:text-gray-100 hover:bg-accent hover:text-on-accent;
   }
 
   /* Alerts */
@@ -434,7 +488,7 @@ html[dir="rtl"] {
 [dir="rtl"] {
   direction: rtl;
   text-align: right;
-  font-family: "SF Arabic", "Geeza Pro", 'Cairo', system-ui, -apple-system, sans-serif !important;
+  font-family: "Host Grotesk", Alexandria, "SF Arabic", "Geeza Pro", 'Cairo', system-ui, -apple-system, sans-serif !important;
 }
 
 /* Fields start at the right, but what is typed keeps its own direction: a phone number, an

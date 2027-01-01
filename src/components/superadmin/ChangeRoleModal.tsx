@@ -19,7 +19,7 @@ interface ChangeRoleModalProps {
 }
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
+  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent";
 
 /** Changes one staff member's role in one gym. The database refuses to demote a gym's last admin. */
 export default function ChangeRoleModal({ isOpen, onClose, onDone, tenant, user }: ChangeRoleModalProps) {

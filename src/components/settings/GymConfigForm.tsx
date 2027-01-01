@@ -19,7 +19,7 @@ interface Props {
 }
 
 const inputClass =
-  "w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60";
+  "w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent disabled:opacity-60";
 const selectClass = `${inputClass} ps-4 pe-9`;
 const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2";
 
@@ -104,7 +104,7 @@ function TaxRow({
             <input
               id={compoundId}
               type="checkbox"
-              className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 border-gray-300 rounded"
+              className="h-4 w-4 text-accent focus:ring-accent border-gray-300 rounded"
               checked={component.compound}
               onChange={(e) => onChange({ ...component, compound: e.target.checked })}
               disabled={disabled}
@@ -231,7 +231,7 @@ export default function GymConfigForm({ value, onChange, errors = {}, disabled =
           <input
             id="gc-tax-enabled"
             type="checkbox"
-            className="h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 border-gray-300 rounded"
+            className="h-4 w-4 text-accent focus:ring-accent border-gray-300 rounded"
             checked={value.tax.enabled}
             onChange={(e) => setTax({ enabled: e.target.checked })}
             disabled={disabled}
@@ -275,7 +275,7 @@ export default function GymConfigForm({ value, onChange, errors = {}, disabled =
               {value.tax.components.length < MAX_TAX_COMPONENTS && (
                 <button
                   type="button"
-                  className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+                  className="text-sm font-medium text-accent hover:underline disabled:opacity-50"
                   onClick={() =>
                     setTax({ components: [...value.tax.components, { name: "", rate: 0, compound: false }] })
                   }
@@ -313,7 +313,7 @@ export default function GymConfigForm({ value, onChange, errors = {}, disabled =
               <input
                 id="gc-prices-include-tax"
                 type="checkbox"
-                className="mt-1 h-4 w-4 text-blue-600 dark:text-blue-400 focus:ring-blue-500 border-gray-300 rounded"
+                className="mt-1 h-4 w-4 text-accent focus:ring-accent border-gray-300 rounded"
                 checked={value.tax.pricesIncludeTax}
                 onChange={(e) => setTax({ pricesIncludeTax: e.target.checked })}
                 disabled={disabled}

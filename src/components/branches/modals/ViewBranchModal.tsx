@@ -43,7 +43,7 @@ export default function ViewBranchModal({
         <SmartButton
           variant="primary"
           onClick={handleEdit}
-          className="bg-blue-600 hover:bg-blue-700"
+          className="bg-accent hover:bg-accent-hover"
         >
           {t("common.edit")}
         </SmartButton>

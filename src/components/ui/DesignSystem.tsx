@@ -176,7 +176,7 @@ export const SmartButton: React.FC<SmartButtonProps> = ({
     "inline-flex items-center justify-center gap-1.5 font-medium rounded-md transition-colors duration-100 focus:outline-none focus-visible:shadow-focus disabled:opacity-40 disabled:cursor-default select-none";
 
   const variantClasses = {
-    primary: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm",
+    primary: "bg-accent hover:bg-accent-hover active:bg-accent-hover text-on-accent shadow-sm",
     secondary:
       "bg-white dark:bg-white/10 hover:bg-gray-50 dark:hover:bg-white/15 border border-black/10 dark:border-white/10 text-gray-900 dark:text-gray-100 shadow-sm",
     success: "bg-green-500 hover:bg-green-600 text-white shadow-sm",
@@ -236,7 +236,7 @@ export const KPICard: React.FC<KPICardProps> = ({
   color = "blue",
 }) => {
   const colorClasses = {
-    blue: "text-blue-600 dark:text-blue-500",
+    blue: "text-accent",
     green: "text-green-600 dark:text-green-500",
     yellow: "text-orange-500",
     red: "text-red-500",

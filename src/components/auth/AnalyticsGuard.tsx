@@ -27,7 +27,7 @@ export const AnalyticsGuard: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <div className="mx-auto max-w-lg py-16 text-center">
-      <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
+      <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-accent dark:bg-white/10">
         <FiBarChart2 className="h-6 w-6" aria-hidden="true" />
       </div>
       <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{t("planGate.analyticsTitle")}</h1>

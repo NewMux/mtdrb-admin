@@ -86,10 +86,10 @@ export default function StaffMfaSetting({ tenantId }: { tenantId: string }) {
         disabled={required === null || saving}
         onClick={() => void toggle()}
         className={`shrink-0 w-12 h-6 rounded-full transition-colors duration-200 flex items-center px-1 disabled:opacity-60 ${
-          required ? "bg-sky-600 justify-end" : "bg-gray-400 dark:bg-gray-500 justify-start"
+          required ? "bg-accent justify-end" : "bg-gray-400 dark:bg-gray-500 justify-start"
         }`}
       >
-        <span className="w-4 h-4 bg-white rounded-full" />
+        <span className={`w-4 h-4 rounded-full ${required ? "bg-on-accent" : "bg-white"}`} />
       </button>
 
       <SmartModal isOpen={verifying} onClose={() => setVerifying(false)} title={copy.title} size="sm">

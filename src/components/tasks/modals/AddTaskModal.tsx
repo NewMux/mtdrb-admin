@@ -168,7 +168,7 @@ const AddTaskModal: React.FC<AddTaskModalProps> = ({
           onClick={handleSave}
           loading={loading}
           disabled={!isFormValid || loading}
-          className="bg-blue-600 hover:bg-blue-700"
+          className="bg-accent hover:bg-accent-hover"
         >
           {loading ? t("tasks.form.creating") : t("tasks.form.create")}
         </SmartButton>

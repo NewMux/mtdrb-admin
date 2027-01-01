@@ -181,7 +181,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
                 aria-pressed={outcomeSummary === option.value}
                 className={`p-3 rounded-lg border text-start transition-all ${
                   outcomeSummary === option.value
-                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                    ? "border-accent bg-accent/5"
                     : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                 }`}
               >
@@ -201,7 +201,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             rows={3}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent dark:bg-gray-800 dark:border-gray-600 dark:text-white"
             placeholder={t("tasks.completeForm.commentPlaceholder")}
           />
         </div>
@@ -223,7 +223,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
             />
             <label
               htmlFor="file-upload"
-              className="cursor-pointer rounded text-blue-700 hover:text-blue-800 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 dark:text-blue-400"
+              className="cursor-pointer rounded text-accent hover:text-accent-hover peer-focus-visible:ring-2 peer-focus-visible:ring-accent"
             >
               {t("tasks.completeForm.chooseFiles")}
             </label>
@@ -262,7 +262,7 @@ export const CompleteTaskModal: React.FC<CompleteTaskModalProps> = ({
         <div className="sticky bottom-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 -mx-6 px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FiZap className="w-4 h-4 text-blue-500" />
+              <FiZap className="w-4 h-4 text-accent" />
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 {onHold ? t("tasks.completeForm.holdFooter") : isLate ? t("tasks.completeForm.lateFooter") : t("tasks.completeForm.readyFooter")}
               </span>

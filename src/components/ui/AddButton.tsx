@@ -23,10 +23,10 @@ const AddButton: React.FC<AddButtonProps> = ({
     "inline-flex items-center justify-center gap-1.5 font-medium rounded-md transition-colors duration-100 focus:outline-none focus-visible:shadow-focus disabled:opacity-40 disabled:cursor-default select-none";
 
   const variantClasses = {
-    primary: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm",
+    primary: "bg-accent hover:bg-accent-hover active:bg-accent-hover text-on-accent shadow-sm",
     secondary:
       "bg-white dark:bg-white/10 hover:bg-gray-50 dark:hover:bg-white/15 border border-black/10 dark:border-white/10 text-gray-900 dark:text-gray-100 shadow-sm",
-    floating: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-lg",
+    floating: "bg-accent hover:bg-accent-hover active:bg-accent-hover text-on-accent shadow-lg",
   };
 
   const sizeClasses = {

@@ -6,7 +6,6 @@ import {
   FiFilter,
   FiDownload,
   FiUsers,
-  FiUserPlus,
   FiBarChart2,
   FiInbox,
   FiUpload,
@@ -49,7 +48,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { PageHeader } from "../components/ui/PageHeader";
 import { formatNumber } from "../components/members/goalFormat";
 import { StatStrip } from "../components/ui/StatStrip";
-import { fetchAllMembersForExport, fetchMemberCounts, fetchMemberPage, fetchRecentMembers, type MemberCounts, type MemberFilter } from "../api/memberList";
+import { fetchAllMembersForExport, fetchMemberCounts, fetchMemberPage, type MemberCounts, type MemberFilter } from "../api/memberList";
 import type { TableMember } from "../utils/memberTableRow";
 import { shiftDay } from "../utils/memberActivity";
 import { monthBoundary, toZonedDateString } from "../utils/periodBoundaries";
@@ -92,13 +91,12 @@ const Members: React.FC = () => {
   const days = segment ? segmentDays(segment, Number(searchParams.get("days") ?? Number.NaN)) : null;
   const planId = searchParams.get("plan") ?? "";
   const trainerId = searchParams.get("trainer") ?? "";
-  const listFromUrl = Boolean(segment || planId || trainerId);
   // The bell links here with ?tab=requests, also while this page is already open.
   const requestsFromUrl = searchParams.get("tab") === "requests";
   const { pendingRequests } = useOutletContext<LayoutContext | null>() ?? {};
   const requestsWaiting = pendingRequests ? pendingRequests.join + pendingRequests.change : 0;
   const [activeTab, setActiveTab] = React.useState(
-    requestsFromUrl ? "requests" : searchFromUrl || goalFromUrl || listFromUrl ? "list" : "dashboard",
+    requestsFromUrl ? "requests" : "list",
   );
   React.useEffect(() => {
     if (!requestsFromUrl) return;
@@ -121,7 +119,6 @@ const Members: React.FC = () => {
   // State management for members. The table shows ONE page, fetched from the
   // database with the search and filter applied there (api/memberList.ts).
   const [members, setMembers] = React.useState<TableMember[]>([]);
-  const [recentMembers, setRecentMembers] = React.useState<TableMember[]>([]);
   const [totalMembers, setTotalMembers] = React.useState(0);
   const [searchTerm, setSearchTerm] = React.useState(searchFromUrl ?? "");
   React.useEffect(() => {
@@ -164,7 +161,7 @@ const Members: React.FC = () => {
 
   // Visits and reasons for the members on screen; undefined hides the column.
   const [activity, setActivity] = React.useState<Map<string, MemberActivity> | null | undefined>(maySeeActivity ? null : undefined);
-  const shownIds = [...members, ...recentMembers].map((m) => m.id).join(",");
+  const shownIds = members.map((m) => m.id).join(",");
   React.useEffect(() => {
     if (!maySeeActivity) {
       setActivity(undefined);
@@ -172,7 +169,7 @@ const Members: React.FC = () => {
     }
     if (!shownIds) return;
     let live = true;
-    fetchMemberActivity([...new Set(shownIds.split(","))])
+    fetchMemberActivity(shownIds.split(","))
       .then((found) => live && setActivity(found))
       .catch((error) => {
         if (!live) return;
@@ -273,22 +270,6 @@ const Members: React.FC = () => {
     };
   }, [tenantId, currentPage, itemsPerPage, search, selectedFilter, goalFilter, segment, days, planId, trainerId, refreshKey, timezone]);
 
-  // The newest few, for the dashboard tab.
-  React.useEffect(() => {
-    if (!tenantId) return;
-    let cancelled = false;
-    fetchRecentMembers(tenantId, 5)
-      .then((rows) => {
-        if (!cancelled) setRecentMembers(rows);
-      })
-      .catch((error) => {
-        if (!cancelled) console.error("Error fetching recent members:", error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tenantId, refreshKey]);
-
   // Typing searches after a short pause, and always starts again from page 1.
   React.useEffect(() => {
     const trimmed = searchTerm.trim();
@@ -352,8 +333,7 @@ const Members: React.FC = () => {
   const { canUseAnalytics } = useSubscription();
 
   const allTabs = [
-    { id: "dashboard", name: t("members.dashboard"), icon: FiUsers },
-    { id: "list", name: t("members.memberList"), icon: FiUserPlus },
+    { id: "list", name: t("members.memberList"), icon: FiUsers },
     { id: "analytics", name: t("members.analytics"), icon: FiBarChart2 },
     { id: "requests", name: t("customers.requests.tab"), icon: FiInbox },
   ];
@@ -429,50 +409,11 @@ const Members: React.FC = () => {
             <RequestsTab onMembersChanged={refresh} />
           </React.Suspense>
         );
-      case "dashboard":
-        return (
-          <div className="space-y-6">
-            {/* Summary */}
-            <StatStrip items={summary} />
-
-            <Can permission="members.manage">
-              <React.Suspense fallback={null}>
-                <InviteEveryone onShowRequests={() => setActiveTab("requests")} />
-              </React.Suspense>
-            </Can>
-
-            {/* Member List Section */}
-            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                  {t("members.recentMembers")}
-                </h2>
-                <button
-                  onClick={() => setActiveTab("list")}
-                  className="text-blue-600 dark:text-blue-400 text-sm font-medium hover:text-blue-700 dark:hover:text-blue-300"
-                >
-                  {t("members.viewAllMembers")}
-                </button>
-              </div>
-              <SmartMemberTable
-                members={recentMembers}
-                activity={activity}
-                onEdit={act("edit")}
-                onDelete={act("delete")}
-                onCancelMembership={act("cancel")}
-                onFreeze={act("freeze")}
-                onChangePlan={act("plan")}
-                onView={act("view")}
-                loading={loading}
-              />
-            </div>
-          </div>
-        );
-
       case "analytics":
         if (!canUseAnalytics) return null;
         return (
           <div className="space-y-6">
+            <StatStrip items={summary} />
             <React.Suspense fallback={<TabFallback />}>
               <AnalyticsTab refreshKey={refreshKey} />
               <Can permission="members.manage">
@@ -485,53 +426,25 @@ const Members: React.FC = () => {
 
       case "list":
         return (
-          <div className="space-y-6">
-            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-                <div className="text-start">
-                  <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-                    {t("members.memberManagement")}
-                  </h2>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    {t("members.manageAllMembers")}
-                  </p>
+          <div className="space-y-4">
+            {/* The totals in one line, so the list starts on the first screen. The change since
+                last month is with the analytics. */}
+            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm" data-testid="member-totals">
+              {summary.map((item) => (
+                <div key={item.label} className="flex flex-row-reverse items-baseline gap-1.5">
+                  <dt className="text-gray-600 dark:text-gray-400">{item.label}</dt>
+                  <dd className="font-semibold tabular-nums text-gray-900 dark:text-white">{item.value}</dd>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Can permission="members.manage">
-                    <button
-                      onClick={() => setOpen({ kind: "import" })}
-                      className="btn btn-secondary"
-                    >
-                      <FiUpload className="w-4 h-4" />
-                      <span>{t("members.import")}</span>
-                    </button>
-                  </Can>
-                  <button
-                    onClick={handleExportMembers}
-                    className="btn btn-secondary"
-                  >
-                    <FiDownload className="w-4 h-4" />
-                    <span>{t("members.export")}</span>
-                  </button>
-                  {canEdit && (
-                    <button
-                      onClick={() => setOpen({ kind: "add" })}
-                      className="btn btn-primary"
-                    >
-                      <FiPlus className="w-4 h-4" />
-                      <span>{t("members.addMember")}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
+              ))}
+            </dl>
+            <div>
               {isFiltered && (
                 <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-gray-300" role="status">
                   <span>
                     {segment && <strong className="font-semibold">{segmentLabel(segment, days)}: </strong>}
                     {loading ? t("common.loading") : t("members.activity.found", { count: totalMembers })}
                   </span>
-                  <button type="button" onClick={clearFilters} className="min-h-[24px] font-medium text-blue-700 hover:underline dark:text-blue-300">
+                  <button type="button" onClick={clearFilters} className="min-h-[24px] font-medium text-accent hover:underline">
                     {t("members.activity.clearFilters")}
                   </button>
                 </p>
@@ -556,6 +469,11 @@ const Members: React.FC = () => {
                 onItemsPerPageChange={updateItemsPerPage}
               />
             </div>
+            <Can permission="members.manage">
+              <React.Suspense fallback={null}>
+                <InviteEveryone onShowRequests={() => setActiveTab("requests")} />
+              </React.Suspense>
+            </Can>
           </div>
         );
 
@@ -572,6 +490,16 @@ const Members: React.FC = () => {
         subtitle={t("members.intelligentTracking")}
         actions={
           <>
+            <Can permission="members.manage">
+              <button onClick={() => setOpen({ kind: "import" })} className="btn btn-secondary">
+                <FiUpload className="w-4 h-4" />
+                <span>{t("members.import")}</span>
+              </button>
+            </Can>
+            <button onClick={handleExportMembers} className="btn btn-secondary">
+              <FiDownload className="w-4 h-4" />
+              <span>{t("members.export")}</span>
+            </button>
             {canEdit && (
               <button
                 onClick={() => setOpen({ kind: "add" })}
@@ -596,7 +524,7 @@ const Members: React.FC = () => {
               placeholder={t("members.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => updateSearch(e.target.value)}
-              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -607,7 +535,7 @@ const Members: React.FC = () => {
               aria-label={t("common.filter")}
               value={segment ? `list:${segment}${days ? `:${days}` : ""}` : selectedFilter}
               onChange={(e) => updateFilter(e.target.value)}
-              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             >
               {filters.map((filter) => (
@@ -633,7 +561,7 @@ const Members: React.FC = () => {
                   setCurrentPage(1);
                   setActiveTab("list");
                 }}
-                className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
                 dir={isRTL ? "rtl" : "ltr"}
               >
                 <option value="">{t("memberGoals.filterAll")}</option>
@@ -650,7 +578,7 @@ const Members: React.FC = () => {
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               className={`p-2 rounded-lg transition-colors ${
                 planId || trainerId
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
+                  ? "bg-accent text-on-accent"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
               aria-label={t("trainers.advancedFilters")}

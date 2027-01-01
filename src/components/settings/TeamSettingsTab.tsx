@@ -111,7 +111,7 @@ export default function TeamSettingsTab() {
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {t("team.loadFailed")}
         </p>
-        <button type="button" className="mt-3 text-sm text-sky-600 dark:text-sky-400 hover:underline" onClick={refresh}>
+        <button type="button" className="mt-3 text-sm text-accent hover:underline" onClick={refresh}>
           {t("team.retry")}
         </button>
       </div>
@@ -195,7 +195,7 @@ export default function TeamSettingsTab() {
           <button
             type="submit"
             disabled={inviting || !email.trim()}
-            className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             {inviting ? t("team.inviting") : t("team.invite")}
           </button>

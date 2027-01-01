@@ -10,9 +10,9 @@ export default function NotFound() {
 
   return (
     <div className="min-h-screen w-full flex flex-col items-center justify-center bg-white p-6" dir={i18n.language === "ar" ? "rtl" : "ltr"}>
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-blue-100 p-8">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-carbon/25 p-8">
         <div className="flex flex-col items-center text-center">
-          <FiAlertCircle className="text-6xl text-blue-500 mb-4" />
+          <FiAlertCircle className="text-6xl text-carbon mb-4" />
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
             {t("notFound.title")}
           </h1>
@@ -22,7 +22,7 @@ export default function NotFound() {
           <div className="space-y-4 w-full">
             <Link
               to={user ? "/dashboard" : "/"}
-              className="block w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg text-center transition-colors"
+              className="block w-full bg-carbon hover:bg-black text-white font-semibold py-2 px-4 rounded-lg text-center transition-colors"
             >
               {t("notFound.goTo", { destination: user ? t("notFound.dashboard") : t("notFound.home") })}
             </Link>

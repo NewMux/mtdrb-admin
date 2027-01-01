@@ -86,7 +86,7 @@ const Tasks: React.FC = () => {
     ...(canUseAnalytics ? [{ id: "analytics", name: t("tasks.analytics"), icon: FiBarChart2 }] : []),
   ];
   const fieldClass =
-    "w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 dark:text-gray-100 transition-all";
+    "w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 dark:text-gray-100 transition-all";
   const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-start";
   const statusOptions = (
     <>
@@ -167,7 +167,7 @@ const Tasks: React.FC = () => {
                 aria-pressed={advanced}
                 className={`rounded-lg p-2 transition-colors ${
                   advanced
-                    ? "bg-blue-100 text-blue-700 ring-2 ring-blue-300 dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-700"
+                    ? "bg-accent text-on-accent"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                 }`}
               >

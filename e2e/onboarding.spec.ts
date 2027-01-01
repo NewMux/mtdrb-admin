@@ -87,7 +87,8 @@ test.describe("gym set-up wizard", () => {
     await page.getByRole("button", { name: "Skip for now" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
     const checklist = page.getByRole("region", { name: "Get your gym set up" });
-    await expect(checklist.getByRole("listitem")).toHaveCount(9);
+    await expect(checklist).toContainText("1 of 9 done");
+    await expect(checklist.getByRole("listitem")).toHaveCount(8);
     await checklist.getByRole("link", { name: "Open the set-up guide" }).click();
     await expect(heading(page, "Your main location")).toBeVisible();
     await page.getByRole("button", { name: "Back to dashboard" }).click();

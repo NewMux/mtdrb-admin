@@ -917,8 +917,20 @@ point, not tax advice, and the owner can change every value).
 your gym set up" card on the dashboard: region and tax, logo, a plan, the team, a member,
 a class, check-in (a credential made or a visit recorded), a published marketplace listing
 and an invoice. A personal trainer's list is a package, a client, a session and the
-listing. Each tick is computed from real data, not stored; the card hides itself when
+listing. The card lists only the steps still to do and counts the rest ("7 of 9 done"). Each
+tick is computed from real data, not stored; the card hides itself when
 everything is done or when dismissed (remembered per business in that browser only).
+
+**The dashboard's first page** goes from today outwards: the steps still to do, who is in and
+today's next five classes (`LiveKPITracker`), who needs attention, what is owed
+(`fetchMoneyOwed()`, by Billing's own rule and only for staff who may see money), then the month.
+**Members** opens on the full list with the totals in one line; the change since last month is
+under Analytics.
+
+**Look.** The dashboard uses MTDRB Go's typefaces (`src/assets/fonts`), the GO mark
+(`src/components/GoMark.tsx`) and one main colour, `accent` / `on-accent`: Carbon on light and
+white on dark (variables in `src/index.css`). Blue is only for a state or a chart. On a page
+that is light whatever the theme, use `carbon` with white instead: `accent` turns white in dark mode.
 
 ## Membership plans and expense categories
 

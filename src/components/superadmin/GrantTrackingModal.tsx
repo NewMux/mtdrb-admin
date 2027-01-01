@@ -17,7 +17,7 @@ interface GrantTrackingModalProps {
 type Errors = Partial<Record<"duration" | "reason" | "confirm", string>>;
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
+  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent";
 
 /**
  * Gives a customer the personal tracker free, for exceptions (a partner, an App
@@ -117,7 +117,7 @@ export default function GrantTrackingModal({ isOpen, onClose, onDone, customer, 
                 onClick={() => setDurationKey(d.key)}
                 className={`rounded-full border px-3 py-1.5 text-sm ${
                   durationKey === d.key
-                    ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-900/20 dark:text-sky-300"
+                    ? "border-accent bg-accent/5 text-accent"
                     : "border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300"
                 }`}
               >

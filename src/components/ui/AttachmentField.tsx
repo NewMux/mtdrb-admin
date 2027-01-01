@@ -66,10 +66,10 @@ export function AttachmentField({ bucket, label, value, onChange, readOnly = fal
                 e.preventDefault();
                 choose(e.dataTransfer.files[0]);
               }}
-              className="flex cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-lg border border-dashed border-gray-300 px-4 py-5 text-center text-sm text-gray-600 focus-within:border-blue-600 focus-within:shadow-focus hover:border-blue-500 dark:border-gray-600 dark:text-gray-400"
+              className="flex cursor-pointer flex-wrap items-center justify-center gap-x-2 rounded-lg border border-dashed border-gray-300 px-4 py-5 text-center text-sm text-gray-600 focus-within:border-accent focus-within:shadow-focus hover:border-accent dark:border-gray-600 dark:text-gray-400"
             >
               <FiUpload className="h-4 w-4 flex-shrink-0" aria-hidden />
-              <span className="font-medium text-blue-700 dark:text-blue-400">{t(value.stored ? "billing.form.replaceFile" : "billing.form.chooseFile")}</span>
+              <span className="font-medium text-accent">{t(value.stored ? "billing.form.replaceFile" : "billing.form.chooseFile")}</span>
               <span className="w-full text-xs">{t("billing.supportedFormats")}</span>
               <input
                 type="file"

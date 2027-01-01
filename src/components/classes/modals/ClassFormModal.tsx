@@ -162,7 +162,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
     >
       {classId && !classData ? (
         <div className="flex justify-center py-12" role="status" aria-label={t("classes.loadingClassData")}>
-          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
         </div>
       ) : (
         <form
@@ -213,7 +213,7 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
                     <SmartButton variant="secondary" size="sm" type="button" onClick={() => void addRoom()} loading={addingRoom} disabled={addingRoom || !newRoom.name.trim()}>{t("common.add")}</SmartButton>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setNewRoom({ name: "", capacity: "10" })} className="mt-1 min-h-[24px] text-xs font-medium text-blue-700 hover:text-blue-800 dark:text-blue-400">
+                  <button type="button" onClick={() => setNewRoom({ name: "", capacity: "10" })} className="mt-1 min-h-[24px] text-xs font-medium text-accent hover:text-accent-hover">
                     + {t("classes.addNewRoom")}
                   </button>
                 )}
@@ -262,8 +262,8 @@ const ClassFormModal: React.FC<ClassFormModalProps> = ({ isOpen, onClose, onSucc
                         onClick={() => set({ weekdays: on ? form.weekdays.filter((d) => d !== day) : [...form.weekdays, day] })}
                         className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                           on
-                            ? "border-blue-600 bg-blue-600 text-white"
-                            : "border-gray-300 bg-white text-gray-700 hover:border-blue-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                            ? "border-accent bg-accent text-on-accent"
+                            : "border-gray-300 bg-white text-gray-700 hover:border-accent dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
                         }`}
                       >
                         {t(`classes.form.days.${day}`)}

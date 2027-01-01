@@ -48,7 +48,7 @@ export default function InviteEveryone({ alwaysOpen = false, onShowRequests }: {
     return (
       <Shell>
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">{t("inviteAll.loadFailed")}</p>
-        <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+        <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
       </Shell>
     );
   }
@@ -96,14 +96,14 @@ export default function InviteEveryone({ alwaysOpen = false, onShowRequests }: {
   return (
     <Shell>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <FiSmartphone className="h-5 w-5 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+        <FiSmartphone className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1 basis-56">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t("inviteAll.title")}</h2>
           {invite.people > 0 && <p className={muted}>{progress}</p>}
         </div>
         {invite.people > 0 && (
           <div className="h-2 w-40 max-w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700" aria-hidden="true">
-            <div className="h-full rounded-full bg-sky-600" style={{ width: `${share}%` }} />
+            <div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
           </div>
         )}
         {!alwaysOpen && (
@@ -144,13 +144,13 @@ export default function InviteEveryone({ alwaysOpen = false, onShowRequests }: {
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <label className="flex min-h-6 items-center gap-2 text-sm text-gray-900 dark:text-white">
                   <input
-                    type="checkbox" className="h-4 w-4 rounded border-gray-300 text-sky-600 dark:border-gray-600" checked={invite.on} disabled={busy}
+                    type="checkbox" className="h-4 w-4 rounded border-gray-300 text-accent dark:border-gray-600" checked={invite.on} disabled={busy}
                     onChange={(e) => void run(() => saveBusinessInvite(e.target.checked), t(e.target.checked ? "toasts.inviteOn" : "toasts.inviteOff"))}
                   />
                   {t("inviteAll.on")}
                 </label>
                 <button
-                  type="button" className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-sky-700 hover:underline disabled:opacity-50 dark:text-sky-400" disabled={busy}
+                  type="button" className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-accent hover:underline disabled:opacity-50" disabled={busy}
                   onClick={() => { if (window.confirm(t("inviteAll.renewConfirm"))) void run(renewBusinessInvite, t("toasts.inviteRenewed")); }}
                 >
                   <FiRefreshCw className="h-4 w-4" aria-hidden="true" />{t("inviteAll.renew")}

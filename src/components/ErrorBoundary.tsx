@@ -76,7 +76,7 @@ export class ErrorBoundary extends Component<Props, State> {
           )}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {!missing && (
-              <button type="button" onClick={() => this.setState(FINE)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+              <button type="button" onClick={() => this.setState(FINE)} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover">
                 {i18n.t("errorBoundary.retry")}
               </button>
             )}
@@ -85,7 +85,7 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={() => window.location.reload()}
               className={
                 missing
-                  ? "rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  ? "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover"
                   : "rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
               }
             >
@@ -93,7 +93,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </button>
           </div>
           {!inShell && (
-            <a href="/" className="mt-4 inline-block py-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+            <a href="/" className="mt-4 inline-block py-1 text-sm font-medium text-accent hover:underline">
               {i18n.t("notFound.goTo", { destination: i18n.t("notFound.home") })}
             </a>
           )}

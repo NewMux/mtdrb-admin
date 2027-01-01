@@ -28,14 +28,14 @@ const VIEWS = ["overview", "members", "revenue", "classes"] as const;
 type View = (typeof VIEWS)[number];
 const ICONS = { overview: FiBarChart2, members: FiUsers, revenue: FiDollarSign, classes: FiCalendar };
 const RANGES = { "last-7-days": "last7Days", "last-30-days": "last30Days", "last-90-days": "last90Days", "this-year": "thisYear" } as const;
-const FIELD = "rounded-lg border border-gray-300 bg-white py-2 ps-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+const FIELD = "rounded-lg border border-gray-300 bg-white py-2 ps-3 text-sm text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
 const SELECT = `${FIELD} pe-9`;
 
 type Loaded = Omit<Parameters<typeof businessAnalytics>[0], "branch" | "timeZone">;
 
 const Spinner = ({ label }: { label: string }) => (
   <div className="flex h-64 items-center justify-center" role="status" aria-label={label}>
-    <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+    <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
   </div>
 );
 

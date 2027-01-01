@@ -324,6 +324,8 @@ one function; a second way of counting is how every page came to show a differen
 
 `npm run e2e` (see `DEPLOYMENT.md`, "Browser end-to-end and accessibility tests") fails on any axe finding for any screen, so when adding UI:
 
+- Main buttons, links and selected states use `bg-accent text-on-accent` / `text-accent`, never blue, which is
+  for a state or a chart; on a page that is always light use `carbon` (`DEPLOYMENT.md`, "Look").
 - Text colours: on light surfaces use `text-gray-500`/`-600` or darker (the palette's 600 shades are AA-safe on white); always pair a text colour with a lighter `dark:` variant when the surface has a `dark:bg-*`. Light-only pages (plans, legal) have no dark variants on purpose, and the landing page is dark only.
 - Every `<input>`, `<select>` and icon-only `<button>` needs an accessible name (`aria-label`, or a `<label htmlFor>`; `AppleInput`/`AppleSelect`/`AppleTextarea` link theirs automatically). `AppleSelect` must keep forwarding its ref — react-hook-form's `register()` needs it, and without it Add Invoice and Add Expense cannot be saved.
 - Tables go in an `overflow-x-auto` wrapper, never `overflow-hidden`, so phones can scroll them; row action buttons need at least 24×24 px of hit area. Give the wrapper `relative` when the table contains an `sr-only` element: it is absolutely positioned, escapes the scroller otherwise, and makes the whole page scroll sideways.

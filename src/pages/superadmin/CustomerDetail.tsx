@@ -52,7 +52,7 @@ export default function CustomerDetail() {
   if (!data || stale) {
     return (
       <div className="space-y-3 text-start">
-        <Link to="/superadmin/customers" className="text-sm text-sky-600 hover:underline dark:text-sky-400">
+        <Link to="/superadmin/customers" className="text-sm text-accent hover:underline">
           ← Back to customers
         </Link>
         <p className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" role="alert">
@@ -79,7 +79,7 @@ export default function CustomerDetail() {
   return (
     <div className="space-y-6">
       <div className="text-start">
-        <Link to="/superadmin/customers" className="inline-flex items-center gap-1 text-sm text-sky-700 hover:underline dark:text-sky-400">
+        <Link to="/superadmin/customers" className="inline-flex items-center gap-1 text-sm text-accent hover:underline">
           <FiArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /> Customers
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
@@ -217,7 +217,7 @@ export default function CustomerDetail() {
                   <button
                     type="button"
                     onClick={() => setDialog("mfa")}
-                    className="rounded px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-900/30"
+                    className="rounded px-2 py-1 text-xs font-medium text-accent hover:bg-accent/5"
                   >
                     Reset
                   </button>

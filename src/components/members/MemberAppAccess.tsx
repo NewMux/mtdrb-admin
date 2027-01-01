@@ -121,7 +121,7 @@ export default function MemberAppAccess({ memberId, memberName, phone }: Props) 
             <p className="text-sm text-gray-700 dark:text-gray-300">{t("customers.app.notConnected")}</p>
             {canEdit && (
               <button type="button" disabled={busy} onClick={() => void create()}
-                className="rounded-xl bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">
+                className="rounded-xl bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50">
                 {busy ? t("customers.app.creating") : t("customers.app.createCode")}
               </button>
             )}

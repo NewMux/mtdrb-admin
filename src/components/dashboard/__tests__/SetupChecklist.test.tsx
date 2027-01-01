@@ -47,6 +47,12 @@ describe("SetupChecklist", () => {
     expect(screen.getByRole("link", { name: /items.member.title/ })).toHaveAttribute("href", "/dashboard/members");
   });
 
+  it("lists only what is left to do", () => {
+    show();
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
+    expect(screen.queryByText(/items.configure.title/)).toBeNull();
+  });
+
   it("is for the admin only", () => {
     h.role = "employee";
     expect(show().container).toBeEmptyDOMElement();

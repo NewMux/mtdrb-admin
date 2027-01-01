@@ -177,7 +177,7 @@ export const AppleInput = React.forwardRef<
         className={`
           w-full px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm
-          focus:ring-0 focus:border-blue-600 focus:shadow-focus
+          focus:ring-0 focus:border-accent focus:shadow-focus
           transition-shadow
           placeholder:text-gray-400 dark:placeholder:text-gray-500
           ${error ? "border-red-500 focus:border-red-500" : ""}
@@ -228,7 +228,7 @@ export const AppleSelect = React.forwardRef<
         className={`
           w-full ps-2.5 pe-9 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm
-          focus:ring-0 focus:border-blue-600 focus:shadow-focus
+          focus:ring-0 focus:border-accent focus:shadow-focus
           transition-shadow
           ${error ? "border-red-500 focus:border-red-500" : ""}
           ${className}
@@ -269,7 +269,7 @@ export const AppleTextarea = React.forwardRef<
         className={`
           w-full px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100 text-start
           bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-md shadow-sm resize-y
-          focus:ring-0 focus:border-blue-600 focus:shadow-focus
+          focus:ring-0 focus:border-accent focus:shadow-focus
           transition-shadow
           placeholder:text-gray-400 dark:placeholder:text-gray-500
           ${error ? "border-red-500 focus:border-red-500" : ""}
@@ -301,13 +301,13 @@ export const AppleToggle: React.FC<{
         onClick={() => onChange(!checked)}
         className={`
           relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors duration-150 focus:outline-none focus-visible:shadow-focus
-          ${checked ? "bg-blue-600" : "bg-black/10 dark:bg-white/20"}
+          ${checked ? "bg-accent" : "bg-black/10 dark:bg-white/20"}
         `}
       >
         <span
           className={`
-            inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform duration-150
-            ${checked ? "translate-x-[18px] rtl:-translate-x-[18px]" : "translate-x-[2px] rtl:-translate-x-[2px]"}
+            inline-block h-[18px] w-[18px] transform rounded-full shadow transition-transform duration-150
+            ${checked ? "bg-on-accent translate-x-[18px] rtl:-translate-x-[18px]" : "bg-white translate-x-[2px] rtl:-translate-x-[2px]"}
           `}
         />
       </button>
@@ -345,7 +345,7 @@ export const AppleButton: React.FC<
     "font-medium rounded-md transition-colors duration-100 inline-flex items-center justify-center gap-1.5 focus:outline-none focus-visible:shadow-focus disabled:opacity-40 disabled:cursor-default select-none";
 
   const variantClasses = {
-    primary: "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm",
+    primary: "bg-accent hover:bg-accent-hover active:bg-accent-hover text-on-accent shadow-sm",
     secondary:
       "bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-white/15 shadow-sm",
     ghost: "text-gray-700 dark:text-gray-300 hover:bg-black/5 dark:hover:bg-white/10",

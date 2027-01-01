@@ -96,7 +96,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
               setError(null);
               setDraft({ ...emptyDraft });
             }}
-            className="shrink-0 rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700"
+            className="shrink-0 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover"
           >
             {t("team.newRole")}
           </button>
@@ -123,7 +123,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
               <div className="flex gap-3 text-sm">
                 <button
                   type="button"
-                  className="text-sky-600 hover:underline dark:text-sky-400"
+                  className="text-accent hover:underline"
                   onClick={() => {
                     setError(null);
                     setDraft({ id: role.id, name: role.name, baseRole: role.baseRole, permissions: role.permissions });
@@ -154,7 +154,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
               <span className="text-sm text-gray-600 dark:text-gray-300">{t("team.startFrom")}</span>
               <button
                 type="button"
-                className="rounded-full border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:border-sky-400 dark:border-gray-600 dark:text-gray-200"
+                className="rounded-full border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:border-accent dark:border-gray-600 dark:text-gray-200"
                 onClick={() => setDraft({ ...emptyDraft })}
               >
                 {t("team.blank")}
@@ -163,7 +163,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
                 <button
                   key={preset.id}
                   type="button"
-                  className="rounded-full border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:border-sky-400 dark:border-gray-600 dark:text-gray-200"
+                  className="rounded-full border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:border-accent dark:border-gray-600 dark:text-gray-200"
                   onClick={() =>
                     setDraft({
                       id: null,
@@ -252,7 +252,7 @@ export default function RolesPanel({ roles, staff, onChanged }: Props) {
             <button
               type="submit"
               disabled={saving || !draft.name.trim()}
-              className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+              className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
             >
               {saving ? t("team.saving") : t("team.save")}
             </button>

@@ -60,6 +60,18 @@ test.describe("member activity", () => {
     await expect(live).toContainText(/Classes running/i);
   });
 
+  test("today's classes and what is owed are on the first page", async ({ page }) => {
+    await startAt(page, 10, 20);
+    await openPage(page, "/dashboard");
+    await expect(page.getByTestId("todays-classes")).toContainText("CrossFit WOD");
+    await expect(page.getByTestId("todays-classes")).not.toContainText("Morning HIIT Blast"); // over by now
+    await expect(page.getByTestId("todays-classes")).toContainText("On now");
+    const owed = page.getByTestId("money-owed");
+    await expect(owed).toContainText("overdue");
+    await owed.getByRole("link").click();
+    await expect(page).toHaveURL(/\/dashboard\/billing$/);
+  });
+
   test("is there on Starter, which has no analytics", async ({ page }) => {
     await useDemoPlan(page, "starter");
     await openPage(page, "/dashboard");

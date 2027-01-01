@@ -26,7 +26,7 @@ export function StoredFileLinks({ bucket, files, className = "" }: StoredFileLin
           <button
             type="button"
             onClick={() => void open(path)}
-            className="flex min-h-[2.25rem] w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-start text-sm font-medium text-blue-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-white/5 dark:text-blue-300 dark:hover:bg-white/10"
+            className="flex min-h-[2.25rem] w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-start text-sm font-medium text-accent hover:bg-gray-50 dark:border-gray-600 dark:bg-white/5 dark:hover:bg-white/10"
           >
             <FiPaperclip className="h-4 w-4 flex-shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">

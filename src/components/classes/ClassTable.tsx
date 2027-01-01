@@ -139,7 +139,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
     return (
       <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800">
         <div className="p-8 text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto"></div>
           <p className="mt-4 text-gray-600 dark:text-gray-400">{t("classes.loadingClasses")}</p>
         </div>
       </div>
@@ -341,7 +341,7 @@ const ClassTable: React.FC<ClassTableProps> = ({
                       </div>
                       <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                         <div
-                          className="bg-sky-500 h-2 rounded-full transition-all duration-300"
+                          className="bg-accent h-2 rounded-full transition-all duration-300"
                           style={{
                             width: `${getEnrollmentPercentage(classItem.current_bookings || 0, classItem.capacity)}%`,
                           }}
@@ -408,12 +408,12 @@ const ClassTable: React.FC<ClassTableProps> = ({
 
                     {/* Schedule Button */}
                     <button
-                      className="p-2 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors duration-200"
+                      className="p-2 rounded-lg hover:bg-accent/5 transition-colors duration-200"
                       onClick={() => onSchedule(classItem)}
                       title={t("classes.scheduleClass")}
                       aria-label={t("classes.scheduleClass")}
                     >
-                      <FiCalendar className="w-4 h-4 text-blue-500 dark:text-blue-400" />
+                      <FiCalendar className="w-4 h-4 text-accent" />
                     </button>
 
                     {/* Assign Trainer Button */}

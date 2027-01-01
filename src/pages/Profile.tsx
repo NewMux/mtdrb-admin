@@ -111,7 +111,7 @@ export default function Profile() {
           {isAdmin ? (
             <Link
               to="/dashboard/settings?tab=profile"
-              className="text-sm font-medium text-sky-700 dark:text-sky-400 hover:underline"
+              className="text-sm font-medium text-accent hover:underline"
             >
               {t("profilePage.moreInSettings")}
             </Link>

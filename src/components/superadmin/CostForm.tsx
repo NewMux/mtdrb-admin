@@ -32,7 +32,7 @@ const PERIODS: { value: Period; label: string }[] = [
 ];
 
 const inputClass =
-  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500";
+  "mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent";
 
 /** The same checks the database makes (platform_save_cost), worded for the form. */
 function validate(name: string, amount: string): CostErrors {
@@ -182,7 +182,7 @@ export default function CostForm({ isOpen, onClose, onSaved, cost }: CostFormPro
                   value={p.value}
                   checked={period === p.value}
                   onChange={() => setPeriod(p.value)}
-                  className="h-4 w-4 border-gray-300 text-sky-600 focus:ring-sky-500 dark:border-gray-600"
+                  className="h-4 w-4 border-gray-300 text-accent focus:ring-accent dark:border-gray-600"
                 />
                 {p.label}
               </label>

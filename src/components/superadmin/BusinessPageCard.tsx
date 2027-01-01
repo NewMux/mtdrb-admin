@@ -77,7 +77,7 @@ export default function BusinessPageCard({ business, onChanged }: { business: { 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
               <span className={pill[state.tone]}>{state.label}</span>
               {page.state === "live" && page.handle ? (
-                <a href={pageLink(page.handle)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all font-medium text-sky-700 hover:underline dark:text-sky-300">
+                <a href={pageLink(page.handle)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all font-medium text-accent hover:underline">
                   Open the page
                   <FiExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="sr-only"> (opens in a new tab)</span>

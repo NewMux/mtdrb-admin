@@ -92,7 +92,7 @@ export default function ViewTrainerProfileModal({
       <div className="space-y-8 text-start" dir={isRTL ? "rtl" : "ltr"}>
         {/* Header with Avatar and Basic Info */}
         <div className="flex items-start gap-5 pb-6 border-b border-gray-100 dark:border-gray-700">
-          <div className="w-20 h-20 rounded-2xl bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200 flex items-center justify-center shadow-lg ring-4 ring-sky-100 flex-shrink-0">
+          <div className="w-20 h-20 rounded-2xl bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200 flex items-center justify-center shadow-lg ring-4 ring-accent flex-shrink-0">
             {photoUrl ? (
               <img src={photoUrl} alt="" className="h-full w-full rounded-2xl object-cover" />
             ) : (
@@ -116,7 +116,7 @@ export default function ViewTrainerProfileModal({
         {/* Contact Information */}
         <div>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <FiUser className="w-5 h-5 text-blue-500 flex-shrink-0" />
+            <FiUser className="w-5 h-5 text-accent flex-shrink-0" />
             <span>{t("trainers.contactInfo", "معلومات الاتصال")}</span>
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

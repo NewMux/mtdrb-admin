@@ -125,20 +125,6 @@ export async function fetchMemberPage(params: MemberPageParams): Promise<MemberP
   return { rows: (data ?? []).map((row) => toTableMember(row as unknown as MemberRow)), total: count ?? 0 };
 }
 
-/** The newest members, for the dashboard tab. */
-export async function fetchRecentMembers(tenantId: string, limit = 5): Promise<TableMember[]> {
-  const { data, error } = await supabase
-    .from("members")
-    .select("*, member_main_goals(goal_type, status)")
-    .eq("tenant_id", tenantId)
-    .eq("member_main_goals.status", "active")
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: true })
-    .limit(limit);
-  if (error) throw new MemberListError(errorMessage(error));
-  return (data ?? []).map((row) => toTableMember(row as MemberRow));
-}
-
 export interface MemberCounts {
   total: number;
   active: number;

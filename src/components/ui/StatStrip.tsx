@@ -64,7 +64,7 @@ export const StatStrip: React.FC<StatStripProps> = ({ items, className = "" }) =
                 aria-valuemax={100}
               >
                 <div
-                  className={`h-1 rounded-full ${item.meterClass ?? "bg-blue-600 dark:bg-blue-500"}`}
+                  className={`h-1 rounded-full ${item.meterClass ?? "bg-accent"}`}
                   style={{ width: `${Math.max(0, Math.min(item.meter, 100))}%` }}
                 />
               </div>

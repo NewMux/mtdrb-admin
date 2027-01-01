@@ -15,7 +15,7 @@ import { daysPhrase, longDay } from "../../utils/reminderText";
 // and in which words. Admins only, as in the database, which also decides who is due.
 
 const inputClass =
-  "rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-sky-500 disabled:opacity-60 dark:border-gray-600 dark:bg-gray-700 dark:text-white";
+  "rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-accent disabled:opacity-60 dark:border-gray-600 dark:bg-gray-700 dark:text-white";
 const mutedClass = "text-sm text-gray-600 dark:text-gray-400";
 const errorClass = "text-xs text-red-700 dark:text-red-300";
 
@@ -29,7 +29,7 @@ export default function AutomationsTab() {
     return error ? (
       <div role="alert" className="card rounded-3xl p-6 text-start dark:border-gray-700 dark:bg-gray-800">
         <p className="text-sm text-red-700 dark:text-red-300">{t("automations.loadFailed")}</p>
-        <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+        <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
       </div>
     ) : (
       <p className={mutedClass} role="status">{loading ? t("common.loading") : ""}</p>
@@ -46,7 +46,7 @@ export default function AutomationsTab() {
           <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">{t("automations.paused")}</p>
         )}
         <p className={`mt-3 ${mutedClass}`}>{t(settings.emailReady ? "automations.emailReady" : "automations.emailNotReady")}</p>
-        <Link to="/dashboard/follow-ups" className="mt-3 inline-block text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">{t("automations.openFollowUps")}</Link>
+        <Link to="/dashboard/follow-ups" className="mt-3 inline-block text-sm font-medium text-accent hover:underline">{t("automations.openFollowUps")}</Link>
       </div>
       {settings.rules.map((rule) => <RuleCard key={rule.kind} rule={rule} onSaved={setSettings} />)}
     </div>
@@ -113,7 +113,7 @@ function RuleCard({ rule, onSaved }: { rule: AutomationRule; onSaved: (settings:
           <input
             type="checkbox" role="switch" checked={draft.enabled} disabled={saving} aria-label={t("automations.turnOn", { name: title })}
             onChange={(e) => patch({ enabled: e.target.checked })}
-            className="h-6 w-6 rounded border-gray-300 text-sky-700 focus:ring-sky-500"
+            className="h-6 w-6 rounded border-gray-300 text-accent focus:ring-accent"
           />
           <span aria-hidden="true">{t(draft.enabled ? "automations.on" : "automations.off")}</span>
         </label>
@@ -137,7 +137,7 @@ function RuleCard({ rule, onSaved }: { rule: AutomationRule; onSaved: (settings:
                 <input
                   type="checkbox" checked={draft.via.includes(way)} disabled={saving}
                   onChange={(e) => patch({ via: AUTOMATION_WAYS.filter((w) => (w === way ? e.target.checked : draft.via.includes(w))) })}
-                  className="mt-0.5 h-5 w-5 rounded border-gray-300 text-sky-700 focus:ring-sky-500"
+                  className="mt-0.5 h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent"
                 />
                 <span>{t(`automations.ways.${way}`)}</span>
               </label>
@@ -148,7 +148,7 @@ function RuleCard({ rule, onSaved }: { rule: AutomationRule; onSaved: (settings:
       </div>
 
       <details>
-        <summary className="cursor-pointer rounded text-sm font-medium text-sky-700 dark:text-sky-400">{t("automations.message")}</summary>
+        <summary className="cursor-pointer rounded text-sm font-medium text-accent">{t("automations.message")}</summary>
         <div className="mt-3 space-y-3">
           <p className={mutedClass}>
             {t("automations.fieldsHint")}{" "}
@@ -166,7 +166,7 @@ function RuleCard({ rule, onSaved }: { rule: AutomationRule; onSaved: (settings:
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button" onClick={() => void save()} disabled={saving || !dirty || invalid} aria-label={t("automations.saveNamed", { name: title })}
-          className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50"
+          className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           {saving ? t("gymConfig.saving") : t("automations.save")}
         </button>
@@ -202,7 +202,7 @@ function Template({ lang, value, fallback, unknown, rule, days, disabled, onChan
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <label htmlFor={`${id}-text`} className="text-sm font-medium text-gray-900 dark:text-white">{label}</label>
         {value !== fallback && (
-          <button type="button" className="text-xs text-sky-700 hover:underline dark:text-sky-400" disabled={disabled} onClick={() => onChange(fallback)}>{t("automations.reset")}</button>
+          <button type="button" className="text-xs text-accent hover:underline" disabled={disabled} onClick={() => onChange(fallback)}>{t("automations.reset")}</button>
         )}
       </div>
       <textarea

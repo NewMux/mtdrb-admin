@@ -15,9 +15,11 @@ interface TopBarProps {
   onMenuClick: () => void;
   /** Requests from MTDRB Go waiting for an answer (usePendingRequests). */
   pendingRequests: RequestCounts;
+  /** The page's own title has scrolled away, so the bar says it. */
+  titleShown: boolean;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests, titleShown }) => {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -69,8 +71,11 @@ export const TopBar: React.FC<TopBarProps> = ({ onMenuClick, pendingRequests }) 
               <FiMenu className="w-4 h-4" />
             </button>
 
-            {/* Window title (chrome; each page renders its own h1) */}
-            <span className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
+            {/* Each page has its own h1: this one comes in when that has scrolled away. */}
+            <span
+              aria-hidden={!titleShown}
+              className={`text-base font-semibold text-gray-900 dark:text-gray-100 truncate transition-opacity duration-150 ${titleShown ? "" : "opacity-0"}`}
+            >
               {pageTitle}
             </span>
           </div>

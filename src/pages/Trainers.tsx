@@ -251,7 +251,7 @@ const Trainers: React.FC = () => {
                 </h2>
                 <button
                   onClick={() => handleTabChange("list")}
-                  className="text-blue-600 dark:text-blue-400 text-sm font-medium hover:text-blue-700 dark:hover:text-blue-300"
+                  className="text-accent text-sm font-medium hover:text-accent-hover"
                 >
                   {t("trainers.viewAllTrainers")}
                 </button>
@@ -374,7 +374,7 @@ const Trainers: React.FC = () => {
               placeholder={t("trainers.searchPlaceholder")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -385,7 +385,7 @@ const Trainers: React.FC = () => {
               aria-label={t("common.filter")}
               value={selectedFilter}
               onChange={(e) => setSelectedFilter(e.target.value)}
-              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             >
               {filters.map((filter) => (
@@ -399,7 +399,7 @@ const Trainers: React.FC = () => {
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               className={`p-2 rounded-lg transition-colors ${
                 showAdvancedFilters
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
+                  ? "bg-accent text-on-accent"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
               aria-label={t("trainers.advancedFilters")}
@@ -505,7 +505,7 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.specialty")}
           </label>
-          <select aria-label={t("trainers.specialty")} value={advanced.specialty} onChange={(e) => setAdvanced((a) => ({ ...a, specialty: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.specialty")} value={advanced.specialty} onChange={(e) => setAdvanced((a) => ({ ...a, specialty: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allSpecialties")}</option>
             <option value="strength">{t("trainers.filterOptions.strength")}</option>
             <option value="cardio">{t("trainers.filterOptions.cardio")}</option>
@@ -524,7 +524,7 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.experienceLevel")}
           </label>
-          <select aria-label={t("trainers.experienceLevel")} value={advanced.experience} onChange={(e) => setAdvanced((a) => ({ ...a, experience: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.experienceLevel")} value={advanced.experience} onChange={(e) => setAdvanced((a) => ({ ...a, experience: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allLevels")}</option>
             <option value="beginner">{t("trainers.addForm.experience.beginner")}</option>
             <option value="intermediate">{t("trainers.addForm.experience.intermediate")}</option>
@@ -538,7 +538,7 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.minimumRating")}
           </label>
-          <select aria-label={t("trainers.minimumRating")} value={advanced.rating} onChange={(e) => setAdvanced((a) => ({ ...a, rating: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.minimumRating")} value={advanced.rating} onChange={(e) => setAdvanced((a) => ({ ...a, rating: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.anyRating")}</option>
             <option value="4.5">{t("trainers.filterOptions.stars", { value: "4.5" })}</option>
             <option value="4.0">{t("trainers.filterOptions.stars", { value: "4.0" })}</option>
@@ -552,7 +552,7 @@ const Trainers: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             {t("trainers.status")}
           </label>
-          <select aria-label={t("trainers.status")} value={advanced.status} onChange={(e) => setAdvanced((a) => ({ ...a, status: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
+          <select aria-label={t("trainers.status")} value={advanced.status} onChange={(e) => setAdvanced((a) => ({ ...a, status: e.target.value }))} className="w-full ps-4 pe-9 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all" dir={isRTL ? "rtl" : "ltr"}>
             <option value="">{t("trainers.allStatuses")}</option>
             <option value="active">{t("trainers.active")}</option>
             <option value="inactive">{t("trainers.inactive")}</option>

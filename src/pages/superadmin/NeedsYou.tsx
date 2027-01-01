@@ -59,7 +59,7 @@ function FunctionName({ name, failing }: { name: string; failing: boolean }) {
   const weight = failing ? "font-semibold" : "";
   if (!url) return <span className={`text-gray-900 dark:text-white ${weight}`}>{name}</span>;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={`text-sky-700 hover:underline dark:text-sky-400 ${weight}`}>
+    <a href={url} target="_blank" rel="noopener noreferrer" className={`text-accent hover:underline ${weight}`}>
       {name}
       <span className="sr-only"> (logs, opens in a new tab)</span>
     </a>
@@ -70,7 +70,7 @@ function FunctionName({ name, failing }: { name: string; failing: boolean }) {
 const ALERT_JOB_STALE_MS = 60 * 60_000;
 
 const linkButton =
-  "inline-flex min-h-[28px] items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 py-1 text-sm font-medium text-gray-900 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-white/10 dark:bg-white/10 dark:text-gray-100 dark:hover:bg-white/15";
+  "inline-flex min-h-[28px] items-center justify-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 py-1 text-sm font-medium text-gray-900 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:border-white/10 dark:bg-white/10 dark:text-gray-100 dark:hover:bg-white/15";
 
 /** "just now", "42 minutes ago", "3 hours ago", "4 days ago"; "—" without a time. */
 function timeAgo(iso: string | null | undefined, now: number = Date.now()): string {
@@ -287,7 +287,7 @@ function HiddenToggle({ count, open, onToggle }: { count: number; open: boolean;
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="min-h-[28px] rounded-md px-2 py-1 text-sm font-medium text-sky-700 hover:bg-sky-50 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-sky-400 dark:hover:bg-sky-900/20"
+      className="min-h-[28px] rounded-md px-2 py-1 text-sm font-medium text-accent hover:bg-accent/5 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       {count} hidden · {open ? "Hide list" : "Show"}
     </button>
@@ -576,7 +576,7 @@ function ProblemsCard({ problems }: { problems: NonNullable<TodayHealth["problem
     <Card
       title="App and website problems"
       hint="What failed and where, never who it was"
-      action={<Link to="/superadmin/problems" className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">Open them</Link>}
+      action={<Link to="/superadmin/problems" className="text-sm font-medium text-accent hover:underline">Open them</Link>}
     >
       <div className="divide-y divide-gray-100 dark:divide-gray-700">
         <CheckRow label="Open problems" status={problems.open > 0 ? "warning" : "good"} value={count(problems.open)} />

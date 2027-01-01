@@ -175,10 +175,10 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
 
       {/* Alternative Options */}
       <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
-        <h4 className="font-medium text-blue-800 dark:text-blue-300 mb-2">
+        <h4 className="font-medium text-accent mb-2">
           {t("settings.beforeYouGo", "Before you go, have you considered?")}
         </h4>
-        <ul className="space-y-2 text-sm text-blue-700 dark:text-blue-300">
+        <ul className="space-y-2 text-sm text-accent">
           <li className="flex items-center gap-x-2">
             <FiCheck className="w-4 h-4 flex-shrink-0" />
             <span>{t("settings.considerDowngrade", "Downgrade to a lower plan")}</span>
@@ -215,23 +215,23 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
             onClick={() => setSelectedReason(reason.id)}
             className={`w-full p-4 rounded-xl border-2 transition-all duration-200 text-start ${
               selectedReason === reason.id
-                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                ? "border-accent bg-accent/5"
                 : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
             }`}
           >
             <div className="flex items-center gap-x-3">
               <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
                 selectedReason === reason.id
-                  ? "border-blue-500 bg-blue-500"
+                  ? "border-accent bg-accent"
                   : "border-gray-300 dark:border-gray-500"
               }`}>
                 {selectedReason === reason.id && (
-                  <FiCheck className="w-3 h-3 text-white" />
+                  <FiCheck className="w-3 h-3 text-on-accent" />
                 )}
               </div>
               <span className={`font-medium ${
                 selectedReason === reason.id
-                  ? "text-blue-700 dark:text-blue-300"
+                  ? "text-accent"
                   : "text-gray-900 dark:text-white"
               }`}>
                 {reason.label}
@@ -251,7 +251,7 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
           onChange={(e) => setFeedback(e.target.value)}
           placeholder={t("settings.feedbackPlaceholder", "Tell us more about your experience...")}
           rows={4}
-          className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none"
+          className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-accent focus:border-accent transition-all resize-none"
         />
       </div>
     </div>
@@ -398,9 +398,9 @@ const CancelSubscriptionModal: React.FC<CancelSubscriptionModalProps> = ({
                   key={s}
                   className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${
                     s === step
-                      ? "w-8 bg-blue-600"
+                      ? "w-8 bg-accent"
                       : s < step
-                        ? "bg-blue-600"
+                        ? "bg-accent"
                         : "bg-gray-300 dark:bg-gray-600"
                   }`}
                 />

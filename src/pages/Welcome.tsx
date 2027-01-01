@@ -41,9 +41,9 @@ type View =
   | { step: "trainer_form" };
 
 const inputClass =
-  "block w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent";
+  "block w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent";
 const primaryButton =
-  "w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed";
+  "w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-accent text-on-accent font-medium hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed";
 const secondaryButton =
   "w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 font-medium hover:bg-gray-50 dark:hover:bg-gray-800";
 
@@ -209,7 +209,7 @@ export default function Welcome() {
   const backButton = fromChoice ? (
     <button
       type="button"
-      className="mt-3 text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500"
+      className="mt-3 text-sm font-medium text-accent hover:text-accent-hover"
       onClick={() => {
         setFormError("");
         setView({ step: "choose" });
@@ -230,7 +230,7 @@ export default function Welcome() {
     case "working":
       body = (
         <div className="text-center">
-          <div className="mx-auto mb-6 h-10 w-10 rounded-full border-4 border-blue-200 border-t-blue-600 animate-spin" aria-hidden="true" />
+          <div className="mx-auto mb-6 h-10 w-10 rounded-full border-4 border-accent border-t-accent animate-spin" aria-hidden="true" />
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
             {view.setup === "gym" ? t("welcome.title") : view.setup === "trainer" ? t("welcome.trainerTitle") : t("welcome.checking")}
           </h1>
@@ -252,7 +252,7 @@ export default function Welcome() {
           <p role="alert" className="text-sm text-red-600 dark:text-red-400 mb-6">{view.message}</p>
           <button
             type="button"
-            className="px-5 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700"
+            className="px-5 py-2.5 rounded-xl bg-accent text-on-accent font-medium hover:bg-accent-hover"
             onClick={() => setAttempt((n) => n + 1)}
           >
             {t("welcome.retry")}
@@ -264,7 +264,7 @@ export default function Welcome() {
     case "app_customer":
       body = (
         <div className="text-center">
-          <FiSmartphone className="h-10 w-10 text-blue-600 dark:text-blue-400 mx-auto mb-4" aria-hidden="true" />
+          <FiSmartphone className="h-10 w-10 text-accent mx-auto mb-4" aria-hidden="true" />
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">{t("welcome.appTitle")}</h1>
           <p className="text-gray-600 dark:text-gray-400 mb-2">{t("welcome.appBody")}</p>
           <p className="text-gray-600 dark:text-gray-400 mb-6">{t("welcome.appOpenOnPhone")}</p>
@@ -299,9 +299,9 @@ export default function Welcome() {
                 key={choice.step}
                 type="button"
                 onClick={() => openForm(choice.step)}
-                className="w-full flex items-center gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-start hover:border-blue-400 dark:hover:border-blue-500"
+                className="w-full flex items-center gap-4 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-start hover:border-accent"
               >
-                <choice.icon className="h-6 w-6 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
+                <choice.icon className="h-6 w-6 text-accent shrink-0" aria-hidden="true" />
                 <span className="flex-1">
                   <span className="block font-medium text-gray-900 dark:text-white">{choice.title}</span>
                   <span className="block text-sm text-gray-600 dark:text-gray-400">{choice.hint}</span>
@@ -312,7 +312,7 @@ export default function Welcome() {
           </div>
           <p className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
             {t("welcome.chooseCustomer")}{" "}
-            <Link to={CUSTOMER_AREA_PATH} className="font-medium text-blue-700 underline dark:text-blue-400">
+            <Link to={CUSTOMER_AREA_PATH} className="font-medium text-accent underline">
               {t("welcome.appOpenHere")}
             </Link>
           </p>

@@ -266,7 +266,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                   value={startDate}
                   max={endDate || undefined}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
                 />
               </div>
@@ -280,7 +280,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                   value={endDate}
                   min={startDate || undefined}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
                 />
               </div>
@@ -302,7 +302,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                   id="billing-export-member"
                   value={selectedMember}
                   onChange={(e) => setSelectedMember(e.target.value)}
-                  className="w-full ps-3 pe-9 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
+                  className="w-full ps-3 pe-9 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent dark:bg-gray-700 dark:text-white"
                   dir={isRTL ? "rtl" : "ltr"}
                 >
                   <option value="">{t("billing.allMembers")}</option>
@@ -327,7 +327,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                   key={type.id}
                   className={`flex cursor-pointer items-center gap-3 p-4 border-2 rounded-lg text-start transition-all ${
                     dataTypes.includes(type.id)
-                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                      ? "border-accent bg-accent/5"
                       : "border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500"
                   }`}
                 >
@@ -335,7 +335,7 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
                     type="checkbox"
                     checked={dataTypes.includes(type.id)}
                     onChange={() => handleDataTypeToggle(type.id)}
-                    className="h-5 w-5 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="h-5 w-5 flex-shrink-0 rounded border-gray-300 text-accent focus:ring-accent"
                   />
                   <span className="flex-1">
                     <span className="block font-medium text-gray-900 dark:text-white">{type.name}</span>
@@ -373,18 +373,18 @@ const ExportBillingDataModal: React.FC<ExportBillingDataModalProps> = ({
 
           {/* Export Summary */}
           <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-start">
-            <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-3">
+            <h4 className="font-medium text-accent mb-3">
               {t("billing.exportSummary")}
             </h4>
             <div className="space-y-2">
               <div className="flex justify-between items-center">
-                <span className="text-blue-700 dark:text-blue-300">
+                <span className="text-accent">
                   {t("billing.dataTypes")}
                 </span>
                 <span className="font-medium">{dataTypes.length} {t("billing.selected")}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-blue-700 dark:text-blue-300">
+                <span className="text-accent">
                   {t("billing.format")}
                 </span>
                 <span className="font-medium">

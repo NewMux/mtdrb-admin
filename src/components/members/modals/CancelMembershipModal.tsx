@@ -110,7 +110,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
       onClick={() => setType(value)}
       className={`flex items-start gap-3 rounded-xl border-2 p-4 text-start transition-colors disabled:cursor-not-allowed ${
         type === value
-          ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-900/20"
+          ? "border-accent bg-accent/5"
           : "border-gray-200 enabled:hover:border-gray-300 dark:border-gray-600 dark:enabled:hover:border-gray-500"
       }`}
     >
@@ -123,7 +123,7 @@ const CancelMembershipModal: React.FC<CancelMembershipModalProps> = ({ isOpen, o
   );
   const labelClass = "mb-2 block text-sm font-semibold text-gray-900 dark:text-white";
   const fieldClass =
-    "w-full rounded-xl border border-gray-300 bg-white py-3 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white";
+    "w-full rounded-xl border border-gray-300 bg-white py-3 text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-white";
   const endDay = periodEnd ? formatDay(periodEnd, i18n.language) : "";
 
   return (

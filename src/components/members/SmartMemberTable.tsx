@@ -193,7 +193,7 @@ const Pagination: React.FC<PaginationProps> = ({
   const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-y-3 px-4 sm:px-6 py-4 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+    <div className="flex flex-wrap items-center justify-between gap-y-3 px-4 sm:px-4 py-4 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
       {/* Items per page selector */}
       <div className="flex items-center gap-x-2">
         <span className="text-sm text-gray-700 dark:text-gray-300">{t("members.show")}</span>
@@ -201,7 +201,7 @@ const Pagination: React.FC<PaginationProps> = ({
           aria-label={t("members.show")}
           value={itemsPerPage}
           onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
-          className="form-select ps-3 pe-9 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-gray-100"
+          className="form-select ps-3 pe-9 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:ring-accent focus:border-accent dark:bg-gray-700 dark:text-gray-100"
           dir={isRTL ? "rtl" : "ltr"}
         >
           <option value={5}>5</option>
@@ -251,7 +251,7 @@ const Pagination: React.FC<PaginationProps> = ({
                 onClick={() => onPageChange(page as number)}
                 className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
                   currentPage === page
-                    ? "bg-blue-600 text-white"
+                    ? "bg-accent text-on-accent"
                     : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                 }`}
               >
@@ -344,21 +344,21 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
           <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead className="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.name")}
                 </th>
-                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("common.status")}
                 </th>
                 {activity !== undefined && (
-                  <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("members.activity.lastVisit")}
                   </th>
                 )}
-                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.tags")}
                 </th>
-                <th className="px-6 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("members.actions")}
                 </th>
               </tr>
@@ -371,18 +371,17 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                   return (
                   <motion.tr
                     key={`${member.id}-${member.email ?? index}`}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    // Now that the page opens on the list, it is there at once.
+                    initial={false}
                     exit={{ opacity: 0, y: -20 }}
-                    transition={{ delay: index * 0.05 }}
                     className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
                   >
                     {/* Member Info */}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-3">
                         <div className="flex-shrink-0 h-10 w-10">
-                          <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                            <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                          <div className="h-10 w-10 rounded-full bg-gray-100 dark:bg-white/10 flex items-center justify-center">
+                            <span className="text-sm font-medium text-accent">
                               {member.name.charAt(0).toUpperCase()}
                             </span>
                           </div>
@@ -408,7 +407,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                     </td>
 
                     {/* Status Badge */}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-4 whitespace-nowrap">
                       <StatusBadge standing={standing} daysLeft={daysUntil(member.planEnd, today)} />
                       {member.freeze && member.freeze.until >= today && (
                         <div className="mt-1 text-xs text-gray-600 dark:text-gray-400">
@@ -426,7 +425,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
 
                     {/* Last visit, as the business recorded it */}
                     {activity !== undefined && (
-                      <td className="px-6 py-4 whitespace-nowrap text-start" data-testid="last-visit">
+                      <td className="px-4 py-4 whitespace-nowrap text-start" data-testid="last-visit">
                         <div className="text-sm text-gray-900 dark:text-gray-100">{lastVisit(visits)}</div>
                         {visits && visits.quietDays !== null && (
                           <div className="text-xs text-gray-600 dark:text-gray-400">
@@ -442,16 +441,16 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                     )}
 
                     {/* Tags */}
-                    <td className="px-6 py-4" data-testid="member-tags">
+                    <td className="px-4 py-4" data-testid="member-tags">
                       <RiskTags member={member} activity={visits} today={today} />
                     </td>
 
                     {/* Actions */}
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                    <td className="px-4 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => onView(member)}
-                          className="p-1.5 -m-1 rounded-md text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300"
+                          className="p-1.5 -m-1 rounded-md text-accent hover:text-accent-hover"
                           title={t("members.viewProfile")}
                           aria-label={t("members.viewProfile")}
                         >
@@ -485,7 +484,7 @@ const SmartMemberTable: React.FC<SmartMemberTableProps> = ({
                         {canEdit && onFreeze && (member.freeze || standing === "active" || standing === "trial") && (
                           <button
                             onClick={() => onFreeze(member)}
-                            className="p-1.5 -m-1 rounded-md text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-300"
+                            className="p-1.5 -m-1 rounded-md text-accent hover:text-accent-hover"
                             title={t(member.freeze ? "members.lifecycle.freeze.manage" : "members.lifecycle.freeze.title")}
                             aria-label={t(member.freeze ? "members.lifecycle.freeze.manage" : "members.lifecycle.freeze.title")}
                           >

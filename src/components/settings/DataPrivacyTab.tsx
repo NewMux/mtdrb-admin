@@ -18,7 +18,7 @@ import { problemText } from "../../utils/problem";
 const buttonClass =
   "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed";
 const inputClass =
-  "w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent";
+  "w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent";
 
 // Settings > Data & privacy: take your data with you, answer a member's data
 // request, and erase an account (or the whole gym). Deletion is permanent.
@@ -122,7 +122,7 @@ export default function DataPrivacyTab({ paymentProvider }: { paymentProvider?: 
             <h3 id="dp-export" className="text-base font-semibold text-gray-900 dark:text-white">{t("dataPrivacy.exportTitle")}</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t("dataPrivacy.exportHint")}</p>
           </div>
-          <button type="button" className={`${buttonClass} bg-sky-600 text-white hover:bg-sky-700`} onClick={handleExportGym} disabled={exporting !== null || !tenantId}>
+          <button type="button" className={`${buttonClass} bg-accent text-on-accent hover:bg-accent-hover`} onClick={handleExportGym} disabled={exporting !== null || !tenantId}>
             <FiDownload aria-hidden="true" />
             {exporting ? t("dataPrivacy.exporting", { done: exporting.done, total: exporting.total }) : t("dataPrivacy.exportButton")}
           </button>

@@ -74,7 +74,7 @@ function startingConfig(row: GymSettings | null): GymConfigInput {
 function Spinner() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900" aria-busy="true">
-      <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+      <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
     </div>
   );
 }
@@ -250,7 +250,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
                       title={t(`onboarding.steps.${id}.title`)}
                       className={`relative inline-flex h-9 w-full items-center justify-center gap-2 rounded-full border text-xs font-medium md:w-auto md:px-3 ${
                         current
-                          ? "border-blue-600 bg-blue-600 text-white"
+                          ? "border-accent bg-accent text-on-accent"
                           : i <= reached
                             ? "border-gray-300 bg-white text-gray-800 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
                             : "border-gray-200 bg-white text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
@@ -314,7 +314,7 @@ function Wizard({ tenantId, signupGymName }: { tenantId: string; signupGymName: 
                   type="submit"
                   form={STEP_FORM_ID}
                   disabled={busy}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-6 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-6 py-2 text-sm font-semibold text-on-accent hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   {busy ? t("onboarding.saving") : isLast ? t("onboarding.finish") : t("onboarding.next")}
                   {!busy &&

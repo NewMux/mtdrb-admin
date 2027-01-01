@@ -15,7 +15,7 @@ export default function CancellationReasons({ refreshKey }: { refreshKey: number
         error ? (
           <div className="mt-3" role="alert">
             <p className="text-sm text-red-700 dark:text-red-300">{t("members.lifecycle.historyFailed")}</p>
-            <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+            <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
           </div>
         ) : (
           <p className="mt-3 text-sm text-gray-600 dark:text-gray-400" role="status">{t("common.loading")}</p>

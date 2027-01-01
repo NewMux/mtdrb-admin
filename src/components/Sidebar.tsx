@@ -25,6 +25,7 @@ import { gymLogoUrl } from "../api/settings";
 import { useBusinessKind } from "../hooks/useBusinessKind";
 import type { BusinessKind } from "../types/business";
 import { BrandMark } from "./BrandMark";
+import { GoMark } from "./GoMark";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
@@ -216,7 +217,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, 
     >
       {/* Header: sits in the title-bar row, same height as the toolbar. */}
       <div className="flex items-center justify-between gap-2 h-[52px] px-4 shrink-0">
-        <BrandMark className="text-[15px] text-gray-900 dark:text-white" />
+        <span className="flex items-center gap-2 text-gray-900 dark:text-white" dir="ltr">
+          <GoMark className="h-4" />
+          <BrandMark className="text-[15px]" />
+        </span>
         {logoPath && (
           <img
             key={logoPath}
@@ -259,7 +263,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onClose, requestsWaiting = 0, 
                       onClick={onClose}
                     >
                       <item.icon
-                        className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-500"
+                        className="w-4 h-4 shrink-0 text-accent"
                         aria-hidden="true"
                       />
                       <span className="flex-1 truncate">{item.name}</span>

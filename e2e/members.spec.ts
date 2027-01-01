@@ -11,6 +11,14 @@ async function openMemberList(page: Page) {
 }
 
 test.describe("members", () => {
+  test("opens on the full list, with every button of a row in view on a laptop", async ({ page }) => {
+    await openPage(page, "/dashboard/members");
+    await expect(page.getByText(/showing 1 to 10 of 10 results/i)).toBeVisible();
+    await expect(page.getByTestId("member-totals")).toContainText(/Total Members\s*10/);
+    const scroller = page.locator("table").first().locator("..");
+    expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test("search narrows the list by name, phone or email and can be cleared", async ({ page }) => {
     await openMemberList(page);
     const all = await page.locator("tbody tr").count();

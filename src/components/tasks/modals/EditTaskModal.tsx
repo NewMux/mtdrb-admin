@@ -129,7 +129,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
 
   const labelClass = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 text-start";
   const fieldClass =
-    "w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-900 dark:bg-gray-800 dark:border-gray-600 dark:text-white";
+    "w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent bg-white text-gray-900 dark:bg-gray-800 dark:border-gray-600 dark:text-white";
 
   return (
     <SmartTaskModal
@@ -211,7 +211,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                   onClick={() => handleTypeChange(type.value)}
                   className={`p-3 rounded-lg border text-start transition-all ${
                     formData.type === type.value
-                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                      ? "border-accent bg-accent/5"
                       : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                   }`}
                 >
@@ -258,7 +258,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                   onClick={() => handlePriorityChange(priority.value)}
                   className={`p-2 rounded-lg border text-sm font-medium transition-all ${
                     formData.priority === priority.value
-                      ? "border-blue-500 ring-1 ring-blue-500"
+                      ? "border-accent ring-1 ring-accent"
                       : "border-gray-200 hover:border-gray-300 dark:border-gray-600"
                   } ${priority.color}`}
                 >
@@ -355,7 +355,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                 type="button"
                 onClick={() => setShowHistory(!showHistory)}
                 aria-expanded={showHistory}
-                className="text-sm text-blue-700 hover:text-blue-800 dark:text-blue-400"
+                className="text-sm text-accent hover:text-accent-hover"
               >
                 {showHistory ? t("tasks.editForm.hideHistory") : t("tasks.editForm.showHistory")}
               </button>
@@ -406,7 +406,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
               <button
                 type="submit"
                 disabled={loading || !formData.title}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-4 py-2 bg-accent text-on-accent rounded-lg hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 <FiEdit className="w-4 h-4" aria-hidden="true" />
                 <span>{loading ? t("tasks.editForm.updating") : t("tasks.editForm.update")}</span>

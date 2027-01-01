@@ -97,7 +97,7 @@ const FreezeMemberModal: React.FC<FreezeMemberModalProps> = ({ member, request, 
 
   const labelClass = "mb-2 block text-sm font-semibold text-gray-900 dark:text-white";
   const fieldClass =
-    "w-full rounded-xl border border-gray-300 bg-white py-3 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white";
+    "w-full rounded-xl border border-gray-300 bg-white py-3 text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-white";
 
   return (
     <SmartModal
@@ -157,7 +157,7 @@ const FreezeMemberModal: React.FC<FreezeMemberModalProps> = ({ member, request, 
                     onClick={() => setUntil(addDays(from || today, l.days - 1))}
                     className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
                       days === l.days
-                        ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-400 dark:bg-blue-900/20 dark:text-blue-200"
+                        ? "border-accent bg-accent/5 text-accent"
                         : "border-gray-300 text-gray-700 hover:border-gray-400 dark:border-gray-600 dark:text-gray-200"
                     }`}
                   >

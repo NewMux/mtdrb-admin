@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { FiLogOut } from "react-icons/fi";
 import { useAuth } from "../../contexts/AuthContext";
 import { fetchToday, listReports } from "../../api/platformAdmin";
+import { GoMark } from "../../components/GoMark";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useCurrentInView } from "../../hooks/useCurrentInView";
 import { useRemoteData } from "../../hooks/useRemoteData";
@@ -10,7 +11,7 @@ import { useRemoteData } from "../../hooks/useRemoteData";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex items-center whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
     isActive
-      ? "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-300"
+      ? "bg-gray-900/[0.07] text-gray-900 dark:bg-white/15 dark:text-white"
       : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
   }`;
 
@@ -90,7 +91,8 @@ export default function SuperAdminLayout() {
         {/* The sections have a row of their own under the title: a scroller on a phone. `relative`
             keeps the counts' sr-only words inside it. */}
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6">
-          <span className="flex h-14 items-center whitespace-nowrap font-semibold text-gray-900 dark:text-white">
+          <span className="flex h-14 items-center gap-2.5 whitespace-nowrap font-semibold text-gray-900 dark:text-white">
+            <GoMark className="h-4" />
             MTDRB Platform
           </span>
           <nav

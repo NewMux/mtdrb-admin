@@ -3,7 +3,7 @@ import { countryName, currencyName, type RegionPreset } from "../../config/regio
 import { TRAINER_COUNTRIES, trainerCountry } from "../../utils/ensureGym";
 
 const selectClass =
-  "block w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent";
+  "block w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent";
 
 /** Where a personal trainer coaches: the six Gulf states MTDRB Go is offered in, and what choosing one sets (currency and time zone). On the sign-up form and /welcome. */
 export default function TrainerCountryField({

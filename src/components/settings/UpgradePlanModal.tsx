@@ -79,7 +79,7 @@ const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({ isOpen, onClose, on
         {t("common.cancel") || "Cancel"}
       </SmartButton>
       {isAdmin && (
-        <SmartButton variant="primary" onClick={handleConfirm} loading={working} disabled={!canConfirm} className="bg-blue-600 hover:bg-blue-700">
+        <SmartButton variant="primary" onClick={handleConfirm} loading={working} disabled={!canConfirm} className="bg-accent hover:bg-accent-hover">
           {working ? t("upgradePlan.working") : t("upgradePlan.confirm")}
         </SmartButton>
       )}

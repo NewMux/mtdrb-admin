@@ -25,7 +25,7 @@ interface MemberFormModalProps {
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 const HEADING = "text-base font-semibold text-gray-900 dark:text-white";
-const CHECK = "h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500";
+const CHECK = "h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent";
 const numberOf = (value: string) => (value.trim() && Number.isFinite(Number(value)) ? Number(value) : null);
 
 /** One form for a member: a new one, with the plan and goal they start on, or a change to one. */

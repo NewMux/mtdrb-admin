@@ -289,7 +289,7 @@ function MembershipCard({ membership: m, goal, shared, busy, run }: {
         {shared !== null && (
           <label className="flex items-start gap-3 text-start text-sm text-gray-800 dark:text-gray-200">
             <input
-              type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 rounded text-blue-600 focus:ring-blue-500" checked={shared} disabled={busy}
+              type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 rounded text-accent focus:ring-accent" checked={shared} disabled={busy}
               onChange={(e) => void run(() => shareLog(m.memberId, e.target.checked), e.target.checked ? t("toasts.portalShareOn") : t("toasts.portalShareOff"))}
             />
             <span>

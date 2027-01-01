@@ -20,7 +20,7 @@ import type { PortalContextValue } from "../../components/portal/portalContext";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-[2.25rem] items-center whitespace-nowrap rounded-lg px-2 text-sm sm:px-3 font-medium transition-colors ${
     isActive
-      ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200"
+      ? "bg-gray-900/[0.07] text-gray-900 dark:bg-white/15 dark:text-white"
       : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
   }`;
 const iconButton =
@@ -98,7 +98,7 @@ export default function PortalLayout() {
   } else if (!context) {
     body = (
       <div role="status" className="flex justify-center py-16">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" aria-hidden="true" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-accent border-t-accent" aria-hidden="true" />
         <span className="sr-only">{t("common.loading")}</span>
       </div>
     );

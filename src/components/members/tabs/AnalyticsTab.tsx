@@ -127,7 +127,7 @@ export default function AnalyticsTab({ refreshKey = 0 }: { refreshKey?: number }
   if (!data)
     return (
       <div className="flex h-64 items-center justify-center" role="status" aria-label={t("members.analyticsLoading")}>
-        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-blue-600" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-accent" />
       </div>
     );
 

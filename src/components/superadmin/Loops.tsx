@@ -65,7 +65,7 @@ function Pages({ loops }: { loops: PlatformLoops }) {
     <Card
       title="Public pages"
       hint="Every gym’s and trainer’s own page (mtdrb.net/go/their-name). A visit counts once a day in each browser."
-      action={<Link to="/superadmin/moderation?tab=names" className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-300">Page names</Link>}
+      action={<Link to="/superadmin/moderation?tab=names" className="text-sm font-medium text-accent hover:underline">Page names</Link>}
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Pages open now" value={count(pages.gyms + pages.trainers)} hint={`${plural(pages.gyms, "gym")}, ${plural(pages.trainers, "trainer")}`} />
@@ -121,7 +121,7 @@ function Pages({ loops }: { loops: PlatformLoops }) {
                 {pages.top.map((row) => (
                   <tr key={row.id}>
                     <th scope="row" className={ROW_TH}>
-                      <Link to={`/superadmin/tenants/${row.id}`} className="font-medium text-sky-700 hover:underline dark:text-sky-300">{row.name}</Link>{" "}
+                      <Link to={`/superadmin/tenants/${row.id}`} className="font-medium text-accent hover:underline">{row.name}</Link>{" "}
                       <KindBadge kind={row.kind} />
                     </th>
                     <td className={TD}>{count(row.views)}</td>

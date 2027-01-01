@@ -69,7 +69,7 @@ const STATUS_KEY: Record<CanonicalInvoiceStatus, string> = {
   cancelled: "billing.cancelled",
 };
 const VIEW_BUTTON =
-  "px-3 py-1 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md text-sm font-medium transition-colors border border-blue-200 dark:border-blue-700";
+  "px-3 py-1 text-accent hover:bg-accent/5 rounded-md text-sm font-medium transition-colors border border-accent/25";
 const EDIT_BUTTON =
   "px-3 py-1 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-md text-sm font-medium transition-colors border border-green-200 dark:border-green-700";
 const TH = "py-3 px-4 text-start text-xs font-medium text-gray-500 dark:text-gray-400";
@@ -211,7 +211,7 @@ const Billing: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveTab("invoices")}
-                  className="text-blue-700 dark:text-blue-400 text-sm font-medium hover:text-blue-800 dark:hover:text-blue-300"
+                  className="text-accent text-sm font-medium hover:text-accent-hover"
                 >
                   {t("billing.viewAllTransactions")}
                 </button>
@@ -424,7 +424,7 @@ const Billing: React.FC = () => {
               placeholder={t("billing.searchPlaceholder")}
               value={filters.search}
               onChange={(e) => change({ search: e.target.value })}
-              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+              className="w-full ps-10 pe-4 text-start py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-white/5 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:ring-2 focus:ring-accent focus:border-transparent transition-all duration-200"
               dir={isRTL ? "rtl" : "ltr"}
             />
           </div>
@@ -436,7 +436,7 @@ const Billing: React.FC = () => {
                 aria-label={t("billing.status")}
                 value={filters.status}
                 onChange={(e) => change({ status: e.target.value as BillingFilters["status"] })}
-                className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="ps-4 pe-9 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-accent focus:border-transparent"
               >
                 <option value="all">{t("billing.allInvoices", { count: invoices.length })}</option>
                 {INVOICE_STATUSES.map((status) => (
@@ -453,7 +453,7 @@ const Billing: React.FC = () => {
               onClick={() => setShowAdvancedFilters(true)}
               className={`p-2 rounded-lg transition-colors ${
                 narrowed
-                  ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-2 border-blue-300 dark:border-blue-700"
+                  ? "bg-accent text-on-accent"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }`}
               aria-label={t("billing.advancedFilters")}

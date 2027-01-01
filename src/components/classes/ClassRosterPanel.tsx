@@ -397,7 +397,7 @@ function AddMember({ tenantId, today, roster, busy, full, started, ended, checkI
         value={term}
         onChange={(e) => setTerm(e.target.value)}
         placeholder={t("classes.roster.searchPlaceholder")}
-        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-sky-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-300"
+        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-300"
       />
       <div aria-live="polite">
         {full && !ended && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t(started ? "classes.roster.fullStarted" : "classes.roster.fullHint")}</p>}

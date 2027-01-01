@@ -347,7 +347,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
         variant="primary"
         onClick={handleSubmit}
         loading={loading}
-        className="bg-blue-600 hover:bg-blue-700"
+        className="bg-accent hover:bg-accent-hover"
       >
         {loading ? t("trainers.addForm.adding") : t("trainers.addTrainer")}
       </SmartButton>
@@ -553,7 +553,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                     onChange={(e) =>
                       handleAvailabilityChange(index, "available", e.target.checked)
                     }
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400 border-gray-300 dark:border-gray-500 rounded focus:ring-blue-500 dark:bg-gray-600"
+                    className="w-4 h-4 text-accent border-gray-300 dark:border-gray-500 rounded focus:ring-accent dark:bg-gray-600"
                   />
                   <label
                     htmlFor={`available-${index}`}
@@ -614,7 +614,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                 />
                 <label
                   htmlFor="profile-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-accent"
                 >
                   <FiImage className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadImage")}
@@ -624,7 +624,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                     key={index}
                     className="flex items-center gap-2 p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg"
                   >
-                    <FiImage className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <FiImage className="h-4 w-4 text-accent" />
                     <span className="text-sm text-gray-700 dark:text-gray-200 flex-1 truncate">
                       {upload.name}
                     </span>
@@ -659,7 +659,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                 />
                 <label
                   htmlFor="certifications-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-accent"
                 >
                   <FiFile className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadCertifications")}
@@ -703,7 +703,7 @@ export function AddTrainerModal({ isOpen, onClose, onSuccess }: Props) {
                 />
                 <label
                   htmlFor="national-id-upload"
-                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-blue-500"
+                  className="cursor-pointer inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 hover:bg-gray-50 dark:hover:bg-gray-600 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-accent"
                 >
                   <FiShield className="h-4 w-4 me-2" />
                   {t("trainers.addForm.uploadNationalId")}

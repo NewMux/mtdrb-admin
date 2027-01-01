@@ -123,7 +123,7 @@ function ProblemRow({ problem: p, start, busy, onSet }: { problem: AppProblem; s
         {p.stack ? (
           <div
             role="region" aria-label="Where in the code" tabIndex={0}
-            className="relative mt-3 max-h-72 overflow-auto rounded-lg bg-gray-50 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-gray-900/40"
+            className="relative mt-3 max-h-72 overflow-auto rounded-lg bg-gray-50 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:bg-gray-900/40"
           >
             <pre className="whitespace-pre font-mono text-xs text-gray-800 dark:text-gray-200">{p.stack}</pre>
           </div>

@@ -89,7 +89,7 @@ export default function DeleteTrainerModal({
         {/* Trainer Information */}
         <div className="bg-white dark:bg-white/[0.04] rounded-xl p-5">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gray-400 flex items-center justify-center shadow-lg ring-2 ring-sky-100 flex-shrink-0">
+            <div className="w-14 h-14 rounded-2xl bg-gray-400 flex items-center justify-center shadow-lg ring-2 ring-accent flex-shrink-0">
               <span className="text-white font-semibold text-base">
                 {trainer.avatar}
               </span>

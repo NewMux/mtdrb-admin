@@ -41,7 +41,7 @@ export default function CustomerGuard({ children }: { children: React.ReactNode 
         <div className="max-w-sm text-center">
           <h1 className="mb-2 text-xl font-semibold text-gray-900 dark:text-white">{t("portal.guard.errorTitle")}</h1>
           <p className="mb-6 text-gray-600 dark:text-gray-400">{t("portal.guard.errorBody")}</p>
-          <button type="button" onClick={check.refresh} className="rounded-xl bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700">
+          <button type="button" onClick={check.refresh} className="rounded-xl bg-accent px-5 py-2.5 font-medium text-on-accent hover:bg-accent-hover">
             {t("portal.retry")}
           </button>
         </div>
@@ -53,7 +53,7 @@ export default function CustomerGuard({ children }: { children: React.ReactNode 
   if (isLoading || !check.data || check.data.userId !== userId) {
     return (
       <div role="status" className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" aria-hidden="true" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-accent border-t-accent" aria-hidden="true" />
         <span className="sr-only">{t("common.loading")}</span>
       </div>
     );

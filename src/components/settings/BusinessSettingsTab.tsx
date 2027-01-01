@@ -65,7 +65,7 @@ export default function BusinessSettingsTab() {
           )}
           <button
             type="button"
-            className="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-medium hover:bg-sky-700 disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-accent text-on-accent text-sm font-medium hover:bg-accent-hover disabled:opacity-50"
             onClick={handleSave}
             disabled={saving || loading || !dirty}
           >

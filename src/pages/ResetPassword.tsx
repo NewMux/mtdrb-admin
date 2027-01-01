@@ -1,4 +1,5 @@
 import React from "react";
+import { GoMark } from "../components/GoMark";
 import { useTranslation } from "react-i18next";
 import { m as motion } from "framer-motion";
 import LanguageSwitcher from "../components/LanguageSwitcher";
@@ -138,11 +139,11 @@ export default function ResetPassword() {
   return (
     <div className="min-h-screen w-full flex">
       {/* ===== LEFT COLUMN - BRAND VISUALS ===== */}
-      <div className="hidden lg:flex lg:w-1/2 bg-blue-600 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 bg-carbon relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-20 left-20 w-96 h-96 bg-white rounded-full blur-3xl"></div>
-          <div className="absolute bottom-20 right-20 w-64 h-64 bg-blue-300 rounded-full blur-2xl"></div>
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-400 rounded-full blur-2xl"></div>
+          <div className="absolute bottom-20 right-20 w-64 h-64 bg-sand rounded-full blur-2xl"></div>
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-sand rounded-full blur-2xl"></div>
         </div>
         <div className="relative z-10 flex flex-col justify-center px-16 text-white">
           <motion.div
@@ -151,14 +152,10 @@ export default function ResetPassword() {
             transition={{ duration: 0.8 }}
           >
             <div className="mb-8">
-              <img
-                src="/mtdrb-logo.svg"
-                alt="MTDRB"
-                className="h-12 w-auto filter brightness-0 invert"
-              />
+              <GoMark className="h-10 text-sand" />
             </div>
             <h1 className="text-4xl font-bold mb-4">{t("auth.resetPasswordTitle")}</h1>
-            <p className="text-xl text-blue-100 mb-8 leading-relaxed">
+            <p className="text-xl text-white/80 mb-8 leading-relaxed">
               {t("auth.resetPasswordHeroMessage")}
             </p>
           </motion.div>
@@ -183,7 +180,7 @@ export default function ResetPassword() {
           >
             {status === "checking" && (
               <div className="text-center py-12">
-                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-accent mx-auto mb-4"></div>
                 <p className="text-gray-600 dark:text-gray-400">{t("common.loading")}</p>
               </div>
             )}
@@ -198,7 +195,7 @@ export default function ResetPassword() {
                 </p>
                 <Link
                   to="/forgot-password"
-                  className="inline-flex items-center font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 transition-colors"
+                  className="inline-flex items-center font-medium text-accent hover:text-accent-hover transition-colors"
                 >
                   {t("auth.requestNewResetLink")}
                   <FiArrowRight className="h-4 w-4 ms-2 rtl:rotate-180" />
@@ -217,7 +214,7 @@ export default function ResetPassword() {
                 <button
                   type="button"
                   onClick={() => navigate("/login", { replace: true })}
-                  className="mt-4 w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200"
+                  className="mt-4 w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-on-accent bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent transition-all duration-200"
                 >
                   {t("auth.backToLogin")}
                 </button>
@@ -252,7 +249,7 @@ export default function ResetPassword() {
                       <input
                         type={showPassword ? "text" : "password"}
                         id="new-password"
-                        className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
+                        className="block w-full ps-10 pe-12 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                         placeholder={t("auth.passwordPlaceholder")}
                         autoComplete="new-password"
                         required
@@ -294,7 +291,7 @@ export default function ResetPassword() {
                       <input
                         type={showPassword ? "text" : "password"}
                         id="confirm-new-password"
-                        className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
+                        className="block w-full ps-10 pe-3 py-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 transition-all duration-200"
                         placeholder={t("auth.passwordPlaceholder")}
                         autoComplete="new-password"
                         required
@@ -314,7 +311,7 @@ export default function ResetPassword() {
 
                   <motion.button
                     type="submit"
-                    className="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
+                    className="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-xl shadow-sm text-base font-medium text-on-accent bg-accent hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200"
                     whileHover={{ scale: loading ? 1 : 1.02 }}
                     whileTap={{ scale: loading ? 1 : 0.98 }}
                     disabled={loading}

@@ -65,7 +65,7 @@ export default function WhoAsked({ requestId, name, fromLink, busy, onConnect }:
           </div>
           <button
             type="button" disabled={busy} onClick={() => onConnect(m.memberId, m.name)} aria-label={t("customers.requests.connectTo", { name, member: m.name })}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-sky-700 px-3 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-50"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
           >
             <FiUserCheck className="h-4 w-4" aria-hidden="true" />{t("customers.requests.connect")}
           </button>
@@ -93,7 +93,7 @@ export default function WhoAsked({ requestId, name, fromLink, busy, onConnect }:
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setSearching(true)} className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
+        <button type="button" onClick={() => setSearching(true)} className="inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-accent hover:underline">
           <FiSearch className="h-4 w-4" aria-hidden="true" />{t(matches.length > 0 ? "customers.requests.findAnother" : "customers.requests.find")}
         </button>
       )}

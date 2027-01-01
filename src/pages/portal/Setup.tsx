@@ -222,7 +222,7 @@ export default function Setup() {
           aria-valuetext={t("portal.setup.stepOf", { step: index + 1, total: steps.length })}
           className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
         >
-          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
         </div>
         <p className="mt-2 text-xs text-gray-600 dark:text-gray-400" aria-hidden="true">
           {t("portal.setup.stepOf", { step: index + 1, total: steps.length })}

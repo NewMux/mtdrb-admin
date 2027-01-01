@@ -46,7 +46,7 @@ export default function NeedsAttention({ refreshKey }: { refreshKey?: number }) 
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="needs-attention" className="text-base font-semibold text-gray-900 dark:text-white">{t("dashboard.attention.title")}</h2>
         {attention && attention.atRisk > 0 && (
-          <Link to={segmentPath("at_risk")} className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+          <Link to={segmentPath("at_risk")} className="text-sm font-medium text-accent hover:underline">
             {t("dashboard.attention.seeAll", { count: attention.atRisk })}
           </Link>
         )}

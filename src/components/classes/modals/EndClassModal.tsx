@@ -15,7 +15,7 @@ interface EndClassModalProps {
   classId: string;
   onSuccess: () => void;
 }
-const FIELD = "w-full rounded-lg border border-gray-300 bg-white py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
+const FIELD = "w-full rounded-lg border border-gray-300 bg-white py-2 pe-9 ps-3 text-sm text-gray-900 focus:border-accent focus:ring-2 focus:ring-accent dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100";
 
 /**
  * Cancels a class, or deletes it with everything recorded on it. The database takes the

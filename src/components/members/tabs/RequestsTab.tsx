@@ -103,7 +103,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {t("customers.requests.loadFailed")}
         </p>
-        <button type="button" className="mt-3 text-sm text-sky-600 dark:text-sky-400 hover:underline" onClick={refresh}>
+        <button type="button" className="mt-3 text-sm text-accent hover:underline" onClick={refresh}>
           {t("customers.requests.retry")}
         </button>
       </div>
@@ -139,7 +139,7 @@ export default function RequestsTab({ onMembersChanged }: Props) {
       className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
     />
   );
-  const primary = "rounded-xl bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50";
+  const primary = "rounded-xl bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50";
   const secondary = "rounded-xl border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700";
 
   const joinRow = (r: JoinRequest) => (

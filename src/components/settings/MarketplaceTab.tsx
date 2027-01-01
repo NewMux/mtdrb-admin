@@ -82,7 +82,7 @@ export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
           {t("customers.marketplace.loadFailed")}
         </p>
-        <button type="button" className="mt-3 text-sm text-sky-600 dark:text-sky-400 hover:underline" onClick={refresh}>
+        <button type="button" className="mt-3 text-sm text-accent hover:underline" onClick={refresh}>
           {t("customers.marketplace.retry")}
         </button>
       </div>
@@ -149,7 +149,7 @@ export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
   const previewName = config.business?.legalName?.trim() || t("customers.marketplace.previewName");
   const photoButton = (kind: MarketplacePhotoKind, hasPhoto: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="rounded-xl focus-within:ring-2 focus-within:ring-sky-500">
+      <div className="rounded-xl focus-within:ring-2 focus-within:ring-accent">
         <label
           htmlFor={`mp-${kind}`}
           className={`inline-block rounded-xl border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 dark:border-gray-600 dark:text-gray-100 ${disabled || uploading ? "opacity-60" : "cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"}`}
@@ -182,7 +182,7 @@ export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
     <label className="flex items-start gap-3">
       <input
         type="checkbox"
-        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 dark:border-gray-600"
+        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-accent dark:border-gray-600"
         checked={form[key]}
         disabled={disabled}
         onChange={(e) => set(key, e.target.checked)}
@@ -239,7 +239,7 @@ export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
                 {logoUrl ? (
                   <img src={logoUrl} alt={t("customers.marketplace.logo")} className="h-full w-full rounded-lg object-cover" />
                 ) : (
-                  <span className="text-sm font-bold text-sky-700">{previewName.slice(0, 2).toUpperCase()}</span>
+                  <span className="text-sm font-bold text-accent">{previewName.slice(0, 2).toUpperCase()}</span>
                 )}
               </div>
             </div>
@@ -341,7 +341,7 @@ export default function MarketplaceTab({ onSaved }: { onSaved?: () => void }) {
 
       {isAdmin && (
         <button type="submit" disabled={saving}
-          className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">
+          className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50">
           {saving ? t("customers.marketplace.saving") : t("customers.marketplace.save")}
         </button>
       )}

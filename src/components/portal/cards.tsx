@@ -58,7 +58,7 @@ export function TargetBar({ label, value, target, format }: {
       </div>
       {target ? (
         <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700" aria-hidden="true">
-          <div className="h-full rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${Math.min(100, (value / target) * 100)}%` }} />
+          <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (value / target) * 100)}%` }} />
         </div>
       ) : null}
     </div>
@@ -103,7 +103,7 @@ export function GoalProgressView({ progress, units }: { progress: GoalProgress; 
           aria-valuenow={progress.percent}
           className="h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
         >
-          <div className="h-full rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${progress.percent}%` }} />
+          <div className="h-full rounded-full bg-accent" style={{ width: `${progress.percent}%` }} />
         </div>
       )}
       <ul className={`space-y-1 ${mutedClass}`}>

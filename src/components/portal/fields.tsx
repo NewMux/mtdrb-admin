@@ -159,16 +159,16 @@ interface ChoiceProps<T extends string> {
 }
 
 const choiceClass = (on: boolean) =>
-  `flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-start transition-colors focus-within:ring-2 focus-within:ring-blue-500 ${
+  `flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-start transition-colors focus-within:ring-2 focus-within:ring-accent ${
     on
-      ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-950"
-      : "border-gray-300 bg-white hover:border-blue-400 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-blue-500"
+      ? "border-accent bg-accent/5"
+      : "border-gray-300 bg-white hover:border-accent dark:border-gray-600 dark:bg-gray-800"
   }`;
 
 function ChoiceText({ choice }: { choice: Choice<string> }) {
   return (
     <>
-      {choice.icon && <span className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true">{choice.icon}</span>}
+      {choice.icon && <span className="mt-0.5 shrink-0 text-accent" aria-hidden="true">{choice.icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-gray-900 dark:text-white">{choice.label}</span>
         {choice.hint && <span className="mt-0.5 block text-xs text-gray-600 dark:text-gray-300">{choice.hint}</span>}
@@ -194,7 +194,7 @@ export function ChoiceCards<T extends string>({
               value={choice.value}
               checked={value === choice.value}
               onChange={() => onChange(choice.value)}
-              className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 focus:ring-0 focus:ring-offset-0"
+              className="mt-0.5 h-4 w-4 shrink-0 text-accent focus:ring-0 focus:ring-offset-0"
             />
             <ChoiceText choice={choice} />
           </label>
@@ -221,7 +221,7 @@ export function CheckCards<T extends string>({
                 type="checkbox"
                 checked={on}
                 onChange={() => onChange(on ? values.filter((v) => v !== choice.value) : [...values, choice.value])}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded text-blue-600 focus:ring-0 focus:ring-offset-0"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded text-accent focus:ring-0 focus:ring-offset-0"
               />
               <ChoiceText choice={choice} />
             </label>

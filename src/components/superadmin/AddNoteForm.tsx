@@ -41,7 +41,7 @@ export default function AddNoteForm({
         maxLength={2000}
         rows={2}
         placeholder="Internal note (only platform admins can see this)"
-        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-accent"
       />
       <div className="flex justify-end">
         <SmartButton type="submit" size="sm" variant="secondary" loading={saving} disabled={!note.trim()}>

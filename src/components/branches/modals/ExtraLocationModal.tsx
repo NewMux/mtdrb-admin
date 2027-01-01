@@ -77,7 +77,7 @@ const ExtraLocationModal: React.FC<ExtraLocationModalProps> = ({ isOpen, onClose
         {t("common.cancel") || "Cancel"}
       </SmartButton>
       {!blocker && (
-        <SmartButton variant="primary" onClick={handleConfirm} loading={loading} className="bg-blue-600 hover:bg-blue-700">
+        <SmartButton variant="primary" onClick={handleConfirm} loading={loading} className="bg-accent hover:bg-accent-hover">
           {loading
             ? t("branches.locations.working")
             : mode === "add"

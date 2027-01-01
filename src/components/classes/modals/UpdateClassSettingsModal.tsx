@@ -40,7 +40,7 @@ const Ticks = ({ title, keys, words, value, onChange }: { title: string; keys: R
             type="checkbox"
             checked={value.includes(stored)}
             onChange={(e) => onChange(e.target.checked ? [...value, stored] : value.filter((v) => v !== stored))}
-            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            className="rounded border-gray-300 text-accent focus:ring-accent"
           />
           {t(`${words}.${key}`)}
         </label>

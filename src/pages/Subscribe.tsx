@@ -120,7 +120,7 @@ export default function Subscribe() {
             className="mb-4 flex items-center gap-2 text-lg font-semibold text-gray-900"
           >
             <FiSmartphone
-              className="h-5 w-5 text-blue-600"
+              className="h-5 w-5 text-carbon"
               aria-hidden="true"
             />
             {t("subscribe.howTitle")}
@@ -128,7 +128,7 @@ export default function Subscribe() {
           <ol className="space-y-3">
             {steps.map((step, i) => (
               <li key={step} className="flex gap-3 text-gray-800">
-                <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
+                <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-carbon text-sm font-semibold text-white">
                   {i + 1}
                 </span>
                 <span>{step}</span>
@@ -139,7 +139,7 @@ export default function Subscribe() {
             {APP_STORE_URL ? (
               <a
                 href={APP_STORE_URL}
-                className="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                className="inline-flex items-center rounded-xl bg-carbon px-4 py-2 font-medium text-white hover:bg-black focus:outline-none focus:ring-2 focus:ring-carbon focus:ring-offset-2"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -149,7 +149,7 @@ export default function Subscribe() {
             ) : null}
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-carbon focus:ring-offset-2 disabled:opacity-60"
               onClick={() => void checkAgain()}
               disabled={checking}
             >
@@ -239,7 +239,7 @@ export default function Subscribe() {
         </section>
 
         <p className="mt-10 text-center text-sm text-gray-600">
-          <Link to="/" className="font-medium text-blue-700 hover:underline">
+          <Link to="/" className="font-medium text-carbon hover:underline">
             {t("subscribe.backHome")}
           </Link>
         </p>

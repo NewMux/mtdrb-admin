@@ -41,7 +41,7 @@ export const DashboardAnalytics = ({ refreshKey }: { refreshKey: number }) => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl label={t("classActivity.period")} segments={RANGES.map((id) => ({ id, label: t(`dashboard.${LABELS[id]}`) }))} value={range} onChange={setRange} />
-        <Link to="/dashboard/analytics" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+        <Link to="/dashboard/analytics" className="text-sm font-medium text-accent hover:underline">
           {t("dashboard.moreAnalytics")}
         </Link>
       </div>

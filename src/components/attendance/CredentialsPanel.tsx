@@ -21,7 +21,7 @@ interface MemberOption {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white";
+  "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white";
 
 // A member's way in: a QR code (on their phone or a printed card), a card or keyfob,
 // or the user id their fingerprint/face terminal knows them by. QR tokens and card
@@ -150,7 +150,7 @@ export default function CredentialsPanel({ members }: { members: MemberOption[] 
           </div>
 
           {qr && (
-            <div role="status" className="rounded-xl border border-sky-200 bg-white p-4 text-center dark:border-sky-800 dark:bg-gray-900">
+            <div role="status" className="rounded-xl border border-accent/25 bg-white p-4 text-center dark:bg-gray-900">
               <img src={qr.image} alt={t("accessControl.qrAlt", { name: qr.memberName })} width={240} height={240} className="mx-auto" />
               <p className="mt-2 font-mono text-xs text-gray-700 dark:text-gray-300" dir="ltr">{qr.token}</p>
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t("accessControl.qrOnce")}</p>

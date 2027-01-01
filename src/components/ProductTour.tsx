@@ -78,7 +78,7 @@ export default function ProductTour({ onClose, onSidebar }: Props) {
       {box ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-lg ring-2 ring-blue-500"
+          className="pointer-events-none fixed rounded-lg ring-2 ring-accent"
           style={{
             top: box.top - 4,
             left: box.left - 4,

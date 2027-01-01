@@ -132,7 +132,7 @@ export default function LocationStep({ tenantId, onContinue }: StepProps) {
                         const open = e.target.checked;
                         setHours((current) => ({ ...current, [day]: toggleDay(current[day], open) }));
                       }}
-                      className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600"
+                      className="h-5 w-5 rounded border-gray-300 text-accent focus:ring-accent dark:border-gray-600"
                     />
                     {name}
                   </label>

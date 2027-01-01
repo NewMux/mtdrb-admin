@@ -100,7 +100,7 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h3>
                 <button
                   onClick={onClose}
-                  className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl p-2 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                  className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors rounded-xl p-2 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
                   aria-label={t("common.close")}
                 >
                   <FiX className="w-5 h-5" />
@@ -126,7 +126,7 @@ export const AdvancedFilterModal: React.FC<AdvancedFilterModalProps> = ({
                   {onApply && (
                     <button
                       onClick={handleApply}
-                      className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-blue-600 rounded-full hover:bg-blue-700 transition-colors"
+                      className="flex-1 px-4 py-2.5 text-sm font-medium text-on-accent bg-accent rounded-full hover:bg-accent-hover transition-colors"
                     >
                       {applyLabel || t("common.applyFilters") || "Apply Filters"}
                     </button>

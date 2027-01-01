@@ -108,7 +108,7 @@ const BranchTable: React.FC<BranchTableProps> = ({
               <td className="px-6 py-4 text-start">
                 <div className="flex items-center gap-x-3">
                   <div className="flex items-center justify-center [&_svg]:w-4 [&_svg]:h-4">
-                    <FiMapPin className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    <FiMapPin className="w-5 h-5 text-accent" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-900 dark:text-white">{branch.name}</p>

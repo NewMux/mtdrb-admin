@@ -35,7 +35,7 @@ export default function PageStrip() {
         {t("leads.page.share")}{" "}
         <a href={pageLink(page.handle)} target="_blank" rel="noopener noreferrer" dir="ltr" className="break-all font-semibold underline underline-offset-2">{shortLink(page.handle)}</a>
       </p>
-      <button type="button" onClick={() => void copy()} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-blue-100 dark:hover:bg-blue-900/60">
+      <button type="button" onClick={() => void copy()} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 font-medium hover:bg-accent/5">
         <FiCopy className="h-4 w-4" aria-hidden="true" />{t("pageCard.copy")}
       </button>
       <p>{t("leads.page.counts", { views: page.views, enquiries: page.enquiries })}</p>

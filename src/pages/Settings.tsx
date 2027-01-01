@@ -309,7 +309,7 @@ const Settings: React.FC = () => {
         <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
         <div className="card">
           <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-sky-600"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
             <span className="ms-3 text-gray-600 dark:text-gray-400">
               {t("settings.loadingSettings")}
             </span>
@@ -419,7 +419,7 @@ const Settings: React.FC = () => {
                           e.target.value,
                         )
                       }
-                      className={`form-input w-full sm:w-64 rounded-xl ${getFieldError("general", "gymName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      className={`form-input w-full sm:w-64 rounded-xl ${getFieldError("general", "gymName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-accent focus:ring-accent"}`}
                       placeholder={t("settings.gymNamePlaceholder")}
                       aria-describedby={
                         getFieldError("general", "gymName")
@@ -473,11 +473,11 @@ const Settings: React.FC = () => {
                     id="dark-mode"
                     onClick={toggleTheme}
                     className={`w-12 h-6 rounded-full transition-colors duration-200 ${
-                      isDark ? "bg-sky-500" : "bg-gray-300"
+                      isDark ? "bg-accent" : "bg-gray-300"
                     } flex items-center ${isDark ? "justify-end" : "justify-start"} px-1`}
                     aria-label={isDark ? t("settings.disableDarkMode") : t("settings.enableDarkMode")}
                   >
-                    <div className="w-4 h-4 bg-white rounded-full"></div>
+                    <div className={`w-4 h-4 rounded-full ${isDark ? "bg-on-accent" : "bg-white"}`}></div>
                   </button>
                 </div>
               </div>
@@ -607,7 +607,7 @@ const Settings: React.FC = () => {
                           e.target.value,
                         )
                       }
-                      className={`form-input rounded-xl ${getFieldError("profile", "firstName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      className={`form-input rounded-xl ${getFieldError("profile", "firstName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-accent focus:ring-accent"}`}
                       aria-describedby={
                         getFieldError("profile", "firstName")
                           ? "first-name-error"
@@ -638,7 +638,7 @@ const Settings: React.FC = () => {
                           e.target.value,
                         )
                       }
-                      className={`form-input rounded-xl ${getFieldError("profile", "lastName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      className={`form-input rounded-xl ${getFieldError("profile", "lastName") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-accent focus:ring-accent"}`}
                       aria-describedby={
                         getFieldError("profile", "lastName")
                           ? "last-name-error"
@@ -665,7 +665,7 @@ const Settings: React.FC = () => {
                       onChange={(e) =>
                         handleInputChange("profile", "email", e.target.value)
                       }
-                      className={`form-input rounded-xl ${getFieldError("profile", "email") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      className={`form-input rounded-xl ${getFieldError("profile", "email") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-accent focus:ring-accent"}`}
                       aria-describedby={
                         getFieldError("profile", "email")
                           ? "email-error"
@@ -692,7 +692,7 @@ const Settings: React.FC = () => {
                       onChange={(e) =>
                         handleInputChange("profile", "phone", e.target.value)
                       }
-                      className="form-input rounded-xl border-gray-300 focus:border-sky-500 focus:ring-sky-500"
+                      className="form-input rounded-xl border-gray-300 focus:border-accent focus:ring-accent"
                       placeholder={t("settings.phonePlaceholder")}
                     />
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -812,7 +812,7 @@ const Settings: React.FC = () => {
                           parseInt(e.target.value) || 30,
                         )
                       }
-                      className={`form-input w-24 rounded-xl ${getFieldError("security", "sessionTimeout") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-sky-500 focus:ring-sky-500"}`}
+                      className={`form-input w-24 rounded-xl ${getFieldError("security", "sessionTimeout") ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-accent focus:ring-accent"}`}
                       min="5"
                       max="120"
                       aria-describedby={
@@ -902,7 +902,7 @@ const Settings: React.FC = () => {
         <div className="space-y-3">
           {loadingLoginHistory ? (
             <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
             </div>
           ) : loginHistory.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-8">

@@ -94,7 +94,7 @@ export default function GymStep({ tenantId, onContinue, initial }: StepProps & {
       <div>
         <p className={labelClass}>{t("onboarding.gym.logo")}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-xl focus-within:ring-2 focus-within:ring-blue-500">
+          <div className="rounded-xl focus-within:ring-2 focus-within:ring-accent">
             <label
               htmlFor="ob-logo"
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"

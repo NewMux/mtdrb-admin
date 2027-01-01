@@ -28,7 +28,7 @@ export default function HeldNamesPanel() {
                 <p className={`mt-0.5 text-xs ${muted}`}>
                   Taken {formatDate(h.created_at)} from{" "}
                   {h.tenant_id && h.business ? (
-                    <Link to={`/superadmin/tenants/${h.tenant_id}`} className="text-sky-700 underline dark:text-sky-300">{h.business}</Link>
+                    <Link to={`/superadmin/tenants/${h.tenant_id}`} className="text-accent underline">{h.business}</Link>
                   ) : (
                     "a business that is gone"
                   )}

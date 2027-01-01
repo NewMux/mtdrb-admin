@@ -377,7 +377,7 @@ export default function Plans() {
               placeholder={t("plans.search")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full ps-10 pe-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full ps-10 pe-4 py-2 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent"
             />
           </div>
         </div>
@@ -386,7 +386,7 @@ export default function Plans() {
           aria-label={t("common.filter")}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="ps-4 pe-9 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          className="ps-4 pe-9 py-2 border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-xl focus:ring-2 focus:ring-accent focus:border-accent"
         >
           <option value="all">{t("plans.allStatus")}</option>
           <option value="active">{t("plans.active")}</option>
@@ -410,7 +410,7 @@ export default function Plans() {
                 setPriceRange({ min: "", max: "" });
                 setDurationFilter("all");
               }}
-              className="text-sm text-blue-600 hover:text-blue-800"
+              className="text-sm text-accent hover:text-accent-hover"
             >
               {t("plans.clearAll")}
             </button>
@@ -426,7 +426,7 @@ export default function Plans() {
                 value={priceRange.min}
                 onChange={(e) => setPriceRange({ ...priceRange, min: e.target.value })}
                 placeholder="0"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent"
               />
             </div>
             <div>
@@ -439,7 +439,7 @@ export default function Plans() {
                 value={priceRange.max}
                 onChange={(e) => setPriceRange({ ...priceRange, max: e.target.value })}
                 placeholder={t("plans.noLimit")}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent"
               />
             </div>
             <div>
@@ -450,7 +450,7 @@ export default function Plans() {
                 id="plan-length"
                 value={durationFilter}
                 onChange={(e) => setDurationFilter(e.target.value)}
-                className="w-full ps-3 pe-9 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                className="w-full ps-3 pe-9 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-accent focus:border-transparent bg-white"
               >
                 <option value="all">{t("plans.allDurations")}</option>
                 <option value="monthly">{t("plans.monthly")}</option>
@@ -532,7 +532,7 @@ export default function Plans() {
                           key={index}
                           className="text-sm text-gray-600 flex items-center dark:text-gray-300"
                         >
-                          <div className="w-1.5 h-1.5 bg-blue-500 rounded-full me-2"></div>
+                          <div className="w-1.5 h-1.5 bg-accent rounded-full me-2"></div>
                           {feature}
                         </li>
                       ))}
@@ -604,7 +604,7 @@ export default function Plans() {
                             index === 0
                               ? "bg-green-500"
                               : index === 1
-                                ? "bg-blue-500"
+                                ? "bg-accent"
                                 : "bg-purple-500"
                           }`}
                         ></div>

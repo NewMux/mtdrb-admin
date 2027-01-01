@@ -49,7 +49,7 @@ export default function PromoCodes({ plans }: { plans: Array<{ id: string; name:
       {error && !data ? (
         <div role="alert" className="mt-4">
           <p className="text-sm text-red-700 dark:text-red-300">{t("promoCodes.loadFailed")}</p>
-          <button type="button" className="mt-2 text-sm text-sky-700 hover:underline dark:text-sky-400" onClick={refresh}>{t("common.retry")}</button>
+          <button type="button" className="mt-2 text-sm text-accent hover:underline" onClick={refresh}>{t("common.retry")}</button>
         </div>
       ) : !data ? (
         <p role="status" className={`mt-4 ${muted}`}>{t("common.loading")}</p>

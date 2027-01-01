@@ -111,7 +111,7 @@ export default function EditTrainerModal({ isOpen, onClose, trainer, onSuccess }
       <div className="space-y-8 text-start" dir={isRTL ? "rtl" : "ltr"}>
         <section>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
-            <FiUser className="w-5 h-5 text-blue-500 flex-shrink-0" />
+            <FiUser className="w-5 h-5 text-accent flex-shrink-0" />
             <span>{t("trainers.personalInfo")}</span>
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

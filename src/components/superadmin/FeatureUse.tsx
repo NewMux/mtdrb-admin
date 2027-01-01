@@ -158,7 +158,7 @@ function Quiet({ use }: { use: PlatformFeatureUse }) {
         {use.quiet.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
             <span className="flex min-w-0 items-center gap-2">
-              <Link to={`/superadmin/tenants/${b.id}`} className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+              <Link to={`/superadmin/tenants/${b.id}`} className="font-medium text-accent hover:underline">
                 {b.name}
               </Link>
               <KindBadge kind={b.kind} />

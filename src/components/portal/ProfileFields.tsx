@@ -54,7 +54,7 @@ export function AboutFields({ profile, onChange, today }: ProfileProps) {
             type="checkbox"
             checked={profile.pregnantOrNursing}
             onChange={(e) => onChange({ pregnantOrNursing: e.target.checked })}
-            className="mt-0.5 h-5 w-5 shrink-0 rounded text-blue-600 focus:ring-blue-500"
+            className="mt-0.5 h-5 w-5 shrink-0 rounded text-accent focus:ring-accent"
           />
           {t("portal.about.pregnant")}
         </label>

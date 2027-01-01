@@ -217,7 +217,7 @@ export default function AddBranchModal({
         variant="primary"
         onClick={handleSubmit}
         loading={loading}
-        className="bg-blue-600 hover:bg-blue-700"
+        className="bg-accent hover:bg-accent-hover"
       >
         {loading ? (t("branches.adding")) : (t("branches.addBranch"))}
       </SmartButton>
@@ -332,7 +332,7 @@ export default function AddBranchModal({
                   id="is_active"
                   checked={formData.is_active}
                   onChange={(e) => handleInputChange("is_active", e.target.checked)}
-                  className="w-4 h-4 text-blue-600 dark:text-blue-400 border-gray-300 rounded focus:ring-blue-500"
+                  className="w-4 h-4 text-accent border-gray-300 rounded focus:ring-accent"
                 />
                 <label
                   htmlFor="is_active"
@@ -377,7 +377,7 @@ export default function AddBranchModal({
                       id={`${day}-open`}
                       checked={formData.business_hours[day].is_open}
                       onChange={(e) => handleBusinessHoursChange(day, 'is_open', e.target.checked)}
-                      className="w-4 h-4 text-blue-600 dark:text-blue-400 border-gray-300 rounded focus:ring-blue-500"
+                      className="w-4 h-4 text-accent border-gray-300 rounded focus:ring-accent"
                     />
                     <label htmlFor={`${day}-open`} className="text-sm text-gray-600 dark:text-gray-400 min-w-[50px]">
                       {formData.business_hours[day].is_open 
@@ -393,7 +393,7 @@ export default function AddBranchModal({
                         value={formData.business_hours[day].open_time || "06:00"}
                         aria-label={t("onboarding.location.opensOn", { day: t(`branches.days.${day}`) })}
                         onChange={(e) => handleBusinessHoursChange(day, 'open_time', e.target.value)}
-                        className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-accent focus:border-transparent"
                       />
                       <span className="text-gray-500 dark:text-gray-400">-</span>
                       <input
@@ -401,7 +401,7 @@ export default function AddBranchModal({
                         value={formData.business_hours[day].close_time || "22:00"}
                         aria-label={t("onboarding.location.closesOn", { day: t(`branches.days.${day}`) })}
                         onChange={(e) => handleBusinessHoursChange(day, 'close_time', e.target.value)}
-                        className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-accent focus:border-transparent"
                       />
                     </div>
                   )}
