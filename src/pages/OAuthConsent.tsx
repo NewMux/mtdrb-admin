@@ -17,6 +17,7 @@ import Captcha from "../components/auth/Captcha";
 import { useCaptcha } from "../hooks/useCaptcha";
 import { problemText } from "../utils/problem";
 import { needsCode } from "../utils/secondStep";
+import { GoMark } from "../components/GoMark";
 
 // ===== AI APP APPROVAL (/oauth/consent) =====
 // Supabase Auth's OAuth 2.1 server sends people here when they add MTDRB Go as a
@@ -279,11 +280,7 @@ export default function OAuthConsent() {
         </div>
         <div className="rounded-2xl bg-white p-8 shadow-lg dark:bg-gray-900">
           <div className="mb-6 flex justify-center">
-            <img
-              src="/mtdrb-logo.svg"
-              alt="MTDRB"
-              className="h-10 w-auto dark:invert"
-            />
+            <GoMark label="MTDRB Go" className="h-9 text-carbon dark:text-white" />
           </div>
 
           {(state.kind === "loading" || state.kind === "leaving") && (

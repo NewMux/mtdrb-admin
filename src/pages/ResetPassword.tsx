@@ -170,7 +170,7 @@ export default function ResetPassword() {
           </div>
 
           <div className="lg:hidden mb-8 text-center">
-            <img src="/mtdrb-logo.svg" alt="MTDRB" className="h-10 w-auto mx-auto" />
+            <GoMark label="MTDRB Go" className="h-7 mx-auto text-carbon dark:text-white" />
           </div>
 
           <motion.div

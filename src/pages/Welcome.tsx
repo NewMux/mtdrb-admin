@@ -23,6 +23,7 @@ import {
 import { CUSTOMER_AREA_PATH } from "../utils/customerArea";
 import { invitePath, waitingInvite } from "../utils/inviteLink";
 import { problemText } from "../utils/problem";
+import { GoMark } from "../components/GoMark";
 
 // Where a signed-in account without a business lands: after confirming its email,
 // or from the dashboard (AuthSetup). It makes the business the sign-up asked for (a
@@ -417,7 +418,7 @@ export default function Welcome() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-white dark:bg-gray-900 px-6 py-12">
       <div className="max-w-md w-full">
-        <img src="/mtdrb-logo.svg" alt="MTDRB" className="h-10 w-auto mx-auto mb-8" />
+        <GoMark label="MTDRB Go" className="h-9 mx-auto mb-8 text-carbon dark:text-white" />
         {body}
       </div>
     </main>

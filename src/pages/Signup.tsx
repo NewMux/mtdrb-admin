@@ -259,11 +259,7 @@ export default function Signup() {
         <div className="w-full max-w-md">
           {/* Logo for mobile */}
           <div className="lg:hidden mb-8 text-center">
-            <img 
-              src="/mtdrb-logo.svg" 
-              alt="MTDRB" 
-              className="h-10 w-auto mx-auto"
-            />
+            <GoMark label="MTDRB Go" className="h-7 mx-auto text-carbon dark:text-white" />
           </div>
 
           {/* Form */}

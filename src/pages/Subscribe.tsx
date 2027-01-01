@@ -23,6 +23,7 @@ import {
   contextSubscriptionToEntitlement,
   isSubscriptionEntitled,
 } from "../utils/subscriptionEntitlement";
+import { GoMark } from "../components/GoMark";
 
 // ===== SUBSCRIBE PAGE =====
 // A gym subscribes in the MTDRB Go app (an App Store subscription its admin buys
@@ -98,11 +99,7 @@ export default function Subscribe() {
     <main className="min-h-screen bg-gray-50 px-4 py-12">
       <div className="mx-auto max-w-3xl">
         <div className="mb-8 text-center">
-          <img
-            src="/mtdrb-logo.svg"
-            alt="MTDRB"
-            className="mx-auto mb-6 h-10 w-auto"
-          />
+          <GoMark label="MTDRB Go" className="mx-auto mb-6 h-9 text-carbon" />
           <h1 className="text-3xl font-bold text-gray-900">
             {t("subscribe.inAppTitle")}
           </h1>
