@@ -57,7 +57,7 @@ export default function RecipeRules() {
               {data.stopped.map((p) => (
                 <li key={p.user_id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
-                    <Link to={`/superadmin/customers/${p.user_id}`} className={personLink}>{p.email ?? "no email"}</Link>
+                    <Link to={`/superadmin/customers/${p.user_id}`} className={`${personLink} underline`}>{p.email ?? "no email"}</Link>
                     <p className={`break-words ${muted}`}>{[formatDate(p.created_at), p.reason].filter(Boolean).join(": ")}</p>
                   </div>
                   <SmartButton size="sm" variant="secondary" onClick={() => setDialog({ kind: "allow", userId: p.user_id, email: p.email })}>Let them share again</SmartButton>

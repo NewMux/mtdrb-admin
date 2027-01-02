@@ -160,7 +160,7 @@ function RecipeRow({ recipe: r, onDecide }: { recipe: PlatformRecipe; onDecide: 
       <h2 className="mt-2 break-words text-sm font-semibold text-gray-900 dark:text-white">{r.name}</h2>
       <p className={`break-words text-sm ${muted}`}>
         {r.named ? "Shared with their name by " : "Shared anonymously by "}
-        <Link to={`/superadmin/customers/${r.author_id}`} className={personLink}>{r.author_email ?? "no email"}</Link>
+        <Link to={`/superadmin/customers/${r.author_id}`} className={`${personLink} underline`}>{r.author_email ?? "no email"}</Link>
         {`, ${formatDate(r.shared_at)}. `}
         {r.people === 1 ? "1 person used it." : `${r.people} people used it.`}
       </p>
