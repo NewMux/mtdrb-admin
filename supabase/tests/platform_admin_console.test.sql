@@ -290,6 +290,7 @@ DECLARE
     -- 20270125090000_growth_loops_and_app_errors.sql
     'platform_app_problems', 'platform_app_problem_set', 'platform_loops',
     'platform_page', 'platform_page_rename', 'platform_page_name_take', 'platform_page_name_free',
+    'platform_list_recipes', 'platform_recipe_decide', 'platform_recipe_rules', 'platform_blocked_term_set', 'platform_recipe_allow_person',
     'platform_page_names_held'
   ];
   seen integer := 0;

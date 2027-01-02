@@ -67,6 +67,11 @@ const ICON = {
   page_rename: FiLink,
   page_name_take: FiSlash,
   page_name_free: FiLink,
+  keep_recipe: FiFlag,
+  hide_recipe: FiEyeOff,
+  stop_recipes: FiSlash,
+  allow_recipes: FiUserCheck,
+  set_blocked_term: FiEdit3,
 } as const;
 
 /** "$29.00 a month", from a running cost's audit details. */
@@ -152,6 +157,22 @@ function describe(entry: PlatformAuditEntry): { title: string; detail: string | 
       };
     case "page_name_free":
       return { title: `Let the page name ${details.name ?? ""} go`.replace(/ {2,}/g, " "), detail: details.reason ?? null };
+    case "keep_recipe":
+      return { title: `Kept the recipe ${details.name ?? ""}`.trim(), detail: details.reason ?? null };
+    case "hide_recipe":
+      return { title: `Hid the recipe ${details.name ?? ""}`.trim(), detail: details.reason ?? null };
+    case "stop_recipes":
+      return { title: `Stopped somebody sharing recipes, and hid theirs (${details.name ?? "a recipe"})`, detail: details.reason ?? null };
+    case "allow_recipes":
+      return { title: "Let somebody share recipes again", detail: details.reason ?? null };
+    case "set_blocked_term":
+      return {
+        title:
+          details.state === "blocked" ? `Blocked the word “${details.term}” in recipes`
+          : details.state === "allowed" ? `Allowed “${details.term}” in recipes`
+          : `Took “${details.term}” off the recipe word list`,
+        detail: details.reason ?? null,
+      };
     default:
       return describeAuditEntry(entry);
   }

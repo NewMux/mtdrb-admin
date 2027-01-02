@@ -183,6 +183,11 @@ function ItemRow({ item, actions }: { item: TodayItem; actions: ItemActions }) {
             Open reports
           </Link>
         ) : null}
+        {item.key.startsWith("recipes:") ? (
+          <Link to="/superadmin/moderation?tab=recipes" className={linkButton} aria-describedby={titleId}>
+            Open recipes
+          </Link>
+        ) : null}
         {item.key.startsWith("crash:") ? (
           <Link to={`/superadmin/problems?problem=${encodeURIComponent(item.key.slice("crash:".length))}`} className={linkButton} aria-describedby={titleId}>
             Open the problem

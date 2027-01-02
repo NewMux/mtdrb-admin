@@ -131,6 +131,9 @@ export interface PlatformAuditEntry {
     key?: string;
     /** set_switch */
     enabled?: boolean;
+    /** set_blocked_term */
+    term?: string;
+    state?: string;
     /** set_friend_offer */
     friend_days?: number;
     reward_days?: number;
@@ -186,7 +189,12 @@ export type PlatformAuditAction =
   | "set_problem"
   | "page_rename"
   | "page_name_take"
-  | "page_name_free";
+  | "page_name_free"
+  | "keep_recipe"
+  | "hide_recipe"
+  | "stop_recipes"
+  | "allow_recipes"
+  | "set_blocked_term";
 
 /** The only roles a gym membership can hold (memberships.role CHECK). */
 export type GymRole = "admin" | "employee" | "trainer";
@@ -700,7 +708,8 @@ export type TodayItemKind =
   | "stuck"
   | "setup"
   | "crash"
-  | "push";
+  | "push"
+  | "recipes";
 
 /** One open Needs you item. */
 export interface TodayItem {
@@ -820,6 +829,63 @@ export interface SaveCostInput {
 
 export type ReportStatus = "open" | "closed";
 
+export type RecipeFilter = "reported" | "hidden" | "flagged" | "all";
+
+export interface PlatformRecipeIngredient {
+  name: string;
+  amount: number;
+  unit: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  scanned?: boolean;
+}
+
+/** A recipe somebody shared: whose it is, never who reported it. */
+export interface PlatformRecipe {
+  id: string;
+  code: string;
+  name: string;
+  servings: number;
+  ingredients: PlatformRecipeIngredient[];
+  instructions: string | null;
+  /** One serving. */
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  /** False when other members see "Shared anonymously". */
+  named: boolean;
+  author_id: string;
+  author_email: string | null;
+  shared_at: string;
+  updated_at: string;
+  /** "waiting": reports hid it until somebody decides. */
+  state: "live" | "waiting" | "hidden" | "unshared";
+  /** Its author was asked about the figures and said they are right. */
+  flagged: boolean;
+  kept_at: string | null;
+  /** Ingredients whose calories do not fit their macros. */
+  odd: string[];
+  people: number;
+  /** Its author may not share recipes. */
+  stopped: boolean;
+  reports: { reason: string; note: string | null; created_at: string }[];
+}
+
+export interface PlatformRecipeList {
+  total: number;
+  counts: Record<RecipeFilter, number>;
+  rows: PlatformRecipe[];
+}
+
+export interface PlatformRecipeRules {
+  /** allowed: an exception, such as "turkey ham" for "ham". */
+  terms: { term: string; allowed: boolean }[];
+  stopped: { user_id: string; email: string | null; reason: string | null; created_at: string }[];
+}
+
 /** One community report: what was reported, never who reported it. */
 export interface PlatformReport {
   id: string;
@@ -910,7 +976,7 @@ export interface PlatformListingList {
   rows: PlatformListing[];
 }
 
-export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications" | "public_pages" | "friend_invites";
+export type SwitchKey = "gym_signups" | "trainer_signups" | "marketplace" | "communities" | "ai_connector" | "reminders" | "notifications" | "public_pages" | "friend_invites" | "recipes";
 
 export interface PlatformSwitch {
   key: SwitchKey;

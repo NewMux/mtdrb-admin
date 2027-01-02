@@ -29,7 +29,10 @@ import type {
   PlatformOverview,
   PlatformOwner,
   PlatformPage,
+  PlatformRecipeList,
+  PlatformRecipeRules,
   PlatformReportList,
+  RecipeFilter,
   PlatformRemindersSummary,
   PlatformSwitch,
   PlatformTenantDetail,
@@ -415,6 +418,39 @@ export async function listReports(params: { status?: ReportStatus; limit?: numbe
 /** "remove_post" deletes the reported post and closes every report about it. */
 export async function resolveReport(id: string, action: "dismiss" | "remove_post", reason: string): Promise<void> {
   await call("platform_resolve_report", { p_id: id, p_action: action, p_reason: reason.trim() });
+}
+
+export async function listRecipes(
+  params: { filter?: RecipeFilter; search?: string; limit?: number; offset?: number } = {},
+): Promise<PlatformRecipeList> {
+  return expectObjectWithLists<PlatformRecipeList>(
+    await call("platform_list_recipes", {
+      p_filter: params.filter ?? "reported",
+      p_search: params.search?.trim() || null,
+      p_limit: params.limit ?? 20,
+      p_offset: params.offset ?? 0,
+    }),
+    "recipes",
+    ["total", "counts"],
+    ["rows"],
+  );
+}
+
+/** "keep" closes its reports, "hide" takes it down, "stop" hides all its author shares and lets them share no more. */
+export async function decideRecipe(id: string, action: "keep" | "hide" | "stop", reason: string): Promise<void> {
+  await call("platform_recipe_decide", { p_id: id, p_action: action, p_reason: reason.trim() });
+}
+
+export async function fetchRecipeRules(): Promise<PlatformRecipeRules> {
+  return expectObjectWithLists<PlatformRecipeRules>(await call("platform_recipe_rules"), "the word list", [], ["terms", "stopped"]);
+}
+
+export async function setBlockedTerm(term: string, state: "blocked" | "allowed" | "none", reason: string): Promise<void> {
+  await call("platform_blocked_term_set", { p_term: term.trim(), p_state: state, p_reason: reason.trim() });
+}
+
+export async function allowRecipes(userId: string, reason: string): Promise<void> {
+  await call("platform_recipe_allow_person", { p_user: userId, p_reason: reason.trim() });
 }
 
 export async function listCommunities(

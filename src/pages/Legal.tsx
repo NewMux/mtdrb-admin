@@ -122,7 +122,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "شروط الخدمة والأحكام" : "Terms of Service"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 23 ديسمبر 2026" : "Last updated: December 23, 2026"}
+                  {isArabic ? "آخر تحديث: 2 يناير 2027" : "Last updated: January 2, 2027"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -187,7 +187,16 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   </p>
 
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
-                    {isArabic ? "7. القانون المعمول به" : "7. Governing Law"}
+                    {isArabic ? "7. ما تشاركه مع الآخرين" : "7. What You Share With Others"}
+                  </h2>
+                  <p>
+                    {isArabic
+                      ? "تبقى الوصفات والمنشورات التي تشاركها في MTDRB Go ملكًا لك، وتسمح لنا بعرضها على الآخرين، وتسمح لهم بحفظ الوصفة واستخدامها لأنفسهم، مجانًا. شارك ما هو لك أو ما يحق لك مشاركته فقط، ولا تنسخ من كتاب أو موقع، ولا تضع إعلانات أو بيانات تواصل أو ما يسيء إلى الآخرين. يمكنك سحب الوصفة في أي وقت، وتبقى النسخ التي حفظها الآخرون لديهم. لا نتسامح مع المحتوى المسيء: يمكن لأي شخص الإبلاغ عنه من التطبيق، ونراجع البلاغات خلال يوم، وقد نخفي المحتوى أو نوقف صاحبه عن المشاركة. أرقام الوصفات تقديرات كتبها أشخاص آخرون، وليست نصيحة طبية أو غذائية، فتحقق من المكونات إن كانت لديك حساسية."
+                      : "Recipes and posts you share in MTDRB Go stay yours. You let us show them to others, and you let others save and use a recipe for themselves, free of charge. Share only what is yours or what you have the right to share: nothing copied from a book or a website, no adverts, no contact details and nothing that hurts others. You can take a recipe back at any time; copies people already saved stay with them. We do not tolerate objectionable content: anyone can report it in the app, we look at reports within a day, and we may hide the content or stop its author sharing. A recipe's figures are estimates written by other people, not medical or dietary advice; check the ingredients yourself if you have an allergy."}
+                  </p>
+
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-white pt-2 border-b border-gray-100 dark:border-gray-700 pb-2">
+                    {isArabic ? "8. القانون المعمول به" : "8. Governing Law"}
                   </h2>
                   <p>
                     {isArabic
@@ -204,7 +213,7 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   {isArabic ? "سياسة الخصوصية وحماية البيانات" : "Privacy Policy"}
                 </h1>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {isArabic ? "آخر تحديث: 25 ديسمبر 2026" : "Last updated: December 25, 2026"}
+                  {isArabic ? "آخر تحديث: 2 يناير 2027" : "Last updated: January 2, 2027"}
                 </p>
 
                 <div className="space-y-4 text-gray-600 dark:text-gray-300 leading-relaxed text-sm">
@@ -312,8 +321,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                   <ul className="list-disc space-y-3 ps-5">
                     <li>
                       {isArabic
-                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك. وكذلك الرسائل التي أرسلها إليك عبر MTDRB، وما إذا كنت تقبل تذكيراته، وما سجّله عنك عندما سألت عن الانضمام (اسمك وبيانات تواصلك وكيف سمعت عنه)، ورموز الخصم التي أرسلتها أو استخدمتها."
-                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, the messages it sent you through MTDRB and whether you accept its reminders, what it wrote down when you asked about joining (your name, contact details and how you heard about it), and the promo codes you sent or used. Your copy of your data includes them."}
+                        ? "ما نحتفظ به: بريدك الإلكتروني واسمك إن أدخلته، وما تختار إدخاله: الجنس وتاريخ الميلاد والطول والوزن ومستوى النشاط وتفضيلات التدريب وما إذا كنتِ حاملًا أو مرضعًا، والأهداف، والطعام والماء والتمارين وتسجيلات الحضور والوزن وقياسات الجسم، والشارات التي حصلت عليها، والمجتمعات والتحديات التي انضممت إليها ومنشوراتك فيها، والوصفات التي تشاركها والتي تحفظها من الآخرين، وما اشتركت فيه من تتبع شخصي. ويُحفظ لناديك أو مدربك أيضًا تاريخ أي تجميد أو إلغاء لعضويتك وسببه، وهو ضمن نسخة بياناتك. وكذلك الرسائل التي أرسلها إليك عبر MTDRB، وما إذا كنت تقبل تذكيراته، وما سجّله عنك عندما سألت عن الانضمام (اسمك وبيانات تواصلك وكيف سمعت عنه)، ورموز الخصم التي أرسلتها أو استخدمتها."
+                        : "What we keep: your email address and your name if you gave it, and what you choose to enter: sex, date of birth, height, weight, activity level, training preferences and whether you are pregnant or nursing; your goals; the food, water, workouts, check-ins, weigh-ins and body measurements you log; the badges you earn; the communities and challenges you join and what you post there; the recipes you share and the ones you use from others; and your personal tracking subscription. For your gym or coach we also keep the dates and reason of any freeze or cancellation of your membership, the messages it sent you through MTDRB and whether you accept its reminders, what it wrote down when you asked about joining (your name, contact details and how you heard about it), and the promo codes you sent or used. Your copy of your data includes them."}
                     </li>
                     <li>
                       {isArabic
@@ -327,8 +336,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "من يراه: سجلك خاص. لا يراه نادٍ أو مدرب إلا إذا شاركته معه، ويمكنك إيقاف المشاركة متى شئت. وعند المشاركة يرى طاقمه سجلك وأهدافك وعمرك وجنسك وطولك وتفضيلات تدريبك، ولا يرى تاريخ ميلادك ولا ما ذكرته عن الحمل أو الرضاعة. ويرى مشرفو المجتمع أسماء أعضائه، ولا يظهر اسمك في لوحة تحدٍّ إلا إذا اخترت ذلك. وإذا أبلغ أحد عن منشور أو مجتمع، يقرأ فريق MTDRB البلاغ والمنشور ومعه بريد كاتبه، وقد يزيله، ولا نكشف هوية من أبلغ."
-                        : "Who sees it: your log is private. A gym or coach sees it only if you share it with them, and you can stop at any time. While you share, their staff see your log, goals, age, sex, height and training preferences, never your date of birth or what you said about pregnancy or nursing. The admins of a community see its members' names, and a challenge leaderboard shows your name only if you choose it. If somebody reports a post or a community, the MTDRB team reads the report and the post, with its author's email address, and may remove it; we never say who reported it."}
+                        ? "من يراه: سجلك خاص. لا يراه نادٍ أو مدرب إلا إذا شاركته معه، ويمكنك إيقاف المشاركة متى شئت. وعند المشاركة يرى طاقمه سجلك وأهدافك وعمرك وجنسك وطولك وتفضيلات تدريبك، ولا يرى تاريخ ميلادك ولا ما ذكرته عن الحمل أو الرضاعة. ويرى مشرفو المجتمع أسماء أعضائه، ولا يظهر اسمك في لوحة تحدٍّ إلا إذا اخترت ذلك. وإذا أبلغ أحد عن منشور أو مجتمع، يقرأ فريق MTDRB البلاغ والمنشور ومعه بريد كاتبه، وقد يزيله، ولا نكشف هوية من أبلغ. وإذا شاركت وصفة فيمكن لأي شخص يستخدم MTDRB Go، حتى من دون حساب، أن يرى اسمها ومكوناتها وتحضيرها وأرقامها، مع اسمك الأول والحرف الأول من اسم عائلتك إن اخترت ذلك (أو اسم عمل المدرب إن كان له إعلان في السوق)، أو من دون أي اسم. ولا تُظهر الوصفة متى سجلت وجبة ولا أي شيء آخر من سجلك. ويرى فريق MTDRB لمن هي، حتى إن شاركتها من دون اسم."
+                        : "Who sees it: your log is private. A gym or coach sees it only if you share it with them, and you can stop at any time. While you share, their staff see your log, goals, age, sex, height and training preferences, never your date of birth or what you said about pregnancy or nursing. The admins of a community see its members' names, and a challenge leaderboard shows your name only if you choose it. If somebody reports a post or a community, the MTDRB team reads the report and the post, with its author's email address, and may remove it; we never say who reported it. If you share a recipe, anyone using MTDRB Go, even without an account, can see its name, ingredients, instructions and figures, with your first name and initial if you choose that (a coach's business name for a coach with a listing), or with no name at all. It never shows when you logged a meal or anything else from your log. The MTDRB team can see whose it is, also when you share it without a name."}
                     </li>
                     <li>
                       {isArabic
@@ -383,8 +392,8 @@ const Legal: React.FC<LegalProps> = ({ initialTab = "terms" }) => {
                     </li>
                     <li>
                       {isArabic
-                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، ويحتفظ ناديك أو مدربك بسجلاته عنك (العضوية والفواتير والجلسات وملفك لديه). ألغِ اشتراك التتبع من إعدادات حساب Apple أولًا، فالحذف لا يلغيه."
-                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself and any community you created. Posts you wrote in other people's communities stay, without your name, and your gym or coach keeps its own records about you (membership, invoices, sessions and the client file). Cancel a tracking subscription in your Apple Account settings first, because deleting does not."}
+                        ? "تنزيل بياناتك وحذفها: من حسابي ← الحساب على هذا الموقع يمكنك تنزيل نسخة من ذلك كله وحذف حسابك. يحذف الحذفُ دخولك وملفك وأهدافك وكل ما سجلته بنفسك، وأي مجتمع أنشأته، والوصفات التي شاركتها. وتبقى منشوراتك في مجتمعات الآخرين من دون اسمك، وتبقى لدى الآخرين نسخ الوصفات التي حفظوها، ويحتفظ ناديك أو مدربك بسجلاته عنك (العضوية والفواتير والجلسات وملفك لديه). ألغِ اشتراك التتبع من إعدادات حساب Apple أولًا، فالحذف لا يلغيه."
+                        : "Downloading and deleting: under My account → Account on this website you can download a copy of all of this and delete your account. Deleting removes your sign-in, your profile, your goals, everything you logged yourself, any community you created and the recipes you shared. Posts you wrote in other people's communities stay, without your name, copies of your recipes that others saved stay with them, and your gym or coach keeps its own records about you (membership, invoices, sessions and the client file). Cancel a tracking subscription in your Apple Account settings first, because deleting does not."}
                     </li>
                   </ul>
 

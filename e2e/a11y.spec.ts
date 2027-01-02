@@ -125,6 +125,8 @@ test.describe("accessibility: dialogs and menus", () => {
     await check("/superadmin/tenants/demo-t-8", /^take away$/i);
     await check("/superadmin/moderation?tab=names", /^let it go$/i);
     await check("/superadmin/moderation", /^remove post$/i);
+    await check("/superadmin/moderation?tab=recipes", /^hide recipe$/i);
+    await check("/superadmin/moderation?tab=recipes", /^add a word$/i);
     await check("/superadmin/controls", /^pause communities$/i);
     await check("/superadmin/controls", /^new announcement$/i);
   });

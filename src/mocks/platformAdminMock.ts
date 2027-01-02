@@ -9,6 +9,7 @@
 
 import { demoAccountWithoutBusiness, isDemoCustomer } from "./oauthMock";
 import { mockCommunityFacts, mockPlatformControls, type ControlsDeps } from "./platformControlsMock";
+import { mockPlatformRecipes } from "./platformRecipesMock";
 import { mockPlatformLoops, mockProblemCounts, mockProblemItems, type LoopsDeps } from "./platformLoopsMock";
 import type {
   BusinessFeatureKey,
@@ -1661,6 +1662,6 @@ export function mockPlatformRpc(name: string, args: Record<string, unknown> = {}
     default:
       // Deliberately NOT the analytics fallback the generic mock uses: an
       // unknown platform_* call must surface as an error, never as data.
-      return mockPlatformControls(name, args, controlsDeps) ?? mockPlatformLoops(name, args, loopsDeps) ?? fail(`Mock backend has no ${name}`, "MOCK");
+      return mockPlatformControls(name, args, controlsDeps) ?? mockPlatformRecipes(name, args, controlsDeps) ?? mockPlatformLoops(name, args, loopsDeps) ?? fail(`Mock backend has no ${name}`, "MOCK");
   }
 }

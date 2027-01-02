@@ -55,6 +55,11 @@ export const SWITCHES: SwitchInfo[] = [
     label: "Friend invites",
     whenOff: "Nobody can join with a friend’s link, and nobody earns free days. Links and days already given are kept.",
   },
+  {
+    key: "recipes",
+    label: "Shared recipes",
+    whenOff: "Nobody can look at, save or share a recipe in Discover. Recipes are kept, saved copies still work, and anybody can still take theirs back.",
+  },
 ];
 
 /** The numbers of the friend offer, with the limits platform_friend_offer_save() keeps. */
@@ -97,6 +102,8 @@ const REPORT_REASONS: Record<string, string> = {
   spam: "Spam",
   harassment: "Harassment",
   inappropriate: "Inappropriate",
+  figures: "Figures look wrong",
+  copied: "Copied",
   other: "Something else",
 };
 

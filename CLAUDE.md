@@ -478,6 +478,13 @@ trainers, customer app and marketplace"). When touching it:
   (`portal_ingredient_recents`) answers from the caller's own entries and meals only, like
   the barcode memory; the food list (`mtdrb-go/scripts/food-list`) is fixed reference data in the app, never
   filled from what people type.
+- Community recipes (`recipes`, `recipe_*`; `DEPLOYMENT.md` "Community recipes") are copies of
+  saved meals, made only by `recipe_share()`. What `recipe_search()`, `recipe_shelf()` and
+  `recipe_open()` return is public: never an author's id, a barcode, or anything that ties an anonymous
+  recipe to a person or to their named ones. Reading stays free; saving and logging meet the
+  tracking gate; taking one back is always possible. A food or barcode somebody typed or scanned is
+  still never offered to others outside a recipe. No picture, no rating and no XP for sharing.
+  `food_fold()` and `fold()` (`mtdrb-go/lib/foods.ts`) change together.
 - The app is in English and Arabic (right to left) for the six Gulf countries. Every
   sentence it shows is `t("English {name}", { name })` or, with a count, `tn()`, with
   its Arabic in `mtdrb-go/lib/i18n-ar.ts`; its `tests/i18n.test.ts` fails on English

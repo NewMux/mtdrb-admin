@@ -126,7 +126,7 @@ describe("Legal pages", () => {
     expect(text).toMatch(/Deleting Your Account/);
     expect(text).toMatch(/billed by Apple through the App Store/);
     expect(text).not.toMatch(/Paddle/);
-    expect(text).toMatch(/7\. Governing Law/);
+    expect(text).toMatch(/8\. Governing Law/);
     expect(text).toMatch(/operated by MTDRB, a company established in the Kingdom of Bahrain/);
     expect(text).toMatch(/laws of the Kingdom of Bahrain/);
     expect(text).not.toMatch(/Dubai|United Arab Emirates/);

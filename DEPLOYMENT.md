@@ -2076,6 +2076,10 @@ adds, on a business's page in the console:
   1.2 expects an answer within a day; the menu shows how many are open, and one open 20
   hours is urgent on Needs you and in the alert emails. The console never returns who
   reported something.
+- **Moderation → Recipes** ("Community recipes"): reported recipes, those whose figures look
+  odd, hidden ones and all of them; *Keep*, *Hide recipe* and *Stop this person sharing*;
+  the words a recipe can't use, with their exceptions. An open report is on Needs you, and
+  urgent after 20 hours.
 - **Moderation → Communities**: every community, its owner and counts. No posts and no
   members' names.
 - **Moderation → Marketplace**: listings as customers see them. *Hide listing* writes
@@ -2928,6 +2932,45 @@ of version 2, and the whole function was run against a stand-in RevenueCat. **Co
    `platform_subscriptions` shows `apple` / `active` and the app unlocks; cancel in
    the sandbox and `cancel_at` appears; let it expire and the workspace locks.
 
+
+### Community recipes
+
+`supabase/migrations/20270131090000_recipes.sql`. Somebody with the tracker shares a saved meal
+("My meals") to **Discover → Recipes**, with their first name and initial or "Shared anonymously".
+Anybody, also signed out, can search, open and read it with its ingredients, instructions and
+figures (`recipe_search`, `recipe_shelf`, `recipe_open`, the only three `anon` may call).
+*Save to My meals* and *Log serving* need the tracker, like any new entry.
+
+- **A copy, not a link.** `recipe_share()` takes a copy of the saved meal, so changing the meal
+  changes nothing for others until its owner updates the shared one (`version` goes up when the
+  ingredients or servings change, and somebody who has the older one open is told). A saved copy is
+  an ordinary meal of whoever saved it: it outlives the recipe and its author's account, and cannot be shared as
+  one's own (`fitness_meals.from_recipe`). Taking a recipe back (`recipe_unshare`) works without a
+  subscription and while the part is paused; recipes of somebody whose subscription ended stay.
+- **Who shared it.** An answer for other people never has the author's id, and an anonymous one has
+  nothing. Hiding the person behind an anonymous recipe hides only their other anonymous ones, so
+  it gives nobody away. "Coach" is a personal trainer with an active listing who shares with their
+  name. The console sees whose it is either way, and the screens say so.
+- **Checks before it is public**: the tracker, an account of at least a day, the sharer says it is theirs,
+  no contact details or blocked words (`recipe_text_problem()`, `blocked_terms` with exceptions),
+  possible macros, a question when calories and macros do not fit (then it is flagged), not the same
+  dish as another (amounts compared in proportion, names through `food_words` in both languages),
+  5 new a day and 100 in all.
+- **After**: *Report* and *Hide recipes from this person* on every recipe. Three reports since its last change, from accounts
+  older than a week, hide it until the owner decides; one the owner kept is not hidden again
+  by reports until its author changes it.
+- **Scanned ingredients** stay marked (`scanned`), and the screens credit Open Food Facts. The
+  barcode itself never leaves its owner's meals: the barcode memory, the ingredient memory and the app's
+  food list are still nobody's shared catalogue.
+- **The order**: what people used lately, a coach's slightly higher among equals, and *New from the
+  community* apart, one from each person. How many people used it shows from three up.
+- **Words**: `food_words` is the app's own food list, made by `mtdrb-go/scripts/food-list/words-sql.mjs`
+  (`machboos` finds `مجبوس`). `food_fold()` is the twin of `fold()` in `mtdrb-go/lib/foods.ts`; the same examples are in both
+  tests.
+- An AI app (`from_ai_app()`) cannot share, save, report or see what somebody shares.
+
+Going live: the migration first, then the website, then the app: an older app keeps working, and
+keeps a meal's instructions although it does not know them. `supabase/tests/recipes.test.sql` covers it.
 
 ### Apple Health: watches, bands and scales
 
